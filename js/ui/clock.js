@@ -13,7 +13,7 @@
  *   SB.Clock.times(tonight)       -> object    the evening in hours of the day: { start, home, doors, bed, end, now, ... }
  *   SB.Clock.at(hours)            -> string    "8:30 PM", "MIDNIGHT"
  *   SB.Clock.span(tonight)        -> string    "7-11 PM": the evening, home to bed
- *   SB.Clock.parts(tonight)       -> object    { head: "TONIGHT", now: "8:30 PM", rest: "2½ HRS TILL BED" }
+ *   SB.Clock.parts(tonight)       -> object    { head: "THURSDAY, AFTER WORK", now: "8:30 PM", rest: "2½ HRS TILL BED", dow }
  *   SB.Clock.line(tonight)        -> string    the parts in one line: "TONIGHT · 8:30 PM · 2½ HRS TILL BED"
  *   SB.Clock.cost(hours)          -> string    "½ HR", "1 HR", "2½ HRS" ('' for no time)
  *   SB.Clock.crunchLine(item, o)  -> string    "THURSDAY: 5 HRS OF WORK DUE, 3 HRS FREE BEFORE THEN" (o: { today, short })
@@ -30,7 +30,7 @@
   'use strict';
 
   SB.Content.ui.clock = {
-    tonight: 'tonight', dayOff: 'day off', showNight: 'show night', burnt: 'burnt out', called: 'night called',
+    tonight: 'tonight', afterWork: 'after work', dayOff: 'day off', showNight: 'show night', headDay: '{dow}, {kind}', burnt: 'burnt out', called: 'night called',
     none: 'no hours left', tillBed: '{n} till bed', tillDoors: '{n} till doors', doorsAt: 'doors {t}',
     bedtime: 'bedtime', upLate: 'up late', stayTill: 'can stay up till {t}', tired: 'tired, {n} lost',
     am: 'am', pm: 'pm', midnight: 'midnight', now: 'now', bed: 'bed', stayUp: 'stay up', show: 'show',
@@ -102,10 +102,13 @@
 
   /** parts(tonight): the clock in words, upper case: the head (what kind of evening), the time now, the rest. */
   function parts(t) {
-    var x, rest = [], now = '', head;
-    if (!t) return { head: '', now: '', rest: '' };
-    if (t.burnt) return { head: up(L('burnt')), now: '', rest: up(L('none')) };
-    head = up(t.show ? L('showNight') : (t.off ? L('dayOff') : L('tonight')));
+    var x, rest = [], now = '', head, dow;
+    if (!t) return { head: '', now: '', rest: '', dow: '' };
+    /* the weekday leads (user 2026-11-28: the clock should tell you what day it is); a work day's evening is "after work" */
+    dow = num(t.day) ? safe(function () { return SB.time.fmt(t.day, 'dow'); }, '') : '';
+    if (t.burnt) return { head: up(dow ? L('headDay', { dow: dow, kind: L('burnt') }) : L('burnt')), now: '', rest: up(L('none')), dow: up(dow) };
+    head = t.show ? L('showNight') : (t.off ? L('dayOff') : L(dow ? 'afterWork' : 'tonight'));
+    head = up(dow ? L('headDay', { dow: dow, kind: head }) : head);
     x = times(t);
     if (t.called) rest.push(L('called'));
     else if (t.show && x.free <= 0 && !x.stayUsed) rest.push(L('doorsAt', { t: at(x.doors) }));
@@ -117,7 +120,7 @@
       } else rest.push(L(t.show ? 'tillDoors' : 'tillBed', { n: cost(x.left) }));
     }
     if (x.tired > 0) rest.push(L('tired', { n: cost(x.tired) }));
-    return { head: head, now: now, rest: up(rest.join(' · ')) };
+    return { head: head, now: now, rest: up(rest.join(' · ')), dow: up(dow) };
   }
 
   /** line(tonight): the clock in words, upper case, for a label or a screen reader. */
@@ -131,7 +134,7 @@
         a = x.start, b = Math.max(x.end, x.bed), k = (W - PL - PR) / Math.max(0.5, b - a),
         Y0 = mini ? 1 : 13, BH = mini ? 9 : 16, Y1 = Y0 + BH, H = mini ? 11 : 46, n = ++uid, out = '', defs = '', words = [],
         ex = num(o.extra) && o.extra > 0 ? o.extra : 0, ex1 = Math.min(Math.max(0, x.doors - x.now), ex), ex2 = Math.max(0, ex - ex1),
-        hh, step, first = true, label, wrap;
+        hh, step, first = true, label, wrap, hotWords = '#B42318';   // small words in the town's accent were too faint on paper
     function X(v) { return r1(PL + (v - a) * k); }
     function box(v0, v1, fill, stroke, sw, more) {
       if (v1 - v0 <= 0.001) return '';
@@ -162,7 +165,7 @@
       if (mini || (x.bed - hh) % step) continue;
       label = String(hh % 12 || 12) + (first ? L(hh % 24 >= 12 ? 'pm' : 'am').toUpperCase() : '');
       first = false;
-      out += '<text x="' + X(hh) + '" y="9.5" text-anchor="middle" font-size="10" fill="' + (hh > x.bed ? hot : TONER) + '">' + label + '</text>';
+      out += '<text x="' + X(hh) + '" y="9.5" text-anchor="middle" font-size="10" fill="' + (hh > x.bed ? hotWords : TONER) + '">' + label + '</text>';
     }
     /* bed: a heavy line through the bar */
     out += '<path d="M' + X(x.bed) + ' ' + (Y0 - (mini ? 1 : 4)) + 'V' + (Y1 + (mini ? 1 : 4)) + '" stroke="' + TONER + '" stroke-width="' + (mini ? 1.6 : 2.6) + '"/>';
@@ -170,10 +173,10 @@
       /* now: a pin under the bar where the evening has got to; then the words under the bar, nearest first */
       if (!(t && (t.called || t.burnt))) {
         out += '<path d="M' + X(x.now) + ' ' + (Y1 + 1) + 'L' + r1(X(x.now) - 4.5) + ' ' + (Y1 + 8) + 'H' + r1(X(x.now) + 4.5) + 'Z" fill="' + (x.now > x.bed ? hot : TONER) + '"/>';
-        words.push({ x: X(x.now), t: up(L('now')), c: x.now > x.bed ? hot : TONER, a: 'middle' });
+        words.push({ x: X(x.now), t: up(L('now')), c: x.now > x.bed ? hotWords : TONER, a: 'middle' });
       }
       words.push({ x: X(x.bed) - 2, t: up(L('bed')), c: TONER, a: 'end' });
-      if (x.end > x.bed) words.push({ x: X(x.bed) + 3, t: up(L('stayUp')), c: hot, a: 'start' });
+      if (x.end > x.bed) words.push({ x: X(x.bed) + 3, t: up(L('stayUp')), c: hotWords, a: 'start' });
       out += place(words, W, H - 1.5);
     }
     wrap = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '"' + (mini ? ' preserveAspectRatio="none"' : '') + ' focusable="false">' + (defs ? '<defs>' + defs + '</defs>' : '') + out + '</svg>';

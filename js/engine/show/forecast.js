@@ -1,6 +1,10 @@
 /* Scene Booker — engine/show/forecast.js (role E2). SB.Forecast: lenses, the usual, Par, the Call, reference runs,
  * the forecast card and the reach strip (02-engine 3.2, 7.8, 7.9, 7.10).
  *
+ * The show flow (design/spec/15-show-flow.md): the usual and the Call's plan count the zine, the radio and the address
+ * list (promo.direct) for a show whose label uses them (C.MARKET.SCALE); card() carries the card's factors for the
+ * screens; what() reads a drafted bill ({ bill: [bandId] }); the FLYER_INFO reference is a flyer that says everything.
+ *
  * A Lens is a snapshot of one way of looking at the hidden numbers. It remembers what it has read, so make a new one
  * after the state changes. lens.set(key, value) / lens.unset(key) pin one hidden number for a run (the Call and the
  * clarity rule use them). `over` may carry, besides the keys the model honors (js/engine/show/model.js):
@@ -10,7 +14,10 @@
 SB.module('Forecast', function (SB) {
   'use strict';
   var E = SB.Enums, C = SB.Config, CH = C.CHANNELS, GENRES = E.GENRES, EMPTY = [];
-  var ASSUME_ORDER = ['MAKE_FLYER', 'ANNOUNCE', 'PRINT', 'FLYER_RUN', 'LISTINGS', 'LOCAL_AD', 'MAILING_LIST', 'INVITES', 'WEEK_PUSH', 'DAY_OF_POST', 'ADVANCE'];
+  var ASSUME_ORDER = ['MAKE_FLYER', 'ANNOUNCE', 'PRINT', 'FLYER_RUN', 'LISTINGS', 'LOCAL_AD', 'ZINE', 'RADIO', 'ADDRESS_RUN', 'MAILING_LIST', 'INVITES', 'WEEK_PUSH',
+                      'DAY_OF_POST', 'ADVANCE'];
+  /* the jobs whose worth is a number of people (show.promo.direct, spec 15 section 7), and the cause each is read under */
+  var DIRECT = { ZINE: 1, RADIO: 1, ADDRESS_RUN: 1 }, DIRECT_JOBS = ['ZINE', 'RADIO', 'ADDRESS_RUN'], DIRECT_USUAL = ['ZINE', 'RADIO'];
   var OPEN_STATUS = { TODO: 1, PLANNED: 1, PROMISED: 1, WAITING: 1 };
 
   function num(v, d) { return (typeof v === 'number' && v === v && v !== Infinity && v !== -Infinity) ? v : d; }
@@ -88,7 +95,11 @@ SB.module('Forecast', function (SB) {
   /* ---------------- the usual (7.8) ---------------- */
 
   function jobDays(type, kind, field) {
-    var j = C.JOBS[type];
+    var j = C.JOBS[type], M;
+    if (!j) {                                // a job with no entry in C.JOBS yet: the days C.MARKET gives it
+      M = C.MARKET && C.MARKET[type];
+      return M && typeof M.lead === 'number' ? M.lead : (field === 'missed' ? 0 : 3);
+    }
     return j.by && j.by[kind] && typeof j.by[kind][field] === 'number' ? j.by[kind][field] : j[field];
   }
 
@@ -101,6 +112,29 @@ SB.module('Forecast', function (SB) {
       if (d >= show.day - jobDays(type, kind, 'missed')) return null;
     }
     return d;
+  }
+
+  /* Is the job one of the ways to get the word out for this show (C.WORD_OUT)? The player's own picks (SB.Jobs.picked),
+   * or, for the usual (what a usual booker does, Par's footing), what suits a show of its size. */
+  function scaled(state, show, type, asUsual) {
+    var on = !asUsual && SB.Jobs && SB.Jobs.picked && state && show && show.id && state.shows && state.shows[show.id] ? SB.Jobs.picked(state, show) : null;
+    if (on) return !!on[type];
+    var S = C.WORD_OUT && C.WORD_OUT.SUGGEST, list = S && (S[show.label] || S.NORMAL), k;
+    if (!list) return false;
+    for (k = 0; k < list.length; k++) if ((C.WORD_OUT.CHANNELS[list[k]] || []).indexOf(type) >= 0) return true;
+    return false;
+  }
+
+  /* What a ZINE, RADIO or ADDRESS_RUN done on time should bring, as [kids, mid, old]; null without SB.Outreach. Outreach may
+   * give the three numbers, or one number and the shares to split it by (SB.Outreach.split). */
+  function expected(state, show, type) {
+    var O = SB.Outreach, v = O && typeof O.expected === 'function' ? O.expected(state, show, type) : null, sp;
+    if (typeof v === 'number') {
+      sp = typeof O.split === 'function' ? O.split(state, type) : null;
+      if (!sp || !(sp.length >= 3)) sp = C.INVITE.split;
+      v = [v * num(sp[0], 0), v * num(sp[1], 0), v * num(sp[2], 0)];
+    }
+    return v && v.length >= 3 ? [r2(Math.max(0, num(v[0], 0))), r2(Math.max(0, num(v[1], 0))), r2(Math.max(0, num(v[2], 0)))] : null;
   }
 
   function usual(state, show) {
@@ -123,6 +157,14 @@ SB.module('Forecast', function (SB) {
       for (i = 0; i < slots.length; i++) shares[slots[i].bandId] = sd;
     }
     if (iv !== null && ad !== null) for (i = 0; i < U.invites; i++) invites.push(Math.max(iv, ad));
+    /* the zine, the radio and the address list, for a show of a size that uses them and with the days to do it. They are
+     * the player's own (the list above all), so a night that is not the player's has none. */
+    var direct = null, v;
+    if (fd !== null && show.id && state.shows && state.shows[show.id]) for (i = 0; i < DIRECT_JOBS.length; i++) {
+      if (!scaled(state, show, DIRECT_JOBS[i], true) || usualDay(show, DIRECT_JOBS[i], kind) === null) continue;
+      v = expected(state, show, DIRECT_JOBS[i]);
+      if (v && v[0] + v[1] + v[2] > 0) { direct = direct || {}; direct[DIRECT_JOBS[i]] = v; }
+    }
     return {
       announce: ad, announceHadFlyer: fd !== null && ad !== null,
       flyer: fd === null ? null : { day: fd, quality: C.FLYER.QUALITY[U.effort], by: 'player', tba: false },
@@ -130,7 +172,7 @@ SB.module('Forecast', function (SB) {
       listings: U.listings && ad !== null ? ld : null,
       mail: U.mail && ad !== null && num(state.player && state.player.mailingList, 0) > 0 ? (md === null ? null : Math.max(md, ad)) : null,
       push: U.push && ad !== null && wd !== null ? Math.max(wd, ad) : null, dayOf: !!U.dayOf, paid: null, ad: null,
-      shares: shares, handouts: [], invites: invites,
+      shares: shares, handouts: [], invites: invites, direct: direct,
       roomPosted: !!(room && room.following > 0)
     };
   }
@@ -159,8 +201,11 @@ SB.module('Forecast', function (SB) {
     if (!ready(state, show)) return { heads: 1, q: 0, byGen: [0, 0, 0] };
     var L = lens(state, 'PAR', null), r = SB.Model.resolve(state, show, L, {}), k = num((C.LABELS[show.label] || C.LABELS.NORMAL).par, 1), n = r.night;
     /* SPEC?: "par.q likewise" is read as "from the same run": the label's factor scales the heads the town expects, not the night score. */
-    return limitPar({ heads: Math.max(1, Math.round(n.heads * k)), q: n.q, byGen: [Math.round(n.byGen[0] * k), Math.round(n.byGen[1] * k), Math.round(n.byGen[2] * k)] },
-                    doorLimit(state, show, L, show.mods || {}));
+    var out = limitPar({ heads: Math.max(1, Math.round(n.heads * k)), q: Math.max(0, n.q - num(C.PAR.luckQ, 0)), byGen: [Math.round(n.byGen[0] * k), Math.round(n.byGen[1] * k), Math.round(n.byGen[2] * k)] },
+                       doorLimit(state, show, L, show.mods || {}));
+    /* how many would want in on a usual night, before the room's limit: "most Fridays there, more want in than it holds" */
+    out.wanted = Math.max(out.heads, Math.round((num(n.exact, n.heads) + num(n.turnedAway, 0)) * k));
+    return out;
   }
 
   /* Par is fixed when the night begins (before luck and night decisions). Once the night has been played, the room's
@@ -173,17 +218,30 @@ SB.module('Forecast', function (SB) {
       p = n.par;
       if (n.ended) return limitPar(p, doorLimit(state, show, lens(state, 'TRUTH', { luck: false }), n.finalMods || n.mods || show.mods || {}));
     }
-    if (p) return { heads: Math.max(1, num(p.heads, 1)), q: num(p.q, 0), byGen: (p.byGen || [0, 0, 0]).slice() };
+    if (p) return { heads: Math.max(1, num(p.heads, 1)), q: num(p.q, 0), byGen: (p.byGen || [0, 0, 0]).slice(), wanted: typeof p.wanted === 'number' ? p.wanted : null };
     return parOf(state, assumeBill(state, show));
   }
 
   /* ---------------- the promotion the Call assumes (7.10) ---------------- */
 
   function applyJob(state, show, p, type, key, day, opt) {
-    var room = roomOf(state, show), route;
+    var room = roomOf(state, show), route, v;
     switch (type) {
+      case 'ZINE': case 'RADIO': case 'ADDRESS_RUN':
+        v = p.direct && p.direct[type] ? null : expected(state, show, type);
+        if (v) { p.direct = p.direct || {}; p.direct[type] = v; }
+        break;
       case 'MAKE_FLYER': p.flyer = { day: day, quality: C.FLYER.QUALITY.STANDARD * (show.bill && show.bill.locked ? 1 : C.FLYER.TBA), by: 'player', tba: !(show.bill && show.bill.locked) }; break;
-      case 'ANNOUNCE': p.announce = day; p.announceHadFlyer = !!(p.flyer && p.flyer.day <= day); if (opt && CH.PAID_PUSH[opt]) p.paid = { level: opt, day: day }; break;
+      case 'ANNOUNCE': p.announce = day; p.announceHadFlyer = !!(p.flyer && p.flyer.day <= day); if (opt && CH.PAID_PUSH[opt]) p.paid = { level: opt, day: day };
+        /* the post carries the listings, the invites and the week-of reminder (SB.Jobs.postCarries, C.WORD_OUT) */
+        v = SB.Jobs && SB.Jobs.postCarries && show.id && state.shows && state.shows[show.id] ? SB.Jobs.postCarries(state, show, day) : null;
+        if (v) {
+          if (v.listings != null && p.listings == null) p.listings = v.listings;
+          if (v.invites && !(p.invites && p.invites.length)) p.invites = v.invites.slice();
+          if (v.push != null && p.push == null) p.push = v.push;
+          if (v.mail != null && p.mail == null) p.mail = v.mail;
+        }
+        break;
       case 'PRINT': p.printed = day; p.print = opt || p.print || C.USUAL.print; break;
       case 'FLYER_RUN':
         route = String(key || '').split('#')[0]; if (!route) break;
@@ -232,7 +290,8 @@ SB.module('Forecast', function (SB) {
       if (force && force.jobId === j.id) { applyJob(state, show, p, j.type, j.key, force.day, opts[j.id] || j.opt); continue; }
       if (!OPEN_STATUS[j.status]) continue;
       if (j.type === 'DAY_OF_POST') { if (j.status === 'PROMISED') p.dayOf = true; continue; }
-      if (C.JOBS[j.type].optional && planned[j.id] === undefined) continue;
+      if (DIRECT[j.type] && !scaled(state, show, j.type)) continue;
+      if (C.JOBS[j.type] && C.JOBS[j.type].optional && planned[j.id] === undefined) continue;
       ideal = show.day - jobDays(j.type, kind, 'ideal');
       if (mode === 'PLAN') day = planned[j.id] !== undefined ? planned[j.id] : (today <= ideal ? ideal : null);
       else day = today <= ideal ? ideal : (today < show.day - jobDays(j.type, kind, 'missed') ? today : null);
@@ -261,10 +320,10 @@ SB.module('Forecast', function (SB) {
   function callOf(state, show) {
     if (!ready(state, show)) return { lo: 0, hi: 0, mid: 0, byGen: [{ lo: 0, hi: 0 }, { lo: 0, hi: 0 }, { lo: 0, hi: 0 }], unknowns: [] };
     var s2 = withPromo(show, assumed(state, show, 'PLAN', null)), L = lens(state, 'CALL', null), est = (state.notebook && state.notebook.est) || {};
-    var centre, c, cg, keys, i, e, k, fam, rh, rl, d, gh, gl, sum = 0, sg = [0, 0, 0], list = [], S, w, lo, hi, g, byGen = [], unknowns = [];
+    var centre, c, cg, keys, i, e, k, fam, rh, rl, d, gh, gl, sum = 0, sg = [0, 0, 0], list = [], S, w, lo, hi, g, byGen = [], unknowns = [], cw, sw = 0, wanted, lim;
     L.lite = true;
     centre = SB.Model.resolve(state, s2, L, s2.mods || {});
-    c = num(centre.night.exact, centre.night.heads); cg = exactGens(centre);
+    c = num(centre.night.exact, centre.night.heads); cg = exactGens(centre); cw = wantIn(centre);
     keys = SB.Notebook.inPlay(state, s2, centre.demand);
     for (i = 0; i < keys.length; i++) {
       k = keys[i]; e = est[k]; fam = k.slice(0, k.indexOf(':'));
@@ -273,6 +332,7 @@ SB.module('Forecast', function (SB) {
       L.set(k, e.lo); rl = SB.Model.resolve(state, s2, L, s2.mods || {});
       L.unset(k);
       d = (num(rh.night.exact, rh.night.heads) - num(rl.night.exact, rl.night.heads)) / 2;
+      sw += Math.pow((wantIn(rh) - wantIn(rl)) / 2, 2);
       gh = exactGens(rh); gl = exactGens(rl);
       for (g = 0; g < 3; g++) sg[g] += Math.pow((gh[g] - gl[g]) / 2, 2);
       sum += d * d;
@@ -286,6 +346,12 @@ SB.module('Forecast', function (SB) {
     gh = Math.ceil(doorLimit(state, show, L, s2.mods || {}, e ? e.hi : undefined));
     if (hi > gh) hi = Math.max(gh, Math.ceil(c));
     if (lo > hi) lo = hi;
+    /* who wants in: the same run before the room's limit, counted the way the night counts the line at the door (the
+     * people let in and the share of the rest who turn up and are turned away). When it runs over what the room holds
+     * the Call is full, and the player is told so instead of being shown a range that stops at the door. */
+    w = C.CALL_K * Math.sqrt(sw);
+    lim = doorLimit(state, show, L, s2.mods || {});
+    wanted = { lo: Math.max(0, Math.floor(cw - w)), hi: Math.max(Math.ceil(cw + w), Math.ceil(cw)), mid: r2(cw) };
     for (g = 0; g < 3; g++) {
       d = C.CALL_K * Math.sqrt(sg[g]);
       byGen.push({ lo: Math.max(0, Math.floor(cg[g] - d)), hi: Math.max(Math.ceil(cg[g] + d), Math.ceil(cg[g])) });
@@ -294,13 +360,17 @@ SB.module('Forecast', function (SB) {
     for (i = 0; i < list.length && i < 3; i++) {
       unknowns.push({ key: list[i].key, label: SB.text.off ? '' : SB.Notebook.entry(state, list[i].key).title, d: Math.round(Math.abs(list[i].d) * 10) / 10 });
     }
-    return { lo: lo, hi: hi, mid: r2(c), byGen: byGen, unknowns: unknowns };
+    return { lo: lo, hi: hi, mid: r2(c), byGen: byGen, unknowns: unknowns, wanted: wanted,
+             cap: isFinite(lim) ? Math.floor(lim) : null, full: isFinite(lim) && wanted.mid > lim + 0.5 };
   }
+  /* the people at the door: let in, plus the share of the rest who turn up anyway (Model: C.TURNED_SHARE) */
+  function wantIn(r) { return num(r.night.exact, r.night.heads) + num(r.night.turnedAway, 0); }
 
   function call(state, showId) {
     var show = showOf(state, showId, 'Forecast.call'), c;
     c = (show.result && show.result.call) || (show.night && show.night.call);
-    if (c) return { lo: c.lo, hi: c.hi, mid: c.mid, byGen: copy(c.byGen || []), unknowns: copy(c.unknowns || []) };
+    if (c) return { lo: c.lo, hi: c.hi, mid: c.mid, byGen: copy(c.byGen || []), unknowns: copy(c.unknowns || []),
+                    wanted: c.wanted ? copy(c.wanted) : null, cap: c.cap == null ? null : c.cap, full: !!c.full };
     return callOf(state, assumeBill(state, show));
   }
 
@@ -327,11 +397,19 @@ SB.module('Forecast', function (SB) {
           if (!p.flyer) p.flyer = U.flyer; else if (p.flyer.day > U.announce) p.flyer.day = U.announce;
         }
         if (U.push !== null) p.push = U.push;
-        p.paid = null; promo(); break;
+        p.paid = null; p.hype = 0; over.noBigCut = true; promo(); break;   // reposts, and a big show booked too close, are part of when the word went out
       case 'PROMO_FLYER': U_(); if (U.flyer) { p.flyer = copy(U.flyer); promo(); } else return null; break;
-      case 'PROMO_POSTERS': U_(); p.runs = U.runs; p.printed = U.printed; p.print = U.print; p.listings = U.listings; p.ad = null; over.address = C.USUAL.address; promo(); break;
+      case 'PROMO_POSTERS':
+        U_(); p.runs = U.runs; p.printed = U.printed; p.print = U.print; p.listings = U.listings; p.ad = null; over.address = C.USUAL.address;
+        if (p.direct || U.direct) {            // the zine and the radio are read with the print
+          p.direct = copy(p.direct || {});
+          for (i = 0; i < DIRECT_USUAL.length; i++) {
+            if (U.direct && U.direct[DIRECT_USUAL[i]]) p.direct[DIRECT_USUAL[i]] = U.direct[DIRECT_USUAL[i]]; else delete p.direct[DIRECT_USUAL[i]];
+          }
+        }
+        promo(); break;
       case 'PROMO_SHARES': U_(); p.shares = U.shares; over.sharesUsual = true; promo(); break;
-      case 'PROMO_DMS': p.invites = []; promo(); break;
+      case 'PROMO_DMS': p.invites = []; if (p.direct) delete p.direct.ADDRESS_RUN; promo(); break;   // the address list is people asked one by one
       case 'PROMO_EXIT': p.handouts = []; promo(); break;
       case 'PROMO_PUSH': U_(); if (typeof p.push !== 'number') p.push = U.push !== null ? U.push : show.day - 2; p.dayOf = true; promo(); break;
       case 'ADVANCE': p.roomPosted = !!(room && room.following > 0); over.noLate = true; promo(); break;
@@ -367,6 +445,8 @@ SB.module('Forecast', function (SB) {
       case 'SAFETY': over.noIncidents = true; over.rules = true; over.address = 'ASK'; over.noGuard = true; break;
       case 'GENRE_MIX': over.sameGenre = true; break;
       case 'GEN_MIX': over.sameProfile = true; break;
+      /* a flyer that says everything (the model neutralises the card's INFO). Without the card there is nothing to measure. */
+      case 'FLYER_INFO': if (!SB.Card || typeof SB.Card.factors !== 'function') return null; over.fullInfo = true; break;
       case 'TREND': over.trend1 = true; break;
       default: return null;
     }
@@ -424,7 +504,7 @@ SB.module('Forecast', function (SB) {
   function jobLoss(state, jobId, day) {
     var job = state.jobs && state.jobs[jobId], show, room, kind, ideal, a, b, L, g, out = [];
     if (!job) SB.fail('Forecast.jobLoss', 'unknown job "' + jobId + '"');
-    if (ASSUME_ORDER.indexOf(job.type) < 0 || job.type === 'MAILING_LIST' || job.type === 'INVITES' || job.type === 'ADVANCE' || !job.showId) return null;
+    if (ASSUME_ORDER.indexOf(job.type) < 0 || job.type === 'MAILING_LIST' || job.type === 'INVITES' || job.type === 'ADVANCE' || DIRECT[job.type] || !job.showId) return null;
     show = state.shows && state.shows[job.showId];
     if (!show || !ready(state, show) || show.status === 'PLAYED' || show.status === 'CANCELLED') return null;
     room = roomOf(state, show); kind = room.kind; ideal = show.day - jobDays(job.type, kind, 'ideal');
@@ -439,8 +519,13 @@ SB.module('Forecast', function (SB) {
   /* ---------------- what each piece of promotion is worth (fix list 2.7) ---------------- */
 
   var EFFECT_FIELDS = { FLYER: ['flyer'], ANNOUNCE: ['announce'], POSTERS: ['printed', 'runs'], LISTINGS: ['listings'], AD: ['ad'], MAIL: ['mail'], INVITES: ['invites'],
-                        PUSH: ['push', 'paid'], DAYOF: ['dayOf'], ROOM: ['roomPosted'], SHARES: ['shares'], HANDOUTS: ['handouts'] };
-  var EFFECT_ORDER = ['FLYER', 'ANNOUNCE', 'POSTERS', 'LISTINGS', 'AD', 'MAIL', 'INVITES', 'PUSH', 'DAYOF', 'ROOM', 'SHARES', 'HANDOUTS'];
+                        PUSH: ['push', 'paid'], DAYOF: ['dayOf'], ROOM: ['roomPosted'], SHARES: ['shares'], HANDOUTS: ['handouts'],
+                        ZINE: ['direct.ZINE'], RADIO: ['direct.RADIO'], ADDRESS_RUN: ['direct.ADDRESS_RUN'] };   // a dotted name is one entry of promo.direct
+  var EFFECT_ORDER = ['FLYER', 'ANNOUNCE', 'POSTERS', 'LISTINGS', 'AD', 'ZINE', 'RADIO', 'ADDRESS_RUN', 'MAIL', 'INVITES', 'PUSH', 'DAYOF', 'ROOM', 'SHARES', 'HANDOUTS'];
+  function fieldOf(p, key) {
+    var at = key.indexOf('.');
+    return at < 0 ? p[key] : (p[key.slice(0, at)] ? p[key.slice(0, at)][key.slice(at + 1)] : undefined);
+  }
 
   function nightOf(state, show, p, L) {
     var s2 = withPromo(show, p), r = SB.Model.resolve(state, s2, L, s2.mods || {});
@@ -448,7 +533,8 @@ SB.module('Forecast', function (SB) {
   }
 
   function clearField(p, key) {
-    var v = p[key];
+    var v = p[key], at = key.indexOf('.');
+    if (at >= 0) { if (p[key.slice(0, at)]) delete p[key.slice(0, at)][key.slice(at + 1)]; return; }
     if (Array.isArray(v)) p[key] = [];
     else if (typeof v === 'boolean') p[key] = false;
     else if (v && typeof v === 'object') p[key] = (key === 'runs' || key === 'shares') ? {} : null;
@@ -466,7 +552,7 @@ SB.module('Forecast', function (SB) {
     for (i = 0; i < EFFECT_ORDER.length; i++) {
       k = EFFECT_ORDER[i]; field = EFFECT_FIELDS[k]; q = copy(p); has = false;
       for (f = 0; f < field.length; f++) {
-        v0 = p[field[f]];
+        v0 = fieldOf(p, field[f]);
         if (v0 !== null && v0 !== undefined && v0 !== false && !(Array.isArray(v0) && !v0.length) && !(typeof v0 === 'object' && !Array.isArray(v0) && !Object.keys(v0).length)) has = true;
         clearField(q, field[f]);
       }
@@ -478,7 +564,7 @@ SB.module('Forecast', function (SB) {
       tot = 0; top = 0;
       for (g = 0; g < 3; g++) { tot += base.gens[g] - r.gens[g]; if (base.gens[g] - r.gens[g] > base.gens[top] - r.gens[top]) top = g; }
       was = show.promo || {};
-      var v1 = was[field[0]], done = !(v1 === null || v1 === undefined || v1 === false || (Array.isArray(v1) && !v1.length) || (typeof v1 === 'object' && !Array.isArray(v1) && !Object.keys(v1).length));
+      var v1 = fieldOf(was, field[0]), done = !(v1 === null || v1 === undefined || v1 === false || (Array.isArray(v1) && !v1.length) || (typeof v1 === 'object' && !Array.isArray(v1) && !Object.keys(v1).length));
       out.push({ kind: k, heads: Math.round(d), gen: tot > 0 && (base.gens[top] - r.gens[top]) >= 0.5 * tot ? top : null, done: done });
     }
     return out;
@@ -542,6 +628,15 @@ SB.module('Forecast', function (SB) {
     try { var n = nobodyCall(state, showId); return { lo: n.lo, hi: n.hi, mid: n.mid }; } catch (e) { return null; }
   }
 
+  /* The card's rows for the bill as drafted (or as booked, with no draft). The card picks its words from the TEXT stream;
+   * this is a view, read on every drawing of the page, so the stream is put back as it was: nothing the game would notice
+   * is drawn, and the same page reads the same way each time. */
+  function cardRows(state, show) {
+    var st = state.rng && state.rng.streams, key = E.STREAM.TEXT, was = st && st[key] ? st[key].slice() : null;
+    try { return SB.Card.factors(state, show, {}); }
+    finally { if (st) { if (was) st[key] = was; else delete st[key]; } }
+  }
+
   function card(state, showId) {
     var show = assumeBill(state, showOf(state, showId, 'Forecast.card')), room = roomOf(state, show), p = par(state, showId), c = call(state, showId), ex = null, door = show.door || {};
     var price, comps, total, pace = 'OK', loDoor, midDoor, ok = ready(state, show), played = show.status === 'PLAYED' || show.status === 'CANCELLED';
@@ -552,7 +647,10 @@ SB.module('Forecast', function (SB) {
       loDoor = Math.max(0, c.lo - comps) * price; midDoor = Math.max(0, c.mid - comps) * price;
       pace = loDoor >= total ? 'OK' : (midDoor >= total ? 'TIGHT' : 'SHORT');
     }
-    return { par: p, call: c, nobody: ok && !played ? safeNobody(state, showId) : null, cap: room ? num(room.cap, 0) : 0, exposure: total, breakEven: ex && typeof ex.breakEven === 'number' ? ex.breakEven : null,
+    /* the card's multipliers for the bill as it stands, each with its reason (SB.Card.factors, spec 15 section 4), for the screens */
+    var fx = ok && SB.Card && typeof SB.Card.factors === 'function' ? cardRows(state, show) : null;
+    return { par: p, call: c, factors: fx && fx.list ? copy(fx.list) : [], headsMul: fx ? num(fx.shown && fx.shown.headsMul, num(fx.headsMul, 1)) : 1,
+             nobody: ok && !played ? safeNobody(state, showId) : null, cap: room ? num(room.cap, 0) : 0, exposure: total, breakEven: ex && typeof ex.breakEven === 'number' ? ex.breakEven : null,
              guaranteePace: pace, reach: played ? { gens: [0, 1, 2].map(function () { return { heard: { lo: 0, hi: 0 }, reachable: { lo: 0, hi: 0 }, usual: 0, missed: 0 }; }) } : reachStrip(state, showId),
              unknownPairs: ok ? unknownPairs(state, show) : [], flow: ok && !played ? flowOf(state, show) : null };
   }
@@ -573,6 +671,20 @@ SB.module('Forecast', function (SB) {
     }
     if (change.ages && E.AGES[change.ages]) { s.door = s.door || {}; s.door.ages = change.ages; }
     s.bill = s.bill || { slots: [] }; slots = s.bill.slots = s.bill.slots || [];
+    if (Array.isArray(change.bill)) {
+      /* a drafted bill, in running order: a band not asked yet stands on it as it would if it said yes */
+      next = [];
+      for (i = 0; i < change.bill.length; i++) {
+        b = state.bands && state.bands[change.bill[i]];
+        if (!b) SB.fail('Forecast.what', 'unknown band "' + change.bill[i] + '"');
+        if (next.some(function (x) { return x.bandId === b.id; })) continue;
+        at = slots.filter(function (x) { return x.bandId === b.id; })[0];
+        next.push(at || { bandId: b.id, role: b.local ? 'LOCAL' : 'TOURING', minutes: C.SET.def, pay: b.local ? 'FREE' : null, fee: 0, askId: null, confirmed: false });
+      }
+      s.bill.slots = slots = next;
+      if (s.bill.billing) s.bill.billing = s.bill.billing.filter(function (x) { return change.bill.indexOf(x) >= 0; });
+      s.bill.times = null; s.bill.ends = null;
+    }
     if (change.dropBandId) {
       s.bill.slots = slots = slots.filter(function (x) { return x.bandId !== change.dropBandId; });
       if (s.bill.billing) s.bill.billing = s.bill.billing.filter(function (x) { return x !== change.dropBandId; });

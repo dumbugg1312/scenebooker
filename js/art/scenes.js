@@ -29,7 +29,7 @@ SB.module('Scenes', function (SB) {
   var KEYS = ['CARPORT_NIGHT', 'CARPORT_EMPTY', 'STAGE_BAND', 'CROWD_FRONT', 'DOOR_TABLE', 'HANDS_TIN', 'KITCHEN_FLOOR',
     'PHONE_SCREEN', 'INBOX_STACK', 'VAN_CURB', 'FLOOR_SLEEP', 'EMPTY_ROOM', 'FLYER_WALL', 'BAR_DOOR', 'BRIDGE',
     'STOREFRONT', 'FOR_SALE', 'POLICE_LIGHTS', 'BROKEN_GLASS', 'MAP_ROUTE', 'POSTCARD_FRONT', 'SIDEWALK_LINE', 'STAGE_DIVE',
-    'YARD_NIGHT', 'RAIN_CARPORT', 'SOLO_SET', 'STACK_CHAIRS'];
+    'YARD_NIGHT', 'RAIN_CARPORT', 'SOLO_SET', 'STACK_CHAIRS', 'FLYER_POLE', 'FLOOR_BOXES'];
 
   /* ---------------- small helpers ---------------- */
 
@@ -198,7 +198,58 @@ SB.module('Scenes', function (SB) {
   /* Gear and furniture photos: the next one of this picture's picks for `slot` (SPEC), standing on the floor with its
    * bottom centre at (cx, bottom), fitted in maxW x maxH. false when the picture has none or it is not in yet, and the
    * caller draws its own. */
+  /* the soft shadow a thing stands in, so it sits on the floor instead of hanging in front of the wall */
+  function grounded(c, cx, y, w, v) { blurred(c, 9, function () { ell(c, cx, y - 2, w * 0.5, Math.max(6, w * 0.06), 0, v == null ? 0.08 : v); }); }
+  /* where a cut-out's top edge really is, as a fraction of its height, over columns f0..f1 of its width (the median of
+     the first solid pixel down each column): a van's roof sits at a different height in every photo. null if unknown. */
+  var TOPS = {};
+  function topEdge(id, f0, f1, fromBottom) {
+    var key = id + ':' + f0 + ':' + f1 + (fromBottom ? ':b' : ''), e = IMG[id], img, w, h, cv, d, xs = [], x, y;
+    if (TOPS[key] !== undefined) return TOPS[key];
+    if (!e || e.state !== 'ok') return null;
+    try {
+      img = e.img; w = 120; h = Math.max(1, Math.round(w * (img.naturalHeight || 1) / (img.naturalWidth || 1)));
+      cv = mk(w, h); cv.getContext('2d').drawImage(img, 0, 0, w, h); d = cv.getContext('2d').getImageData(0, 0, w, h).data;
+      for (x = Math.round(w * f0); x <= Math.round(w * f1); x++) {
+        if (fromBottom) { for (y = h - 1; y >= 0; y--) if (d[(y * w + x) * 4 + 3] > 140) { xs.push((y + 1) / h); break; } }
+        else for (y = 0; y < h; y++) if (d[(y * w + x) * 4 + 3] > 140) { xs.push(y / h); break; }
+      }
+      xs.sort(function (a, b) { return a - b; });
+      TOPS[key] = xs.length ? xs[Math.floor(xs.length / 2)] : null;
+    } catch (err) { TOPS[key] = null; }
+    return TOPS[key];
+  }
+  /* the front (lower) edge of a thing photographed lying down: from its lowest point to the far end of its underside,
+     as fractions of the photo -> { x0, y0, x1, y1 } or null. A mattress shot from above has it running at a slant. */
+  var EDGES = {};
+  function frontEdge(id) {
+    var e = IMG[id], img, w = 80, h, cv, d, x, y, bot = [], i0 = -1, best = -1, i1 = -1;
+    if (EDGES[id] !== undefined) return EDGES[id];
+    if (!e || e.state !== 'ok') return null;
+    try {
+      img = e.img; h = Math.max(1, Math.round(w * (img.naturalHeight || 1) / (img.naturalWidth || 1)));
+      cv = mk(w, h); cv.getContext('2d').drawImage(img, 0, 0, w, h); d = cv.getContext('2d').getImageData(0, 0, w, h).data;
+      for (x = 0; x < w; x++) { bot[x] = null; for (y = h - 1; y >= 0; y--) if (d[(y * w + x) * 4 + 3] > 140) { bot[x] = y + 1; break; } }
+      for (x = 0; x < w; x++) if (bot[x] !== null && bot[x] > best) { best = bot[x]; i0 = x; }
+      /* the long side of the underside: towards whichever end is farther from the lowest point */
+      for (x = w - 1; x >= 0; x--) if (bot[x] !== null) { i1 = x; break; }
+      if (i0 > w / 2) for (x = 0; x < w; x++) if (bot[x] !== null) { i1 = x; break; }
+      EDGES[id] = i0 < 0 || i1 < 0 || i0 === i1 ? null : { x0: i0 / w, y0: bot[i0] / h, x1: i1 / w, y1: bot[i1] / h };
+    } catch (err) { EDGES[id] = null; }
+    return EDGES[id];
+  }
   var CUR = null;
+  /* backdrop(c, slot, bottom, o): this picture's photo for `slot` covering the whole width (and down to `bottom`),
+     cropped rather than letterboxed. false when there is none or it is not in yet. */
+  function backdrop(c, slot, bottom, o) {
+    if (!CUR) return false;
+    o = o || {};
+    var l = picks(CUR.key, CUR.x)[slot] || [], i = CUR.n[slot] || 0, id = l[i], k = cutById(id);
+    CUR.n[slot] = i + 1;
+    if (!k || !isIn(id)) return false;
+    var h = Math.max(bottom + 10, (DW + 20) * k.h / k.w);
+    return paste(c, id, { x: DW / 2, y: bottom, h: h, border: 0, bright: o.bright || 1, contrast: o.contrast || 1.1, still: true });
+  }
   function gear(c, slot, cx, bottom, maxW, maxH, o) {
     if (!CUR) return false;
     o = o || {};
@@ -350,13 +401,15 @@ SB.module('Scenes', function (SB) {
     KITCHEN_FLOOR: { cash: [['cash'], 2], phone: [['handset', 'deskphone'], 1] },
     INBOX_STACK:   { mail: [['envelope'], 3], tapes: [['cassette'], 3], machine: [['machine'], 1] },
     MAP_ROUTE:     { snaps: [['road', 'postcard'], 2] },
-    STOREFRONT:    { front: [['storefront'], 1] },
+    STOREFRONT:    { front: [['storefront'], 1, { ids: ['storefront-03', 'storefront-05', 'storefront-07', 'storefront-09'] }] },   /* close shop fronts only: the street views have no window to tape a sign in */
     FOR_SALE:      { house: [['house'], 1] },
     VAN_CURB:      { who: [['carrying', 'standing'], 1], van: [['van'], 1, { facing: ['left', 'right'], minTone: 0.3 }], house: [['house'], 1],
                      bed: [['bedding'], 1, { ids: ['couch-04'] }] },   /* the one real mattress, for the roof (user 2026-11-22) */
     CARPORT_CAR:   { car: [['car', 'van'], 1, { facing: ['left', 'right'] }] },   /* the car parked on the lawn by the carport (any carport picture) */
     BAR_DOOR:      { who: [['adult', 'standing', 'older'], 1] },
     FLOOR_SLEEP:   { who: [['asleep'], 1], sofa: [['sofa'], 1], case: [['case'], 1], fan: [['fan'], 1], bed: [['bedding'], 1] },
+    FLOOR_BOXES:   { who: [['asleep'], 1], sofa: [['sofa'], 1], case: [['case'], 1], fan: [['fan'], 1], bed: [['bedding'], 1] },   /* the morning after, half packed */
+    FLYER_POLE:    {},   /* its own photos (place-01, pole-01) and the flyer's: plan() */
     EMPTY_ROOM:    { sofa: [['sofa', 'armchair'], 1], table: [['table', 'chair'], 1] },
     FLYER_WALL:    { photo: [['band', 'room'], 1] },
     SIDEWALK_LINE: { near: [['standing', 'line', 'older'], 1, { frame: ['full'], minTone: 0.25 }],
@@ -430,7 +483,8 @@ SB.module('Scenes', function (SB) {
       cast = bandCast(x, name);
       ids = ids.concat(cast.drums ? [cast.drums] : [], cast.front);
     }
-    if (key === 'FLOOR_SLEEP') ids.push('boots-01');
+    if (key === 'FLOOR_SLEEP' || key === 'FLOOR_BOXES') ids.push('boots-01');
+    if (key === 'FLYER_POLE') { ids.push('place-01', 'pole-01'); var pf = poleFlyer(x); if (pf) ids = ids.concat(pf.cuts); }
     if (key === 'CARPORT_NIGHT' || key === 'CARPORT_EMPTY' || key === 'RAIN_CARPORT') ids = ids.concat(picks('CARPORT_CAR', x).car || []);
     Object.keys(p).forEach(function (s) { ids = ids.concat(p[s]); });
     return ids.filter(function (id) { return id && cutById(id); });
@@ -767,7 +821,8 @@ SB.module('Scenes', function (SB) {
       marker(c, banner, 845, 404, 34, { align: 'center', maxWidth: 280, treatment: 'block', seed: banner });
     }
     /* floor and lawn */
-    fillPoly(c, [[440, 566], [1200, 566], [1200, 750], [360, 750]], empty ? 0.55 : 0.78);
+    fillPoly(c, [[440, 566], [1200, 566], [1200, 750], [360, 750]], empty ? 0.7 : 0.78);
+    line(c, 520, 567, 1120, 567, 3, empty ? 0.3 : 0.55);   /* where the back wall meets the slab */
     line(c, 820, 566, 800, 750, 3, 0.2); line(c, 440, 650, 1200, 650, 3, 0.25);
     blurred(c, 12, function () { ell(c, 930, 690, 90, 24, 0, 0.25); });
     rect(c, 0, 610, 450, 140, 0.16);
@@ -794,9 +849,10 @@ SB.module('Scenes', function (SB) {
       cymbal(c, 740, 430, 40, -0.1, 560); cymbal(c, 890, 420, 44, 0.12, 560);
     } else {
       /* after: a folding chair, a broom, cans */
-      if (!gear(c, 'chair', 722, 568, 150, 160, { night: true })) { line(c, 700, 470, 690, 566, 5, 0.06); line(c, 740, 470, 752, 566, 5, 0.06); rect(c, 692, 500, 60, 8, 0.06); rect(c, 696, 430, 52, 40, 0.06); }
-      gear(c, 'cooler', 880, 590, 150, 95, { night: true });
-      gear(c, 'pa', 1105, 566, 140, 110, { night: true });
+      grounded(c, 722, 612, 130, 0.12); grounded(c, 890, 640, 140, 0.12); grounded(c, 1090, 606, 130, 0.12);
+      if (!gear(c, 'chair', 722, 612, 150, 160, { night: true })) { line(c, 700, 514, 690, 610, 5, 0.06); line(c, 740, 514, 752, 610, 5, 0.06); rect(c, 692, 544, 60, 8, 0.06); rect(c, 696, 474, 52, 40, 0.06); }
+      gear(c, 'cooler', 890, 640, 150, 95, { night: true });
+      gear(c, 'pa', 1090, 606, 140, 110, { night: true });
       line(c, 1060, 330, 1010, 566, 6, 0.1); fillPoly(c, [[995, 540], [1030, 540], [1040, 580], [985, 580]], 0.1);
       for (var cn = 0; cn < 9; cn++) { var cx = r.range(560, 1150), cy = r.range(600, 740); ell(c, cx, cy, 9, 5, r.range(0, 3), 0.85); rect(c, cx - 9, cy - 18, 18, 18, 0.7); }
     }
@@ -1235,7 +1291,8 @@ SB.module('Scenes', function (SB) {
     vgrad(c, 0, 0, DW, 520, 0.92, 0.6);
     blurred(c, 30, function () { for (var i = 0; i < 4; i++) ell(c, r.range(0, DW), r.range(40, 200), r.range(160, 300), r.range(16, 30), 0, 0.98); });
     oak(c, r, 160, 160, 0.9);
-    if (!gear(c, 'house', 1000, 536, 540, 330, { bright: 0.9 })) ranch(c, r, 760, 520, 520, 0.4, true);
+    /* across the street: a real house photo as the whole backdrop, its own yard tucked under the grass strip */
+    if (!backdrop(c, 'house', 560, { bright: 1.3 })) ranch(c, r, 760, 520, 520, 0.4, true);
     line(c, -20, 120, 1220, 160, 2, 0.1); line(c, -20, 140, 1220, 190, 2, 0.1);
     rect(c, 1080, 40, 16, 480, 0.12);
     rect(c, 0, 500, DW, 40, 0.5);
@@ -1246,14 +1303,33 @@ SB.module('Scenes', function (SB) {
     /* the van: a real photo, its back to the curb where someone leans; the drawn one until the photo is in */
     var vk = cutById((picks('VAN_CURB', x).van || [])[0]);
     if (vk && vehicle(c, vk.id, 560, 690, 860, 'left', { bright: 1.05, border: 5 })) {
-      var vw0 = 860, vh0 = vw0 * vk.h / vk.w, vtop = 690 - vh0 + vh0 * 0.13;   /* the roof line, a little under the top of the cut */
+      var vw0 = 860, vh0 = vw0 * vk.h / vk.w, roof = topEdge(vk.id, 0.38, 0.62), vtop = 690 - vh0 + vh0 * (roof == null ? 0.13 : roof) + 6;   /* the roof line, measured off the photo */
       /* a mattress roped to the roof: the real mattress photo, pressed flat; the drawn slab only until it is in */
       var bedId = (picks('VAN_CURB', x).bed || [])[0], bk = cutById(bedId), mw = vw0 * 0.56, SQ = 0.78, mh = 58, laid = false;
       if (bk && isIn(bedId)) {
-        mh = mw * bk.h / bk.w * SQ;
-        c.save(); c.translate(560, vtop + 16); c.scale(1, SQ);
-        laid = paste(c, bedId, { x: 0, y: 0, h: mw * bk.h / bk.w, border: 4, bright: 0.88, contrast: 1.45, still: true });
+        /* the photo is shot from above, its front edge on a slant: turn it so that edge lies level along the roof, then
+           press it flat (the van is seen from eye height) and sit that edge just into the roof line, centred on the van */
+        var fe = frontEdge(bedId), MW = mw, MH = mw * bk.h / bk.w, th = 0, p0x = 0, p0y = 0, pmx = 0, rx, ry;
+        SQ = 0.62; mh = MH * SQ;
+        if (fe) {
+          var vx = (fe.x1 - fe.x0) * MW, vy = (fe.y1 - fe.y0) * MH;
+          if (vx < 0) { vx = -vx; vy = -vy; }
+          th = -Math.atan2(vy, vx);
+          p0x = (fe.x0 - 0.5) * MW; p0y = (fe.y0 - 1) * MH;
+          pmx = ((fe.x0 + fe.x1) / 2 - 0.5) * MW;
+        }
+        ry = Math.sin(th) * p0x + Math.cos(th) * p0y;                  /* the edge's height once turned (paste turns about the bottom centre) */
+        rx = Math.cos(th) * pmx - Math.sin(th) * ((fe ? ((fe.y0 + fe.y1) / 2 - 1) : 0) * MH);
+        var TX = 560 - rx, TY = vtop + 10 - SQ * ry, ends = [];
+        if (fe) [fe.x0, fe.x1].forEach(function (fx, i) { var px = (fx - 0.5) * MW, py = ((i ? fe.y1 : fe.y0) - 1) * MH; ends.push(TX + Math.cos(th) * px - Math.sin(th) * py); });
+        ends.sort(function (a, b) { return a - b; });
+        c.save();
+        /* only the band along the front edge shows from the street: its side and a strip of the quilted top */
+        if (ends.length === 2) { rrect(c, ends[0] + 6, vtop + 10 - 104, ends[1] - ends[0] - 12, 110, 26); c.clip(); }
+        c.translate(TX, TY); c.scale(1, SQ);
+        laid = paste(c, bedId, { x: 0, y: 0, h: MH, rot: th, border: 4, bright: 0.88, contrast: 1.45, still: true });
         c.restore();
+        if (laid && ends.length === 2) mh = 104;
       }
       if (!laid) {
         mh = 58;
@@ -1294,7 +1370,51 @@ SB.module('Scenes', function (SB) {
   }
 
   /* People asleep on the floor, the blinds striping them with streetlight. */
-  function floorSleep(c, r, x) {
+  /* A moving box: the front, the lit top and the shaded side in a little perspective, packing tape down the middle,
+   * what's in it written on the front in marker. open: the flaps up and record sleeves sticking out. */
+  function cardBox(c, r, cx, bottom, w, h, label, open, seed) {
+    var x0 = cx - w / 2, x1 = cx + w / 2, top = bottom - h, d = Math.min(w, h) * 0.42, dx = d * 0.62, dy = d * 0.5, k;
+    blurred(c, 12, function () { ell(c, cx + dx * 0.5, bottom + 4, w * 0.62, 16, 0, 0.12); });
+    if (open) {   /* what's in it, behind the front, and the back flap up */
+      fillPoly(c, [[x0 + dx, top - dy], [x1 + dx, top - dy], [x1 + dx - 10, top - dy - h * 0.34], [x0 + dx + 14, top - dy - h * 0.3]], 0.55);
+      for (k = 0; k < 5; k++) turned(c, x0 + w * (0.22 + k * 0.15), top - 6, r.range(-0.12, 0.12), function () {
+        rect(c, -w * 0.09, -h * 0.34, w * 0.18, h * 0.4, k % 2 ? 0.9 : 0.2); rect(c, -w * 0.09, -h * 0.34, w * 0.18, 3, 0.5); });
+    }
+    fillPoly(c, [[x1, top], [x1 + dx, top - dy], [x1 + dx, bottom - dy], [x1, bottom]], 0.3);            /* side */
+    fillPoly(c, [[x0, top], [x0 + dx, top - dy], [x1 + dx, top - dy], [x1, top]], open ? 0.18 : 0.86);  /* top (inside dark when open) */
+    rect(c, x0, top, w, h, 0.7);                                                                   /* front */
+    for (k = 0; k < 4; k++) line(c, x0 + 6, top + h * (0.2 + k * 0.2) + r.range(-2, 2), x1 - 6, top + h * (0.2 + k * 0.2) + r.range(-2, 2), 1, 0.64);
+    ink(c, [[x1 + dx * 0.3, top - dy * 0.3 + h * 0.3], [x1 + dx * 0.3, top - dy * 0.3 + h * 0.62]], 3, r, 1, 0.75);   /* a crease down the side */
+    if (r.chance(0.6)) {   /* a box from the last move: the old word crossed out */
+      var ow = ['DISHES', 'GARAGE', 'MOM\'S', 'X-MAS', 'SHOES', 'OFFICE'][r.int(0, 5)], oy = top + h * 0.3;
+      marker(c, ow, cx - w * 0.12, oy, Math.min(h * 0.14, 24), { align: 'center', maxWidth: w * 0.5, treatment: 'marker', seed: seed + 'o' });
+      ink(c, [[cx - w * 0.36, oy - 6], [cx + w * 0.12, oy - 10]], 4, r, 1, 0.08);
+    }
+    if (open) {
+      fillPoly(c, [[x0, top], [x1, top], [x1 + 18, top - h * 0.28], [x0 - 14, top - h * 0.24]], 0.7);   /* the front flap folded up */
+      fillPoly(c, [[x1, top], [x1 + dx, top - dy], [x1 + dx + 30, top - dy - h * 0.12], [x1 + 26, top - h * 0.14]], 0.52);
+    } else {
+      fillPoly(c, [[cx - 14, top], [cx - 14 + dx, top - dy], [cx + 14 + dx, top - dy], [cx + 14, top]], 0.88);   /* tape across the top */
+      rect(c, cx - 14, top, 28, h * 0.3, 0.86);                                                            /* and down the front */
+      line(c, x0, top, x1, top, 2, 0.35);
+    }
+    c.lineJoin = 'round'; c.lineWidth = 3; c.strokeStyle = g(0.1);
+    poly(c, [[x0, bottom], [x0, top], [x0 + dx, top - dy], [x1 + dx, top - dy], [x1 + dx, bottom - dy], [x1, bottom]]); c.stroke();
+    line(c, x1, top, x1, bottom, 2, 0.15); line(c, x0, top, x1, top, 2, 0.2); line(c, x1, top, x1 + dx, top - dy, 2, 0.2);
+    turned(c, cx, top + h * 0.62, r.range(-0.06, 0.06), function () {
+      marker(c, label, 0, 0, Math.min(h * 0.26, 46), { align: 'center', maxWidth: w * 0.84, treatment: 'marker', seed: seed });
+    });
+  }
+  /* a room half packed: a stack against the wall by the window, more on the floor up front */
+  function packed(c, r) {
+    var L = ['KITCHEN', 'RECORDS', 'FLYERS', 'ZINES + TAPES', 'BOOKS', 'MISC', 'BATHROOM', 'CABLES ETC', 'CLOTHES', 'DON\'T THROW OUT'];
+    var o = r.shuffle ? r.shuffle(L.slice()) : L.slice();
+    cardBox(c, r, 830, 470, 250, 150, o[0], false, 'bx0');
+    turned(c, 822, 322, 0.03, function () { cardBox(c, r, 0, 0, 210, 128, o[1], false, 'bx1'); });
+    cardBox(c, r, 150, 790, 320, 200, o[3], true, 'bx3');
+    cardBox(c, r, 960, 790, 230, 150, o[4], false, 'bx4');
+  }
+  function floorSleep(c, r, x, boxes) {
     /* the wall, the window, the couch against it */
     rect(c, 0, 0, DW, 400, 0.62);
     rect(c, 0, 390, DW, 360, 0.4);
@@ -1303,7 +1423,8 @@ SB.module('Scenes', function (SB) {
     for (var b = 0; b < 10; b++) rect(c, 712, 66 + b * 21, 276, 9, 0.35);
     glow(c, 850, 160, 300, 0.25);
     /* couch: a real one against the wall when the picture has it, else drawn with someone asleep on it, an arm hanging */
-    if (!gear(c, 'sofa', 340, 404, 620, 250, { bright: 0.85 })) {
+    grounded(c, 330, 452, 560, 0.1);
+    if (!gear(c, 'sofa', 330, 452, 640, 280, { bright: 0.85 })) {
     rrect(c, 70, 190, 540, 130, 30); c.fillStyle = g(0.26); c.fill();
     rect(c, 70, 310, 540, 50, 0.2); rect(c, 70, 356, 540, 46, 0.1);
     rrect(c, 30, 230, 70, 172, 24); c.fillStyle = g(0.22); c.fill(); rrect(c, 580, 230, 70, 172, 24); c.fill();
@@ -1314,14 +1435,17 @@ SB.module('Scenes', function (SB) {
     }
 
     /* guitar cases, a box fan */
-    if (!gear(c, 'case', 1100, 400, 190, 330, { rot: 0.1, bright: 0.9 })) turned(c, 1100, 270, 0.12, function () { c.beginPath(); c.ellipse(0, 60, 56, 82, 0, 0, TAU); c.ellipse(0, -60, 40, 54, 0, 0, TAU); c.fillStyle = g(0.08); c.fill(); rect(c, -12, -230, 24, 170, 0.08); });
-    if (!gear(c, 'fan', 1065, 595, 200, 190, { bright: 0.95 })) {
+    grounded(c, 1110, 478, 170);
+    if (!gear(c, 'case', 1110, 478, 170, 330, { rot: 0.04, bright: 0.9 })) turned(c, 1100, 270, 0.12, function () { c.beginPath(); c.ellipse(0, 60, 56, 82, 0, 0, TAU); c.ellipse(0, -60, 40, 54, 0, 0, TAU); c.fillStyle = g(0.08); c.fill(); rect(c, -12, -230, 24, 170, 0.08); });
+    grounded(c, 1065, 600, 190);
+    if (!gear(c, 'fan', 1065, 600, 200, 190, { bright: 0.95 })) {
     rect(c, 980, 420, 170, 170, 0.08); ell(c, 1065, 505, 72, 72, 0, 0.62); ell(c, 1065, 505, 16, 16, 0, 0.05);
     for (var k = 0; k < 5; k++) { var a = k * TAU / 5 + 0.3; ell(c, 1065 + Math.cos(a) * 36, 505 + Math.sin(a) * 36, 30, 13, a, 0.15); }
     for (var gr = 0; gr < 6; gr++) line(c, 995, 440 + gr * 26, 1135, 440 + gr * 26, 2, 0.08);
     }
-    /* the sleepers on the floor: bags, pillows, hair */
-    var bags = [[360, 520, 300, 62, -0.04, 1], [560, 650, 380, 80, 0.03, -1]];
+    /* the sleepers on the floor: drawn bags only until the sleeper's photo is in */
+    var sl = (picks(boxes ? 'FLOOR_BOXES' : 'FLOOR_SLEEP', x).who || [])[0], slk = sl && cutById(sl);
+    var bags = slk && isIn(sl) ? [] : [[360, 520, 300, 62, -0.04, 1], [560, 650, 380, 80, 0.03, -1]];
     bags.forEach(function (bg, i) {
       blurred(c, 10, function () { ell(c, bg[0], bg[1] + bg[3] * 0.7, bg[2] * 1.05, bg[3] * 0.35, bg[4], 0.06); });
       ell(c, bg[0], bg[1], bg[2], bg[3], bg[4], 0.7);
@@ -1333,10 +1457,11 @@ SB.module('Scenes', function (SB) {
       if (i) for (var hl = 0; hl < 7; hl++) line(c, hx, bg[1] - 30, hx - bg[5] * r.range(40, 80), bg[1] - r.range(-20, 30), 6, 0.04);
     });
     gear(c, 'bed', 520, 740, 470, 170, { rot: 0.03, bright: 0.9 });
-    var sl = (picks('FLOOR_SLEEP', x).who || [])[0], slk = sl && cutById(sl);
+    grounded(c, 520, 740, 480, 0.1);
     if (slk) paste(c, sl, slk.w > slk.h ? { x: 890, y: 735, w: 460, rot: 0.03, border: 4, bright: 0.9 }
       : { x: 1130, y: 640, h: 440, rot: -Math.PI / 2 + 0.06, border: 4, bright: 0.9 });   /* shot from above: laid down */
-    paste(c, 'boots-01', { x: 140, y: 740, h: 200, rot: -0.08, border: 4, bright: 1.05 });
+    if (boxes) packed(c, r);
+    else paste(c, 'boots-01', { x: 140, y: 740, h: 200, rot: -0.08, border: 4, bright: 1.05 });
     /* the streetlight through the blinds, striped across the room */
     front(c, r, function (c) {
       c.save(); c.globalCompositeOperation = 'lighter';
@@ -1439,6 +1564,94 @@ SB.module('Scenes', function (SB) {
     vignette(c, 0.3);
   }
 
+  /* The going-away show's flyer (FLYER_POLE): a real one from the flyer generator (SB.Flyer), led by a picture, with
+   * the opening's bill on it: the draw on top, the touring band and where they're from, the kids. {cuts, rec, spec},
+   * kept by its words, or null with no generator. */
+  var POLE = {};
+  function poleFlyer(x) {
+    var F = SB.Flyer, T = SB.time, un = function (v) { return String(v || '').replace(/[\u201c\u201d"]/g, '').trim(); };
+    if (!F || typeof F.sample !== 'function' || typeof F.recipe !== 'function') return null;
+    var bands = (x.bands || []).map(un), key = (x.seed || '') + '|' + bands.join('|') + '|' + un(x.room) + '|' + un(x.outgoing) + '|' + un(x.band2Home);
+    if (POLE[key]) return POLE[key];
+    try {
+      var smp = F.sample('pole:' + key), spec = smp.spec, src = spec.billing, names = [bands[2], bands[1], bands[0]], bill = [], fam = {}, i, b, day = -1, dt, MON;
+      for (i = 0; i < names.length; i++) if (names[i]) {
+        b = src[i % src.length];
+        bill.push({ bandId: 'x' + i, name: names[i], genre: b.genre, family: b.family, unconfirmed: false, touring: i === 1,
+                    home: i === 1 ? un(x.band2Home) : '', oneLiner: '' });
+        fam[b.family] = (fam[b.family] || 0) + (i ? 0.25 : 0.5);
+      }
+      if (!bill.length) return null;
+      for (i = 0; i > -8; i--) if (T && T.fmt && T.fmt(i, 'dow') === 'Saturday') { day = i; break; }
+      dt = T && T.date ? T.date(day) : { m: 2, d: 18, y: 2027 };
+      MON = (T && T.MONTHS) || ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      spec.billing = bill; spec.families = fam; spec.tba = false; spec.route = null; spec.times = null; spec.doors = '8';
+      spec.date = { day: day, dow: 'SAT', dowLong: 'Saturday', mon: MON[dt.m - 1].slice(0, 3).toUpperCase(), monthLong: MON[dt.m - 1], d: dt.d, y: dt.y };
+      spec.month = dt.m;
+      spec.room = { name: un(x.room) || 'the carport', kind: 'HOUSE', address: (spec.room && spec.room.address) || 'ask a punk for the address' };
+      spec.price = { text: '$5', donation: false, noOneTurned: true };
+      if (spec.ages !== 'ALL') { spec.ages = 'ALL'; spec.agesText = 'ALL AGES'; }
+      spec.presenter = un(x.outgoing) || spec.presenter;
+      spec.tags = ['LAST_SHOW']; spec.label = 'NORMAL';
+      var rec = F.recipe(spec, { template: ['T11', 'T12'][Math.abs(SB.rng.hash ? SB.rng.hash(key) : key.length) % 2] });
+      POLE[key] = { rec: rec, spec: spec, cuts: typeof F.cuts === 'function' ? F.cuts(rec, spec) : [], cv: null };
+    } catch (e) { return null; }
+    return POLE[key];
+  }
+  /* A telephone pole outside the laundromat, thick with staples and old scraps, and the going-away flyer stapled on it
+   * (both photos from the booker's kits: place-01, pole-01). */
+  function flyerPole(c, r, x) {
+    rect(c, 0, 0, DW, DH, 0.3);
+    paste(c, 'place-01', { x: 560, y: DH + 20, h: DH + 40, border: 0, bright: 1.35, contrast: 1.1, still: true });
+    
+    /* the pole: the photo clipped to a post, darker at its edges */
+    var PX = 800, P = [[PX - 140, -20], [PX + 140, -20], [PX + 152, DH + 20], [PX - 152, DH + 20]];
+    blurred(c, 18, function () { fillPoly(c, P.map(function (p) { return [p[0] + 26, p[1]]; }), 0.05); });
+    c.save(); poly(c, P); c.clip();
+    if (!paste(c, 'pole-01', { x: PX, y: DH + 40, h: DH + 80, border: 0, bright: 2.1, contrast: 1.3, still: true })) rect(c, 0, 0, DW, DH, 0.35);
+    var sh = c.createLinearGradient(PX - 152, 0, PX + 152, 0);
+    sh.addColorStop(0, 'rgba(0,0,0,0.5)'); sh.addColorStop(0.16, 'rgba(0,0,0,0)'); sh.addColorStop(0.45, 'rgba(255,255,255,0.1)'); sh.addColorStop(0.84, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,0.55)');
+    c.fillStyle = sh; c.fillRect(PX - 160, -20, 320, DH + 40);
+    c.restore();
+    /* the laundromat's light catching its left edge */
+    c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.4; line(c, PX - 136, -20, PX - 148, DH + 20, 5, 1); line(c, PX + 136, -20, PX + 148, DH + 20, 3, 0.6); c.restore();
+    /* scraps of older flyers, torn off at the staples */
+    [[PX - 60, 190, 0.2, 90, 70], [PX + 80, 600, 0.15, 110, 90], [PX - 90, 640, -0.3, 70, 60]].forEach(function (q, i) {
+      turned(c, q[0], q[1], q[2], function () {
+        fillPoly(c, [[-q[3] / 2, -q[4] / 2], [q[3] / 2, -q[4] / 2 + 6], [q[3] / 2 - 10, q[4] / 3], [q[3] / 6, q[4] / 2], [-q[3] / 3, q[4] / 2 - 8], [-q[3] / 2 + 6, q[4] / 5]], i === 1 ? 0.75 : 0.88);
+        scribble(c, r, -q[3] / 2 + 10, -q[4] / 2 + 14, q[3] - 26, 2, 12, 3, 0.25);
+      });
+    });
+    /* the flyer, stapled on, a little crooked */
+    var fw = 260, fh = fw * 1100 / 850, ang = r.range(-0.05, 0.03), fx = PX + 4, fy = 392, pf = poleFlyer(x), cv = null;
+    var tr = c.getTransform ? c.getTransform() : { a: 1, b: 0 }, s = Math.hypot(tr.a, tr.b) || 1;
+    if (pf && SB.Flyer && typeof SB.Flyer.render === 'function') {
+      try {
+        var want = Math.round(fw * s);
+        if (!pf.cv || pf.cv.width !== want || !pf.done) { pf.cv = mk(want, Math.round(fh * s)); SB.Flyer.render(pf.cv, pf.rec, pf.spec, { width: want, dpr: 1, noWait: true }); pf.done = ready(pf.cuts); }
+        cv = pf.cv;
+      } catch (e) { cv = null; }
+    }
+    turned(c, fx, fy, ang, function () {
+      blurred(c, 10, function () { rect(c, -fw / 2 + 12, -fh / 2 + 14, fw, fh, 0.02); });
+      if (cv) c.drawImage(cv, -fw / 2, -fh / 2, fw, fh);
+      else {
+        rect(c, -fw / 2, -fh / 2, fw, fh, 0.95);
+        marker(c, 'GOOD LUCK', 0, -fh / 2 + 70, 40, { align: 'center', maxWidth: fw - 40, treatment: 'block', seed: 'gl' });
+        marker(c, String(x.outgoing || '').toUpperCase(), 0, -fh / 2 + 120, 44, { align: 'center', maxWidth: fw - 40, treatment: 'block', seed: 'glo' });
+        (x.bands || []).slice().reverse().forEach(function (b, i) { marker(c, String(b).replace(/[\u201c\u201d]/g, ''), 0, -fh / 2 + 180 + i * 40, 24, { align: 'center', maxWidth: fw - 50, seed: 'glb' + i }); });
+        typed(c, (x.room || '') + '  SAT  DOORS 8  $5', 0, fh / 2 - 30, 13, 0, 'center');
+      }
+      /* creased where it was folded in a pocket, and the staples */
+      c.save(); c.globalAlpha = 0.16; line(c, -fw / 2, 0, fw / 2, 4, 2, 0); c.restore();
+      [[-fw / 2 + 12, -fh / 2 + 10], [fw / 2 - 14, -fh / 2 + 11], [-fw / 2 + 13, fh / 2 - 11], [fw / 2 - 12, fh / 2 - 10], [0, -fh / 2 + 8]].forEach(function (p, i) {
+        turned(c, p[0], p[1], r.range(-0.5, 0.5), function () { rect(c, -7, -2, 14, 3, 0.92); rect(c, -7, 1, 14, 2, 0.25); });
+      });
+    });
+    tape(c, r, fx + fw / 2 - 8, fy + fh / 2 - 24, 46, 0.7);
+    vignette(c, 0.35);
+  }
+
   /* A bar door at night: brick, a lit window with a neon sign, a stool and the stamp, the door person. */
   function barDoor(c, r, x) {
     rect(c, 0, 0, DW, DH, 0.36);
@@ -1515,6 +1728,13 @@ SB.module('Scenes', function (SB) {
 
   /* A storefront in a strip: plate windows, paper inside them, a name in marker on the door. */
   function storefront(c, r, x) {
+    /* a real shop front fills the picture, the room's name taped up in its window; the drawn one until it is in */
+    if (gear(c, 'front', 600, 790, 1240, 830, { bright: 1.05, border: 0 })) {
+      turned(c, 600, 430, -0.03, function () { rect(c, -110, -50, 220, 100, 0.96); marker(c, x.newRoom || x.room || 'OPEN', 0, 14, 30, { align: 'center', maxWidth: 196, seed: 'doorname' }); });
+      tape(c, r, 500, 382, 50, -0.5); tape(c, r, 700, 378, 50, 0.5);
+      vignette(c, 0.3);
+      return;
+    }
     vgrad(c, 0, 0, DW, 140, 0.95, 0.8);
     rect(c, 0, 90, DW, 560, 0.62);
     rect(c, 0, 90, DW, 100, 0.8);
@@ -1542,10 +1762,6 @@ SB.module('Scenes', function (SB) {
     rect(c, 530, 270, 140, 70, 0.95);
     marker(c, x.newRoom || x.room || 'OPEN', 600, 318, 30, { align: 'center', maxWidth: 128, seed: 'doorname' });
     rect(c, 660, 420, 10, 50, 0.85);
-    if (gear(c, 'front', 600, 654, 1120, 560, { bright: 1.05 })) {
-      turned(c, 600, 430, -0.03, function () { rect(c, -110, -50, 220, 100, 0.96); marker(c, x.newRoom || x.room || 'OPEN', 0, 14, 30, { align: 'center', maxWidth: 196, seed: 'doorname' }); });
-      tape(c, r, 500, 382, 50, -0.5); tape(c, r, 700, 378, 50, 0.5);
-    }
     /* the sidewalk and a parking block */
     rect(c, 0, 650, DW, 100, 0.78); line(c, 0, 650, DW, 650, 4, 0.3);
     for (var sx = 100; sx < DW; sx += 260) line(c, sx, 650, sx - 40, 750, 3, 0.5);
@@ -1560,17 +1776,21 @@ SB.module('Scenes', function (SB) {
   function forSale(c, r, x) {
     vgrad(c, 0, 0, DW, 400, 0.92, 0.8);
     oak(c, r, 160, 60, 0.8);
-    if (!gear(c, 'house', 380, 462, 700, 420)) ranch(c, r, 80, 450, 560, 0.55, false);
+    /* a real house photo is the whole picture (it has its own sky and yard); the drawn house and yard until it is in */
+    if (!backdrop(c, 'house', DH + 10, { bright: 1.1 })) {
+    ranch(c, r, 80, 450, 560, 0.55, false);
     /* the carport off the side, empty */
     fillPoly(c, [[640, 290], [1000, 282], [1000, 306], [640, 314]], 0.1);
     rect(c, 640, 314, 360, 136, 0.3); rect(c, 650, 314, 12, 136, 0.08); rect(c, 984, 306, 12, 144, 0.08);
     rect(c, 0, 450, DW, 300, 0.62);
     for (var gl = 0; gl < 220; gl++) { var gx = r.range(0, DW), gy = r.range(460, 750); line(c, gx, gy, gx + r.range(-6, 6), gy - r.range(8, 24), 2, r.chance(0.5) ? 0.4 : 0.8); }
     fillPoly(c, [[290, 450], [400, 450], [440, 750], [220, 750]], 0.82);
+    }
     /* the sign, close, in the yard */
     var sx = 760, sy = 300;
     blurred(c, 8, function () { ell(c, sx + 150, 740, 200, 14, 0, 0.25); });
-    rect(c, sx - 10, sy, 20, 460, 0.04); rect(c, sx - 10, sy, 360, 16, 0.04);
+    rect(c, sx - 12, sy, 24, 460, 0.55); line(c, sx - 12, sy, sx - 12, sy + 460, 3, 0.05); line(c, sx + 12, sy, sx + 12, sy + 460, 3, 0.05);
+    rect(c, sx - 12, sy, 362, 18, 0.55); line(c, sx - 12, sy, sx + 350, sy, 3, 0.05); line(c, sx - 12, sy + 18, sx + 350, sy + 18, 3, 0.05);
     line(c, sx + 70, sy + 16, sx + 70, sy + 56, 3, 0.1); line(c, sx + 290, sy + 16, sx + 290, sy + 56, 3, 0.1);
     rect(c, sx + 26, sy + 56, 320, 220, 0.98);
     c.lineWidth = 8; c.strokeStyle = g(0.04); c.strokeRect(sx + 26, sy + 56, 320, 220);
@@ -2006,13 +2226,18 @@ SB.module('Scenes', function (SB) {
     var cx = 640 + r.range(-20, 20), top = 150, full = k && k.frame === 'full', h = full ? 450 : 470;
     if (k) {
       if (k.w / k.h > 0.75) h = Math.min(h, 520 * k.h / k.w);   /* a wide one: keep it from swallowing the room */
+      if (!full) { if (k.w / k.h > 0.75) top = DH + 30 - h; else h = DH + 30 - top; }   /* cut at the waist: the cut runs off the bottom (a wide one keeps its size and sits lower) */
       paste(c, pl, { x: cx, y: full ? 600 : top + h, h: h, rot: r.range(-0.03, 0.03), border: 5, bright: 1.02, kind: 'band' });
     }
     front(c, r, function (c) { micStand(c, cx - 110, 600, 300, cx - 60, 260); }, [cx - 160, 240, cx - 20, 615]);
     /* the people on the floor, from behind, and one sat by the wall watching */
     var side = (pk.side || [])[0];
     if (side) personAt(c, side, 1080, 640, 330, { face: 'left', bright: 0.95, maxW: 300 });
-    backs(c, r, 600, 560, 1250, 150, pk.floor, 0.95, 'person');   /* sat listening */
+    /* sat listening, heads around 560, every one cut off by the bottom of the picture */
+    (pk.floor || []).forEach(function (id, i, a) {
+      var sw = 1250 / a.length, fx = 600 - 625 + sw * (i + 0.5) + r.range(-sw * 0.12, sw * 0.12), ft = 560 + r.range(-18, 30);
+      if (cutById(id)) paste(c, id, { x: fx, y: DH + 24, h: DH + 24 - ft, rot: r.range(-0.04, 0.04), border: 5, bright: 0.95 * r.range(0.85, 1), contrast: 1.25, kind: 'person' });
+    });
     vignette(c, 0.5);
   }
 
@@ -2117,7 +2342,9 @@ SB.module('Scenes', function (SB) {
     YARD_NIGHT: yardNight,
     RAIN_CARPORT: function (c, r, x) { carport(c, r, x, false, true); },
     SOLO_SET: soloSet,
-    STACK_CHAIRS: stackChairs
+    STACK_CHAIRS: stackChairs,
+    FLYER_POLE: flyerPole,
+    FLOOR_BOXES: function (c, r, x) { floorSleep(c, r, x, true); }
   };
   /* Which keys are photocopied photos (soft shading) and which are drawn (ink). */
   var DRAWN = { HANDS_TIN: true, DOOR_TABLE: true, KITCHEN_FLOOR: true, PHONE_SCREEN: true, INBOX_STACK: true, FLYER_WALL: true,

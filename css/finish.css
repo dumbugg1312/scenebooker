@@ -25,9 +25,11 @@
   --pp-white: #fbfaf3;   --pp-bond: #f3f0e6;   --pp-blue: #c2d0dc;  --pp-sky: #7bacd7;   --pp-green: #cde3bd;
   --pp-salmon: #e4b49b;  --pp-buff: #eadbc7;   --pp-gray: #d3d4da;  --pp-news: #dad6ca;  --pp-kraft: #ddba9b;
   --toner: #141413;      --toner-mid: #3a3833;    --toner-soft: rgba(20, 20, 19, .45);   --pitch: #000;
+  --toner-hint: rgba(20, 20, 19, .68);         /* faded words that still read on every stock (--toner-soft is for rules) */
   --ink-ball: #2F4FB5;                           /* ballpoint blue: what you wrote in by hand */
   --hl-swipe: rgba(255, 232, 0, .62);           /* the highlighter: needs you, and keyboard focus */
   --hl-solid: #ffe800;
+  --hl-swipe-dark: rgba(255, 232, 0, .39);      /* the same swipe over black */
 
   /* one light, top left: shadows fall down and right, y = 1.25 x */
   --sh-s: calc(var(--u) * 2.5) calc(var(--u) * 3.1);
@@ -95,6 +97,8 @@
 .pz-paper::after { z-index: -1; inset: 0; background: var(--paper, var(--pp-white)); }
 .pz-paper.pz-hl:focus-visible::after { position: absolute; inset: 0; left: 0; right: 0; top: 0; bottom: 0; transform: none; mix-blend-mode: normal; z-index: -1;
   clip-path: var(--edge, none); background: linear-gradient(176deg, transparent 16%, var(--hl-swipe) 18%, var(--hl-swipe) 84%, transparent 86%), var(--paper, var(--pp-white)); }
+/* on black paper the highlighter goes on thinner, so the cream words still read through it */
+:is(.kt-btn--primary, .sb-btn--primary, .nb-tab.is-on, .nb-ptab.is-on, .sy-card-go, .sb-fd-use:not(.sb-fd-use--pick), .sb-fd-use--pick.is-main, .pu-eff.is-main, .wd-ok) { --hl-swipe: var(--hl-swipe-dark); }
 
 /* the grain: one toner pass over the whole stage */
 .pz-grain::after {

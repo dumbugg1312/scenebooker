@@ -8,10 +8,20 @@
  * runs of 7.9 and SB.Night.resolveOther for other bookers' shows:
  *   address 'ASK'|'FULL'   noSteal   noCalendar   noOwnLoad   fresh1   trend1   noRegulars   roomRep1   run1   noClock
  *   noLate   noIncidents   rules   gear   agesAll   dow (0..6)   soundSkill (0..1)   peakFill (0..1)   sameGenre
- *   sameProfile   sharesUsual   compsDefault   noLeak   noGuard   luckDraws ([draw])
+ *   sameProfile   sharesUsual   compsDefault   noLeak   noGuard   luckDraws ([draw])   fullInfo   noBigCut   noCard
  * lens.prepDone (the PAR lens) treats every night-side preparation as done. lens.lite leaves `cells` out of the Demand.
  *
- * Extras exported beside the manifest: luck(state, show) draws a show's luck; times(show) gives the set times.
+ * The show flow (design/spec/15-show-flow.md): the card's multipliers (SB.Card.factors(...).model) are read once per run by
+ * cardOf and each is applied in one place: headsMul and genMul on who comes, touringMul on the pull of a band from out of
+ * town, pullMul on the pull of the band it names, reachMul on reach, set1Mul on the first set's room, lateMin on the start. Without SB.Card, and under the override
+ * noCard (the formula of 7.1 to 7.7 alone), every one of them is 1.
+ * sameGenre also neutralises the card's SOUND, sameProfile its MIX and fullInfo its INFO, so GENRE_MIX, GEN_MIX and
+ * FLYER_INFO each measure the whole of their effect and nothing is counted twice. promo.direct (people the zine, the
+ * radio and the address list are expected to bring: { ZINE, RADIO, ADDRESS_RUN }, each [kids, mid, old] or one number)
+ * is added beside the invites and, like them, left out under invites: false; promo.hype (reposts) multiplies reach.
+ *
+ * Extras exported beside the manifest: luck(state, show) draws a show's luck; times(show) gives the set times;
+ * card(state, show, lens) gives the card's multipliers as the model applies them (riskMul is for the night's incident roll).
  */
 SB.module('Model', function (SB) {
   'use strict';
@@ -105,7 +115,7 @@ SB.module('Model', function (SB) {
 
   /* The one working context. Model functions do not re-enter each other. */
   var X = { state: null, show: null, lens: null, o: NONE, mods: NONE, pack: null, room: null, zids: EMPTY, nz: 0, showZ: 0, cityZ: 0,
-            dow: 0, top: 0, topTier: 0, ztot: new Float64Array(0), promo: NONE, address: null, asOf: Infinity };
+            dow: 0, top: 0, topTier: 0, ztot: new Float64Array(0), promo: NONE, address: null, asOf: Infinity, card: null };
 
   function fillBill(B, state, pack, lens, day, zids, ztot, showZ, cityZ, o, top) {
     var n = B.n, nz = zids.length, i, g, s, z, band, gi, g2, f, heat, Dc, D, Zb, pop, row, a, t;
@@ -161,6 +171,56 @@ SB.module('Model', function (SB) {
     return best;
   }
 
+  /* ---------------- the card's multipliers (spec 15 section 4) ---------------- */
+
+  /* What the bill and the flyer do to the night, as SB.Card reads them: { headsMul, genMul, set1Mul, touringMul, reachMul,
+   * lateMin, riskMul, pullMul, tba, big }. All neutral without SB.Card, for a show that is not the player's (another booker's night)
+   * and for a bill with nobody on it. The PAR lens reads SOUND and MIX as neutral, and the usual (lens.promo 'USUAL') has a
+   * flyer that says everything, so Par takes none of it. The CALL lens takes the multiplier the player can know
+   * (factors.shown), the others the true one. pullMul is { bandId: x } for a band playing less than its full set (a solo
+   * set in its place). tba is a flyer that does not name the bands: it takes C.FLYER.TBA on its quality, unless the
+   * flyer was made before the bill was set and carries that cut already. `big` is the cut a BIG show takes when it was booked under C.LEAD.bigUnder days ahead (a show not
+   * booked yet counts from today); the usual does not take it either.
+   * Kept on the lens for the show it was made for: a lens is a snapshot, made again after the state changes. */
+  function cardOf(state, show, lens, o) {
+    var par = lens.mode === 'PAR', usual = lens.promo === 'USUAL', nS = par || !!o.sameGenre, nM = par || !!o.sameProfile, nI = usual || !!o.fullInfo;
+    var slots = (show.bill && show.bill.slots) || EMPTY, ids = [], i, key, memo = lens._card, f, m, gm, H, out, booked, LD = C.LEAD, off;
+    for (i = 0; i < slots.length; i++) ids.push(slots[i].bandId);
+    key = ids.join(',') + '|' + (nS ? 1 : 0) + (nM ? 1 : 0) + (nI ? 1 : 0) + (usual || o.noBigCut ? 1 : 0) + (o.noCard ? 1 : 0) + '|' + show.label + '|' + show.day;
+    if (memo && memo.show === show && memo.state === state && memo.key === key) return memo.v;
+    out = { headsMul: 1, genMul: null, set1Mul: 1, touringMul: 1, reachMul: 1, lateMin: 0, riskMul: 1, pullMul: null, tba: false, big: 1 };
+    if (ids.length && !(nS && nM && nI) && !o.noCard && SB.Card && typeof SB.Card.factors === 'function' && show.id && state.shows && state.shows[show.id]) {
+      /* only the numbers are read: with the text off the card words nothing, so it draws nothing from the TEXT stream
+       * and the model stays a pure read */
+      off = SB.text.off; SB.text.off = true;
+      try { f = SB.Card.factors(state, show, { neutral: { SOUND: nS, MIX: nM, INFO: nI }, bill: ids }) || NONE; }
+      finally { SB.text.off = off; }
+      m = f.model || NONE; H = (C.CARD && C.CARD.HEADS) || [0, 4];
+      out.headsMul = num(m.headsMul, f.model ? 1 : num(f.headsMul, 1));
+      if (lens.mode === 'CALL' && !nS && !nM && !nI && f.shown && typeof f.shown.headsMul === 'number') out.headsMul = f.shown.headsMul;
+      out.headsMul = clamp(out.headsMul, H[0], H[1]);
+      if (m.pullMul && typeof m.pullMul === 'object' && Object.keys(m.pullMul).length) out.pullMul = m.pullMul;
+      out.tba = !!m.tba;
+      gm = m.genMul;
+      if (gm && gm.length >= 3) out.genMul = [Math.max(0, num(gm[0], 1)), Math.max(0, num(gm[1], 1)), Math.max(0, num(gm[2], 1))];
+      out.set1Mul = Math.max(0, num(m.set1Mul, 1)); out.touringMul = Math.max(0, num(m.touringMul, 1));
+      out.reachMul = Math.max(0, num(m.reachMul, 1)); out.lateMin = Math.max(0, num(m.lateMin, 0)); out.riskMul = Math.max(0, num(m.riskMul, 1));
+    }
+    if (show.label === 'BIG' && !usual && !o.noBigCut && LD && typeof LD.bigUnder === 'number') {
+      booked = typeof show.confirmedDay === 'number' ? show.confirmedDay
+        : (show.status === 'PLAYED' || show.status === 'CANCELLED' ? null : Math.min(show.day, num(state.clock && state.clock.day, show.day)));
+      if (booked !== null && show.day - booked < LD.bigUnder) out.big = clamp(num(LD.bigCut, 1), 0, 1);
+    }
+    lens._card = { show: show, state: state, key: key, v: out };
+    return out;
+  }
+
+  function card(state, show, lens) {
+    if (!show || !show.bill) SB.fail('Model.card', 'a show with a bill is needed');
+    if (!lens) lens = SB.Forecast.lens(state, 'TRUTH', { luck: false });
+    return SB.util.copy(cardOf(state, show, lens, lens.over || NONE));
+  }
+
   function promoOf(state, show, lens) {
     var o = lens.over || NONE;
     if (o.promo && typeof o.promo === 'object') return o.promo;
@@ -200,6 +260,13 @@ SB.module('Model', function (SB) {
     }
     X.top = topIndex(show, B0);
     fillBill(B0, state, pack, lens, show.day, zids, X.ztot, X.showZ, X.cityZ, o, X.top);
+    X.card = cardOf(state, show, lens, o);
+    /* a flyer that does not say where the touring band is from: a band from out of town pulls a little less. A band
+     * playing a solo set in place of its own pulls what the card says (pullMul). */
+    if (X.card.touringMul !== 1 || X.card.pullMul) for (i = 0; i < B0.n; i++) {
+      t = (B0.local[i] ? 1 : X.card.touringMul) * (X.card.pullMul ? Math.max(0, num(X.card.pullMul[B0.band[i].id], 1)) : 1);
+      if (t !== 1) for (z = i * nz * 3; z < (i + 1) * nz * 3; z++) B0.pk[z] *= t;
+    }
     X.topTier = 0;
     for (i = 0; i < B0.n; i++) if (B0.tier[i] > X.topTier) X.topTier = B0.tier[i];
     X.promo = promoOf(state, show, lens);
@@ -236,6 +303,7 @@ SB.module('Model', function (SB) {
     var followers = typeof o.followers === 'number' ? o.followers : num(state.player && state.player.followers, 0);
     var ask = CH.ADDRESS.kinds.indexOf(room.kind) >= 0 && X.address === 'ASK';
     var annOn = done(p.announce), flyerOn = !!(p.flyer && done(p.flyer.day)), quality = flyerOn ? num(p.flyer.quality, 1) : 0;
+    if (flyerOn && X.card.tba && !p.flyer.tba) quality *= num(C.FLYER.TBA, 1);   // the bands left off the sheet: the TBA cut, once
     var dAnn = annOn ? day - p.announce : 0, dFly = flyerOn && annOn ? day - Math.max(p.announce, p.flyer.day) : 0;
     var nameK = CH.NAME_REACH.base + CH.NAME_REACH.span * Math.min(1, Math.max(0, followers) / CH.NAME_REACH.followers);
     var focus = state.player && state.player.focus, topGenre = B0.n ? GENRES[B0.gi[X.top]] : null;
@@ -291,6 +359,8 @@ SB.module('Model', function (SB) {
     }
     f = (done(p.push) ? 1 : CH.NO_PUSH * (stale && annOn && dAnn > CH.ANNOUNCE_STALE ? CH.NO_PUSH : 1)) * (p.dayOf ? 1 : CH.NO_DAY_OF) *
         Math.max(0, num(X.mods.reachMul, 1));
+    /* what the flyer leaves off (the card), and the feed passing the show round (promo.hype, spec 15 sections 6 and 11) */
+    f *= X.card.reachMul * (1 + clamp(num(p.hype, 0), 0, num(C.FEED && C.FEED.repost && C.FEED.repost.hypeMax, 0)));
     for (g = 0; g < 3; g++) {
       raw = clamp((1 - rBase[g] * rRoute[X.showZ * 3 + g]) * f, 0, 1);
       rRaw[g] = raw; rReach[g] = Math.min(CH.REACH_CAP, raw / CH.REACH_REF);
@@ -639,6 +709,7 @@ SB.module('Model', function (SB) {
     var stack = num(pack.scene.stack, 0.6), day = show.day, regs = state.regulars, focus = state.player && state.player.focus;
     var floorF = num(C.REG_FLOOR[(focus && focus.kind) || 'BETWEEN'], C.REG_FLOOR.BETWEEN), draws = EMPTY, luckOut = [], wk, wf, dr, zl;
     var scene = 0, regular = 0, invite = 0, handout = 0, heads = 0, sceneK, mailLead = [0, 0, 0], byGen = [0, 0, 0], byZone = {}, bands = {}, out;
+    var card = X.card, direct = 0, dir, dk, dG = [0, 0, 0];
     var feederOwn = state.zones[zids[X.showZ]].kind === 'FEEDER';
 
     computeReach(null); computeCan(); env = getEnv(); p = X.promo;
@@ -652,7 +723,8 @@ SB.module('Model', function (SB) {
       else if (show.result && show.result.demand && show.result.demand.luck) draws = show.result.demand.luck;
       else if (show.status !== 'PLAYED') draws = luck(state, show);
       wk = weatherAt(state, day);
-      wf = wk === 'RAIN' ? (room.outdoor ? C.WEATHER.RAIN_OUT : C.WEATHER.RAIN_IN) : (wk === 'HEAT' && !room.ac ? C.WEATHER.HEAT_NO_AC : (wk === 'COLD' ? C.WEATHER.COLD : 1));
+      /* the booker's own tent and fans soften rain outdoors and heat with no AC (SB.Gear) */
+      wf = wk === 'RAIN' ? (room.outdoor ? (SB.Gear ? SB.Gear.rainOutMul(state) : C.WEATHER.RAIN_OUT) : C.WEATHER.RAIN_IN) : (wk === 'HEAT' && !room.ac ? (SB.Gear ? SB.Gear.heatMul(state) : C.WEATHER.HEAT_NO_AC) : (wk === 'COLD' ? C.WEATHER.COLD : 1));
       if (wf < 1 && SB.Director && SB.Director.firstShow && SB.Director.firstShow(state, show)) wf = 1;   // the opening's first show: no bad weather
       if (wf !== 1) { fill(lm, nz * 3, wf); luckOut.push({ k: wk, mul: wf, gen: null, zones: null }); }
       for (i = 0; i < draws.length; i++) {
@@ -664,6 +736,11 @@ SB.module('Model', function (SB) {
           for (g = 0; g < 3; g++) if (dr.gen === null || dr.gen === undefined || dr.gen === g) lm[z * 3 + g] *= dr.mul;
         }
       }
+    }
+    /* the card (spec 15 section 4): once, on everyone who would have come, whatever brought them */
+    for (g = 0; g < 3; g++) {
+      w = card.headsMul * (card.genMul ? card.genMul[g] : 1) * card.big;
+      if (w !== 1) for (z = 0; z < nz; z++) lm[z * 3 + g] *= w;
     }
     if (done(p.mail)) for (g = 0; g < 3; g++) mailLead[g] = CH.MAIL_AWARE * lead(day - p.mail, CH.MAIL_LEAD * C.TAU[g]);
 
@@ -724,7 +801,26 @@ SB.module('Model', function (SB) {
       cameX[g] = (invite + raw) * w; hi += invite * w; hs += raw * w; zg[z * 3 + g] += cameX[g];
     }
     invite = hi; handout = hs;
-    if (invite + handout > 0) byZone[zids[z]] = r2(num(byZone[zids[z]], 0) + invite + handout);
+    /* people the zine, the radio and the address list bring (promo.direct, spec 15 section 7): a number expected for each
+     * generation, who still have to be out that night and let into the room */
+    dir = o.invites !== false ? p.direct : null;
+    if (dir && typeof dir === 'object') {
+      dk = Object.keys(dir);
+      for (k = 0; k < dk.length; k++) {
+        d = dir[dk[k]];
+        if (d && d.length >= 3) for (g = 0; g < 3; g++) dG[g] += Math.max(0, num(d[g], 0));
+        else if (typeof d === 'number' && d > 0) {         // one number: shared out as SB.Outreach.split says, else as invites are
+          w = SB.Outreach && typeof SB.Outreach.split === 'function' ? SB.Outreach.split(state, dk[k]) : null;
+          if (!w || !(w.length >= 3)) w = C.INVITE.split;
+          for (g = 0; g < 3; g++) dG[g] += d * Math.max(0, num(w[g], 0));
+        }
+      }
+      for (g = 0; g < 3; g++) {
+        w = dG[g] * nightG[g] * roomG[g] * lm[z * 3 + g];
+        cameX[g] += w; direct += w; zg[z * 3 + g] += w;
+      }
+    }
+    if (invite + handout + direct > 0) byZone[zids[z]] = r2(num(byZone[zids[z]], 0) + invite + handout + direct);
 
     for (z = 0; z < nz; z++) for (g = 0; g < 3; g++) { byGen[g] += zg[z * 3 + g]; heads += zg[z * 3 + g]; }
     for (i = 0; i < n; i++) bands[B0.band[i].id] = r4(byBand[i]);
@@ -740,6 +836,7 @@ SB.module('Model', function (SB) {
       out.came.b.push(row);
     }
     for (gs = 0; gs < 36; gs++) out.came.s.push(r4(cameS[gs]));
+    if (direct > 0) out.byReason.DIRECT = r4(direct);
     for (z = 0; z < nz; z++) if (byZone[zids[z]] !== undefined) out.zg[zids[z]] = [r4(zg[z * 3]), r4(zg[z * 3 + 1]), r4(zg[z * 3 + 2])];
     if (!lens.lite) {
       out.cells = [];
@@ -774,7 +871,7 @@ SB.module('Model', function (SB) {
     var dow = X.dow, school = dow === 6 || dow <= 3, tm = times(show), cm = pack.rules && pack.rules.curfewMinors, curfewAt = null;
     var late, gearOver, sound, skill, sp, roomGenre, live, feel, energy, sets = [], peak, capFill, likeNum, likeDen, x, e, best, rest, restN;
     var byGenX = [0, 0, 0], headsI, byGenI, lastEnd, planned, run, incidents = [], qInc = 0, q, weighted, comps, members, paid, price, door = show.door || NONE;
-    var leak, gross, hat, posts, heat, cutSet = false, clk, luckList = d.luck || EMPTY, heatQ = 0, genMul = mods.genMul, zoneMul = mods.zoneMul;
+    var leak, gross, hat, posts, heat, cutSet = false, clk, luckList = d.luck || EMPTY, heatQ = 0, gearOn = false, genMul = mods.genMul, zoneMul = mods.zoneMul;
 
     /* night modifiers on the stored demand */
     for (g = 0; g < 3; g++) {
@@ -814,6 +911,7 @@ SB.module('Model', function (SB) {
       }
     }
     late = o.noLate ? 0 : Math.max(0, num(mods.lateMin, 0)) + ((lens.prepDone || (show.bill && show.bill.locked)) ? 0 : C.UNLOCKED_BILL_LATE_MIN);
+    late += X.card.lateMin;                  // a flyer with no door time: it belongs to FLYER_INFO, so noLate leaves it in
     gearOver = (o.noLate || o.gear || lens.prepDone || (show.prep && show.prep.gear !== null && show.prep.gear !== undefined)) ? 0 : C.NO_GEAR.changeover;
     if (cm && cm.inForce) curfewAt = (dow === 4 || dow === 5) ? cm.weekend : cm.weeknight;
     for (i = 0; i < n; i++) {
@@ -834,7 +932,7 @@ SB.module('Model', function (SB) {
           if (g === 2 && startAt[i] > C.CLOCK.oldHeads) clk *= C.CLOCK.oldFactor;
           if (g === 1 && school && startAt[i] > C.CLOCK.middleWeeknight) clk *= C.CLOCK.middleFactor;
         }
-        pres[i * 3 + g] = v * clk;
+        pres[i * 3 + g] = v * clk * (i === 0 ? X.card.set1Mul : 1);   // a flyer with no music time: fewer are in for the first band
       }
       /* the share of the room that likes this band (people with a home genre only) */
       likeNum = 0; likeDen = 0;
@@ -864,7 +962,9 @@ SB.module('Model', function (SB) {
     else if (!(show.crew && show.crew.sound)) skill = C.SOUND.noPerson;
     else if (!sp) skill = 0.5;
     else skill = lens.mode === 'TRUTH' ? num(sp.hid && sp.hid.skill && sp.hid.skill.SOUND, 0.6) : 0.6;
-    sound = C.SOUND.pa * clamp(num(room.pa, 0), 0, 1) + C.SOUND.person * clamp(skill, 0, 1) + num(mods.soundAdd, 0);
+    /* the booker's own PA, mics and monitor where the booker brings the sound; never in Par (SB.Gear) */
+    gearOn = lens.mode !== 'PAR' && !!SB.Gear;
+    sound = C.SOUND.pa * clamp(gearOn ? SB.Gear.pa(state, room, num(room.pa, 0)) : num(room.pa, 0), 0, 1) + C.SOUND.person * clamp(skill, 0, 1) + num(mods.soundAdd, 0) + (gearOn ? SB.Gear.soundAdd(state, room) : 0);
     if (sound < 0) sound = 0;
 
     weighted = 0; best = -1; rest = 0; restN = 0;
@@ -905,7 +1005,7 @@ SB.module('Model', function (SB) {
       incidents.push({ kind: e.kind, q: num(e.q, 0) });
       if (!e.fromEvent) qInc += num(e.q, 0);
     }
-    for (i = 0; i < luckList.length; i++) if (luckList[i] && luckList[i].k === 'HEAT') heatQ = C.WEATHER.HEAT_Q;
+    for (i = 0; i < luckList.length; i++) if (luckList[i] && luckList[i].k === 'HEAT') heatQ = SB.Gear ? SB.Gear.heatQ(state) : C.WEATHER.HEAT_Q;
     /* a guard at a house show or a DIY room: people do not like it (C.SECURITY.chillQ) */
     if (!o.noGuard && show.crew && show.crew.security && C.SECURITY.chill.indexOf(room.kind) >= 0) heatQ += C.SECURITY.chillQ;
     q = clamp(100 * weighted * run * Math.max(0, num(mods.qMul, 1)) + (o.noIncidents ? 0 : num(mods.qAdd, 0)) + qInc + heatQ, 0, 100);   // 7.0 rule 7
@@ -958,5 +1058,5 @@ SB.module('Model', function (SB) {
   }
 
   return { affinity: affinity, bandGen: bandGen, reach: reach, demand: demand, night: night, resolve: resolve,
-           luck: luck, times: times, lead: lead, tierOf: tierOf, batch: batch };
+           luck: luck, times: times, lead: lead, tierOf: tierOf, batch: batch, card: card };
 });

@@ -956,7 +956,27 @@ SB.module('Effects', function (SB) {
     return out;
   }
 
-  return { test: test, why: why, apply: apply, preview: preview,
+  /* ---------------- the vibe (spec 15 section 8) ---------------- */
+
+  /* state.player.vibe, 0 to 100: how the room knows things go at your shows. Made lazily at C.NIGHT_FLOW.vibe.start.
+   * vibe(state, how, ctx): how is CALL_OUT, QUIET or LET_GO (an event option's `vibe`) or a number. Calling something out
+   * costs a little of tonight's mood (the option's own effects say how much) and raises the vibe; letting it go lowers it.
+   * Returns no records: the change shows in the show's result (result.deltas.you.vibe). */
+  function vibeConf() { return (C.NIGHT_FLOW && C.NIGHT_FLOW.vibe) || { start: 30, callOut: 6, quiet: 3, letGo: -3 }; }
+  function vibeNow(state) {
+    var P = state.player || (state.player = {}), V = vibeConf();
+    if (typeof P.vibe !== 'number' || P.vibe !== P.vibe) P.vibe = V.start;
+    return P.vibe;
+  }
+  function vibe(state, how, ctx) {
+    var V = vibeConf(), d = typeof how === 'number' ? how : (how === 'CALL_OUT' ? V.callOut : (how === 'QUIET' ? V.quiet : (how === 'LET_GO' ? V.letGo : 0)));
+    var was = vibeNow(state);
+    if (!d) return [];
+    state.player.vibe = Math.round(U.clamp(was + d, 0, 100) * 10) / 10;
+    return [];
+  }
+
+  return { test: test, why: why, apply: apply, preview: preview, vibe: vibe, vibeNow: vibeNow,
            /* internal, beyond the manifest */
            slots: slots, request: request, post: post, deliverLater: deliverLater, refIds: refIds, calendarEntry: calendarEntry,
            textPath: textPath };

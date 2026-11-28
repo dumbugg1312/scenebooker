@@ -12,11 +12,16 @@ SB.module('Bands', function (SB) {
     isFree: function () { return true; },
     fee: function () { return { pay: 'FREE', amount: 0 }; },
     replyWindow: function () { return { lo: 1, hi: 3 }; },
+    yesWords: function () { return { k: 'EVEN', yes: 0.5 }; },
+    filledLine: function () { return ''; },
+    cancelLine: function () { return ''; },
+    ensurePlayerBand: function () { return null; },
     answerAsk: function () { return (arguments[2] === 'SEND' ? { days: 1, will: 'YES', counter: null } : { status: 'YES', text: '', counter: null, records: [] }); },
     addTrust: function () { return { t: 'TRUST', day: 0, half: 'DAY', showId: null, text: '', id: arguments[1], name: '', d: 0, k: arguments[2], value: 50, stage: 'STRANGER', stageChanged: false }; },
     trust: function () { return { value: 50, stage: 'STRANGER', events: [] }; },
     removeMember: function () { return []; },
     afterShow: function () { return []; },
-    weekly: function () { return []; }
+    weekly: function () { return []; },
+    inStack: function () { return true; }, addToStack: function () { return undefined; }
   };
 });

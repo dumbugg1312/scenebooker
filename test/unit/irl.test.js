@@ -57,8 +57,10 @@ module.exports = function (t) {
     t.eq(seen.slice(0, 3), ['cause:PROMO_FLYER cause:SOUND', 'cause:PROMO_FLYER cause:SOUND', 'cause:PROMO_FLYER cause:SOUND'], 'the same two lessons three times');
     t.eq(seen[3], 'cause:ORDER', 'the fourth time they are spent and the next one shows');
     t.eq(show.result.irl.whatIf.length, 3, 'the what-ifs are not capped by showings');
+    t.eq(SB.IRL.learned(st), [], 'showing a lesson does not file it (spec 15 section 11: the player files it from the feed)');
+    ['cause:PROMO_FLYER', 'cause:SOUND', 'cause:ORDER'].forEach(k => SB.IRL.file(st, k));
     const l = SB.IRL.learned(st);
-    t.eq(l.map(x => x.key + '=' + x.shown), ['cause:PROMO_FLYER=3', 'cause:SOUND=3', 'cause:ORDER=1'], 'learned lists every lesson shown, spent ones too');
+    t.eq(l.map(x => x.key + '=' + x.shown), ['cause:PROMO_FLYER=3', 'cause:SOUND=3', 'cause:ORDER=1'], 'learned lists every filed lesson, spent ones too');
     const steps = ['DATE', 'ROOM', 'DEAL', 'BILL', 'CREW', 'ANNOUNCE', 'NIGHT', 'SETTLE'];
     t.ok(l.every(x => steps.indexOf(x.step) >= 0), 'every learned lesson is filed under a booking step (' + l.map(x => x.step).join(' ') + ')');
     t.ok(Object.keys(E.CAUSE).every(c => { st.notebook.irl = { ['cause:' + c]: { shown: 1 } }; return steps.indexOf(SB.IRL.learned(st)[0].step) >= 0; }), 'every cause has a step');
@@ -90,6 +92,7 @@ module.exports = function (t) {
     t.eq(show.night.settled.irl, null, 'a spent lesson is stored as null');
     show.night = { settled: {} };
     t.eq(SB.IRL.settle(st, show.id, null), null, 'no gap, no lesson');
+    SB.IRL.file(st, 'settle:POCKET');
     t.eq(SB.IRL.learned(st).filter(x => x.key === 'settle:POCKET')[0].step, 'SETTLE', 'filed under settling up');
   });
 

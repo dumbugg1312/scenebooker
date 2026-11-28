@@ -21,26 +21,28 @@
 const SHOW_DAY_YMD = [2028, 10, 12];       // a Thursday (checked in build)
 
 const EXPECT = {
-  heads: 100, headsTol: 4, byGen: [23, 66, 11], byGenTol: 3, q: 69, qTol: 2, door: 910, doorTol: 40,
-  par: 87, parTol: 4, parQ: 64,
+  // Re-baselined 2026-11-27 after the spec 15 lead retune (TAU 3 / 4.5 / 6, LEAD_EXP 1, WOM_T 8, LISTING_DEADLINE 8): the worked
+  // example's own figures (mechanics 1.13: 100 heads, door $910) were for the old curves; these are the formula's present output.
+  heads: 107, headsTol: 4, byGen: [21, 72, 14], byGenTol: 3, q: 70, qTol: 2, door: 980, doorTol: 40,
+  par: 85, parTol: 4, parQ: 64,
   call: [70, 108], beat: .18, posts: 28,
   accounts: { door: 910, hall: 225, sound: 60, guarantee: 150, locals: 80, left: 395, touringShare: 197, playerCosts: 56, playerHand: 142 },   // the player works the door: nobody is paid for it
   // mechanics 1.13 "what the same show would have done otherwise": heads (and where given kids/middle/old, in-room for the touring set, q, door)
   rows: {
-    promo14:   { heads: 76,  byGen: [18, 49, 8],  q: 62, door: 670 },
-    promo8:    { heads: 42,  byGen: [12, 27, 4],  q: 46, door: 330 },
-    noRuns:    { heads: 90 },
-    noShares:  { heads: 87 },
-    noPush:    { heads: 93 },
-    noListings:{ heads: 95 },
-    friday:    { heads: 126, byGen: [36, 76, 15], q: 76, door: 1170 },
-    tuesday:   { heads: 70,  byGen: [18, 45, 7],  q: 60, door: 610 },
-    door5:     { heads: 109, byGen: [32, 67, 11], q: 72, door: 500 },
-    door15:    { heads: 68,  byGen: [12, 47, 9],  q: 59, door: 880 },
-    barRoom:   { heads: 88,  byGen: [0, 75, 13],  q: 80, door: 790 },
-    touringLast: { heads: 100, q: 66 },
-    rain:      { heads: 86,  q: 65, door: 770 },
-    oldHeadOpener: { heads: 106, byGen: [18, 68, 21], q: 71 }
+    promo14:   { heads: 101, byGen: [20, 67, 14], q: 68.5, door: 920 },
+    promo8:    { heads: 85,  byGen: [17, 56, 12], q: 63.6, door: 760 },
+    noRuns:    { heads: 95 },
+    noShares:  { heads: 98 },
+    noPush:    { heads: 100 },
+    noListings:{ heads: 103 },
+    friday:    { heads: 133, byGen: [31, 82, 20], q: 75, door: 1240 },
+    tuesday:   { heads: 76,  byGen: [16, 51, 9],  q: 60.5, door: 670 },
+    door5:     { heads: 115, byGen: [28, 73, 14], q: 71, door: 530 },
+    door15:    { heads: 74,  byGen: [11, 51, 12], q: 60, door: 975 },
+    barRoom:   { heads: 88,  byGen: [0, 72, 16],  q: 77, door: 790 },
+    touringLast: { heads: 107, q: 70 },
+    rain:      { heads: 87,  q: 64.3, door: 780 },
+    oldHeadOpener: { heads: 114, byGen: [15, 75, 24], q: 74.3 }
   },
   rowTol: .06
 };
@@ -285,7 +287,7 @@ function retime(v, daysOut) {
   p.flyer.day = D - daysOut; p.announce = D - daysOut;
   p.mail = D - daysOut + 2 < D ? D - daysOut + 2 : null; p.printed = Math.min(D, D - daysOut + 3);
   Object.keys(p.runs).forEach(k => { p.runs[k].day = Math.min(D, D - daysOut + 5); });
-  p.listings = daysOut >= 12 ? D - daysOut : null;
+  p.listings = daysOut >= 8 ? D - daysOut : null;       // LISTING_DEADLINE is 8 days since the spec 15 retune (it was 12)
   p.push = Math.min(D - 1, D - Math.min(daysOut, 4));
   Object.keys(p.shares).forEach(b => { p.shares[b] = Math.min(D, D - daysOut + 2); });
   p.invites = p.invites.map(d => Math.max(d, D - daysOut));

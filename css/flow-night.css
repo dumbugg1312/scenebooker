@@ -1,0 +1,59 @@
+/* flow-night: the door and the envelope in the show flow (js/ui/screens/night.js, spec 15 sections 8 and 9).
+ * Prefix fn-. Loads after cu-night.css, so a rule here wins over its twin there. Everything sits on the 1280 x 800 board
+ * in --p units, like the rest of the night. */
+
+/* a decision's note stays left of the clicker (x 938 and on) and above the cash box, so the door count is always readable */
+.nt-stage .nt-at--stop.is-note { left: calc(var(--p) * 196); top: calc(var(--p) * 70); width: calc(var(--p) * 720); }
+.nt-stage .nt-at--stop.is-note .nt-note-title { font-size: calc(var(--fs) * 38); }
+.nt-stage .nt-at--stop.is-note .nt-note-body { font-size: calc(var(--fs) * 18); }
+
+/* what your answer did: a bone slip in the middle of the table, held a few seconds */
+.nt-stage .nt-at--slip { left: calc(var(--p) * 250); top: calc(var(--p) * 150); width: calc(var(--p) * 600); height: auto; z-index: 15; }
+.nt-stage .nt-at--slip:empty { display: none; }
+.fn-slip { rotate: 1.4deg; margin: 0; padding: calc(var(--p) * 18) calc(var(--p) * 24) calc(var(--p) * 20); }
+.fn-slip-head { margin: 0 0 calc(var(--p) * 6); font: 400 calc(var(--fs) * 13)/1 var(--f-type); text-transform: uppercase; letter-spacing: .1em; color: var(--toner-mid); }
+.fn-slip-text { margin: 0; font-size: calc(var(--fs) * 22); line-height: 1.35; }
+
+/* in the room now: smaller, on the foot of the clicker (z over it, under its count), and short of the drink card */
+.fn-room { position: absolute; left: calc(var(--p) * 940); top: calc(var(--p) * 520); z-index: 9; margin: 0; padding: calc(var(--p) * 3) calc(var(--p) * 10);
+  display: flex; align-items: baseline; gap: calc(var(--p) * 8); background: var(--pp-bond); color: var(--toner); rotate: 1.5deg; clip-path: var(--edge-cut-2); }
+.fn-room-k { font: 400 calc(var(--fs) * 11)/1 var(--f-type); letter-spacing: .08em; }
+.fn-room-n { font: 400 calc(var(--fs) * 20)/1 var(--f-mono); }
+
+/* where you are in the night: on the room's picture, under the venue and the date. Right of the tape on that corner and
+   above a decision's note (top 70). Not under the set list: that sheet runs down to 756 and it covered the label. */
+.fn-where { position: absolute; left: calc(var(--p) * 124); top: calc(var(--p) * 42); z-index: 12; margin: 0; padding: calc(var(--p) * 3) calc(var(--p) * 10);
+  background: var(--pp-bond); color: var(--toner); font: 400 calc(var(--fs) * 13)/1.2 var(--f-mono); letter-spacing: .06em; rotate: -1deg; clip-path: var(--edge-cut-1); }
+
+/* the pay sheet */
+/* the pay sheet stands from 500 to 920: the cash piles to its left (js/art/nightscene.js PILES) and the door clicker to
+   its right (938) both stay in sight while you pay out */
+.nt-stage:has(.nt-at--stop.is-sheet) .nc-now { max-width: calc(var(--p) * 452); }   /* the "now" strip (from 34) stops short of PAY EVERYBODY */
+.nt-stage .nt-at--stop.is-sheet { left: calc(var(--p) * 500); top: calc(var(--p) * 90); width: calc(var(--p) * 420); max-height: calc(var(--p) * 660); }
+.fn-sheet { padding: calc(var(--p) * 12) calc(var(--p) * 16) calc(var(--p) * 18); }
+.fn-door-total { display: flex; align-items: baseline; gap: calc(var(--p) * 8); margin: calc(var(--p) * 2) 0 calc(var(--p) * 4); }
+.fn-door-k { font: 400 calc(var(--fs) * 13)/1 var(--f-type); text-transform: uppercase; letter-spacing: .08em; color: var(--toner-mid); }
+.fn-door-n { font: 400 calc(var(--fs) * 40)/1 var(--f-mono); letter-spacing: -.02em; padding: 0 calc(var(--p) * 6); background: linear-gradient(transparent 40%, var(--hl-swipe) 40%, var(--hl-swipe) 92%, transparent 92%); }
+.fn-rows { list-style: none; margin: calc(var(--p) * 8) 0 calc(var(--p) * 10); padding: 0; }
+.fn-row { display: grid; grid-template-columns: 1fr auto; gap: calc(var(--p) * 2) calc(var(--p) * 10); align-items: baseline; padding: calc(var(--p) * 6) 0; border-bottom: calc(var(--p) * 1) solid var(--toner-soft); }
+.fn-row-who { grid-column: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(var(--p) * 8); }
+.fn-row-name { font: 400 calc(var(--fs) * 15)/1.2 var(--f-type); }
+.fn-row-kind { font: 400 calc(var(--fs) * 11)/1 var(--f-type); text-transform: uppercase; letter-spacing: .08em; color: var(--toner-mid); }
+.fn-row-why, .fn-row-expects { grid-column: 1; font-size: calc(var(--fs) * 12); line-height: 1.35; color: var(--toner-mid); }
+.fn-row-amt { grid-column: 2; grid-row: 1; text-align: right; font-size: calc(var(--fs) * 15); }
+.fn-row.has-step .fn-step { grid-column: 2; grid-row: 1 / span 2; justify-self: end; }
+.fn-row.has-step .fn-tends { grid-column: 1 / -1; }
+.fn-row.is-you { border-bottom: 0; margin-top: calc(var(--p) * 4); background: linear-gradient(transparent 40%, var(--hl-swipe) 40%, var(--hl-swipe) 92%, transparent 92%); }
+.fn-row.is-you .fn-row-amt { grid-row: 1 / span 2; font-size: calc(var(--fs) * 22); align-self: center; }
+.fn-step { display: inline-flex; align-items: center; gap: calc(var(--p) * 6); }
+.fn-step-out { min-width: calc(var(--p) * 92); text-align: center; font-size: calc(var(--fs) * 14); }
+.fn-step-btn { width: calc(var(--p) * 34); height: calc(var(--p) * 34); padding: 0; border: calc(var(--p) * 2) solid var(--toner); background: var(--pp-bond); color: var(--toner); font: 400 calc(var(--fs) * 20)/1 var(--f-mono); cursor: pointer; }
+.fn-step-btn:hover:not(:disabled) { background: var(--toner); color: var(--pp-bond); }
+.fn-step-btn:disabled { opacity: .35; cursor: default; }
+.fn-tends { margin: 0; font-size: calc(var(--fs) * 12); line-height: 1.35; }
+.fn-tends:empty { display: none; }
+.fn-pay { display: block; margin: calc(var(--p) * 10) 0 calc(var(--p) * 4); padding: calc(var(--p) * 10) calc(var(--p) * 22); border: 0; background: var(--toner); color: var(--pp-bond);
+  font: 400 calc(var(--fs) * 22)/1 var(--f-gothic); letter-spacing: .04em; cursor: pointer; rotate: -1.2deg; clip-path: var(--edge-cut-3); }
+.fn-pay:hover { background: var(--pp-bond); color: var(--toner); outline: calc(var(--p) * 2) solid var(--toner); }
+.fn-status { margin: calc(var(--p) * 4) 0 0; font-size: calc(var(--fs) * 13); }
+.fn-status:empty { display: none; }

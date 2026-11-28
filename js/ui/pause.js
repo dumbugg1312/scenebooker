@@ -2,8 +2,9 @@
  * SB.Pause: the quick menu (polish brief job 8). Escape (when nothing is held up close and no card is open) or the
  * pocket player's MENU key opens it; Escape or "back to it" puts it away. While it is up, a week that was playing is
  * paused, and it plays on when the menu goes. It holds what you reach for mid-game: music and sound volume on drawn
- * faders, full screen, text size, motion, and save and quit to the title. The game's rules and the saves stay in the
- * settings folder on the desk (js/ui/screens/settings.js).
+ * faders, full screen, text size, motion, the settings and saves (js/ui/screens/settings.js: the game's rules, the saves,
+ * HOW THINGS WORK), and save and quit to the title. The PAUSE button at the top of the desk opens it (user 2026-11-28:
+ * the settings are a button, not a thing on the desk).
  * Preferences go through SB.UI.prefs (textScale, motion, sfxVol, sound) and SB.Music.setVolume (musicVol).
  */
 (function (SB) {
@@ -14,7 +15,7 @@
     music: 'music', sound: 'sound', full: 'full screen', text: 'text size', motion: 'motion',
     texts: { s100: 'normal', s115: 'bigger', s130: 'big', s150: 'biggest' },
     motions: { auto: 'like the computer', reduce: 'reduced', full: 'full' },
-    quit: 'save and quit to the title', percent: '{n} percent'
+    settings: 'settings, saves and how things work', quit: 'save and quit to the title', percent: '{n} percent'
   };
 
   var D = typeof document !== 'undefined' && document && document.createElement ? document : null;
@@ -114,6 +115,9 @@
         row(L('motion'), choices(L('motion'), p.get('motion') === 'reduce' || p.get('motion') === 'full' ? p.get('motion') : 'auto',
           ['auto', 'reduce', 'full'].map(function (k) { return [k, L('motions.' + k)]; }), function (k) { p.set('motion', k); }))
       ]),
+      /* stopping the walkthrough: asked once in place, then the menu closes (js/ui/story.js skipControl) */
+      game && SB.UI.story && SB.UI.story.canSkip && SB.UI.story.canSkip() ? h('div', { class: 'pm-skip' }, SB.UI.story.skipControl('pm-skipbox', function () { close(); })) : null,
+      game && SB.UI.go ? h('button', { type: 'button', class: 'pm-quit pm-settings pz-hl', data: { fk: 'pm-settings' }, on: { click: function () { close(); SB.UI.go('settings'); } } }, L('settings')) : null,
       game && SB.UI.quit ? h('button', { type: 'button', class: 'pm-quit pz-hl', on: { click: function () { close(true); (SB.UI.leave || SB.UI.quit)(); } } }, L('quit')) : null
     ]);
     closeFn = SB.UI.card(content, { label: L('label'), onClose: function () {

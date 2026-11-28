@@ -1,0 +1,54 @@
+/* the to-do list card (js/ui/evening.js, spec 15 section 7): FOR THE SHOW blocks above FOR YOU. Prefix td-. */
+.td-part { margin: 0 0 var(--s3); }
+.td-show { margin: 0 0 var(--s2); }
+.td-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s1); margin: 0 0 var(--s-1);
+  font: 400 calc(var(--fs) * 18)/1.1 var(--f-gothic); letter-spacing: .03em; color: var(--toner); }
+.td-out { font: 400 var(--t-dense)/1 var(--f-mono); color: var(--ink-2); white-space: nowrap; text-transform: uppercase; }
+.td-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s0); }
+.td-job { position: relative; padding: var(--s0) var(--s1); background: var(--pp-white); color: var(--toner); display: flex; flex-direction: column; gap: calc(var(--p) * 4);
+  box-shadow: calc(var(--p) * 2) calc(var(--p) * 3) 0 rgba(0, 0, 0, .35); clip-path: var(--edge-cut-3, none); }
+.td-job:nth-child(odd) { transform: rotate(-.25deg); }
+.td-job:nth-child(even) { transform: rotate(.2deg); }
+.td-job.is-cant { background: #e9e5d8; }
+.td-top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s1); }
+.td-name { font: 700 var(--t-h3)/var(--lh-h3) var(--f-type); color: var(--ink); }
+.td-by { font: 400 var(--t-dense)/1 var(--f-mono); color: var(--ink-2); white-space: nowrap; }
+.td-by.is-late { font-weight: 700; color: var(--hot, #b42318); }
+.td-reach, .td-addr { margin: 0; font: 400 var(--t-dense)/var(--lh-dense) var(--f-type); color: var(--ink-2); }
+.td-addr { font-family: var(--f-mono); color: var(--ink); }
+.td-opts { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--p) * 5); }
+.td-optk { font: 400 var(--t-small)/1 var(--f-mono); color: var(--ink-3); text-transform: uppercase; margin-right: calc(var(--p) * 3); }
+.td-opt { all: unset; cursor: pointer; box-sizing: border-box; padding: calc(var(--p) * 4) calc(var(--p) * 9); background: var(--pp-bond); color: var(--toner);
+  font: 400 var(--t-small)/1 var(--f-type); box-shadow: inset 0 0 0 calc(var(--p) * 1.5) var(--toner); }
+.td-opt.is-on { background: var(--toner); color: var(--pp-bond); }
+.td-opt:hover, .td-opt:focus-visible { background: var(--hl-solid, #f2d93b); color: var(--toner); }
+.td-opt:focus-visible, .td-do:focus-visible { outline: calc(var(--p) * 3) solid var(--focus); outline-offset: calc(var(--p) * 1); }
+.td-opt[disabled] { opacity: .45; cursor: default; }
+.td-act { display: flex; align-items: center; gap: var(--s1); flex-wrap: wrap; }
+.td-do { all: unset; cursor: pointer; box-sizing: border-box; padding: calc(var(--p) * 6) calc(var(--p) * 14); background: var(--toner); color: var(--pp-bond);
+  font: 400 calc(var(--fs) * 16)/1 var(--f-gothic); letter-spacing: .04em; text-transform: uppercase; }
+.td-do:hover, .td-do:focus-visible { background: var(--hl-solid, #f2d93b); color: var(--toner); }
+.td-do[disabled], .td-do.is-cant { background: #cfc9b8; color: var(--ink-2); cursor: default; }
+.td-why { font: 400 var(--t-small)/var(--lh-small) var(--f-type); color: #b42318; }
+.td-ticked { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: var(--s0); background: transparent; box-shadow: none; clip-path: none; transform: none; }
+.td-tick { font: 700 var(--t-h3)/1 var(--f-mono); color: var(--ink); }
+.td-ticked .td-name { font-weight: 400; color: var(--ink-3); text-decoration: line-through; }
+.td-line { flex: 1 1 100%; font: 400 var(--t-dense)/var(--lh-dense) var(--f-type); color: var(--ink-2); }
+.td-none { margin: 0; font: 400 var(--t-body)/var(--lh-body) var(--f-type); color: var(--ink-2); }
+.td-feed { margin: 0 0 var(--s1); }
+.td-sub { margin: 0; font: 400 var(--t-small)/1 var(--f-mono); color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; }
+
+/* the sheet sits between the frame's top and bottom bands (the clock and the cash stay in view), and its way out is
+   always on screen */
+.ev-card { max-height: 78vh; }
+.ev-card .ev-done { position: sticky; bottom: calc(var(--p) * -6); z-index: 3; float: right; box-shadow: calc(var(--p) * 3) calc(var(--p) * 4) 0 rgba(0, 0, 0, .55); }
+
+/* the way out at the top right, and the sheet kept between the top and bottom bands (1440x900 and 1280x720) */
+.ev-card .ev-done--top { position: absolute; top: calc(var(--p) * 14); bottom: auto;   /* the sticky rule above sets a bottom: with both, the button stretched down the whole sheet */
+  right: calc(var(--p) * 18); z-index: 3; transform: rotate(.6deg); }
+.ev-card .ev-title { padding-right: calc(var(--p) * 190); }
+/* the "?" (css/flow-tour.css) has the corner itself: the way out stands beside it, not under it */
+.ev-card:has(> .tr-again) .ev-done--top { right: calc(var(--p) * 56); }
+.ev-card:has(> .tr-again) .ev-title { padding-right: calc(var(--p) * 228); }
+.sb-card .ev-card { max-height: 76vh; }
+.sb-card-frame:has(.ev-card) { padding-top: 2vh; box-sizing: border-box; }

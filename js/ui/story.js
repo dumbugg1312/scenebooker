@@ -1,8 +1,10 @@
 /* Scene Booker — ui/story.js (WIRING, 09-tutorial-story-patches 1, 3, 4)
  * Act I on the desk. Holds no game rule: it plays what the engine queued and shows what the engine says.
- *   pump()            called by js/ui/app.js after every act() and every mount(): plays the next queued cutscene
- *                     (SB.Chapters.nextCutscene -> SB.Cutscene.play -> markSeen, save), one at a time and never on the
- *                     night screen; then lands the next earned patch's card on the desk; then redraws the guidance.
+ *   pump()            called by js/ui/app.js after every act() and every mount(), and again whenever something laid over
+ *                     the whole page goes (a cutscene such as the lights-out, the overnight slip, a card): plays the next
+ *                     queued cutscene (SB.Chapters.nextCutscene -> SB.Cutscene.play -> markSeen, save), one at a time and
+ *                     never on the night screen; then lands the next earned patch's card (at the desk only); then redraws
+ *                     the guidance.
  *   opening(st, cb)   GOING_AWAY_open played on a made game (no questions), before the desk appears.
  *   openingAsk(...)   the way in: GOING_AWAY_open on a draft game, asking the booking name (and, for somebody who has
  *                     booked before, the setup); then the real game. A first-timer's setup (GOING_AWAY_setup) plays from
@@ -12,11 +14,12 @@
  *   rewatch(key)      play one again (nothing is marked).
  * The guidance: the step's text is a text on the phone, and a small strip on the desk while the phone is down; one
  * strip of masking tape with a sharpie arrow points at the thing to press next, wherever the player is: on the desk
- * the object SB.Tutorial.current(state).target names (the night screen is reached through the tape deck, a show's
- * set list through its clip); inside a close-up the row, button, sticker, slot, job or tab the step's stage needs
- * (spot()), or "put it down" when the close-up is the wrong one. The tape is one element on <body>, kept inside the
- * window, moved after every act, click, scroll and redraw; the element it points at carries data-taped.
- * Also registers the 'jacket' route: the jacket laid flat, every patch of SB.Patches.all.
+ * one of the six things SB.Tutorial.current(state).target names (spec 15 section 14.1), or a button on the night clock;
+ * inside a close-up the row, button, sticker, slot, job or tab the step's stage needs (spot()), or "put it down" when
+ * the close-up is the wrong one. The tape is one element on <body>, kept inside the window, moved after every act,
+ * click, scroll and redraw; the element it points at carries data-taped. While a screen's tour plays (SB.UI.tour) the
+ * strip and the tape wait, and come back by themselves when it ends.
+ * The patches themselves are in the folder's PATCHES tab (js/ui/screens/files.js); the jacket route is retired.
  * UI memory only (never saved): which strip was put away, which step has been nudged.
  */
 (function (SB) {
@@ -27,23 +30,17 @@
     stripOpen: 'Text from {outgoing}: {text} Open the phone.',
     stripSay: 'Text from {outgoing}: {text}',
     downFirst: 'First close this, top right.',
-    closeCard: 'Close the {room} card first, top right.',
+    closeCard: 'Close the show page for {room} first, top right.',
     closeThing: 'Close {thing} first, top right.',
-    thing: { show: 'the show card', inbox: 'the phone', calendar: 'the calendar', week: 'the calendar', flyerdesk: 'the flyer desk', notebook: 'the notebook',
-             rooms: 'the room keys', room: 'the room page', people: 'the address book', money: 'the cash tin', town: 'the map', city: 'the map',
-             bands: 'the band stickers', band: 'the band page', files: 'the folder', shows: 'the show clips', jacket: 'the jacket', settings: 'the settings pad', close: 'the close-out' },
+    thing: { show: 'the show page', shows: 'your notebook', notebook: 'your notebook', inbox: 'the phone', feed: 'the phone',
+             flyerdesk: 'the craft mat', files: 'the folder', settings: 'the settings', close: 'the close-out' },
     leaveFirst: 'First go back to the desk.',
-    dismiss: 'Put this away', clockOk: 'got it',
+    dismiss: 'Put this away', clockOk: 'got it', gotIt: 'got it',
     why: 'why?', whyL: 'Why, from {outgoing}', whyHide: 'Hide why',
+    stripPhoneTip: 'Opens your phone.', stripGoTip: 'Takes you there.',
     skipLink: 'skip the walkthrough', skipAsk: 'Skip the walkthrough? {outgoing} stops texting steps.',
     skipYes: 'skip it', skipNo: 'keep going',
     tape: 'next',
-    jacketTitle: 'Your jacket',
-    jacketLabel: 'The back of your jean jacket: {n} of {of} patches and buttons on it',
-    jacketNone: 'Nothing on it yet. They get sewn on when you earn them.',
-    blank: 'a blank square of denim',
-    notYet: '{name}, not on it yet. {hint}',
-    earned: '{name}. {card}',
     cardLabel: 'New for the jacket: {name}',
     sew: 'sew it on',
     pin: 'pin it',
@@ -58,24 +55,31 @@
     nxPhone: '{n} {things} on the phone {need} an answer{by}. Pick up the phone.',
     nxBy: ', the soonest by {day}',
     nxThing: 'thing', nxThings: 'things',
-    nxRoom: 'Your {date} show needs a room. Open its card and ask one.',
-    nxBill: 'Your {date} show needs bands on the bill. Open its card.',
-    nxConfirm: 'Your {date} show at {room} isn\'t confirmed yet. Open its card and see what the room wants.',
-    nxFlyer: 'Make the flyer for your {date} show at {room}.',
-    nxJob: 'Your {date} show: {job}, {hours}, due {due}. Open its card.',
-    nxJobAny: 'Your {date} show: {job}, {hours}. Open its card.',
+    nxRoom: 'Your {date} show needs a room. Press FIND A ROOM on its page and text one.',
+    nxBill: 'Your {date} show needs a bill. Build it on the show page in the notebook, then ask the bands.',
+    nxConfirm: 'Your {date} show at {room} isn\'t booked yet. The room is waiting on something from you, so open its page.',
+    nxFlyer: 'Everybody said yes for your {date} show at {room}. Make the flyer on the craft mat.',
+    nxJob: 'Your {date} show: {job}, {hours}, due {due}. It\'s on the to-do list.',
+    nxJobAny: 'Your {date} show: {job}, {hours}. It\'s on the to-do list.',
+    nxVet: '{band} wrote you about a show. Look into them before you answer: listen, check their page, and ask around.',
+    nxAround: 'You asked around about {band}. The answer comes in the morning, so call it a night.',
+    nxOffer: '{room} said yes to {night}. Take it on the phone before the offer runs out.',
+    nxTell: 'Your {date} show is booked. Tell {band} it\'s on, it\'s one text on the phone.',
+    nxAsk: 'Your {date} show: ask {band} on the show page. Check their schedule first if you\'re not sure.',
+    nxTrouble: 'Something came up with a band on your {date} show. Answer it on the phone, then fill the hole on the show page.',
+    nxFeed: 'People posted about your last show. Read them on the phone, and tap the useful ones to keep the lesson.',
     nxNoFit: 'Nothing fits tonight. Call it a night.',
     nxWaitRoom: 'Waiting on {room} to answer. Call it a night.',
     nxWaitBands: 'Waiting on the bands. Call it a night.',
     nxTonight: 'Your show is tonight at {room}. Press GO TO THE SHOW on the clock, then open the doors.',
     nxReady: 'Your {date} show at {room} is set. Get the word out, or call it a night.',
     nxBook: 'Nothing on the books. Say yes to a band that has written you for a night, or start a show of your own on a date you pick.',
-    nxNight: 'Nothing left for the show tonight. Open TONIGHT on the desk if you want to do something with the rest of the night, or call it a night on the clock.',
+    nxNight: 'Nothing left for the show tonight. Open the to-do list on the desk if you want to do something with the rest of the night, or call it a night on the clock.',
     nxWeekDone: 'The week\'s done. Close the week on the clock.',
     nxAnswer: 'Answer the message on the phone.',
-    coachFlyerDesk: 'Shuffle the layout, type, ink and picture until you like it, then press Use this flyer.',
+    coachFlyerDesk: 'Drag each piece from the tray onto the sheet until the list beside it is ticked off, then print it.',
     coachNameSheet: 'Type a name, or take one of the ideas. Pick the lettering you like, then press the button under it.',
-    coachInbox: 'Press the button under their message that says the date works. That starts the show.',
+    coachInbox: 'Open their message and read what they want. Everything about this band happens in that thread.',
     wbHead: 'Welcome back', wbNight: 'It is {dow} night, week {n}.', wbSaved: 'Saved {ago}.', wbNoShows: 'No show is booked yet.', wbNoRoom: 'no room yet',
     wbTonight: 'tonight', wbTomorrow: 'tomorrow', wbDays: '{n} days out', wbDone: 'Done: {list}.', wbTodo: 'Still to do: {list}.', wbNext: 'Next:', wbGo: 'back to it',
     wbRoom: 'room', wbBands: 'bands ({yes} of {n} yes)', wbBandsNone: 'bands', wbSound: 'sound', wbFlyer: 'flyer', wbPromo: 'word out ({done} of {n})',
@@ -104,17 +108,45 @@
   function seen(s, key) { return !!(s && s.story && s.story.seen && s.story.seen.indexOf(key) >= 0); }
   function say(path, ctx) { return safe(function () { return !SB.text.off && SB.text.has(path) ? SB.text.line(path, ctx, null) : ''; }, ''); }
   function playingCut() { return !!(SB.Cutscene && SB.Cutscene.playing && SB.Cutscene.playing()); }
+  /* a screen's tour is playing (js/ui/tour.js, another file: it may not be there) */
+  function touring() { return !!(SB.UI.tour && typeof SB.UI.tour.active === 'function' && safe(function () { return SB.UI.tour.active(); }, false)); }
 
   /* ---------------------------------------------------------------- */
   /* cutscenes                                                        */
   /* ---------------------------------------------------------------- */
 
-  function cutscene(key) {
-    var c = (story().cutscenes && story().cutscenes[key]) || (story().coach && story().coach[key]), out, k;
+  /* cutscene(key, st): the scene to play. GOING_AWAY_open is the game's own way in: the opening it was started with
+     (st.story.chapters.GOING_AWAY.refs.opening, an id in story.openings), or the carport one (CARPORT) for an older
+     save. `opening` names one outright (a draft game, before it has refs). */
+  var OPENING_KEY = 'GOING_AWAY_open', OPENING_BASE = 'CARPORT', OPENINGS_SEEN = 'openingsSeen';
+  function openingOf(st) {
+    var e = st && st.story && st.story.chapters && st.story.chapters.GOING_AWAY, id = e && e.refs && e.refs.opening;
+    return typeof id === 'string' && id ? id : OPENING_BASE;
+  }
+  function cutscene(key, st, opening) {
+    var c = (story().cutscenes && story().cutscenes[key]) || (story().coach && story().coach[key]), out, k, alt, id;
+    if (key === OPENING_KEY) {
+      id = opening || openingOf(st);
+      alt = id !== OPENING_BASE && story().openings ? story().openings[id] : null;
+      if (alt && alt.frames && alt.frames.length) c = alt;
+    }
     if (!c || !c.frames || !c.frames.length || !SB.Cutscene) return null;
     out = {}; for (k in c) out[k] = c[k];
     out.key = key;
     return out;
+  }
+  /* pickOpening() -> { id, keep() }: a new career's way in, one this player hasn't seen lately (SB.UI.prefs keeps the ids
+     played, newest last; keep() writes it down once it has played). Every one is played before any comes back, and the
+     last one played never comes right back. */
+  function pickOpening() {
+    var all = [OPENING_BASE].concat(Object.keys(story().openings || {})), seen = [], left, id;
+    safe(function () { var v = SB.UI.prefs.get(OPENINGS_SEEN); if (Array.isArray(v)) seen = v.filter(function (x) { return all.indexOf(x) >= 0; }); });
+    left = all.filter(function (x) { return seen.indexOf(x) < 0; });
+    if (!left.length) { left = all.filter(function (x) { return x !== seen[seen.length - 1]; }); seen = seen.slice(-1); }
+    if (!left.length) left = all;
+    id = left[Math.floor(Math.random() * left.length)];
+    seen.push(id);
+    return { id: id, keep: function () { safe(function () { SB.UI.prefs.set(OPENINGS_SEEN, seen); }); } };
   }
 
   /* play one over whatever is on screen (the player loads the first picture's cut-outs before it shows, the rest behind it) */
@@ -145,7 +177,7 @@
   function withFlags(s, slots) { var f = afterFlags(s), k; for (k in f) if (slots[k] === undefined) slots[k] = f[k]; return slots; }
 
   function run(s, key, done) {
-    var cs = cutscene(key), slots;
+    var cs = cutscene(key, s), slots;
     if (!cs) { done({ key: key, skipped: true }); return false; }
     slots = withFlags(s, safe(function () { return SB.Chapters.slots(s, /^TUT_/.test(key) ? 'tutorial' : key); }, {}) || {});
     try { SB.Cutscene.play(cs, slots, done, { answers: picked(s), seen: seen(s, key) }); }
@@ -164,7 +196,7 @@
    * 'TUT_' + step + '_' + stage, else 'TUT_' + step), once each. -> { key } or null */
   /* Only the first step's call and the door's play as cutscenes with a DONE (fix list 1.19: about 35 taps and 7
    * cutscenes passed before the first yes); every other step is its one stage line on the strip (spec 14). */
-  var COACH_SCENES = { TUT_ANSWER_REPLY: 1, TUT_DOOR: 1 };
+  var COACH_SCENES = { TUT_REQUEST_READ: 1, TUT_DOOR: 1 };
   function coachKey(cur) {
     var key;
     if (!cur || !cur.step) return null;
@@ -196,23 +228,19 @@
     /* the setup is asked back at the desk, never over the week's close-out (or in the moment before it comes up);
        what is queued behind it waits with it */
     if (n.key === SETUP_KEY && (route() === 'close' || (s.clock && s.clock.phase === 'CLOSE'))) return false;
+    /* spec 15: the walkthrough goes on past the settle (the ratings, the feed, the folder); the setup waits for it to
+       end, and is asked at the desk */
+    if (n.key === SETUP_KEY && (safe(function () { return SB.Tutorial.current(s); }, null) || route() !== 'desk')) return false;
     busy = true;
     if (SB.UI.playing && SB.UI.playing()) SB.UI.fire('sb-play', { cmd: 'pause' });
     hideStrip();
-    /* The setup asked after the first show (spec 14) is at the front of the queue once that show is settled, and the
-       recap card goes in front of it: the card, one press, then the scene. Both are marked together when the scene
-       closes, so a game left in between gets the card again. */
+    /* The setup asked after the first show (spec 14) is at the front of the queue once the walkthrough is over. The
+       recap card that went in front of it is retired (spec 15 section 14): the rating screens tell the night. */
     if (n.key === SETUP_KEY) {
-      recapCard(s, function (shown) {
-        setupScene(s, function (r) {
-          busy = false;
-          function seenIt(st) {
-            applySetup(st, (r && r.answers) || {});
-            if (shown) SB.Chapters.markSeen(st, RECAP_SEEN);
-            return afterSeen(st, n.key);
-          }
-          if (SB.UI.game() === s) SB.UI.act(seenIt); else seenIt(s);
-        });
+      setupScene(s, function (r) {
+        busy = false;
+        function seenIt(st) { applySetup(st, (r && r.answers) || {}); return afterSeen(st, n.key); }
+        if (SB.UI.game() === s) SB.UI.act(seenIt); else seenIt(s);
       });
       return true;
     }
@@ -221,71 +249,6 @@
       if (SB.UI.game() === s) SB.UI.act(function (st) { return afterSeen(st, n.key); });
       else afterSeen(s, n.key);
     });
-    return true;
-  }
-
-  /* ---------------------------------------------------------------- */
-  /* the recap card after the guided show (spec 14)                    */
-  /* ---------------------------------------------------------------- */
-
-  /* One card from the outgoing booker when the guided show is settled: how many came, the door total, who got paid
-   * what as a column (the room and sound, each band by name, you), one line on what went well, and the night's
-   * real-life lesson. It reads the played show's stored result (result.accounts, the shape of Money.showAccounts);
-   * the words are story.tutorial.recap. Seen once (RECAP_SEEN in story.seen); a game that has had it does not also
-   * get the old wrap-up texts (messages(), TUTORIAL_DONE). */
-  var RECAP_SEEN = 'TUTORIAL_RECAP';
-  /* -> { heads, paid, door, rows: [{ who, amount, you }], lesson } or null when there is no guided show to tell about */
-  function recapOf(s) {
-    var t = (s && s.story && s.story.tutorial) || {}, sh = t.showId && s.shows ? s.shows[t.showId] : null, r = sh && sh.result, acc, rows = [], tour = null, paidTo = {}, I, T, key, p, lesson = '', door, out = 0;
-    if (!sh || sh.status !== 'PLAYED' || !r || t.skipped || t.lapsed) return null;
-    function n(v) { return typeof v === 'number' && isFinite(v) ? v : 0; }
-    function name(id) { var b = id && s.bands ? s.bands[id] : null; return b ? b.name : ''; }
-    acc = r.accounts || {};
-    (acc.offTop || []).forEach(function (x) { if (x && x.label) rows.push({ who: String(x.label).charAt(0).toUpperCase() + String(x.label).slice(1), amount: n(x.amount) }); });
-    (acc.locals || []).forEach(function (x) { if (x && x.bandId) paidTo[x.bandId] = n(paidTo[x.bandId]) + n(x.amount); });
-    ((sh.bill && sh.bill.slots) || []).forEach(function (x) { if (x && x.role === 'TOURING' && !tour) tour = x.bandId; });
-    if (tour && name(tour)) rows.push({ who: name(tour), amount: n(acc.guarantee) + n(acc.touringShare) });
-    ((sh.bill && sh.bill.slots) || []).forEach(function (x) { if (x && x.bandId && x.bandId !== tour && name(x.bandId)) rows.push({ who: name(x.bandId), amount: n(paidTo[x.bandId]) }); });
-    /* your line is what was left of the door once everybody else had theirs, so the column adds up to the door (under
-       zero when you made up a gap out of your own pocket) */
-    door = n(typeof acc.door === 'number' ? acc.door : (r.door ? n(r.door.gross) + n(r.door.hat) : 0));
-    rows.forEach(function (x) { out += x.amount; });
-    rows.push({ who: say('story.tutorial.recap.you', {}) || 'You', amount: door - out, you: true });
-    /* the night's own lesson, the first it picked; else how the gap was covered; else the card's own */
-    I = r.irl || {}; T = (SB.Content && SB.Content.irl) || {};
-    key = (I.lessons && I.lessons[0]) || I.settle || '';
-    p = String(key).split(':');
-    if (p[0] === 'cause' && T.cause && T.cause[p[1]]) lesson = T.cause[p[1]].line || '';
-    else if (p[0] === 'job' && SB.Content.jobs && SB.Content.jobs[p[1]]) lesson = SB.Content.jobs[p[1]].why || '';
-    else if (p[0] === 'settle' && T.settle && T.settle[p[1]]) lesson = T.settle[p[1]].line || '';
-    return { heads: n(r.heads), paid: n(r.paid), door: door, rows: rows, lesson: lesson };
-  }
-  function recapDue(s) { return !seen(s, RECAP_SEEN) && !!safe(function () { return recapOf(s); }, null); }
-  /* recapCard(s, done): the card over the desk; done(true) from its one button, done(false) at once when there is
-   * nothing to show (no guided show was played, or it was read already) */
-  function recapCard(s, done) {
-    var m = recapDue(s) ? safe(function () { return recapOf(s); }, null) : null, Kt = SB.UI.Kit, base = 'story.tutorial.recap.', sl, kids, close = null, irl, went = false;
-    if (!m || !SB.UI.card || !say(base + 'title', {})) { done(false); return false; }
-    function $(v) { return SB.text.money(v); }
-    function go() { if (went) return; went = true; if (close) close(); done(true); }
-    sl = withFlags(s, safe(function () { return SB.Chapters.slots(s, 'tutorial'); }, {}) || {});
-    sl.heads = m.heads; sl.paid = m.paid; sl.door = $(m.door); sl.none = m.heads === 0; sl.all = m.heads > 0 && m.paid >= m.heads;
-    irl = SB.UI.parts && SB.UI.parts.irl ? safe(function () { return SB.UI.parts.irl(m.lesson || say(base + 'lesson', sl)); }, null) : null;
-    kids = [
-      Kt && Kt.label ? safe(function () { return Kt.label(say(base + 'from', sl), null, { cls: 'sy-recap-from', rot: -1.5 }); }, null) : h('p', { class: 'sy-recap-from', text: say(base + 'from', sl) }),
-      h('h2', { class: 'sy-recap-head', text: say(base + 'title', sl) }),
-      h('p', { class: 'sy-recap-line', text: say(base + 'came', sl) + ' ' + say(base + 'door', sl) }),
-      h('p', { class: 'sy-recap-h', text: say(base + 'paid', sl) }),
-      h('ul', { class: 'sy-recap-pay' }, m.rows.map(function (x) {
-        return h('li', { class: 'sy-recap-row' + (x.you ? ' is-you' : '') }, [h('span', { class: 'sy-recap-who', text: x.who }), h('span', { class: 'sy-recap-amt', text: $(x.amount) })]);
-      })),
-      h('p', { class: 'sy-recap-good', text: say(base + 'good', sl) }),
-      irl,
-      Kt && Kt.button ? safe(function () { return Kt.button({ kind: 'primary', label: say(base + 'go', sl) || 'Okay', fk: 'recap-go', cls: 'sy-recap-go', on: go }); }, null)
-                      : h('button', { type: 'button', class: 'sy-recap-go', data: { fk: 'recap-go' }, text: say(base + 'go', sl) || 'Okay', on: { click: go } })
-    ];
-    try { close = SB.UI.card(h('div', { class: 'sy-recap', data: { fk: 'recap' } }, kids), { label: say(base + 'title', sl), dismiss: false }); }
-    catch (e) { SB.log('warn', 'SB.UI.story', 'recap: ' + (e && e.message)); done(false); return false; }
     return true;
   }
 
@@ -353,7 +316,7 @@
   /** opening(st, cb): a new career. GOING_AWAY_open plays before the desk appears; cb() sits the player down. */
   function opening(st, cb) {
     var n = safe(function () { return SB.Chapters.nextCutscene(st); }, null);
-    if (!n || n.key !== 'GOING_AWAY_open' || !cutscene(n.key) || busy) { cb(); return; }
+    if (!n || n.key !== 'GOING_AWAY_open' || !cutscene(n.key, st) || busy) { cb(); return; }
     busy = true;
     run(st, n.key, function () {
       busy = false;
@@ -367,9 +330,10 @@
    *  (GOING_AWAY_name) and GOING_AWAY_setup's questions (how to play, the day job, your band). Then make(answers, bill) builds the real game from the replies (bill:
    *  the going-away bands as watched, for SB.Game.newGame's goingAway), the scene is marked seen on it and cb(state)
    *  sits the player down; cb(null) if it could not be made. o: { widgets: { name: fn(box, ctx) }, back: { label, on } }:
-   *  back closes the scene and nothing is made. */
+   *  back closes the scene and nothing is made. o.opening: an id in story.openings to play (else one this player
+   *  hasn't seen lately is picked); the bill carries it so the game keeps it. */
   function openingAsk(draft, o, make, cb) {
-    var key = 'GOING_AWAY_open', cs = cutscene(key), slots, bill, su, fr, nm;
+    var key = 'GOING_AWAY_open', pick = pickOpening(), way = (o && o.opening) || pick.id, cs = cutscene(key, draft, way), slots, bill, su, fr, nm;
     o = o || {};
     if (!cs || busy) { cb(null); return false; }
     /* o.setup (somebody who has booked before, spec 14): the setup's questions are asked here, right after the name,
@@ -386,14 +350,14 @@
       cs.frames = fr;
     }
     slots = safe(function () { return SB.Chapters.slots(draft, key); }, {}) || {};
-    bill = { band1: slots.band1, band2: slots.band2, band2Home: slots.band2Home, band3: slots.band3 };
+    bill = { band1: slots.band1, band2: slots.band2, band2Home: slots.band2Home, band3: slots.band3, opening: way };
     busy = true;
     try {
       SB.Cutscene.play(cs, slots, function (r) {
         var st;
         busy = false;
         st = safe(function () { return make((r && r.answers) || {}, bill); }, null);
-        if (st) safe(function () { return afterSeen(st, key); });
+        if (st) { safe(function () { return afterSeen(st, key); }); if (way === pick.id) pick.keep(); }
         cb(st || null);
       }, {
         ask: true, widgets: o.widgets || null,
@@ -415,8 +379,9 @@
   /* the walkthrough: what the outgoing booker is saying now           */
   /* ---------------------------------------------------------------- */
 
-  /* the first new thing on the desk nobody has said a word about yet (fix list 4.8), one at a time -> { id, text } or null */
-  var DESK_ORDER = ['notebook', 'stickers', 'keys', 'tin', 'mug', 'map', 'book', 'flyers', 'jacket'];
+  /* the first new thing on the desk nobody has said a word about yet (fix list 4.8), one at a time -> { id, text } or null.
+   * The desk has six things (spec 15 section 14.1); the tour of each says the rest. */
+  var DESK_ORDER = ['phone', 'notebook', 'paper', 'tonight', 'drawer', 'pad'];
   function newOnDesk(s, sl) {
     var i, id, tx;
     if (!SB.Rungs || !SB.Rungs.isNew) return null;
@@ -429,27 +394,33 @@
     return null;
   }
 
+  /* the setup scene is asked (or was) after the walkthrough: its goodbye says what to do for the next show */
+  function setupAfter(s) { var u = s && s.story && s.story.setup; return u === 'LATER' || u === 'ASK' || u === 'DONE' || seen(s, SETUP_KEY); }
   /* -> { key, from, list: [{ text, kind }], why: the longer why-it-works or '', once: seen-key or null } or null.
    * While the walkthrough is on, the list is ONE line (spec 14, "Text budget"): a wrong bill's correction, else the
    * nudge, else the stage's own line. The step's text (after a wrong from the step before) is `why`, with `where`, the
    * map of the whole show, under it: one press away on that line, never pushed. */
+  function withObj(cur) { var o = {}, k; for (k in cur) o[k] = cur[k]; o.obj = cur.opens; return o; }
   function messages(s) {
     var t = s && s.story && s.story.tutorial, cur, sl, base, line = null, why = [], steps, i, prev, tx, day, lk, idle, where;
     if (!t) return null;
     cur = safe(function () { return SB.Tutorial.current(s); }, null);
     sl = withFlags(s, safe(function () { return SB.Chapters.slots(s, 'tutorial'); }, {}) || {});
-    /* the clock lesson (spec 14, night 1): one line and nothing stacked on it, with a GOT IT on the strip (m.ok) */
-    if (cur && cur.stage === 'CLOCK' && cur.more) return { key: cur.step + ':CLOCK', step: cur.step, cur: cur, from: sl.outgoing || '', list: [{ text: cur.more, kind: 'how' }], why: '', once: null, ok: 'CLOCK' };
+    /* the clock lesson (spec 15 section 12, step TIME): one beat at a time, each with a GOT IT on the strip (m.ok) */
+    if (cur && cur.step === 'TIME' && cur.more) return { key: 'TIME:' + cur.stage, step: cur.step, cur: cur, from: sl.outgoing || '', list: [{ text: cur.more, kind: 'how' }], why: '', once: null, ok: 'TIME' };
+    /* a desk object the step just brought out: its note first, once, with a GOT IT and the tape on it (at the desk only) */
+    if (cur && cur.opens && route() === 'desk' && !seen(s, 'DESKNEW_' + cur.opens) && (tx = say('story.deskNew.' + cur.opens, sl)))
+      return { key: 'DESKNEW:' + cur.opens, step: cur.step, cur: withObj(cur), from: sl.outgoing || '', list: [{ text: tx, kind: 'text' }], why: '', once: 'DESKNEW_' + cur.opens, ok: 'DESKNEW' };
     if (cur) {
       steps = SB.Tutorial.STEPS; i = steps.indexOf(cur.step); prev = i > 0 ? steps[i - 1] : null;
       base = 'story.tutorial.steps.';
-      if (prev && t.wrong && t.wrong[prev]) { tx = say(base + prev + '.wrong', sl); if (tx) why.push(tx); }
+      if (prev && t.wrong && t.wrong[prev]) { tx = say(base + prev + '.wrong' + (SB.text.has(base + prev + '.wrong' + t.wrong[prev]) ? t.wrong[prev] : ''), sl); if (tx) why.push(tx); }
       tx = cur.text || say(base + cur.step + '.text', sl);
       if (tx) why.push(tx);
       /* the interface's own nudges (a minute idle, or the same line a second night) are about something to do: never
          on a stage that waits on someone else, where the line already says to call it a night */
       idle = cur.target !== 'lamp';
-      if (cur.wrong) { tx = say(base + cur.step + '.wrong', sl) || cur.wrong; if (tx) line = { text: tx, kind: 'wrong' }; }
+      if (cur.wrong) { tx = cur.wrong || say(base + cur.step + '.wrong', sl); if (tx) line = { text: tx, kind: 'wrong' }; }
       /* the wait's nudge is about mail: once the phone is answered it goes, even if it was shown before (engine decides) */
       if (!line && (cur.nudge || (idle && mem.nudged === cur.step && cur.step !== 'WAIT'))) { tx = say(base + cur.step + '.nudge', sl) || cur.nudge; if (tx) line = { text: tx, kind: 'nudge' }; }
       /* the same line is never said on two nights in a row: the second night it is the nudge, in its own words (fix-list 1.13) */
@@ -469,9 +440,10 @@
     if (t.skipped && !seen(s, 'TUTORIAL_SKIP')) { tx = say('story.tutorial.skip.line', sl); return tx ? { key: 'SKIP', from: sl.outgoing || '', list: [{ text: tx, kind: 'text' }], once: 'TUTORIAL_SKIP' } : null; }
     /* the walkthrough ended because its show fell through for good: it never ends silently (fix-list 0.6) */
     if (t.lapsed && !t.skipped && !seen(s, 'TUTORIAL_LAPSED')) { tx = say('story.tutorial.lapsed', sl); if (tx) return { key: 'LAPSED', from: sl.outgoing || '', list: [{ text: tx, kind: 'text' }], once: 'TUTORIAL_LAPSED' }; }
-    /* a game that had the recap card and the setup scene's goodbye has heard all of this already (spec 14) */
-    if (t.done !== null && t.done !== undefined && !t.skipped && !t.lapsed && !seen(s, 'TUTORIAL_DONE') && !seen(s, RECAP_SEEN)) { tx = say('story.tutorial.done', sl); return tx ? { key: 'DONE', from: sl.outgoing || '', list: [{ text: tx, kind: 'text' }, { text: say('story.tutorial.doneList', sl), kind: 'how' }], once: 'TUTORIAL_DONE' } : null; }
-    if (t.on && !(seen(s, RECAP_SEEN) && cur && cur.step === 'CLOSEOUT')) return null;   // the guided show is played and the setup is done: the new desk things get their notes
+    /* a game that asks its setup afterwards hears all of this in the setup scene's goodbye (spec 14) */
+    /* (held off the show night and its ratings: "for the next show" is for the desk, not while a night is being played) */
+    if (t.done !== null && t.done !== undefined && !t.skipped && !t.lapsed && !seen(s, 'TUTORIAL_DONE') && !setupAfter(s) && route() !== 'night' && route() !== 'ratings') { tx = say('story.tutorial.done', sl); return tx ? { key: 'DONE', from: sl.outgoing || '', list: [{ text: tx, kind: 'text' }, { text: say('story.tutorial.doneList', sl), kind: 'how' }], once: 'TUTORIAL_DONE' } : null; }
+    if (t.on) return null;                             // still walking through: the new desk things get their notes after
     tx = newOnDesk(s, sl);
     if (tx) return { key: 'DESKNEW:' + tx.id, from: sl.outgoing || '', list: [{ text: tx.text, kind: 'text' }], once: 'DESKNEW_' + tx.id };
     tx = firsts(s, sl);
@@ -485,7 +457,7 @@
   /* after the guided show: a text the first time each hard thing happens */
   /* ---------------------------------------------------------------- */
 
-  var ASK_NO = { BAND_PLAY: 'NO_BAND', TERMS: 'NO_BAND', CREW: 'NO_CREW', ROOM_HOLD: 'NO_ROOM' };
+  var ASK_NO = { BAND_PLAY: 'NO_BAND', TERMS: 'NO_BAND', CREW: 'NO_CREW', ROOM_HOLD: 'NO_ROOM', ROOM_DATES: 'NO_ROOM' };
   function nameOf(s, id) {
     var b = s.bands && s.bands[id], r = s.rooms && s.rooms[id], p = s.people && s.people[id];
     if (b) return b.name; if (r) return r.name;
@@ -577,27 +549,68 @@
     if (st === 'SHOW_NIGHT' || st === 'SETTLE') return { t: L('nxShowOn'), go: null };
     return { t: L('nxCalled'), go: null };
   }
+  /* a request's band: told the deal (TELL THEM IT'S ON went out), or on the bill already */
+  function toldBand(s, sh) {
+    var k, a, out = (s.mail && s.mail.out) || [], i, q = sh.requestId && s.requests ? s.requests[sh.requestId] : null;
+    if (!q || !q.bandId) return true;
+    if (((sh.bill && sh.bill.slots) || []).some(function (x) { return x.bandId === q.bandId; })) return true;
+    for (i = 0; i < out.length; i++) if (out[i].requestId === q.id && out[i].action === 'OFFER') return true;
+    for (k in (s.asks || {})) { a = s.asks[k]; if (a.kind === 'TERMS' && a.requestId === q.id && a.status !== 'WITHDRAWN' && a.status !== 'NO') return true; }
+    return false;
+  }
+  /* the band's checks, read straight off band.vet (no record is made by a read) */
+  function vetLeft(s, bandId) {
+    var b = bandId && s.bands ? s.bands[bandId] : null, v = b && b.vet;
+    if (!b || !SB.Vet) return { left: 0, waiting: false };
+    if (v && v.known) return { left: 0, waiting: false };
+    /* never checked: known anyway when it has played for you, or it is a local in your stack (SB.Vet's own rule) */
+    if (!v) return { left: (b.shows || []).length || (b.visits || []).length || b.isPlayer || b.playerBand || (b.local && safe(function () { return SB.Bands.inStack(s, bandId); }, true)) ? 0 : 3, waiting: false };
+    return { left: ['LISTEN', 'PAGE', 'AROUND'].filter(function (c) { return v[c] == null; }).length, waiting: v.AROUND != null && v.aroundDue != null };
+  }
+  /* the open requests whose band still has to be looked into, and the ones waiting on an answer about them */
+  function vetWork(s) {
+    var out = { todo: null, waiting: null }, k, q, v;
+    for (k in (s.requests || {})) {
+      q = s.requests[k];
+      if (!q || !q.bandId || !(q.status === 'NEW' || q.status === 'REPLIED' || q.status === 'NEGOTIATING')) continue;
+      v = vetLeft(s, q.bandId);
+      if (v.left && !out.todo) out.todo = q;
+      else if (!v.left && v.waiting && !out.waiting) out.waiting = q;
+    }
+    return out;
+  }
   /* the next thing for one show -> { t, go, act (something the player can do now), idle } */
   function showLine(s, sh, tn, day) {
     var v = safe(function () { return SB.Shows.view(s, sh.id); }, null), room = v && v.room ? (v.room.name || '') : '',
         date = safe(function () { return SB.time.fmt(sh.day, 'short'); }, ''), go = ['show', { showId: sh.id }],
-        slots = (sh.bill && sh.bill.slots) || [], yes, a, jobs, fit, noHours;
+        slots = (sh.bill && sh.bill.slots) || [], a, jobs, fit, noHours, offers, draft, q, tr, i, unasked = null;
     function wait(key, ctx) { return { t: L(key, ctx), go: null, act: false, idle: true }; }
-    /* the line is the button: it opens the card at the row where the thing is done (fix-list 0.4) */
-    function act(key, ctx, row) { return { t: L(key, ctx), go: row ? ['show', { showId: sh.id, row: row }] : go, act: true }; }
+    function act(key, ctx, where) { return { t: L(key, ctx), go: where || go, act: true }; }
+    function onBill(id) { return slots.some(function (x) { return x.bandId === id; }); }
     if (sh.status === 'CONFIRMED' && sh.day === day) return { t: L('nxTonight', { room: room || 'the room' }), go: null, act: true, idle: true };
+    /* trouble after a yes (spec 15 section 5): answer it, then fill the hole */
+    tr = safe(function () { return SB.Card && SB.Card.troubles ? SB.Card.troubles(s, sh.id) : []; }, []) || [];
+    if (tr.length) return act('nxTrouble', { date: date }, ['inbox']);
     if (!sh.roomId || sh.status === 'DRAFT') {
-      a = askOut(s, { ROOM_HOLD: true, ROOM_CONFIRM: true }, sh.id);
+      a = askOut(s, { ROOM_DATES: true, ROOM_HOLD: true, ROOM_CONFIRM: true }, sh.id);
+      offers = safe(function () { return SB.Rooms && SB.Rooms.offers ? SB.Rooms.offers(s, sh.id) : []; }, []) || [];
+      offers = offers.filter(function (o) { return o.status === 'OPEN'; });
+      if (!sh.roomId && offers.length) return act('nxOffer', { room: offers[0].room || 'The room', night: offers[0].nights || date }, ['inbox']);
       if (a && (!sh.roomId || slots.length)) return wait('nxWaitRoom', { room: nameOf(s, a.toId) || room || 'the room' });
-      if (!sh.roomId) return act('nxRoom', { date: date }, 'room');
+      if (!sh.roomId) return act('nxRoom', { date: date });
     }
-    yes = !!(sh.bill && sh.bill.locked) || slots.some(function (x) { return x.confirmed; });
-    if (!slots.length || (sh.status === 'CONFIRMED' && !yes)) {
-      if (askOut(s, { BAND_PLAY: true }, sh.id)) return wait('nxWaitBands');
-      return act('nxBill', { date: date }, 'bill');
+    /* booked: the touring band hears it's on before anything else */
+    if (!toldBand(s, sh)) { q = s.requests[sh.requestId]; return act('nxTell', { date: date, band: nameOf(s, q.bandId) || 'the band' }, ['inbox']); }
+    if (sh.status === 'DRAFT') return act('nxConfirm', { date: date, room: room });
+    draft = safe(function () { return SB.Card && SB.Card.draft ? SB.Card.draft(s, sh.id) : slots.map(function (x) { return x.bandId; }); }, []) || [];
+    if (draft.length < 2 && slots.length < 2) return act('nxBill', { date: date });
+    for (i = 0; i < draft.length && !unasked; i++) if (!onBill(draft[i]) && !toldPending(s, sh.id, draft[i])) unasked = draft[i];
+    if (unasked && s.bands[unasked] && s.bands[unasked].local) return act('nxAsk', { date: date, band: nameOf(s, unasked) });
+    if (!(safe(function () { return SB.Jobs.billDone(s, sh); }, true))) {
+      if (askOut(s, { BAND_PLAY: true, TERMS: true }, sh.id)) return wait('nxWaitBands');
+      return act('nxBill', { date: date });
     }
-    if (sh.status === 'DRAFT') return act('nxConfirm', { date: date, room: room }, 'room');
-    if (!(sh.promo && sh.promo.flyer)) return act('nxFlyer', { date: date, room: room }, 'flyer');
+    if (!(sh.promo && sh.promo.flyer)) return act('nxFlyer', { date: date, room: room }, ['flyerdesk', { showId: sh.id }]);
     /* jobs open now, soonest due first, then shortest; one that fits tonight first */
     jobs = (v && v.jobs ? v.jobs : []).filter(function (j) {
       return j.status === 'TODO' && !j.optional && !j.hidden && !j.more && !j.covered && !JOB_NOT[j.type] && j.window && JOB_OPEN[j.window.state];
@@ -606,8 +619,7 @@
     });
     if (jobs.length) {
       noHours = !!tn && typeof tn.left === 'number' && tn.left <= 0 && !(tn.stay && tn.stay.left > 0);
-      /* only a job with hours that can be done tonight: AUTO and PROMISE jobs have no button, and a MESSAGE job is named
-         only when it is not already out or answered (fix-list 0.4) */
+      /* only a job with hours that can be done tonight: AUTO and PROMISE jobs have no button */
       fit = noHours ? null : jobs.filter(function (j) {
         var r = null;
         if (j.mode !== 'HOURS') return false;
@@ -618,9 +630,15 @@
       if (!fit) return wait('nxNoFit');
       return act(fit.due == null ? 'nxJobAny' : 'nxJob', { date: date, job: String(fit.label || '').toLowerCase(), hours: hrs(fit.hours),
                                                          due: fit.due == null ? '' : safe(function () { return SB.time.fmt(fit.due, 'short'); }, '') },
-                 fit.group === 'TELLING' ? 'promo' : 'prep');
+                 ['tonight']);
     }
-    return { t: L('nxReady', { date: date, room: room }), go: go, act: false, idle: true };
+    return { t: L('nxReady', { date: date, room: room }), go: ['tonight'], act: false, idle: true };
+  }
+  /* an ask of a band for this show that is still out (BAND_PLAY to that band) */
+  function toldPending(s, showId, bandId) {
+    var k, a;
+    for (k in (s.asks || {})) { a = s.asks[k]; if (a && a.kind === 'BAND_PLAY' && a.toId === bandId && a.showId === showId && (a.status === 'QUEUED' || a.status === 'SENT' || a.status === 'COUNTER')) return true; }
+    return false;
   }
 
   /* "Open: 2 messages to answer, the soonest by Thu. Late: print flyers." The open asks with their answer-by dates, and the jobs
@@ -647,8 +665,10 @@
    * -> a strip message like messages(), plus go: [route, params] for the desk's button, and no put-away */
   function reminder(s) {
     var tn = safe(function () { return SB.Week.tonight(s); }, null), day = s.clock && typeof s.clock.day === 'number' ? s.clock.day : 0,
-        n = safe(function () { return SB.Mail.needsYou(s).length; }, 0), shows, t, go = ['inbox'], pick = null, first = null, i, x, idle = false;
+        n = safe(function () { return SB.Mail.needsYou(s).length; }, 0), shows, t, go = ['inbox'], pick = null, first = null, i, x, idle = false, vw;
+    vw = safe(function () { return vetWork(s); }, { todo: null, waiting: null }) || { todo: null, waiting: null };
     if (tn && !tn.open) { x = closedLine(tn); t = x.t; go = x.go; idle = true; }
+    else if (vw.todo) t = L('nxVet', { band: nameOf(s, vw.todo.bandId) || 'A band' });
     else if (n) t = L('nxPhone', { n: n, things: L(n === 1 ? 'nxThing' : 'nxThings'), need: n === 1 ? 'needs' : 'need',
                                     by: safe(function () { var q = SB.Mail.needsYou(s)[0]; return q && typeof q.by === 'number' && q.by >= day ? L('nxBy', { day: SB.time.fmt(q.by, 'dow') }) : ''; }, '') });
     else {
@@ -662,7 +682,10 @@
         if (x.act) pick = x;
       }
       pick = pick || first;
-      if (!shows.length) t = L('nxBook');
+      /* nothing to do on a show tonight: the posts from the last one, else the answer about a band that comes tomorrow */
+      if ((!pick || !pick.act) && safe(function () { return SB.Feed && SB.Feed.fresh ? SB.Feed.fresh(s) : false; }, false)) { t = L('nxFeed'); go = ['inbox', { tab: 'feed' }]; }
+      else if ((!pick || !pick.act) && vw.waiting) { t = L('nxAround', { band: nameOf(s, vw.waiting.bandId) || 'the band' }); go = null; idle = true; }
+      else if (!shows.length) t = L('nxBook');
       else if (pick) { t = pick.t; go = pick.go; idle = !!pick.idle; }
     }
     if (!t) { t = L('nxNight'); go = null; idle = true; }
@@ -717,15 +740,11 @@
     return btn;
   }
 
-  /* which desk object carries the tape for this step */
+  /* which of the six desk things carries the tape for this step */
   function targetOf(cur) {
-    var objs = safe(function () { return SB.Desk.objects(); }, []) || [], ids = {}, t = cur.target, i;
+    var objs = safe(function () { return SB.Desk.objects(); }, []) || [], ids = {}, t = cur.target;
     objs.forEach(function (o) { ids[o.id] = o; });
     if (t === 'night') return null;                      // the night is played from the pinned clock (spot), not a desk thing
-    if (t === 'clip') {
-      for (i = 0; i < objs.length; i++) if (/^clip\d/.test(objs[i].id) && objs[i].params && objs[i].params.showId === cur.showId) return objs[i].id;
-      return ids.clips ? 'clips' : (ids.clip0 ? 'clip0' : (ids.calendar ? 'calendar' : null));
-    }
     return ids[t] ? t : null;
   }
 
@@ -760,84 +779,137 @@
   function rowSel(key) { return '.cb-card:not([data-sel="' + key + '"]) ' + fk('row-' + key); }
   function stepSel(key) { return '.cb-card:not([data-step="' + key + '"]) ' + fk('step-' + key); }
 
+  /* the in-screen things each step and stage points at, by the screens' data-tut names (spec 15: the phone, the show
+   * page, the craft mat, the to-do list, the envelope, the ratings, the feed), most specific first */
+  function tut(n, ref) { return '[data-tut="' + n + '"]' + (ref ? '[data-tut-ref="' + ref + '"]' : ''); }
+  function hostRow(roomId) {
+    var s = SB.UI.game ? SB.UI.game() : null, r = s && roomId && s.rooms ? s.rooms[roomId] : null;
+    return r && r.ownerId != null ? '.ph-row' + fk('c-p:' + r.ownerId) : null;
+  }
+  function tutSels(cur) {
+    var st = cur.stage, req = cur.requestId ? '.ph-row' + fk('c-q:' + cur.requestId) : null, list = [];
+    switch (cur.step) {
+      case 'REQUEST': list.push(tut('tab-messages') + '[aria-selected="false"]', req); break;
+      case 'VET': list.push(tut('vet-' + st, cur.bandId), tut('vet-' + st, cur.requestId), tut('vet-' + st), tut('tab-messages') + '[aria-selected="false"]', req); break;
+      case 'ROOM': list.push(tut('room-ask', cur.roomId), tut('room-row', cur.roomId), tut('room-ask'), tut('find-room'), tut('tab-messages') + '[aria-selected="false"]', req); break;
+      case 'TAKE':
+        /* the room's answer files under its host's thread (and shows on the band's page too) */
+        if (st === 'TAKE') list.push(tut('offer-take', cur.roomId), tut('offer-take'), tut('tab-messages') + '[aria-selected="false"]', hostRow(cur.roomId),
+                                     cur.roomId ? '.ph-row' + fk('c-r:' + cur.roomId) : null, req);
+        else list.push(tut('tell-band'), tut('tab-messages') + '[aria-selected="false"]', req);
+        break;
+      case 'DRAFT':
+        if (st === 'ORDER') list.push(tut('bill-up', cur.bandId), tut('bill-up'));
+        else list.push(tut('roster-band', cur.bandId), tut('bill-slot'));
+        /* still on the phone after TELL THEM IT'S ON: its OPEN THE NOTEBOOK goes straight to the show page */
+        list.push(tut('open-notebook', cur.requestId), tut('open-notebook'));
+        break;
+      case 'ASKS':
+        /* the sound row of the show page (js/ui/screens/shows.js crew rows: crew-ask per person), opened from its row */
+        if (st === 'SOUND') list.push(tut('crew-ask', cur.personId), fk('cr-sound' + cur.personId), tut('crew-ask'), tut('card-row', 'sound'), fk('details'));
+        else list.push(tut('ask-band', cur.bandId), tut('ask-band'));
+        break;
+      case 'FLYER':
+        if (st === 'NAME') list.push('[data-tut="name-sheet"] [data-fk="name-done"]', '[data-tut="name-sheet"] [data-fk="name-in"]');
+        /* print: the usual effort's button (disabled while the sheet is empty, so an empty sheet gets LAY IT OUT first) */
+        else if (st === 'PRINT') list.push(tut('flyer-make', cur.showId), tut('flyer-make'), tut('print') + ' button');
+        else list.push(tut('flyer-make', cur.showId), tut('layout-auto'));
+        break;
+      case 'WORD':
+        /* the sheet of ways: its DONE (the picks are made as they are pressed); shut, the show page's PICK THE WAYS */
+        if (st === 'PICK') { list.push('.wo-card ' + fk('wo-done'), fk('go-word'), fk('td-wo-' + cur.showId)); break; }
+        if (st === 'FOR_YOU') list.push(tut('todo-activity'));
+        else list.push(tut('todo-do', cur.jobId), tut('todo-job', cur.jobId), tut('todo-do'));
+        /* the flyer just printed, on the show page: its go-there button takes the player to the to-do list */
+        if (st !== 'FOR_YOU') list.push(tut('next-go', cur.showId), tut('next-go'));
+        break;
+      /* the jobs still due: on the to-do list, or (from the show page) its go-there button, which opens the list */
+      case 'WAIT': if (st === 'JOBS') list.push(tut('todo-do', cur.jobId), tut('todo-do'), tut('next-go', cur.showId), tut('next-go')); break;
+      case 'DOOR': list.push(fk('open')); break;
+      /* the pay sheet's one press (PAY EVERYBODY); short of money, the first way to cover it (its tabs) */
+      case 'SETTLE': list.push(tut('settle-pay'), tut('settle-done') + ' .nt-tab', '.nt-envelope .nt-tab'); break;
+      case 'RATINGS': list.push(tut('rate-next')); break;
+      /* a post that carries a lesson (the paper clip), never one with nothing to keep; inside a post with no lesson, the way
+         back to the list */
+      case 'FEED': list.push(tut('feed-file'), '.fd-post.has-lesson:not(.is-filed)', '.fd-post.has-lesson', '[data-fk="fd-back"]', tut('feed-post'), tut('tab-feed') + '[aria-selected="false"]'); break;
+    }
+    return list.filter(Boolean);
+  }
+  /* where each step is done: on any other screen the tape goes on the put-down tag */
+  var HOME = { REQUEST: 'inbox', VET: 'inbox', ROOM: 'inbox', TAKE: 'inbox', DRAFT: 'show shows bill notebook', ASKS: 'show shows bill notebook',
+               FLYER: 'flyerdesk', WORD: 'desk', WAIT: 'desk show shows notebook', DOOR: 'night', SETTLE: 'night', RATINGS: 'ratings night feed', FEED: 'inbox feed', FILES: 'files' };
+  /* the notebook's routes (spec 15 section 14.2): where its DATES tab is */
+  var NOTEBOOK = { show: 1, shows: 1, notebook: 1, bill: 1 };
+  /* the first of these that is on screen (laid out, not disabled), anywhere in the document */
+  /* a copy of a screen that is going away (a close-up's ghost peeling off, a card leaving) or hidden from everyone */
+  function gone(e) {
+    var n;
+    for (n = e; n && n.nodeType === 1; n = n.parentNode) {
+      if (n.hidden || n.inert || (n.hasAttribute && n.hasAttribute('inert'))) return true;
+      if (n.classList && (n.classList.contains('is-leaving') || n.classList.contains('pz-ghost'))) return true;
+      if (n !== e && n.getAttribute && n.getAttribute('aria-hidden') === 'true') return true;
+    }
+    return false;
+  }
+  function seenFirst(root, sels) {
+    var i, j, all, e;
+    if (!root || !root.querySelectorAll) return null;
+    for (i = 0; i < sels.length; i++) {
+      all = safe(function () { return root.querySelectorAll(sels[i]); }, []) || [];
+      for (j = 0; j < all.length; j++) {
+        e = all[j];
+        if (e && !e.disabled && !gone(e) && safe(function () { var b = e.getBoundingClientRect(); return b.width > 0 || b.height > 0; }, true)) return { el: e, key: sels[i] };
+      }
+    }
+    return null;
+  }
+  function clockCall(d, sel) {
+    var id = safe(function () { var nc = d.getElementById('nightclock'); return nc && !nc.hidden ? nc.querySelector(sel || '.ck-call') : null; }, null);
+    return id ? { el: id, key: fk(id.getAttribute('data-fk')) } : null;
+  }
+  /* waiting for the show (WAIT): inside the notebook, its DATES page once (it counts the nights); then the clock's SKIP
+   * AHEAD when it has one, else CALL IT A NIGHT */
+  function waitSpot(d, cur, r) {
+    var at;
+    if (cur.step === 'WAIT' && NOTEBOOK[r] && mem.dates !== cur.showId) {
+      if (seenFirst(d, [tut('nb-tab', 'dates') + '[aria-selected="true"]', tut('nb-tab', 'dates') + '.is-on'])) mem.dates = cur.showId;
+      else if ((at = seenFirst(d, [tut('nb-tab', 'dates')]))) return at;
+    }
+    return (cur.step === 'WAIT' || cur.step === 'DOOR' ? clockCall(d, '.ck-skip') : null) || clockCall(d);
+  }
+
   /* spot(cur, route): the element to point at now -> { el, key } or null */
   function spot(cur, r) {
     var d = doc(), desk = d && d.getElementById ? d.getElementById('desk') : null, main = d && d.getElementById ? d.getElementById('main') : null,
-        t = cur.target, st = cur.stage, id, list = [], down = '.cu-down', wait = t === 'lamp';
+        t = cur.target, id, at, wait = t === 'lamp';
     if (!d) return null;
+    /* a desk object just brought out (its note is up): the tape on it */
+    if (cur.obj && r === 'desk') return first(desk, ['.dk-hit[data-obj="' + cur.obj + '"]']);
     /* the clock lesson: the pinned night clock itself (its ruler of hours), whatever is on screen */
     if (t === 'clock') {
-      /* the clock: its ruler if it is drawn, else the time line (the compact clock over a card has no ruler showing) */
       id = safe(function () {
-        var nc = d.getElementById('nightclock'), seen = function (e) { var r = e && e.getBoundingClientRect ? e.getBoundingClientRect() : null; return !!e && (!r || r.width > 0); };
+        var nc = d.getElementById('nightclock'), shown = function (e) { var b = e && e.getBoundingClientRect ? e.getBoundingClientRect() : null; return !!e && (!b || b.width > 0); };
         if (!nc || nc.hidden) return null;
-        return [nc.querySelector('.ck-ruler'), nc.querySelector('.ck-top'), nc.querySelector('.ck-slip'), nc].filter(seen)[0] || nc;
+        return [nc.querySelector('.ck-ruler'), nc.querySelector('.ck-top'), nc.querySelector('.ck-slip'), nc].filter(shown)[0] || nc;
       }, null);
       return id ? { el: id, key: 'clock' } : null;
     }
-    /* waiting at an evening is CALL IT A NIGHT, on the pinned clock, whatever is on screen (js/ui/nightclock.js) */
-    if (wait && d.getElementById) {
-      id = safe(function () { var nc = d.getElementById('nightclock'); return nc && !nc.hidden ? nc.querySelector('.ck-call') : null; }, null);
-      if (id) return { el: id, key: fk(id.getAttribute('data-fk')) };
-    }
+    /* waiting is SKIP AHEAD or CALL IT A NIGHT, on the pinned clock, whatever is on screen (js/ui/nightclock.js) */
+    if (wait) return waitSpot(d, cur, r);
+    /* the thing to press, wherever it is drawn (a close-up, the to-do list over the desk, the night screen) */
+    at = seenFirst(d, tutSels(cur));
+    if (at) return at;
     if (r === 'desk') {
+      if (t === 'night') return clockCall(d);                    // go play the night: the clock's button does it
       id = targetOf(cur);
-      if (!id && t === 'night' && d.getElementById) {           // go play the night: the clock's button does it
-        id = safe(function () { var nc = d.getElementById('nightclock'); return nc && !nc.hidden ? nc.querySelector('.ck-call') : null; }, null);
-        return id ? { el: id, key: fk(id.getAttribute('data-fk')) } : null;
-      }
       return id ? first(desk, ['.dk-hit[data-obj="' + id + '"]']) : null;
     }
-    switch (r) {
-      case 'inbox':
-        /* a band's message has one yes, BOOK IT: it makes the show and opens its card on the room. While the guided
-         * show has no card yet, that is the thing to press (whatever the step: an offer needs the show too). */
-        if (cur.step === 'ANSWER' || (!cur.showId && t === 'phone')) list.push('[data-tut="req-book"][data-tut-ref="' + cur.requestId + '"]');
-        if (t === 'phone') list.push('.ph-row' + fk('c-q:' + cur.requestId), fk('back'));
-        break;
-      case 'shows': if (t === 'clip') list.push(fk('clip-' + cur.showId)); break;
-      case 'show': case 'bill':
-        /* the card (js/ui/screens/shows.js) of the guided show. It stands on the row the guide is about, so the thing
-         * to press is in the picker; if the player picked another row, the row (or its folded step) comes first.
-         * Whatever else: the card's NEXT button says the same thing the guide does, and waiting is CALL IT A NIGHT,
-         * here on the card. Nothing on this list is ever a thing that cannot be pressed (first() skips the disabled). */
-        if (!main || !main.querySelector || !safe(function () { return main.querySelector('[data-tut="card-foot"][data-tut-ref="' + cur.showId + '"]'); }, null)) break;
-        if (wait) break;
-        if (t !== 'clip') break;
-        if (cur.step === 'HOLD' && st === 'ASK') list.push(fk('hold'), rowSel('room'), stepSel('ROOM'));
-        else if (cur.step === 'HOLD') list.push(rowSel('room'), stepSel('ROOM'));                       // held, and the room wants something first
-        else if (cur.step === 'BILL' && st === 'OFFER') list.push(fk('send-offer'), rowSel('offer'), stepSel('DEAL'));
-        else if (cur.step === 'BILL' && st === 'ORDER') list.push('[data-tut="bill-move"]:not([disabled])', '.cb-cardrow:not(.is-on)[data-tut-ref="band"]', stepSel('BILL'));
-        else if (cur.step === 'BILL') list.push('.cb-card[data-sel="slot-' + cur.slot + '"] ' + fk('cand-' + cur.bandId), '.cb-card[data-sel="slot-' + cur.slot + '"] ' + fk('free'), rowSel('slot-' + cur.slot), stepSel('BILL'));
-        else if (cur.step === 'SOUND') list.push(fk('cr-sound' + cur.personId), rowSel('sound'), stepSel('CREW'));
-        else if (cur.step === 'FLYER') list.push(fk('flyer'), rowSel('flyer'), stepSel('ANNOUNCE'));
-        else if (cur.step === 'PROMO' && st === 'PLAN') {
-          /* do this job tonight: its DO IT TONIGHT, under the flyer row (the flyer job) or the promo row */
-          id = safe(function () { var j = SB.UI.game().jobs[cur.jobId]; return j && j.type === 'MAKE_FLYER' ? 'flyer' : 'promo'; }, 'promo');
-          list.push('[data-tut="card-donow"][data-tut-ref="' + cur.jobId + '"]', rowSel(id), stepSel('ANNOUNCE'));
-        }
-        list.push(fk('next'));
-        down = null;
-        break;
-      /* the name sheet comes first on the flyer desk while there is no booking name (stage NAME): its field, then its button */
-      case 'flyerdesk': if (cur.step === 'FLYER') list.push('[data-tut="name-sheet"] [data-fk="name-done"]', '[data-tut="name-sheet"] [data-fk="name-in"]', '[data-tut="flyer-make"]'); break;
-      case 'week':
-        /* the calendar's pad (the same job can be done from there): its DO IT TONIGHT tab, or the pile it is folded into */
-        if (cur.step === 'PROMO' && st === 'PLAN') {
-          list.push('[data-tut="do-tonight"][data-tut-ref="' + cur.jobId + '"]',
-                    '.cc-pile-top[data-fk="pile-thisWeek"][aria-expanded="false"]', '.cc-pile-top[data-fk="pile-later"][aria-expanded="false"]',
-                    '.cc-pile-top[data-fk="pile-soon"][aria-expanded="false"]', '.cc-pile-top[aria-expanded="false"]');
-        } else if (wait) list.push(fk('closeweek'));
-        break;
-      case 'close': if (wait) list.push('.cc-tab--big.is-hot', '.cc-tab--big'); break;
-      case 'night':
-        if (cur.step === 'CLOSEOUT') list.push(fk('leave'));
-        else list.push(fk('open'), '.nt-envelope .nt-tab:not([disabled])', '.nt-tab' + fk('opt-0'), fk('skip'), fk('leave'));
-        down = null;
-        break;
-    }
-    if (down) list.push(down);
-    return first(main, list);
+    /* the door is played, not skipped: the tape goes on a choice when one is up and nowhere while the night plays itself
+     * (it used to fall back to SKIP TO SETTLE, which taught a first-time player to skip their own first show) */
+    if (r === 'night') return first(main, cur.step === 'DOOR' ? ['.nt-tab' + fk('opt-0')] : cur.step === 'SETTLE' ? ['.nt-tab' + fk('opt-0'), fk('skip')] : [fk('leave')]);
+    /* on the screen where it is done but nothing to point at yet (drawing, or a choice of the player's): no tape */
+    if ((' ' + (HOME[cur.step] || '') + ' ').indexOf(' ' + r + ' ') >= 0) return null;
+    return first(main, ['.cu-down', fk('back')]);
   }
 
   var tapeEl = null, tapeFor = null, tapedEl = null, queued = false;
@@ -880,6 +952,17 @@
     x = r.left + r.width / 2;
     if (r.bottom < top + 10 * k) { y = top + 36 * k; rot = -90; hw = th / 2 + 4 * k; hh = tw / 2; }
     else if (r.top > bot - 10 * k) { y = bot - 40 * k; rot = 90; hw = th / 2 + 4 * k; hh = tw / 2; }
+    else if (el.getAttribute && el.getAttribute('data-tape') === 'side') {
+      /* a thing with words right above it, which the corner tape would cover: beside it, level with it, pointing straight
+       * in; no room beside it, then under its right corner, pointing up into it */
+      if (r.right + tw + 8 * k < W - pad) { x = r.right + tw * 0.31 + 4 * k; y = r.top + r.height / 2; rot = 180; hh = th / 2 + 4 * k; }
+      else { x = r.right - 10 * k; y = r.bottom + th * 0.4; rot = 210; }
+    }
+    else if (el.getAttribute && el.getAttribute('data-tape') === 'left' && r.left - tw - 8 * k > pad) {
+      /* words above it and to its right (a night decision's first answer): in from the left, level with its top;
+       * no room there, then off the corner as usual */
+      x = r.left - tw / 2 - 4 * k; y = r.top + th * 0.5; rot = 0; hh = th / 2 + 4 * k;
+    }
     else {
       /* off the corner, so only the arrow's tip touches the thing and its label stays readable */
       x = r.right + tw * 0.42; y = r.top - th * 0.55; rot = 150;
@@ -895,7 +978,13 @@
   }
 
   /* a card's dim that is peeling off (SB.Finish, .is-leaving) is already gone as far as the tape is concerned */
-  function clear_() { var d = doc(); return !busy && !playingCut() && !(d && d.querySelector && d.querySelector('.sb-scrim:not(.is-leaving)')); }
+  /* the to-do list is a card over the desk, and a place the walkthrough sends the player: its scrim does not hide the tape */
+  function clear_() {
+    var d = doc(), sc = d && d.querySelectorAll ? d.querySelectorAll('.sb-scrim:not(.is-leaving)') : [], i;
+    if (busy || playingCut() || touring()) return false;
+    for (i = 0; i < sc.length; i++) if (!(sc[i].querySelector && sc[i].querySelector('.ev-card'))) return false;
+    return true;
+  }
 
   /* point the tape at what spot() finds (or take it away) */
   function placeTape(cur, r) {
@@ -953,7 +1042,7 @@
       var nc = d.getElementById ? d.getElementById('nightclock') : null, s = SB.UI.game ? SB.UI.game() : null, cur;
       if (!s || !nc || !e || !e.target || !nc.contains(e.target) || (e.target.closest && e.target.closest('button'))) return;
       cur = safe(function () { return SB.Tutorial.current(s); }, null);
-      if (cur && cur.stage === 'CLOCK') ackClock();
+      if (cur && cur.step === 'TIME') ackClock();
     });
     d.addEventListener('scroll', function () { if (tapeEl && tapedEl) position(tapedEl); }, true);
     /* a thing that slaps or slides into place moves out from under the tape: put it back once it lands */
@@ -962,14 +1051,32 @@
     if (typeof MutationObserver === 'function') {
       mo = new MutationObserver(function () { if (!tapedEl || !tapedEl.isConnected || !tapeEl) soon(); });
       ['main', 'desk'].forEach(function (id) { var e = d.getElementById && d.getElementById(id); if (e) safe(function () { mo.observe(e, { childList: true, subtree: true }); }, null); });
+      /* Something laid over the whole page went away: a cutscene (the lights-out after CALL IT A NIGHT plays over the act,
+       * so the act's own pump found it playing and hid the strip and the tape), the overnight slip, a card. Nothing else
+       * would pump again until the player opened something, so the desk came back with no strip and no tape (bug,
+       * 2026-11-28). Our own strip, tape and patch card do not count. */
+      if (d.body) safe(function () {
+        new MutationObserver(function (list) {
+          var i, j, n;
+          for (i = 0; i < list.length; i++) for (j = 0; j < list[i].removedNodes.length; j++) {
+            n = list[i].removedNodes[j];
+            if (n && n.nodeType === 1 && n !== stripEl && n !== tapeEl && n !== cardEl && !(n.classList && (n.classList.contains('sy-strip') || n.classList.contains('sy-tape') || n.classList.contains('sy-card') || n.classList.contains('sy-card-leaving')))) { pumpSoon(); return; }
+          }
+        }).observe(d.body, { childList: true });
+      }, null);
     }
   }
 
-  /* the clock lesson was read: the walkthrough goes on to asking the room */
+  /* one beat of the clock lesson was read (GOT IT, or a tap on the clock it points at): the next beat, then the phone */
   function ackClock() {
     var s = SB.UI.game ? SB.UI.game() : null;
     if (!s) return;
-    SB.UI.act(function (st) { SB.Tutorial.notify(st, 'CLOCK', null); return { ok: true }; });
+    SB.UI.act(function (st) { SB.Tutorial.notify(st, 'TIME', null); return { ok: true }; });
+  }
+  /* GOT IT on a strip that has one: the clock's beats go on; a desk object's note is marked read */
+  function ack(m) {
+    if (m && m.ok === 'DESKNEW') { mem.dismissed = null; hideStrip(); if (m.once && SB.UI.game()) SB.UI.act(function (st) { SB.Chapters.markSeen(st, m.once); return { ok: true }; }); return; }
+    ackClock();
   }
   function hideStrip() { if (stripEl && stripEl.parentNode) stripEl.parentNode.removeChild(stripEl); stripEl = null; band(false); }
 
@@ -1010,8 +1117,13 @@
     if (b.style && b.style.setProperty) b.style.setProperty('--sy-band', 'calc(var(--u) * ' + (hgt / ((SB.UI.unit && SB.UI.unit()) || 1)).toFixed(1) + ')');
     if (typeof window !== 'undefined' && window.dispatchEvent) safe(function () { window.dispatchEvent(new Event('resize')); }, null);
   }
+  /* a reminder's button: a route, or the to-do list on the desk (it is not a route: js/ui/evening.js) */
+  function goTo(go) {
+    if (go && go[0] === 'tonight') { if (route() !== 'desk') SB.UI.go('desk'); if (SB.UI.evening && SB.UI.evening.open) SB.UI.evening.open(); return; }
+    if (go) SB.UI.go(go[0], go[1]); else SB.UI.go('inbox');
+  }
   function showStrip(s, m, onDesk) {
-    var d = doc(), w = stripWords(m), sig = m.key + '|' + m.list.length + '|' + w.text + '|' + (onDesk ? 1 : 0), open, x, kids, wb;
+    var d = doc(), w = stripWords(m), sig = m.key + '|' + m.list.length + '|' + w.text + '|' + (onDesk ? 1 : 0), open, x, kids, wb, tip;
     if (!d || !d.body) return;
     if (stripEl && stripEl.getAttribute('data-sig') === sig && stripEl.parentNode) { band(true); return; }
     hideStrip();
@@ -1019,13 +1131,17 @@
     /* on the desk it is a button that picks up the phone; anywhere else it is only read */
     if (onDesk && m.fixed && !m.go) onDesk = false;
     open = onDesk ? h('button', { type: 'button', class: 'sy-strip-open pz-hl', aria: { label: L('stripOpen', { outgoing: m.from, text: w.text }) },
-                                  on: { click: function () { if (m.go) SB.UI.go(m.go[0], m.go[1]); else SB.UI.go('inbox'); } } }, kids)
+                                  on: { click: function () { goTo(m.go); } } }, kids)
                   : h('p', { class: 'sy-strip-open sy-strip-say', aria: { label: L('stripSay', { outgoing: m.from, text: w.text }) } }, kids);
     x = m.fixed ? null : h('button', { type: 'button', class: 'sy-strip-x pz-hl', aria: { label: L('dismiss') }, text: '×', on: { click: function () { putAway(s, m); } } });
     /* the clock lesson is read and then put away with its own GOT IT (or a tap on the clock it points at) */
-    if (m.ok === 'CLOCK') x = h('button', { type: 'button', class: 'sy-strip-ok pz-hl', data: { fk: 'clock-ok' }, text: L('clockOk').toUpperCase(), on: { click: ackClock } });
+    if (m.ok) x = h('button', { type: 'button', class: 'sy-strip-ok pz-hl', data: { fk: m.ok === 'TIME' ? 'clock-ok' : 'got-it' }, text: L('gotIt').toUpperCase(), on: { click: function () { ack(m); } } });
+    /* hovered, the strip says one short thing it does not already say: what pressing it does (user 2026-11-24: not "the
+       same thing in a box", and not "toooo much extra info"; the reasons stay behind "why?"). Read-only, no box. */
+    tip = m.go ? L('stripGoTip') : L('stripPhoneTip');
+    if (onDesk) open.setAttribute('data-tip', tip);
+    else open.setAttribute('data-no-tip', '');
     stripEl = h('div', { class: 'sy-strip pz-paper sy-strip--' + w.kind + (onDesk ? ' sy-strip--desk' : ''), role: 'status', data: { sig: sig } }, x ? [open, x] : [open]);
-    if (m.cur) stripEl.appendChild(skipTab(m));
     /* the "why?" sits between the line and its put-away; what it unfolds goes on its own row under them */
     wb = m.cur ? whyOn(stripEl, m, m.list[m.list.length - 1], function () { band(true); }) : null;
     if (wb && x) stripEl.insertBefore(wb, x);
@@ -1033,35 +1149,45 @@
     band(true);
   }
 
-  /* while the guided show runs: a small tab on the strip to stop it, asked once ("I've done this before" from the desk).
-   * After it the strip is the plain reminder: the skip's one text is marked read here. */
-  function skipTab(m) {
-    var box = h('span', { class: 'sy-strip-skip' });
+  /* stopping the walkthrough lives in Settings and the Esc menu (user 2026-11-24: "this should be in settings / esc
+   * button"), not on the strip. canSkip(): the guided show is still being walked through. skipWalk(): stop it; after it
+   * the strip is the plain reminder (the skip's one text is marked read). skipControl(cls): a small "skip the
+   * walkthrough" that asks once in place, for the Esc menu (js/ui/pause.js). */
+  function canSkip() {
+    var s = SB.UI.game ? SB.UI.game() : null;
+    return !!(s && safe(function () { return SB.Tutorial.current(s); }, null));
+  }
+  function outgoingName() {
+    var s = SB.UI.game ? SB.UI.game() : null;
+    return (s && safe(function () { return SB.Chapters.slots(s, 'tutorial').outgoing; }, '')) || 'Your friend';
+  }
+  function skipWalk() {
+    if (!SB.UI.game()) return;
+    SB.UI.act(function (st) {
+      var r = SB.Tutorial.skip(st);
+      safe(function () { SB.Chapters.markSeen(st, 'TUTORIAL_SKIP'); }, null);
+      return r || { ok: true };
+    });
+    mem.dismissed = null; mem.nudged = null;
+    dropTape(); hideStrip();
+    guide(SB.UI.game());
+  }
+  function skipControl(cls, onDone) {
+    var box = h('span', { class: 'sy-skipbox ' + (cls || '') });
     function link() {
       SB.UI.clear(box);
       box.classList.remove('is-asking');
-      box.appendChild(h('button', { type: 'button', class: 'sy-skip-link', data: { fk: 'tut-skip' }, text: L('skipLink'), on: { click: ask } }));
+      box.appendChild(h('button', { type: 'button', class: 'sy-skip-link pz-hl', data: { fk: 'tut-skip' }, text: L('skipLink'), on: { click: ask } }));
     }
     function ask() {
       var yes;
       SB.UI.clear(box);
       box.classList.add('is-asking');
-      yes = h('button', { type: 'button', class: 'sy-skip-yes pz-hl', data: { fk: 'tut-skip-yes' }, text: L('skipYes'), on: { click: skip } });
-      box.appendChild(h('span', { class: 'sy-skip-ask', text: L('skipAsk', { outgoing: m.from || 'Your friend' }) }));
+      yes = h('button', { type: 'button', class: 'sy-skip-yes pz-hl', data: { fk: 'tut-skip-yes' }, text: L('skipYes'), on: { click: function () { skipWalk(); if (onDone) onDone(); } } });
+      box.appendChild(h('span', { class: 'sy-skip-ask', text: L('skipAsk', { outgoing: outgoingName() }) }));
       box.appendChild(yes);
-      box.appendChild(h('button', { type: 'button', class: 'sy-skip-no', text: L('skipNo'), on: { click: link } }));
+      box.appendChild(h('button', { type: 'button', class: 'sy-skip-no pz-hl', text: L('skipNo'), on: { click: link } }));
       if (yes.focus) safe(function () { yes.focus({ preventScroll: true }); }, null);
-    }
-    function skip() {
-      if (!SB.UI.game()) return;
-      SB.UI.act(function (st) {
-        var r = SB.Tutorial.skip(st);
-        safe(function () { SB.Chapters.markSeen(st, 'TUTORIAL_SKIP'); }, null);
-        return r || { ok: true };
-      });
-      mem.dismissed = null; mem.nudged = null;
-      dropTape(); hideStrip();
-      guide(SB.UI.game());
     }
     link();
     return box;
@@ -1087,7 +1213,7 @@
     if (!cur || !m.list.length || m.list[m.list.length - 1].kind !== 'how') return m;
     if (r === 'flyerdesk' && cur.stage === 'NAME') tx = L('coachNameSheet');
     else if (r === 'flyerdesk' && (cur.step === 'FLYER' || cur.stage === 'MAKE')) tx = L('coachFlyerDesk');
-    else if (r === 'inbox' && cur.stage === 'REPLY') tx = L('coachInbox', { dow: cur.dow || '' });
+    else if (r === 'inbox' && cur.step === 'REQUEST') tx = L('coachInbox', { dow: cur.dow || '' });
     if (!tx) return m;
     list = m.list.slice();
     list[list.length - 1] = { text: tx, kind: 'how' };
@@ -1096,11 +1222,35 @@
     return out;
   }
 
+  /* a step finished by getting somewhere: the folder opened (FILES); the rating screens left for the feed or the desk
+   * (RATINGS). The engine is told once; the act redraws, which guides again. -> true when it told the engine. */
+  function reached(s, cur, r) {
+    var ev = null;
+    /* the rating screens count as read once they were up and then left (for the feed, the desk or the phone) */
+    if (cur.step === 'RATINGS' && r === 'ratings') mem.rated = cur.showId;
+    if (cur.step === 'FILES' && r === 'files') ev = 'FILES';
+    else if (cur.step === 'RATINGS' && mem.rated === cur.showId && r !== 'ratings' && r !== 'night') ev = 'RATINGS';
+    if (!ev || mem.reached === cur.step) return false;
+    mem.reached = cur.step;
+    SB.UI.act(function (st) { SB.Tutorial.notify(st, ev, null); return { ok: true }; });
+    return true;
+  }
+
+  /* while a tour plays the strip and the tape wait; look again now and then until it is over (its own NEXT and SKIP
+   * clicks already look again through listen()) */
+  var tourTimer = null;
+  function afterTour() {
+    if (tourTimer || typeof setTimeout !== 'function') return;
+    tourTimer = setTimeout(function () { tourTimer = null; if (touring()) afterTour(); else soon(); }, 400);
+  }
   function guide(s) {
+    /* the tape waits under a tour; the strip stays as it is (the desk's tour lights it: "what to do next") */
+    if (touring()) { dropTape(); afterTour(); return; }
     var m = screenCoach(messages(s), route()), r = route(), cur = m && m.cur, d = doc(),
         /* the phone's list already shows the texts in full; inside a message it does not */
         dana = r === 'inbox' && d && d.querySelector ? d.querySelector('.sy-dana') : null,
         onPhone = !!(dana && safe(function () { var b = dana.getBoundingClientRect(); return b.height > 0 && b.bottom > 0 && b.top < ((typeof window !== 'undefined' && window.innerHeight) || 800); }, false));
+    if (cur && reached(s, cur, r)) return;
     if (!m) { dropTape(); mem.step = null; mem.key = null; armNudge(null); standing(s, r); return; }
     if (mem.key !== m.key) { mem.key = m.key; mem.dismissed = null; }
     if (mem.step !== (m.step || m.key)) { mem.step = m.step || m.key; if (mem.nudged !== mem.step) mem.nudged = null; armNudge(cur ? mem.step : null); }
@@ -1122,7 +1272,7 @@
   /* the plain reminder, always up when nothing else is (not on the night screen, not over a cutscene) */
   function standing(s, r) {
     var n;
-    if (!s || busy || playingCut() || r === 'night') { hideStrip(); return; }
+    if (!s || busy || playingCut() || touring() || r === 'night') { hideStrip(); return; }
     n = safe(function () { return reminder(s); }, null) || { key: 'NEXT:', from: L('nextFrom'), list: [{ text: L('nxNight'), kind: 'next' }], once: null, go: null, fixed: true, idle: true };
     /* on the card itself, "open its card" is already done */
     if (n && (r === 'show' || r === 'bill')) n.list[0].text = n.list[0].text.replace(/ Open its card( and [^.]*)?\./, function (m0, rest) { return rest ? ' ' + rest.slice(5, 6).toUpperCase() + rest.slice(6) + '.' : ''; });
@@ -1132,7 +1282,7 @@
   }
 
   /* ---------------------------------------------------------------- */
-  /* patches: the card that lands on the desk, and the jacket          */
+  /* patches: the card that lands on the desk                         */
   /* ---------------------------------------------------------------- */
 
   function patchWords(id) {
@@ -1197,38 +1347,6 @@
       SB.Finish.move(cardEl.querySelector('.sy-card-pic'), 'stamp', { delay: 260, cue: 'stamp', cueAt: 83, cueOpts: { gain: -6 } });
     }
     return true;
-  }
-
-  function mountJacket(root) {
-    var s = SB.UI.game(), all = safe(function () { return SB.Patches.all(s); }, []) || [], n = all.filter(function (p) { return p.earned; }).length, Kc = SB.UI.calKit,
-        title = L('jacketTitle'), newest = null, sec, F = SB.Finish;
-    all.forEach(function (p) { if (p.earned && (!newest || (p.week || 0) >= (newest.week || 0))) newest = p; });   // the patch sewn on last
-    root.appendChild(sec = h('section', { class: 'sy-jacket', aria: { label: L('jacketLabel', { n: n, of: all.length }) } }, [
-      h('div', { class: 'sy-back' }, [
-        h('h2', { class: 'sy-jacket-title', aria: { label: title } }, Kc && Kc.mk ? safe(function () { return Kc.mk(title.toUpperCase(), 30, { max: 420, say: false }); }, title) : title),
-        n ? null : h('p', { class: 'sy-jacket-none', text: L('jacketNone') }),
-        h('ul', { class: 'sy-patches' }, all.map(function (p) {
-          var w = patchWords(p.id), hero = !!newest && p.id === newest.id, cls = 'sy-patch sy-patch--' + p.kind + (p.earned ? ' is-earned' : (p.hidden ? ' is-blank' : ' is-faint')) + (hero ? ' is-newest' : ''),
-              /* a patch not yet earned is a blank square of unfaded denim; its hint rides on a slip under it */
-              cv = sharp(patchCanvas({ id: p.id, kind: p.kind, earned: p.earned, hidden: p.earned ? p.hidden : true }, w, hero ? 300 : 128, true), hero ? 300 : 128),
-              label = p.earned ? L('earned', { name: w.name, card: w.card }) : (p.hidden ? L('blank') : L('notYet', { name: w.name, hint: w.hint }));
-          if (cv && cv.setAttribute) cv.setAttribute('aria-hidden', 'true');
-          return h('li', { class: cls, aria: { label: label }, data: { patch: p.id } }, [
-            h('span', { class: 'sy-patch-pic' }, cv),
-            p.earned ? h('span', { class: 'sy-patch-name', text: w.name }) : null,
-            p.earned && w.card ? h('span', { class: 'sy-patch-card', text: w.card }) : null,
-            !p.earned && !p.hidden && w.hint ? h('span', { class: 'sy-patch-hint', text: w.hint }) : null
-          ]);
-        }))
-      ])
-    ]));
-    if (F && F.scrollbar) safe(function () { F.scrollbar(sec); }, null);
-    if (F && F.move && newest) {
-      var hp = sec.querySelector('.sy-patch.is-newest .sy-patch-pic');
-      if (hp) F.move(hp, 'stamp', { delay: 300, cue: 'stamp', cueAt: 83, cueOpts: { gain: -5 } });
-      F.stagger([].slice.call(sec.querySelectorAll('.sy-patch:not(.is-newest)')), 2).forEach(function (li) { li.classList.add('mv-slap'); });
-    }
-    return { update: function () {}, unmount: function () {} };
   }
 
   /* ---------------------------------------------------------------- */
@@ -1327,6 +1445,14 @@
     mem.step = null; mem.key = null; mem.dismissed = null; mem.nudged = null; mem.stuck = null; mem.onPhone = null; mem.m = null;
   }
 
+  /* pump once the page has settled (a removed overlay, the end of a tour) */
+  var pumpQueued = false;
+  function pumpSoon() {
+    if (pumpQueued) return;
+    pumpQueued = true;
+    function go() { pumpQueued = false; if (!busy && !playingCut()) pump(); else soon(); }
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(go); else if (typeof setTimeout === 'function') setTimeout(go, 0); else go();
+  }
   function pump() {
     var s = SB.UI.game(), r = route(), d = doc(), blocked;
     if (preAt) { hideStrip(); hideCard(); armNudge(null); soon(); return; }   // a setup screen is up: its own tape, nothing from a career
@@ -1335,19 +1461,18 @@
     pumping = true;
     try {
       /* never two at once, never in the middle of the night screen, never under an open card */
-      blocked = busy || playingCut() || r === 'night' || !!(d && d.querySelector && d.querySelector('.sb-scrim'));
+      blocked = busy || playingCut() || touring() || r === 'night' || !!(d && d.querySelector && d.querySelector('.sb-scrim'));
       if (!blocked && playNext(s)) return;
       if (r === 'night' && !busy && !playingCut() && !(d && d.querySelector && d.querySelector('.sb-scrim')) && playNext(s, true)) return;
-      /* the patch card waits while the close-out is up, so it never sits on START WEEK (fix-list 0.7) */
-      if (r === 'night' || r === 'close' || busy || playingCut()) hideCard(); else showCard(s);
+      /* the patch card waits for the desk: never on the close-out's START WEEK (fix-list 0.7), the rating screens or the
+         feed (spec 15 section 14), and never under a tour */
+      if (r !== 'desk' || busy || playingCut() || touring()) hideCard(); else showCard(s);
       guide(s);
     } finally { pumping = false; }
   }
 
   listen();
 
-  SB.UI.screen('jacket', { rail: null, title: 'ui.story.jacketTitle', mount: mountJacket });
-
-  SB.UI.extend({ story: { welcomeBack: welcomeBack, retape: soon, pump: pump, opening: opening, openingAsk: openingAsk, phone: phone, chapters: chapters, rewatch: rewatch, messages: messages, point: point,
+  SB.UI.extend({ story: { canSkip: canSkip, skipWalk: skipWalk, skipControl: skipControl, outgoing: outgoingName, welcomeBack: welcomeBack, retape: soon, pump: pump, opening: opening, openingAsk: openingAsk, phone: phone, chapters: chapters, rewatch: rewatch, messages: messages, point: point,
                           busy: function () { return busy || playingCut(); } } });
 })(SB);

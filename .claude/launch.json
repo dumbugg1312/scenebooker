@@ -38,6 +38,24 @@
         "/Users/grover/Documents/PROGRAMS/scenebooker/.claude/worktrees/desk-one-job"
       ],
       "port": 8798
+    },
+    {
+      "name": "scenebooker-node",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/static.js",
+        "9493"
+      ],
+      "port": 9493
+    },
+    {
+      "name": "scenebooker-openings",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/static.js",
+        "8802"
+      ],
+      "port": 8802
     }
   ]
 }

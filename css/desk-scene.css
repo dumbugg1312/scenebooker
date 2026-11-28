@@ -33,12 +33,12 @@ body.at-desk:not(.is-closeup) .sb-main { display: none; }
 .dk-ink, .dk-ink > svg, .dk-cut, .dk-live, .dk-live > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .dk-obj.is-copied > .dk-ink { visibility: hidden; }
 
-/* the label-maker strip (name) and the second strip (live state), same corner on every object. The name only shows
-   when you point at the thing (a phone does not need PHONE written on it); the state shows what the drawing cannot */
+/* the label-maker strip (name) and the second strip (live state), same corner on every object. The name is always on
+   (user 2026-11-28: the desk says where to click); the state shows what the drawing cannot */
 .dk-strips { position: absolute; display: flex; flex-wrap: wrap; align-items: flex-start; gap: calc(var(--u) * 6); max-width: 92%; pointer-events: none; z-index: 2; }
 .dk-strip {
-  display: none; white-space: nowrap;
-  font: 400 calc(var(--u) * 19)/1 var(--f-gothic); letter-spacing: .12em; text-transform: uppercase;
+  display: inline-block; white-space: nowrap;
+  font: 400 calc(var(--u) * 16)/1 var(--f-gothic); letter-spacing: .12em; text-transform: uppercase;
   color: var(--pp-bond); background: var(--toner); padding: calc(var(--u) * 6) calc(var(--u) * 10) calc(var(--u) * 5);
   border: calc(var(--u) * 2) solid var(--pp-bond); box-shadow: calc(var(--u) * 4) calc(var(--u) * 5) 0 var(--pitch);
   text-shadow: 0 calc(var(--u) * 1) 0 rgba(255, 255, 255, .28), 0 calc(var(--u) * -1) 0 rgba(0, 0, 0, .8);
@@ -82,9 +82,7 @@ body.at-desk:not(.is-closeup) .sb-main { display: none; }
 
 .dk-hit[hidden] { display: none; }
 
-/* live bits */
-.dk-reel { animation: dk-spin 1.6s linear infinite; }
-@keyframes dk-spin { to { transform: rotate(-360deg); } }
+/* live bits: the phone's screen flickers while something needs you */
 .dk-glow { animation: dk-flicker 2.6s steps(1) infinite; }
 @keyframes dk-flicker { 0%, 100% { opacity: 1; } 46% { opacity: .2; } 50% { opacity: 1; } 71% { opacity: .5; } 73% { opacity: 1; } }
 
@@ -140,10 +138,34 @@ body.is-closeup .sb-main { position: fixed; inset: 0; z-index: 30; padding: 0; o
 .cu-down--inline { position: static; display: block; margin-top: calc(var(--p) * 12); }
 
 /* ---------- reduced motion ---------- */
-:root[data-motion="reduce"] .dk-reel, :root[data-motion="reduce"] .dk-glow { animation: none; }
+:root[data-motion="reduce"] .dk-glow { animation: none; }
 :root[data-motion="reduce"] .dk-obj { transition: none; }
 @media (prefers-reduced-motion: reduce) {
-  :root:not([data-motion="full"]) .dk-reel, :root:not([data-motion="full"]) .dk-glow { animation: none; }
+  :root:not([data-motion="full"]) .dk-glow { animation: none; }
   :root:not([data-motion="full"]) .dk-obj { transition: none; }
 }
 :root[data-gray="1"] .dk-desk { filter: grayscale(1); }
+
+/* the desk shortcuts over a close-up (js/desk/scene.js topBar): the six things on the desk, less the one open now, as
+   label-maker strips, typed caps on bond paper; the one that needs you in the hot ink */
+.dk-bar-b {
+  appearance: none; margin: 0; padding: calc(var(--p) * 5) calc(var(--p) * 10) calc(var(--p) * 4); border: 0; border-radius: 0;
+  background: var(--pp-bond); color: var(--toner); font: 400 calc(var(--fs) * 13)/1.1 var(--f-type); letter-spacing: .08em; text-transform: uppercase;
+  clip-path: var(--edge-cut-2); cursor: pointer; transform: rotate(-.6deg);
+}
+.dk-bar-b:nth-child(2n) { transform: rotate(.5deg); }
+.dk-bar-b:nth-child(3n) { transform: rotate(-.3deg); }
+.dk-bar-b:hover, .dk-bar-b:focus-visible { background: var(--pp-buff); }
+.dk-bar-b:focus-visible { outline: calc(var(--p) * 2) dashed var(--hl-solid, var(--toner)); outline-offset: calc(var(--p) * 2); }
+.dk-bar-b.is-hot { background: var(--late, var(--toner)); color: var(--pp-bond); }
+
+
+/* the desk shortcuts: the frame's top band, centred between stress and cred and the mixtape (css/frame.css) */
+.dk-bar { position: fixed; z-index: 40; top: max(0px, calc((100vh - var(--u) * 1000) / 2)); left: 50%; transform: translateX(-50%);
+  max-width: calc(var(--u) * 820); display: flex; flex-wrap: nowrap; justify-content: center; align-items: flex-start; gap: calc(var(--u) * 10); padding: 0; background: none; }
+.dk-bar-b { white-space: nowrap; }
+/* PAUSE: sound, saves and the settings (user 2026-11-28), toner on the paper strips, always last in the band */
+/* a small straight tab hanging from the top edge of the screen (user 2026-11-28: smaller, flush with the top, no angle) */
+.dk-bar-b.dk-pause { background: var(--toner); color: var(--pp-bond); letter-spacing: .14em; font-size: calc(var(--u) * 13); padding: calc(var(--u) * 5) calc(var(--u) * 16) calc(var(--u) * 6);
+  transform: none; clip-path: none; border: calc(var(--u) * 2) solid var(--pp-bond); border-top: 0; }
+.dk-bar-b.dk-pause:hover, .dk-bar-b.dk-pause:focus-visible { background: var(--pp-buff); color: var(--toner); }

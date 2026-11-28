@@ -103,7 +103,7 @@
   /* ---------------------------------------------------------------- */
 
   var KEY = 'sb.prefs';
-  var DEFAULTS = { theme: 'auto', textScale: 1, motion: 'auto', density: 'normal', plainFlyers: false, speed: 'normal', gray: false, sound: 'full', music: 'on', tape: 'on', musicVol: 0.8 };
+  var DEFAULTS = { textScale: 1,motion: 'auto', density: 'normal', plainFlyers: false, speed: 'normal', gray: false, sound: 'full', music: 'on', tape: 'on', musicVol: 0.8 };
   var cache = null;
 
   function storage() {
@@ -129,7 +129,6 @@
     var d = doc(), root, p = readAll(), scale;
     if (!d || !d.documentElement) return;
     root = d.documentElement;
-    if (p.theme === 'light' || p.theme === 'dark') root.setAttribute('data-theme', p.theme); else root.removeAttribute('data-theme');
     if (p.motion === 'reduce' || p.motion === 'full') root.setAttribute('data-motion', p.motion); else root.removeAttribute('data-motion');
     if (p.gray) root.setAttribute('data-gray', '1'); else root.removeAttribute('data-gray');
     root.setAttribute('data-density', p.density === 'dense' ? 'dense' : 'normal');
@@ -154,10 +153,9 @@
       p[key] = value;
       writeAll();
       apply();
-      if (key === 'theme' && was !== value) fire('themechange', { theme: value });
       if (key === 'gray' && was !== value) fire('themechange', { gray: value });
     },
-    /** Apply every preference to <html>: theme, motion, grayscale, density, text scale. */
+    /** Apply every preference to <html>: motion, grayscale, density, text scale. */
     apply: apply,
     /** True when motion should be cut (the game's setting, or the OS setting when the game's is auto). */
     reduced: function () {

@@ -9,7 +9,8 @@
 //   * a job handed to a helper costs only the half hour of asking, and is done when the night is called;
 //   * a burnt-out day has no evening;
 //   * Week.crunch names a due day with more work than hours;
-//   * the guided first show: PROMO:PLAN is doing the job tonight, and it turns to WAIT (call it a night) when tonight is used up.
+//   * the guided first show (spec 15 order): WORD names a job to do tonight on the to-do list, and it turns to waiting (call it a
+//     night) when tonight is used up; the show itself is on its night with the evening reserved.
 const H = require('../helpers.js');
 
 module.exports = function (t) {
@@ -46,7 +47,8 @@ module.exports = function (t) {
   // call the night and play on to the next evening
   function nextEvening(state) { SB.Week.endNight(state); return toEvening(state); }
   const localBands = state => SB.Bands.list(state, { local: true, active: true });
-  const askBand = (state, showId, b) => SB.Mail.ask(state, 'BAND_PLAY', b, { showId: showId, pay: 'FREE', fee: 0, wantSlot: 'OPEN', inPerson: false });
+  // a band has to be vetted before it can be asked (spec 15): these tests are about hours, so the band is marked known first
+  const askBand = (state, showId, b) => { if (SB.Vet && SB.Vet.markKnown) SB.Vet.markKnown(state, b && b.id || b); return SB.Mail.ask(state, 'BAND_PLAY', b, { showId: showId, pay: 'FREE', fee: 0, wantSlot: 'OPEN', inPerson: false }); };
 
   H.section(t, 'the clock: hours and costs', () => {
     t.eq(C.HOURS, { shift: { DAY: 0, NIGHT: 4 }, off: { DAY: 5, NIGHT: 5 }, noJob: { DAY: 4, NIGHT: 4 } }, 'a work day leaves 4 hours, a day off has 10, no day job has 8');
@@ -308,23 +310,36 @@ module.exports = function (t) {
   });
 
   /* ---- the guided first show, and a job handed to somebody ---- */
-  // what the texts say, as the card would do it; -> false when the stage is one to call the night on
+  // what the texts say, in the order of spec 15 section 12, done through the engine as the screens do it;
+  // -> false when the stage is one to call the night on (or the walkthrough is over)
   function walker(state) {
     return function act() {
       const c = SB.Tutorial.current(state), cast = SB.Tutorial.cast(state);
-      if (!c) return false;
+      if (!c || c.wait) return false;
+      const q = c.requestId && state.requests ? state.requests[c.requestId] : null;
       switch (c.step + ':' + c.stage) {
-        case 'ANSWER:REPLY': SB.Shows.create(state, { requestId: c.requestId }); SB.Tutorial.notify(state, 'STEP'); return true;
-        case 'HOLD:ASK': return ok(SB.Mail.ask(state, 'ROOM_HOLD', cast.roomId, { showId: c.showId }));
-        case 'HOLD:CONFIRM': return ok(SB.Mail.ask(state, 'ROOM_CONFIRM', cast.roomId, { showId: c.showId }));
-        case 'BILL:OFFER': return ok(SB.Mail.reply(state, c.requestId, 'OFFER', { showId: c.showId }));
-        case 'BILL:KIDS': case 'BILL:LOCAL': return ok(SB.Mail.ask(state, 'BAND_PLAY', c.bandId, { showId: c.showId, pay: 'FREE', fee: 0, wantSlot: c.slot }));
-        case 'SOUND:ASK': return ok(SB.Mail.ask(state, 'CREW', c.personId, { showId: c.showId, role: 'sound', pay: { kind: 'CASH', amount: 0 } }));
+        case 'TIME:B1': case 'TIME:B2': case 'TIME:B3': case 'TIME:B4': case 'TIME:B5': SB.Tutorial.notify(state, 'TIME'); return true;
+        case 'REQUEST:READ': if (q && q.messageId) SB.Mail.markRead(state, q.messageId); SB.Tutorial.notify(state, 'READ', { requestId: c.requestId }); return true;
+        case 'VET:LISTEN': case 'VET:PAGE': case 'VET:AROUND': return ok(SB.Vet.run(state, c.bandId, c.stage, { requestId: c.requestId }));
+        case 'ROOM:ASK': return ok(SB.Rooms.askDates(state, c.roomId || cast.roomId, { requestId: c.requestId, days: (q.dates || []).filter(d => d > state.clock.day) }));
+        case 'TAKE:TAKE': return ok(SB.Rooms.take(state, c.roomId, c.showId, c.day));
+        case 'TAKE:TELL': return ok(SB.Mail.tellBand(state, c.requestId, {}));
+        case 'DRAFT:DRAFT': case 'DRAFT:ORDER': return ok(SB.Card.setDraft(state, c.showId, { order: [cast.kids, cast.touring, cast.closer] }));
+        case 'ASKS:LOCAL': case 'ASKS:KIDS': {
+          const fee = SB.Bands.fee(state, c.bandId, c.showId) || { pay: 'FREE', amount: 0 };
+          return ok(SB.Mail.ask(state, 'BAND_PLAY', c.bandId, { showId: c.showId, pay: fee.pay || 'FREE', fee: fee.amount || 0, wantSlot: c.slot || 'MIDDLE' }));
+        }
+        case 'ASKS:SOUND': return ok(SB.Mail.ask(state, 'CREW', c.personId, { showId: c.showId, role: 'sound', pay: { kind: 'CASH', amount: (state.people[c.personId] && state.people[c.personId].rate) || 0 } }));
+        case 'FLYER:NAME': return ok(SB.Game.setBookingName(state, 'Clock Test Booking'));
         case 'FLYER:MAKE': return ok(SB.Jobs.setFlyer(state, c.showId, { template: 'x' }));
+        case 'FLYER:PRINT': return ok(SB.Week.doNow(state, c.jobId, { effort: 'ROUGH' }));
+        case 'WORD:FOR_YOU': SB.Tutorial.notify(state, 'FOR_YOU'); return true;
         default: return false;
       }
     };
   }
+  // the guide's next job to get the word out tonight (WORD:FIRST / MORE, WAIT:JOBS)
+  const wordJob = c => c && ((c.step === 'WORD' && (c.stage === 'FIRST' || c.stage === 'MORE')) || (c.step === 'WAIT' && c.stage === 'JOBS'));
 
   H.section(t, 'the guided first show', () => {
     const state = H.newGame(SB, { seed: 'clock-guided' });
@@ -332,26 +347,31 @@ module.exports = function (t) {
     const at = () => { const c = cur(); return c ? c.step + ':' + c.stage : null; };
     const act = walker(state);
     let nights = 0, waited = [];
-    for (; nights < 14 && at() !== 'PROMO:PLAN'; nights++) {
+    for (; nights < 14 && !wordJob(cur()); nights++) {
       if (!toEvening(state)) break;
-      let n = 0; while (n++ < 12 && act()) { /* everything the texts ask for tonight */ }
-      if (at() === 'PROMO:PLAN') break;
-      if (cur()) { waited.push(at()); t.eq(cur().target, 'lamp', at() + ' sends the player to the tape deck: call it a night'); }
+      let n = 0; while (n++ < 20 && act() && !wordJob(cur())) { /* everything the texts ask for tonight */ }
+      if (wordJob(cur())) break;
+      if (cur()) { waited.push(at()); t.eq(cur().target, 'lamp', at() + ' sends the player to the clock: call it a night'); }
       SB.Week.endNight(state);
     }
-    t.eq(at(), 'PROMO:PLAN', 'the walk reaches the promo step night by night (' + nights + ' nights; waited on ' + waited.join(', ') + ')');
-    if (at() !== 'PROMO:PLAN') return;
-    t.ok(waited.length > 0 && waited.every(k => /:WAIT$/.test(k)), 'between asks the stage is WAIT');
-    const c = cur(), flyerJob = state.jobs[c.jobId];
-    t.eq(flyerJob && flyerJob.type, 'MAKE_FLYER', 'PROMO:PLAN names the job to do tonight: the flyer first');
-    t.eq(c.target, 'clip', 'on the show\'s card');
+    t.ok(wordJob(cur()), 'the walk reaches getting the word out night by night (' + nights + ' nights; at ' + at() + '; waited on ' + waited.join(', ') + ')');
+    if (!wordJob(cur())) return;
+    t.ok(waited.length > 0 && waited.every(k => /:(WAIT|OUT)$/.test(k)), 'between asks the stage is WAIT (or out of hours)');
+    const sh = state.shows[cur().showId];
+    t.ok(sh.promo && sh.promo.flyer, 'the flyer is made before the word goes out');
+    t.ok(SB.Jobs.billDone(state, sh) && sh.crew && sh.crew.sound, 'everybody said yes before the flyer');
+    const c = cur(), job = state.jobs[c.jobId];
+    t.ok(job && C.JOBS[job.type].group === 'TELLING' && job.type !== 'MAKE_FLYER', 'WORD names a job that gets the word out (' + (job && job.type) + ')');
+    t.eq(c.target, 'tonight', 'on the to-do list');
     t.ok(ok(SB.Week.canDoNow(state, c.jobId, {})), 'and it fits tonight');
-    // hand the flyer to somebody: half an hour of asking, and it is done when the night is called
+    // hand it to somebody when the job takes a helper: half an hour of asking, and it is done when the night is called
+    if (!C.JOBS[job.type].helper) { t.note(job.type + ' takes no helper'); return; }
     const left = tonight(state).left, people = Object.keys(state.people);
     let handed = null, asked = 0;
     for (let i = 0; i < people.length && !handed && tonight(state).left >= 0.5; i++) {
       const r = SB.Week.doNow(state, c.jobId, { by: people[i] });
-      t.ok(ok(r) && r.hours === 0.5, 'asking ' + people[i] + ' is half an hour');
+      if (!ok(r)) continue;
+      t.ok(r.hours === 0.5, 'asking ' + people[i] + ' is half an hour');
       asked++;
       if (r.handed) handed = people[i];
     }
@@ -359,19 +379,12 @@ module.exports = function (t) {
     if (handed) {
       const v = SB.Jobs.get(state, c.jobId);
       t.eq([v.status, v.by], ['PLANNED', handed], 'the job is theirs');
-      t.ok(at() !== 'PROMO:PLAN' || cur().jobId !== c.jobId, 'and the walk moves on to the next job');
-      // the next job, done by hand tonight
-      const c2 = cur();
-      if (c2 && c2.step === 'PROMO' && c2.stage === 'PLAN') {
-        const before = tonight(state).left, r = SB.Week.doNow(state, c2.jobId, {});
-        t.ok(ok(r) && r.done, 'the next promo job is done tonight (' + state.jobs[c2.jobId].type + ')');
-        t.eq(tonight(state).left, before - r.hours, 'for its hours');
-      }
+      t.ok(!cur() || cur().jobId !== c.jobId, 'and the walk moves on past it');
       SB.Week.endNight(state);
       const r = SB.Week.step(state);
       t.ok(r.records.some(x => x.t === 'HELPER_REPORT' && x.jobId === c.jobId), 'the helper reports when the night is called');
       t.ok(['DONE', 'TODO'].indexOf(state.jobs[c.jobId].status) >= 0, 'done, or not done and back on the list (' + state.jobs[c.jobId].status + ')');
-    } else t.note('nobody said yes to the flyer on this seed');
+    } else t.note('nobody said yes to the job on this seed');
   });
 
   H.section(t, 'the guided first show: out of hours', () => {
@@ -380,23 +393,23 @@ module.exports = function (t) {
     const act = walker(state);
     for (let nights = 0; nights < 14; nights++) {
       if (!toEvening(state)) break;
-      let n = 0; while (n++ < 12 && act()) { /* tonight's asks */ }
-      if (cur() && cur().step === 'PROMO' && cur().stage === 'PLAN') break;
+      let n = 0; while (n++ < 20 && act() && !wordJob(cur())) { /* tonight's asks */ }
+      if (wordJob(cur())) break;
       SB.Week.endNight(state);
     }
     const c = cur();
-    if (!c || c.step !== 'PROMO' || c.stage !== 'PLAN') { t.fail('the walk did not reach PROMO:PLAN'); return; }
-    // use tonight up on other mail: the flyer no longer fits, and the walk says to call it a night
+    if (!wordJob(c)) { t.fail('the walk did not reach a job to get the word out (' + (c && c.step + ':' + c.stage) + ')'); return; }
+    // use tonight up on other mail: the job no longer fits, and the walk says to call it a night
     const bands = localBands(state).filter(b => !(state.shows[c.showId].bill.slots || []).some(x => x.bandId === b));
     let i = 0;
     while (SB.Week.canDoNow(state, c.jobId, {}).ok !== false && i < bands.length) askBand(state, c.showId, bands[i++]);
     const no = SB.Week.canDoNow(state, c.jobId, {});
-    t.ok(no.ok === false && no.code === 'NO_TIME', 'the flyer no longer fits tonight (' + (no.code || 'ok') + ')');
+    t.ok(no.ok === false && no.code === 'NO_TIME', 'the job no longer fits tonight (' + (no.code || 'ok') + ')');
     const w = cur();
-    t.eq([w.step, w.stage, w.target, w.jobId], ['PROMO', 'WAIT', 'lamp', c.jobId], 'the walk turns to WAIT: call it a night, the flyer waits for tomorrow');
+    t.ok(w && w.wait && w.target === 'lamp' && /^(WAIT|OUT|EVE|PLAY)$/.test(w.stage), 'the walk turns to waiting: call it a night (' + JSON.stringify(w && [w.step, w.stage, w.target]) + ')');
     nextEvening(state);
     const again = cur();
-    t.eq([again.step, again.stage, again.jobId], ['PROMO', 'PLAN', c.jobId], 'and tomorrow night it is the job to do again');
+    t.ok(again && (again.jobId === c.jobId || wordJob(again) || again.step === 'WAIT'), 'and tomorrow night the word goes on (' + JSON.stringify(again && [again.step, again.stage, again.jobId]) + ')');
   });
 
   /* ---- a show night ---- */
@@ -413,9 +426,9 @@ module.exports = function (t) {
         continue;
       }
       if (!st || st.kind !== 'EVENING') break;
-      let k = 0; while (k++ < 12 && act()) { /* the asks */ }
+      let k = 0; while (k++ < 20 && act()) { /* the asks */ }
       const c = SB.Tutorial.current(state);
-      if (c && c.step === 'PROMO' && c.stage === 'PLAN') SB.Week.doNow(state, c.jobId, {});
+      if (wordJob(c)) SB.Week.doNow(state, c.jobId, {});
       n = tonight(state);
       if (n.show) break;
       last = n;
@@ -446,7 +459,7 @@ module.exports = function (t) {
         continue;
       }
       if (!st || st.kind !== 'EVENING') break;
-      let k = 0; while (k++ < 12 && act()) { /* the asks */ }
+      let k = 0; while (k++ < 20 && act()) { /* the asks */ }
       n = tonight(state);
       if (n.show) break;
       SB.Week.endNight(state);

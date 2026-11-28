@@ -416,7 +416,7 @@ SB.Content.feedback = {
         DOWN: {
           NEW: ["People found out about this one late."],
           LEARNING: ["It got announced late, and people had already made plans."],
-          KNOWS: ["It was announced {daysOut:words} days out. People need about three weeks, so announce the day you confirm."]
+          KNOWS: ["It was announced {daysOut:words} days out. People need a week and a half, so announce the day you confirm."]
         },
         UP: {
           NEW: ["People knew about this one a long time ago."],
@@ -428,7 +428,7 @@ SB.Content.feedback = {
         DOWN: {
           NEW: ["I didn't even know about it till yesterday.", "Wait, when did you announce this?"],
           LEARNING: ["You announced it about a week out, and I already had plans.", "I found out late, and so did most people I know."],
-          KNOWS: ["I need about three weeks' notice, and most of us do. Announce it when you confirm, even if the bill's not done yet.", "You announced it {daysOut:words} days out. By then my whole month was spoken for."]
+          KNOWS: ["I need a week and a half of notice, and most of us do. Announce it when you confirm, even if the bill's not done yet.", "You announced it {daysOut:words} days out. By then my whole month was spoken for."]
         },
         UP: {
           NEW: ["I've had this one on my calendar forever.", "I knew about this one a month ago."],
@@ -452,7 +452,7 @@ SB.Content.feedback = {
         DOWN: {
           NEW: ["wait, there was a show tonight? nobody told me"],
           LEARNING: ["found out about this one the day of. i would've come if i'd known sooner"],
-          KNOWS: ["please announce shows earlier, some of us have jobs and need to ask off about three weeks ahead"]
+          KNOWS: ["please announce shows earlier, some of us have jobs and need to ask off a week or two ahead"]
         },
         UP: {
           NEW: ["been waiting on this one forever"],
@@ -464,7 +464,7 @@ SB.Content.feedback = {
         DOWN: {
           NEW: ["It felt like people here didn't know we were coming."],
           LEARNING: ["Nobody here seemed to know about the show until this week."],
-          KNOWS: ["The towns that announce three weeks out do about twice what this did for us. Get it out the day you confirm next time."]
+          KNOWS: ["The towns that announce two weeks out do about twice what this did for us. Get it out the day you confirm next time."]
         },
         UP: {
           NEW: ["People actually knew we were coming, which was nice."],
@@ -480,7 +480,7 @@ SB.Content.feedback = {
         DOWN: {
           NEW: ["A lot of people didn't hear about this one till late."],
           LEARNING: ["The flyer came out late."],
-          KNOWS: ["A flyer needs three weeks to work, and this one got {daysOut:words} days."]
+          KNOWS: ["A flyer needs a week to ten days to work, and this one got {daysOut:words}."]
         },
         UP: {
           NEW: ["People saw the flyer a while back."],
@@ -492,7 +492,7 @@ SB.Content.feedback = {
         DOWN: {
           NEW: ["A lot of people said they didn't know about it till today.", "Hardly anybody mentioned the flyer."],
           LEARNING: ["I asked everybody, and most of them heard from the bands. Hardly anyone saw a flyer.", "Nobody'd seen a flyer, they all heard from friends."],
-          KNOWS: ["Of {n}, {fewSaw:words} saw a flyer. The flyer went up {daysOut:words} days out, and it needs three weeks to work.", "{fewSaw:words:cap} people out of {n} said the flyer, which is about what you get putting it up {daysOut:words} days out."]
+          KNOWS: ["Of {n}, {fewSaw:words} saw a flyer. The flyer went up {daysOut:words} days out, and it needs a week to ten days to work.", "{fewSaw:words:cap} people out of {n} said the flyer, which is about what you get putting it up {daysOut:words} days out."]
         },
         UP: {
           NEW: ["People kept saying they saw the flyer.", "A lot of people mentioned the flyer."],
@@ -533,7 +533,7 @@ SB.Content.feedback = {
         DOWN: {
           NEW: ["Nobody seemed to have seen any posters for this one."],
           LEARNING: ["[?askAPunk: The posters said ask a punk, and people over thirty don't know who to ask. | ?addressOut: The posters had the address, but they went up too late to matter. | The posters went up late, or not at all.]"],
-          KNOWS: ["[?askAPunk: Ask-a-punk posters lose the old heads and the kids find it anyway, so think about who you want before you print them. | ?addressOut: The address was on every pole, but it went up {daysOut:words} days out, so strangers found it and the regulars never planned for it. | Posters need two to three weeks on the wall, and these had {daysOut:words} days.]"]
+          KNOWS: ["[?askAPunk: Ask-a-punk posters lose the old heads and the kids find it anyway, so think about who you want before you print them. | ?addressOut: The address was on every pole, but it went up {daysOut:words} days out, so strangers found it and the regulars never planned for it. | Posters need a week to ten days on the wall, and these had {daysOut:words}.]"]
         },
         UP: {
           NEW: ["People saw posters around town."],
@@ -545,12 +545,12 @@ SB.Content.feedback = {
         DOWN: {
           NEW: ["I didn't see a single poster for this one, and I walk all over town.", "It used to be you'd see a show stapled to every telephone pole downtown."],
           LEARNING: ["[?askAPunk: The poster said ask a punk, and who am I supposed to ask at my age? | ?addressOut: I saw the address on a pole the day before, and that's too late for me. | There weren't any posters, and I don't look at my phone to find out about shows.]", "[?askAPunk: Nobody my age knew where it was, and I wasn't going to go around asking kids. | The posters went up the week of, and by then I'd already made plans.]"],
-          KNOWS: ["[?askAPunk: Nobody over thirty knew where it was. Ask-a-punk works fine for the kids, but we don't know any punks to ask anymore. | ?addressOut: The address was on a pole downtown {daysOut:words} days out, and that's not enough time for people like me. | Put posters up three weeks out at the record store and the coffee place, because that's where people my age look.]", "[?askAPunk: Ask-a-punk cost you everybody my age, and I'd guess that's {old:words} people who'd have come. | Posters {daysOut:words} days out is too late for anybody with a job and a kid. You want them up three weeks ahead.]"]
+          KNOWS: ["[?askAPunk: Nobody over thirty knew where it was. Ask-a-punk works fine for the kids, but we don't know any punks to ask anymore. | ?addressOut: The address was on a pole downtown {daysOut:words} days out, and that's not enough time for people like me. | Put posters up ten days out at the record store and the coffee place, because that's where people my age look.]", "[?askAPunk: Ask-a-punk cost you everybody my age, and I'd guess that's {old:words} people who'd have come. | Posters {daysOut:words} days out is too late for anybody with a job and a kid. You want them up three weeks ahead.]"]
         },
         UP: {
           NEW: ["I saw your poster at the coffee place, right by the register.", "You did posters, the old-fashioned way, and I liked seeing that."],
           LEARNING: ["[?askAPunk: The poster said ask a punk, so I asked one, and it took me two tries. | ?addressOut: I saw the poster with the address on it and just came. | The posters went up early, and that's how I find out about anything.]", "[I saw it on the record store wall weeks ago, which is how I've always found out about shows.]"],
-          KNOWS: ["[?askAPunk: I had to ask around, but the poster was up early enough that I could. | ?addressOut: The address was on the poster and the poster was up weeks ahead, and that's why the old heads came. | Posters at the record store three weeks out bring my whole crowd, so keep doing that.]", "[You had the poster up {daysOut:words} days ahead in places people my age walk past every day, so we all saw it.]"]
+          KNOWS: ["[?askAPunk: I had to ask around, but the poster was up early enough that I could. | ?addressOut: The address was on the poster and the poster was up weeks ahead, and that's why the old heads came. | Posters at the record store ten days out bring my whole crowd, so keep doing that.]", "[You had the poster up {daysOut:words} days ahead in places people my age walk past every day, so we all saw it.]"]
         }
       },
       DOOR: {
@@ -569,7 +569,7 @@ SB.Content.feedback = {
         DOWN: {
           NEW: ["I don't think the posters did much this time."],
           LEARNING: ["[?askAPunk: People kept asking me where it was while I was putting them up, and I didn't know if I was supposed to tell them. | I got the posters up late. I hit all the usual spots, I just didn't have them in time.]"],
-          KNOWS: ["[?addressOut: I got them up {daysOut:words} days out with the address on them. Next time give me three weeks. | Posters need three weeks on the wall, and I got them up {daysOut:words} days out.]"]
+          KNOWS: ["[?addressOut: I got them up {daysOut:words} days out with the address on them. Next time give me ten days. | Posters need ten days on the wall, and I got them up {daysOut:words} days out.]"]
         },
         UP: {
           NEW: ["I think the posters went over well."],
@@ -1433,43 +1433,43 @@ SB.Content.feedback = {
         DOWN: {
           NEW: ["People weren't sure where to be or when."],
           LEARNING: ["Nobody got the details ahead of time, so load-in was a mess."],
-          KNOWS: ["Send every band and the room the address, load-in, set times and gear two weeks out, and again the day before."]
+          KNOWS: ["Send every band and the room the address, load-in, set times and gear a week out, and again the day before."]
         },
         UP: {
           NEW: ["Everybody knew where to be."],
           LEARNING: ["Everybody had the details ahead of time, and it ran smooth."],
-          KNOWS: ["Advance two weeks out and the day before. That's why load-in took fifteen minutes."]
+          KNOWS: ["Advance a week out and the day before. That's why load-in took fifteen minutes."]
         }
       },
       TOURING: {
         DOWN: {
           NEW: ["We weren't sure where to go.", "It took us a while to find the place."],
           LEARNING: ["We didn't get an address till six and nobody told us when load-in was.", "Nobody told us there'd be no bass amp."],
-          KNOWS: ["Send the advance two weeks out and again the day before. We were in a parking lot two towns back not knowing anything.", "Tell us what gear's there and when to load in. We guessed wrong on both."]
+          KNOWS: ["Send the advance a week out and again the day before. We were in a parking lot two towns back not knowing anything.", "Tell us what gear's there and when to load in. We guessed wrong on both."]
         },
         UP: {
           NEW: ["Easy to find, easy load-in.", "Everything was where you said."],
           LEARNING: ["We got the advance early, so we knew exactly what to bring.", "Address, load-in, set times, all in one message. Thank you."],
-          KNOWS: ["The advance came two weeks out and again yesterday. That was the easiest load-in we've had on this tour.", "We knew the backline, the times and where we were sleeping before we even left the last town. Not many places do that."]
+          KNOWS: ["The advance came a week out and again yesterday. That was the easiest load-in we've had on this tour.", "We knew the backline, the times and where we were sleeping before we even left the last town. Not many places do that."]
         }
       },
       SOUND: {
         DOWN: {
           NEW: ["Nobody told me there were this many bands."],
           LEARNING: ["The touring band thought there'd be a bass amp here, and there wasn't, because nobody advanced it."],
-          KNOWS: ["Advance the gear two weeks out and this doesn't happen. I'm not hauling a cab I wasn't told about."]
+          KNOWS: ["Advance the gear a week out and this doesn't happen. I'm not hauling a cab I wasn't told about."]
         },
         UP: {
           NEW: ["For once I knew what was coming tonight."],
           LEARNING: ["I got the gear list ahead of time, so changeovers were easy."],
-          KNOWS: ["I had the gear list and times two weeks out, so I brought exactly what we needed and nothing sat in the van all night."]
+          KNOWS: ["I had the gear list and times a week out, so I brought exactly what we needed and nothing sat in the van all night."]
         }
       },
       OWNER: {
         DOWN: {
           NEW: ["Didn't know you had this many bands coming."],
           LEARNING: ["Nobody told me about load-in, and the lot was full when the vans got here."],
-          KNOWS: ["Call me two weeks out with the bill and the times. That's all I need, and I need it."]
+          KNOWS: ["Call me a week out with the bill and the times. That's all I need, and I need it."]
         },
         UP: {
           NEW: ["I knew what to expect tonight, which I appreciate."],
@@ -1821,6 +1821,12 @@ SB.Content.feedback = {
     changeover: [
       "{t}. Changeover. Everybody goes outside at once.",
       "{t}. Changeover. The next band is carrying a bass cab through the crowd."
+    ],
+    leaves: [
+      "{t}. {heads} people step out between sets. Some are smoking, some are going home.",
+      "{t}. {heads} head home before the next band. A couple of them say bye on the way out.",
+      "{t}. {heads} people are gone. Their rides are out front with the lights on.",
+      "{t}. The room thins out by {heads} while the next band sets up."
     ],
     kidsLeave: [
       "{t}. A few of the kids have gone; their rides came.",

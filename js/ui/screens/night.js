@@ -18,7 +18,7 @@
     loading: 'Getting the night ready.',
     noShow: 'There is no show to run here.',
     notYet: 'This show is not confirmed, so there is no night to run.',
-    toWeek: 'Back to the desk',
+    toWeek: 'Back to the desk', toRatings: 'See how it went',
     open: 'Open the doors',
     skip: 'Skip to settle',
     skipAhead: 'Skip ahead',
@@ -33,6 +33,37 @@
     doors: 'doors',
     door: 'Door count',
     heads: 'in the room',
+    throughDoor: 'Through the door',
+    inRoom: 'In the room now',
+    clickSay: '{door} have come through the door so far. {room} are in the room right now.',
+    clickSayAll: '{door} have come through the door so far, and nobody has left yet.',
+    whereDoors: 'Doors',
+    whereSet: 'Set {n} of {total}',
+    whereBetween: 'After set {n} of {total}',
+    whereOver: 'The night is over',
+    whereLoad: 'Load-in',
+    slipHead: 'What you did',
+    sheetName: 'The pay sheet',
+    sheetHat: 'Gas money at the door brought {n}.',
+    sheetOrder: 'In the order the money goes out.',
+    rowRoom: 'The room', rowSound: 'Sound', rowSecurity: 'Security', rowTouring: 'Touring band', rowLocal: 'Local band', rowYou: 'You keep',
+    asAgreed: 'as agreed',
+    asAgreedWhy: 'as agreed: {why}',
+    fixedAmt: '{n}, fixed',
+    upfrontLine: 'Already paid up front: {up}. Tonight: {tonight}.',
+    expectsLabel: 'They expect:',
+    expectsUnknown: '?',
+    stepLess: 'Pay {name} {n} less',
+    stepMore: 'Pay {name} {n} more',
+    stepOut: '{n} tonight',
+    stepExtraTouring: 'extra gas money',
+    lessTends: 'Paying a band less than it expects tends to cost you: they remember it when you ask them back.',
+    nothingTends: 'Paying a band nothing when it expected something tends to cost you the next yes.',
+    leftForYou: 'What is left for you',
+    payAll: 'Pay everybody',
+    payAllCost: 'Pay everybody',
+    sheetShort: 'The door does not cover what was agreed. Pick how you cover it.',
+    payFailed: 'That did not go through.',
     turnedAway: '{n} turned away at the door',
     squeezed: '{n} squeezed in',
     cashBox: 'Cash box',
@@ -76,8 +107,8 @@
     cashSayPending: 'The cash box: counted at the end of the night.',
     counterSay: '{n} in the room: {k} kids, {m} in the middle, {o} old heads.',
     watch: 'Watch',
-    peak: 'best set of the night',
-    heatSay: 'how loud the room got ({n} out of 100)',
+    peak: 'best set',                 // both on the set list, beside the set's time: four bands have to fit that sheet
+    heatSay: 'loud: {n}/100',
     cannot: 'can\'t:',
     keepCustom: 'Pay {who} their usual share',
     keepMore: 'Pay {who} more than usual',
@@ -125,13 +156,15 @@
   function lower(k) { return String(k || '').toLowerCase().replace(/_/g, ' '); }
   function clock(m) { try { return SB.time.clock(m); } catch (e) { return ''; } }
 
-  var NIGHT_TYPES = { NIGHT_START: 1, TICK: 1, ARRIVALS: 1, SET_START: 1, SET_END: 1, POST: 1, INCIDENT: 1, NIGHT_END: 1 };
+  var NIGHT_TYPES = { NIGHT_START: 1, TICK: 1, ARRIVALS: 1, SET_START: 1, SET_END: 1, LEAVES: 1, POST: 1, INCIDENT: 1, NIGHT_END: 1 };
   /* The night plays at about MS_PER_MIN of real time per minute of show time (a gap never longer than GAP_MAX), so a two-to-four
    * band night takes about 45 to 90 seconds at normal speed; between counts people come in a few at a time (ARRIVE_STEPS). */
   var MS_PER_MIN = 280, GAP_MAX = 9000, ARRIVE_STEPS = 14;
-  var BASE_DELAY = { TICK: 650, ARRIVALS: 500, SET_START: 900, SET_END: 700, POST: 500, INCIDENT: 900, NIGHT_START: 600, NIGHT_END: 900, SETTLE_LINE: 420, SETTLE_DONE: 500 };
+  var BASE_DELAY = { TICK: 650, ARRIVALS: 500, SET_START: 900, SET_END: 700, LEAVES: 800, CHOICE: 0, POST: 500, INCIDENT: 900, NIGHT_START: 600, NIGHT_END: 900, SETTLE_LINE: 420, SETTLE_DONE: 500 };
   var TONER = '#141413', PAPER = '#f4f2ea', BONE = '#e7ddc4';
   var W = 1280, HT = 800;
+  /* how long a decision's answer stays on the table before the night moves on (ms at normal speed), and the pay sheet's rule of thumb */
+  var HOLD_MS = 3600;
 
   function reducedMotion() {
     var p = null, m = false;
@@ -153,16 +186,21 @@
 
   function freshModel() {
     return { par: null, call: null, cap: null, started: false, heads: 0, byGen: [0, 0, 0], turnedAway: null, sets: [], current: null, phase: 'gather',
-             now: null, marks: [], ticker: [], posts: [], incidents: [], ended: false, lines: [], settled: false, live: '', arrived: 0 };
+             now: null, marks: [], ticker: [], posts: [], incidents: [], ended: false, lines: [], settled: false, live: '', arrived: 0, door: 0, room: 0, gone: 0, hasDoor: false, left: 0 };
   }
 
   function apply(m, r) {
     var set, i;
     if (num(r.at)) m.now = r.at;
+    /* every night record carries the door (through it so far) and the room (in it now); older saves carry neither */
+    if (num(r.door) && num(r.room)) { m.door = r.door; m.room = r.room; m.gone = Math.max(0, r.door - r.room); m.hasDoor = true; }
     switch (r.t) {
       case 'NIGHT_START': m.started = true; m.par = r.par; m.call = r.call; m.cap = r.cap; break;
       case 'TICK': if (r.text) m.ticker.push({ at: r.at, text: r.text }); if (num(r.at)) m.marks.push({ at: r.at, text: r.text }); break;
-      case 'ARRIVALS': m.arrived += Math.max(0, (r.heads || 0) - m.heads); m.heads = r.heads; m.byGen = (r.byGen || [0, 0, 0]).slice(); break;
+      case 'ARRIVALS': m.arrived += Math.max(0, (r.heads || 0) - m.heads); m.heads = r.heads; m.byGen = (r.byGen || [0, 0, 0]).slice();
+        if (!num(r.door) && m.hasDoor) { m.door = m.heads; m.room = Math.max(0, m.heads - m.gone); }
+        break;
+      case 'LEAVES': m.left += num(r.count) ? r.count : 0; if (r.text) m.ticker.push({ at: r.at, text: r.text }); break;
       case 'SET_START':
         m.current = { n: r.set, bandId: r.bandId, name: r.name || '', start: r.at, end: null, present: r.present, energy: null, peak: false };
         m.sets.push(m.current); m.phase = 'set';
@@ -244,7 +282,7 @@
     mount: function (root, params) {
       var S0 = game(), showId = params && params.showId, show = S0 && S0.shows ? S0.shows[showId] : null;
       var model = freshModel(), queue = [], flushing = false, stop = null, timer = null, view = null, savedView = null, fcard = null, photo = null,
-          stageRecs = [], doorCache = null, phase = 'init', stopKey = '', alive = true, look = null, onResize = null, said = '';
+          stageRecs = [], doorCache = null, phase = 'init', stopKey = '', alive = true, look = null, onResize = null, said = '', toRatings = false, ratingsTimer = null;
       var seenLines = 0, heroKey = '', heroLast = { gross: 0, net: 0 }, lastHeads = 0, lastCash = 0, ro = null;
       function F() { return SB.Finish; }
       /* the hero has the light: while a decision or the doors wait, the rest of the table sits back */
@@ -254,6 +292,9 @@
       root.appendChild(el);
 
       function S() { return game(); }
+      /* the clicker counts everybody through the door; the room is who is still in it (older saves have one number for both) */
+      function doorN() { return model.hasDoor ? model.door : (model.heads || 0); }
+      function roomN() { return model.hasDoor ? model.room : (model.heads || 0); }
       function curShow() { var s = S(); return s && s.shows ? s.shows[showId] : null; }
       function roomOf() { return view && view.room ? view.room : null; }
 
@@ -266,23 +307,26 @@
       }
       function clearTimer() { if (timer) { try { clearTimeout(timer); } catch (e) { /* none */ } timer = null; } }
       /* what has been staged so far (the clock and the count), so arrivals can be spread over the minutes before them */
-      var staged = { at: null, heads: 0, byGen: [0, 0, 0] };
+      var staged = { at: null, heads: 0, byGen: [0, 0, 0], door: 0, room: 0 };
       function spreadArrivals(r) {
-        var from = staged.heads, to = num(r.heads) ? r.heads : from, t0 = num(staged.at) ? staged.at : (num(r.at) ? r.at - 30 : null), n, k, f, g, gens;
+        var mid, from = staged.heads, to = num(r.heads) ? r.heads : from, t0 = num(staged.at) ? staged.at : (num(r.at) ? r.at - 30 : null), n, k, f, g, gens;
         if (!num(r.at) || !num(t0) || to - from < 2 || r.at <= t0) return;
         n = Math.min(ARRIVE_STEPS, to - from);
         for (k = 1; k < n; k++) {
           f = k / n; gens = [];
           for (g = 0; g < 3; g++) gens.push(Math.round(staged.byGen[g] + ((r.byGen || [0, 0, 0])[g] - staged.byGen[g]) * f));
-          queue.push({ t: 'ARRIVALS', at: Math.round(t0 + (r.at - t0) * f), heads: gens[0] + gens[1] + gens[2], byGen: gens, between: true });
+          mid = { t: 'ARRIVALS', at: Math.round(t0 + (r.at - t0) * f), heads: gens[0] + gens[1] + gens[2], byGen: gens, between: true };
+          if (num(r.door) && num(r.room)) { mid.door = Math.round(staged.door + (r.door - staged.door) * f); mid.room = Math.max(0, Math.round(staged.room + (r.room - staged.room) * f)); if (mid.room > mid.door) mid.room = mid.door; }
+          queue.push(mid);
         }
       }
       function stage(records) {
         (records || []).forEach(function (r) {
-          if (!r || !(NIGHT_TYPES[r.t] || r.t === 'SETTLE_LINE' || r.t === 'SETTLE_DONE' || r.t === 'STAGE')) return;
+          if (!r || !(NIGHT_TYPES[r.t] || (r.t === 'CHOICE' && r.text) || r.t === 'SETTLE_LINE' || r.t === 'SETTLE_DONE' || r.t === 'STAGE')) return;
           if (r.t === 'ARRIVALS' && !reducedMotion()) spreadArrivals(r);
           queue.push(r);
           if (num(r.at)) staged.at = r.at;
+          if (num(r.door) && num(r.room)) { staged.door = r.door; staged.room = r.room; }
           if (r.t === 'ARRIVALS' && num(r.heads)) { staged.heads = r.heads; staged.byGen = (r.byGen || [0, 0, 0]).slice(); }
           else if ((r.t === 'SET_START' || r.t === 'SET_END') && num(r.present)) staged.heads = r.present;
         });
@@ -293,17 +337,22 @@
         var r = queue.shift(), nx, gap, h0;
         if (!r) return 0;
         h0 = model.heads;
+        if (r.t !== 'CHOICE') clearSlip();
+        if (r.t === 'CHOICE') { slip(r); return flushing ? 0 : Math.max(2500, Math.round(HOLD_MS * speedK())); }
         if (r.t === 'STAGE') stageRecs.push(r); else apply(model, r);
-        if (SB.Sfx && !flushing) SB.Sfx.night(r, (model.heads || 0) - (h0 || 0));
+        try { if (SB.Sfx && !flushing) SB.Sfx.night(r, (model.heads || 0) - (h0 || 0)); } catch (e0) { /* the sound is a courtesy */ }
         paint(r);
         /* the time to the next thing on the night's clock, so the sets take their time and people visibly arrive */
         nx = queue[0];
         gap = !reducedMotion() && nx && num(nx.at) && num(r.at) && nx.at > r.at ? Math.min(GAP_MAX, (nx.at - r.at) * MS_PER_MIN) * speedK() : 0;
         return Math.max(delayOf(r), Math.round(gap));
       }
+      /* a tour is up (js/ui/tour.js: the door's plays before the doors open): the night holds until it is put away */
+      function touring() { try { return !!(SB.UI.tour && SB.UI.tour.active && SB.UI.tour.active()); } catch (e) { return false; } }
       function pump() {
         var d;
         if (timer || !alive) return;
+        if (queue.length && touring()) { timer = setTimeout(function () { timer = null; pump(); }, 300); return; }
         if (queue.length) playing(true);
         while (queue.length) {
           d = step();
@@ -323,7 +372,13 @@
         b.classList.toggle('nt-playing', !!on);
         if (!on && SB.UI.story && SB.UI.story.retape) SB.UI.story.retape();      // the guide's line can come back now
       }
-      function drained() { playing(false); paintStop(); paintButtons(); }
+      function drained() {
+        playing(false); paintStop(); paintButtons();
+        if (toRatings && phase === 'settled' && !queue.length && alive) { toRatings = false; ratingsTimer = setTimeout(function later() { ratingsTimer = null; if (alive && touring()) { ratingsTimer = setTimeout(later, 300); return; } if (alive) goRatings(); }, 1400); }
+      }
+      /* the rating screens come after the settle when they exist (another lane writes them); otherwise the old "how it went" stays */
+      function ratingsHere() { return !!(SB.UI && SB.UI.screens && SB.UI.screens.ratings) || !!(SB.UI && typeof SB.UI.hasScreen === 'function' && SB.UI.hasScreen('ratings')); }
+      function goRatings() { try { SB.UI.go('ratings', { showId: showId }); } catch (e) { SB.log('warn', 'night', 'ratings: ' + String(e && e.message)); } }
 
       /* ---------- actions ---------- */
       function begin() {
@@ -356,15 +411,17 @@
         var r;
         try { savedView = SB.Night.settleView(S(), showId); } catch (e) { savedView = null; }
         r = SB.UI.act(function (s) { return SB.Night.settle(s, showId, choice); });
-        if (!r || r.ok === false) return;
+        if (!r || r.ok === false) return r;
         stop = null; stopKey = '';
         phase = 'settled';
+        toRatings = ratingsHere();
         stage(r.records);
         paintStop();
+        return r;
       }
       function leave() {
         var stages = stageRecs.slice();
-        SB.UI.go('week');
+        SB.UI.go('desk');
         stages.forEach(function (r) {
           var close = function () {}, kids = [h('h2', { class: 'cb-typed nt-stage-h', text: r.text || L('stageLine') })];
           if (r.opens && r.opens.length) kids.push(h('ul', { class: 'nt-stage-list' }, r.opens.map(function (o) { return h('li', { class: 'cb-typed', text: o }); })));
@@ -373,6 +430,17 @@
         });
       }
       function say(t) { said = t; paintNow(); }
+      /* what your answer did, on a slip in the middle of the table, held for a few seconds before the night moves on */
+      function slip(r) {
+        var host = region.slip;
+        if (!host) return;
+        SB.UI.clear(host);
+        host.appendChild(h('div', { class: 'fn-slip cb-piece cb-stock-bone', role: 'status', aria: { live: 'polite' } }, [
+          h('p', { class: 'fn-slip-head', text: L('slipHead') }),
+          h('p', { class: 'cb-typed fn-slip-text', text: r.text || '' })
+        ]));
+      }
+      function clearSlip() { if (region.slip && region.slip.firstChild) SB.UI.clear(region.slip); }
 
       /* ---------- the working objects ---------- */
       function settling() { return phase === 'settled' || model.ended || !!(curShow() && curShow().status === 'PLAYED'); }
@@ -391,7 +459,7 @@
         if (!region.door || !photo) return;
         photo.paint({ room: NS().doorKind(room), phase: sx ? 'settle' : (cur ? 'set' : 'doors'), band: cur ? cur.name : (names[0] || ''), bands: names,
                       seed: String((S() && S().seed) || ''), paper: NS().paperFor(room ? room.id : showId), line: n },
-          L('roomLabel') + (room && room.name ? ', ' + room.name : '') + ': ' + L('roomText', { heads: model.heads, k: model.byGen[0], m: model.byGen[1], o: model.byGen[2] }));
+          L('roomLabel') + (room && room.name ? ', ' + room.name : '') + ': ' + L('roomText', { heads: roomN(), k: model.byGen[0], m: model.byGen[1], o: model.byGen[2] }));
         SB.UI.clear(region.door);
         put(region.door, NS().parts.label(String(n > 0 ? L('lineN', { n: n }) : (sx ? L('lineGone') : L('lineN', { n: 0 }))).toUpperCase(), 'lineLbl', sx));
         put(region.door, NS().parts.label((cur ? L('onNow', { band: cur.name }) : (sx ? (model.ended && num(model.now) ? L('lightsUp', { t: clock(model.now) }) : L('nowOver')) :
@@ -413,7 +481,18 @@
         SB.UI.clear(host);
         put(host, NS().parts.setList(d, L('timeline') + ': ' + d.bands.map(function (b) { return b.start + ' ' + b.name + (b.state === 'on' ? ', ' + L('now').toLowerCase() : ''); }).join(', ') + (d.stop ? '. ' + d.stop : ''),
           function () { say(L('setsSay', { n: bands.length, cur: cur ? L('nowSet', { band: cur, present: model.heads }) : '' })); }, sx));
+        put(host, whereStrip(bands.length));
         paintWatch();
+      }
+      /* where you are in the night: which set and what time (only an appearance: it reads what the records said) */
+      function whereStrip(total) {
+        var n = model.sets.length, w, t = num(model.now) ? hhmm(model.now) : '';
+        if (settling()) w = L('whereOver');
+        else if (!model.started) w = L('whereLoad');
+        else if (model.phase === 'set' && model.current) w = L('whereSet', { n: model.current.n || n, total: total });
+        else if (n > 0) w = L('whereBetween', { n: n, total: total });
+        else w = L('whereDoors');
+        return h('p', { class: 'fn-where nc-piece', data: { tut: 'night-where' }, aria: { live: 'polite' }, text: (w + (t && !settling() ? ' · ' + t : '')).toUpperCase() });
       }
       function paintWatch() {
         var t = num(model.now) ? hhmm(model.now) : '--:--';
@@ -436,7 +515,7 @@
         F().countUp(n, to, { from: from, fmt: fmt });
       }
       function paintDoor() {
-        var host = region.counter, c = cashFigure(), cash = c.gross === null ? '?' : money(c.gross) + (num(c.hat) && c.hat > 0 ? ' +' + money(c.hat) : ''), sx = settling(), P = NS().parts,
+        var host = region.counter, c = cashFigure(), dN = doorN(), rN = roomN(), roomSay = model.hasDoor && dN > rN ? L('clickSay', { door: dN, room: rN }) : L('clickSayAll', { door: dN }), cash = c.gross === null ? '?' : money(c.gross) + (num(c.hat) && c.hat > 0 ? ' +' + money(c.hat) : ''), sx = settling(), P = NS().parts,
             sayCash = c.gross === null ? L('cashSayPending') : L('cashSay', { cash: money(c.gross) + (num(c.hat) && c.hat > 0 ? ' ' + L('hat') + ' ' + money(c.hat) : '') }),
             counterSay = L('counterSay', { n: model.heads, k: model.byGen[0], m: model.byGen[1], o: model.byGen[2] }) + (num(model.cap) && model.cap > 0 && model.heads > model.cap ? ' ' + L('squeezed', { n: model.heads }) + '.' : '') + (model.ended && model.turnedAway > 0 ? ' ' + L('turnedAway', { n: model.turnedAway }) + '.' : ''),
             par = num(model.par) ? model.par : (fcard && fcard.par && num(fcard.par.heads) ? fcard.par.heads : null),
@@ -444,10 +523,13 @@
             drinkSay = L('drinkSay', { drink: L(look.drink).toLowerCase(), n: model.sets.length }), aria = [];
         if (!host) return;
         SB.UI.clear(region.counter); SB.UI.clear(region.cash); SB.UI.clear(region.drink); SB.UI.clear(region.call);
-        put(region.counter, P.thing({ kind: 'clicker', art: { count: model.heads }, name: 'clicker', cls: 'nt-counter nc-clicker', label: L('door') + ': ' + counterSay, onClick: function () { say(counterSay); } }, sx));
-        put(region.counter, P.chip(null, String(model.heads || 0), 'doorChip'));
-        countChip(region.counter, model.heads || 0, lastHeads, String);
-        lastHeads = model.heads || 0;
+        put(region.counter, P.thing({ kind: 'clicker', art: { count: dN }, name: 'clicker', cls: 'nt-counter nc-clicker', label: L('throughDoor') + ': ' + roomSay, onClick: function () { say(roomSay); } }, sx));
+        put(region.counter, P.chip(L('throughDoor').toUpperCase(), String(dN), 'doorChip'));
+        countChip(region.counter, dN, lastHeads, String);
+        lastHeads = dN;
+        /* the smaller number beside it: who is in the room now (it drops when people step out or go home) */
+        put(region.counter, h('p', { class: 'fn-room nc-piece', data: { tut: 'door-room' }, aria: { label: L('inRoom') + ': ' + rN } }, [
+          h('span', { class: 'fn-room-k', text: L('inRoom').toUpperCase() }), h('strong', { class: 'fn-room-n', text: String(rN) })]));
         put(region.counter, P.strip(model.byGen[0] + ' ' + L('kids') + ' · ' + model.byGen[1] + ' ' + L('middle') + ' · ' + model.byGen[2] + ' ' + L('old'), 'gens', sx));
         if (num(par)) aria.push(parWords(par));
         if (call) aria.push(L('callLine', { lo: call.lo, hi: call.hi }));
@@ -554,6 +636,9 @@
           dec.body ? h('p', { class: 'cb-typed nt-note-body', text: dec.body }) : null,
           tabRow((dec.options || []).slice(0, 4), function (o) { choose(o.id, dec.id); }, dec.title)
         ]);
+        /* the walkthrough's arrow comes at the first answer from the left: from above it lay on the note's words (js/ui/story.js position) */
+        var tab0 = el2.querySelector ? el2.querySelector('.nt-tab') : null;
+        if (tab0 && tab0.setAttribute) tab0.setAttribute('data-tape', 'left');
         if (F()) F().move(el2, 'stamp', { cue: 'stamp', cueAt: 83, cueOpts: { gain: -5 } });
         if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { try { var b = el2.querySelector('.nt-tab:not([disabled])'); if (b) b.focus(); } catch (e) { /* fine */ } });
         return el2;
@@ -660,6 +745,96 @@
         return h('section', { class: 'nt-env nt-envelope pz-paper' + (done ? ' is-done' : ''), role: 'group', aria: { label: L('envelope') } }, kids);
       }
 
+      /* ---------- the pay sheet (spec 15 section 9): the door at the top, one row for each person the money goes to, in the order it goes out ---------- */
+      function rowName(r) {
+        var key = { ROOM: 'rowRoom', SOUND: 'rowSound', SECURITY: 'rowSecurity', TOURING: 'rowTouring', LOCAL: 'rowLocal', YOU: 'rowYou' }[r.who] || 'rowLocal';
+        return r.who === 'YOU' ? L(key) : (r.name || L(key));
+      }
+      function rowWhy(v, r) {
+        var lab = '', ks = r.who === 'ROOM' ? ['ROOM', 'HOST'] : (r.who === 'SOUND' ? ['SOUND'] : (r.who === 'SECURITY' ? ['SECURITY'] : (r.who === 'TOURING' ? ['GUARANTEE', 'SHARE'] : ['LOCAL', 'SHARE'])));
+        (v.lines || []).forEach(function (l) { if (!lab && l.label && ks.indexOf(l.k) >= 0 && (r.bandId ? l.toId === r.bandId : true)) lab = l.label; });
+        return lab ? L('asAgreedWhy', { why: lab.charAt(0).toLowerCase() + lab.slice(1) }) : L('asAgreed');
+      }
+      function paySheet(v) {
+        var rows = v.rows, step = num(v.step) && v.step > 0 ? v.step : 5, gap = num(v.gap) && v.gap > 0, pays = {}, ctl = [], youRow = null, youEl = null, status, payBtn, kids = [], list, opts, first = true;
+        rows.forEach(function (r) { if (r.who === 'YOU') youRow = r; });
+        function used() { var u = 0; ctl.forEach(function (c) { u += pays[c.row.id] - c.row.pay; }); return u; }
+        function youNow() { return Math.max(0, (youRow ? youRow.pay : 0) - used()); }
+        function capFor(r) { return Math.min(r.max, pays[r.id] + youNow()); }
+        function refresh() {
+          ctl.forEach(function (c) {
+            var r = c.row, up = num(r.upfront) ? r.upfront : 0, total = pays[r.id] + up, e = r.expects, t = '';
+            c.out.textContent = L('stepOut', { n: money(pays[r.id]) });
+            c.less.disabled = pays[r.id] <= r.min;
+            c.more.disabled = pays[r.id] >= capFor(r);
+            if (e && e.known && num(e.amount) && e.amount > 0) t = total <= 0 ? L('nothingTends') : (total + 0.5 < e.amount ? L('lessTends') : '');
+            c.tends.textContent = t;
+          });
+          if (youEl) youEl.textContent = money(youNow());
+        }
+        function move(c, dir) {
+          var r = c.row, to = dir > 0 ? Math.min(pays[r.id] + step, capFor(r)) : Math.max(pays[r.id] - step, r.min);
+          pays[r.id] = to; refresh();
+        }
+        kids.push(D().word(L('sheetName'), 26, { cls: 'nt-env-h' }));
+        if (v.door) {
+          kids.push(h('p', { class: 'fn-door-total' }, [h('span', { class: 'cb-typed fn-door-k', text: L('doorTook') + ' ' }), h('strong', { class: 'nt-fig fn-door-n', text: money(num(v.door.gross) ? v.door.gross : 0) })]));
+          kids.push(h('p', { class: 'cb-typed nt-env-door', text: L('doorLine', { paid: v.door.paid, price: money(v.door.price || 0) }) + (v.door.hat ? ' · ' + L('sheetHat', { n: money(v.door.hat) }) : '') }));
+        }
+        kids.push(h('p', { class: 'cb-typed nt-env-door', text: L('sheetOrder') }));
+        list = h('ol', { class: 'fn-rows' }, rows.map(function (r) {
+          var canStep = !gap && r.who !== 'YOU' && (r.who === 'LOCAL' || r.who === 'TOURING') && r.max > r.min, up = num(r.upfront) ? r.upfront : 0, body = [], c = null, e = r.expects, amtEl;
+          pays[r.id] = r.pay;
+          body.push(h('span', { class: 'fn-row-who' }, [h('strong', { class: 'cb-typed fn-row-name', text: rowName(r) }), r.who === 'LOCAL' || r.who === 'TOURING' ? h('span', { class: 'fn-row-kind', text: r.who === 'TOURING' ? L('rowTouring') : L('rowLocal') }) : null]));
+          if (r.who === 'YOU') {
+            youEl = h('strong', { class: 'nt-fig fn-row-amt', text: money(r.pay) });
+            return h('li', { class: 'fn-row is-you', data: { row: r.id } }, [body[0], h('span', { class: 'cb-typed fn-row-why', text: L('leftForYou') }), youEl]);
+          }
+          if (r.agreed > 0 || up > 0) body.push(h('span', { class: 'cb-typed fn-row-why', text: (r.agreed > 0 ? rowWhy(v, r) : '') + (up > 0 ? (r.agreed > 0 ? '. ' : '') + L('upfrontLine', { up: money(up), tonight: money(r.pay) }) : '') }));
+          if (r.who === 'LOCAL') body.push(h('span', { class: 'cb-typed fn-row-expects' }, [e && e.known ? (e.words || '') : L('expectsLabel') + ' ' + L('expectsUnknown')]));
+          if (canStep) {
+            c = { row: r, less: h('button', { type: 'button', class: 'fn-step-btn pz-hl', aria: { label: L('stepLess', { name: rowName(r), n: money(step) }) }, text: '−' }),
+                  more: h('button', { type: 'button', class: 'fn-step-btn pz-hl', aria: { label: L('stepMore', { name: rowName(r), n: money(step) }) }, text: '+' }),
+                  out: h('span', { class: 'nt-fig fn-step-out', aria: { live: 'polite' } }), tends: h('p', { class: 'cb-typed fn-tends', aria: { live: 'polite' } }) };
+            c.less.addEventListener('click', function () { move(c, -1); });
+            c.more.addEventListener('click', function () { move(c, 1); });
+            ctl.push(c);
+            body.push(h('span', { class: 'fn-step', role: 'group', aria: { label: rowName(r) }, data: { tut: r.who === 'LOCAL' ? 'settle-step' : 'settle-step-touring', 'tut-ref': r.id } }, [c.less, c.out, c.more]));
+            body.push(c.tends);
+            return h('li', { class: 'fn-row has-step' }, body);
+          }
+          amtEl = h('strong', { class: 'nt-fig fn-row-amt', text: r.agreed > 0 ? L('fixedAmt', { n: money(r.agreed + 0) }) : money(r.pay) });
+          if (r.agreed > 0 && up > 0) amtEl.textContent = L('fixedAmt', { n: money(r.agreed + up) });
+          body.push(amtEl);
+          return h('li', { class: 'fn-row is-fixed' }, body);
+        }));
+        kids.push(list);
+        status = h('p', { class: 'cb-typed fn-status', role: 'status', aria: { live: 'polite' } });
+        if (gap) {
+          var gapT = L('short', { gap: money(v.gap) }).toUpperCase(), gapW = K().markerWidth(gapT, 22) + 24;
+          kids.push(h('p', { class: 'nt-env-gap' }, [D().art(D().swipe(0, 22, gapW - 10, 22) + K().marker(gapT, 6, 32, 22, { seed: 'gap' }), gapW, 44)]));
+          kids.push(h('p', { class: 'cb-typed nt-env-door', text: L('sheetShort') }));
+          opts = (v.shortfall || []).map(function (o) { return { id: o.k, label: o.label || lower(o.k), costs: o.costs || [], enabled: o.enabled, why: o.why, likely: o.enabled ? shortT(o) : null }; });
+          kids.push(tabRow(opts, function (o) { var r = settle({ short: o.id }); if (r && r.ok === false) status.textContent = r.why || r.text || L('payFailed'); }, L('short', { gap: money(v.gap) }), 'settle-done'));
+        } else {
+          payBtn = h('button', { type: 'button', class: 'fn-pay pz-hl', data: { tut: 'settle-pay', fk: 'pay' }, text: L('payAll').toUpperCase(),
+            on: { click: function () {
+              var map = {}, r;
+              ctl.forEach(function (c) { map[c.row.id] = pays[c.row.id]; });
+              r = settle({ pay: map });
+              if (r && r.ok === false) status.textContent = r.why || r.text || L('payFailed');
+            } } });
+          kids.push(payBtn);
+        }
+        kids.push(status);
+        refresh();
+        /* the keyboard lands on the sheet, not on PAY EVERYBODY: a key still held from the night must not pay everyone
+           before the sheet (and its tour) has been read; Tab goes on to the steppers and the button */
+        var sheet = h('section', { class: 'nt-env fn-sheet nt-envelope pz-paper', role: 'group', tabindex: '-1', data: { tut: 'settle-sheet', 'tut-ref': showId || null }, aria: { label: L('sheetName') } }, kids);
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { try { sheet.focus({ preventScroll: true }); } catch (e) { /* fine */ } });
+        return sheet;
+      }
+
       function result(sh) {
         var r = sh.result, kids = [], stamps;
         if (!r) return null;
@@ -724,7 +899,11 @@
                 inode = it && it.line && SB.UI.parts && SB.UI.parts.irl ? SB.UI.parts.irl(it.line) : null;
             if (inode) host.appendChild(inode);
           } catch (e) { SB.log('warn', 'night', 'irl: ' + String(e && e.message)); }
-          if (!queue.length && sh && sh.result) {
+          if (!queue.length && sh && sh.result && ratingsHere()) {
+            /* spec 15: the rating screens are how the night is read; the old result and its way back to the desk are not
+               offered, so nobody leaves before seeing them (the timer in drained() goes there by itself as well) */
+            put(region.leave, NS().parts.sign(L('leaveL1'), L('leaveL2'), '', L('toRatings'), 'leave', goRatings, 'leave'));
+          } else if (!queue.length && sh && sh.result) {
             region.result.appendChild(result(sh));
             afterJobs(region.result);
             put(region.leave, NS().parts.sign(L('leaveL1'), L('leaveL2'), '', L('toWeek'), 'leave', leave, 'leave'));
@@ -749,11 +928,13 @@
           if (key === stopKey) return;
           stopKey = key;
           SB.UI.clear(host);
-          host.className = 'nt-at nt-at--stop is-env'; quiet(false);
+          host.className = 'nt-at nt-at--stop is-env is-sheet'; quiet(false);
           try { savedView = SB.Night.settleView(S(), showId); } catch (e) { savedView = null; }
-          host.appendChild(envelope(savedView, savedView ? savedView.lines.map(function (l) { return { k: l.k, label: l.label, amount: l.amount, owed: l.amount, paid: l.paid }; }) : [], false));
+          var node = null;
+          if (savedView && savedView.rows && savedView.rows.length) { try { node = paySheet(savedView); } catch (e2) { SB.log('warn', 'night', 'pay sheet: ' + String(e2 && e2.message)); node = null; } }
+          host.appendChild(node || envelope(savedView, savedView ? savedView.lines.map(function (l) { return { k: l.k, label: l.label, amount: l.amount, owed: l.amount, paid: l.paid }; }) : [], false));
           paintDoor(); paintPiles(); paintCrowd(); paintSetList(); paintStamp();
-          if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { try { var b = host.querySelector('.nt-tab:not([disabled])'); if (b) b.focus(); } catch (e) { /* fine */ } });
+          if (!node && typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { try { var b = host.querySelector('.nt-tab:not([disabled])'); if (b) b.focus(); } catch (e) { /* fine */ } });
           return;
         }
         if (phase === 'night' && stopKey !== 'none') { stopKey = 'none'; quiet(false); SB.UI.clear(host); host.className = 'nt-at nt-at--stop'; }
@@ -777,7 +958,7 @@
         quiet(false); seenLines = 0; heroKey = '';
         try { fcard = SB.Forecast.card(S(), showId); } catch (e) { fcard = null; }
         title = [room ? room.name : '', sh ? SB.time.fmt(sh.day, 'long') : ''].filter(Boolean).join(' · ');
-        ['door', 'setlist', 'watch', 'stamp', 'counter', 'call', 'cash', 'drink', 'piles', 'posts', 'sign', 'stop', 'result', 'leave', 'now', 'actions'].forEach(function (k2) {
+        ['door', 'setlist', 'watch', 'stamp', 'counter', 'call', 'cash', 'drink', 'piles', 'posts', 'sign', 'stop', 'slip', 'result', 'leave', 'now', 'actions'].forEach(function (k2) {
           region[k2] = h('div', { class: 'nt-at nt-at--' + k2 });
         });
         region.live = h('p', { class: 'cb-sr', aria: { live: 'polite' } });
@@ -787,7 +968,7 @@
           photo.el, region.door,
           look.curfew !== null ? NS().parts.stopTape(L('hardStop', { t: clock(look.curfew) })) : null,
           region.setlist, region.watch, region.stamp, region.call, region.piles, region.counter, region.drink, region.cash, region.posts, region.sign,
-          region.stop, region.result, region.leave, region.now, region.actions, region.live
+          region.stop, region.slip, region.result, region.leave, region.now, region.actions, region.live
         ]);
         region.stage.setAttribute('aria-label', title || L('title'));
         region.fit = h('div', { class: 'nt-fit' }, region.stage);
@@ -816,7 +997,7 @@
       }
       function emptyNote(text) {
         el.appendChild(h('div', { class: 'nt-empty cb-piece cb-stock-white' }, [h('p', { class: 'cb-typed', text: text }),
-          D().act(L('toWeek'), L('toWeek'), 'back', function () { SB.UI.go('week'); }, { size: 14 })]));
+          D().act(L('toWeek'), L('toWeek'), 'back', function () { SB.UI.go('desk'); }, { size: 14 })]));
       }
 
       if (!show) emptyNote(L('noShow'));
@@ -843,7 +1024,7 @@
       return {
         update: function () { if (phase === 'night' || phase === 'settled') { paint(); paintButtons(); } },
         flush: flush,
-        unmount: function () { alive = false; clearTimer(); playing(false); if (ro) { try { ro.disconnect(); } catch (e) { /* fine */ } } if (onResize && typeof window !== 'undefined') window.removeEventListener('resize', onResize); }
+        unmount: function () { alive = false; clearTimer(); if (ratingsTimer) { clearTimeout(ratingsTimer); ratingsTimer = null; } playing(false); if (ro) { try { ro.disconnect(); } catch (e) { /* fine */ } } if (onResize && typeof window !== 'undefined') window.removeEventListener('resize', onResize); }
       };
     }
   });

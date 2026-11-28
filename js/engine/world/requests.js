@@ -566,14 +566,23 @@ SB.module('Requests', function (SB) {
     if (b && b.place) home = b.place;
     tier = (b && (hidOf(b).tier || b.tierPublic)) || tier || 1;
 
-    /* dates: one to three days, a lead ahead (RESCUE and BREAKDOWN: 3 to 6) */
-    var lead = spec.lead || ((kind === 'RESCUE' || pre === 'RESCUE' || pre === 'BREAKDOWN') ? [3, 6] : (kind === 'LOCAL_ASK' ? [21, 56] : Q.LEAD_DAYS));
+    /* dates: one to three days, a lead ahead. Spec 15 section 7: requests arrive in the mix of C.LEAD.MIX over the
+     * bands of C.LEAD.BANDS; a rescue (RESCUE, BREAKDOWN) is always SHORT. A local's own ask keeps its 21 to 56 days.
+     * Never under C.VENUE.minLead days out. */
+    var rescue = kind === 'RESCUE' || pre === 'RESCUE' || pre === 'BREAKDOWN', minLead = (C.VENUE && C.VENUE.minLead) || 6, lead = spec.lead;
+    if (!lead) {
+      if (rescue) lead = C.LEAD ? C.LEAD.BANDS.SHORT : [3, 6];
+      else if (kind === 'LOCAL_ASK') lead = [21, 56];
+      else if (C.LEAD) lead = C.LEAD.BANDS[r.weighted(Object.keys(C.LEAD.MIX), function (k) { return C.LEAD.MIX[k]; })];
+      else lead = Q.LEAD_DAYS;
+    }
     var dates = spec.dates ? spec.dates.slice() : null;
     if (!dates) {
-      var first = arrival + r.int(lead[0], lead[1]);
+      var first = arrival + r.int(lead[0], lead[1]), unsnapped = first;
       if (spec.calendar === 'ANY') first = weekendNear(first);
       else if (stage === 1 && kind === 'COLD' && r.chance(Q.STAGE1.weeknight)) first = weeknight(first);
-      var n = (kind === 'RESCUE' || pre === 'RESCUE' || pre === 'BREAKDOWN') ? 1 : r.int(Q.DATES[0], Q.DATES[1]), i;
+      if (first < arrival + minLead && !spec.lead) first = Math.max(unsnapped, arrival + minLead);
+      var n = rescue ? 1 : r.int(Q.DATES[0], Q.DATES[1]), i;
       dates = [];
       for (i = 0; i < n; i++) dates.push(first + i);
     }
@@ -799,6 +808,8 @@ SB.module('Requests', function (SB) {
       ask: U.copy(q.ask),
       signals: seen ? (q.signals || []).map(function (k) { return { key: k, text: (sig[k] && sig[k].text) || k, good: !!(sig[k] && sig[k].good) }; }) : [],
       vet: vet,
+      /* spec 15: the three mandatory checks (SB.Vet.status), or null without SB.Vet */
+      vetting: b && SB.Vet && SB.Vet.status ? SB.Vet.status(state, q.bandId) : null,
       flags: flags,
       says: typeof q.statedDraw === 'number' ? q.statedDraw : null,
       here: b ? (SB.Notebook.range(state, 'draw:' + q.bandId + ':city') || null) : null,
@@ -1096,9 +1107,13 @@ SB.module('Requests', function (SB) {
   function daily(state, day) {
     if (typeof day !== 'number') SB.fail('Requests.daily', 'day must be a number');
     var records = [], r = rq(state);
+    /* the ask-around answers come in with the morning (spec 15 section 2) */
+    if (SB.Vet && SB.Vet.daily) records = records.concat(SB.Vet.daily(state, day) || []);
     Object.keys(state.requests || {}).forEach(function (id) {
       var q = state.requests[id];
       if (!OPEN[q.status]) return;
+      /* a band you are checking out waits a few days more (C.VETTING.graceDays) */
+      var grace = SB.Vet && SB.Vet.started && SB.Vet.started(state, q.bandId) && C.VETTING ? (C.VETTING.graceDays || 0) : 0;
       var held = playerHoldsFor(state, q);
       /* the guided first show's band waits for the player (SB.Tutorial.keeps): no race, no lapse */
       var kept = !!(SB.Tutorial && SB.Tutorial.keeps && SB.Tutorial.keeps(state, q));
@@ -1110,7 +1125,7 @@ SB.module('Requests', function (SB) {
         if (r.chance(rival * 0.15)) q.hid.gone = day;
       }
       var gone = q.hid && typeof q.hid.gone === 'number' && q.hid.gone <= day;
-      if (gone || (day > q.replyBy && !termsOut(state, id) && !kept)) {
+      if (gone || (day > q.replyBy + grace && !termsOut(state, id) && !kept)) {
         var never = q.status === 'NEW';
         q.status = never ? 'IGNORED' : 'LAPSED'; q.closedDay = day;
         records.push(rec(state, 'REQUEST_GONE', { requestId: id, why: gone ? 'TOOK_OTHER' : 'LAPSED' }, ''));

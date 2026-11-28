@@ -4,6 +4,9 @@
  * Flyer inks and papers are constants of the flyer generator and are never used on the desk.
  */
 :root {
+  /* one theme, light: the screens are printed paper. "only" also stops a browser darkening the page or its controls */
+  color-scheme: only light;
+
   /* desk neutrals: Daylight */
   --desk: #E9E5DA;  --paper: #F4F1E8;  --paper-hi: #FBFAF5;  --paper-lo: #E2DDCF;
   --ink: #161513;  --ink-2: #4D4940;  --ink-3: #6B665B;
@@ -57,31 +60,20 @@
   --ease-ui: steps(2, end);  --ease-paper: steps(3, end);
 }
 
-:root[data-theme="dark"] {                       /* After hours */
-  --desk: #0F0F0E;  --paper: #191917;  --paper-hi: #22211F;  --paper-lo: #131312;
-  --ink: #EDE9DE;  --ink-2: #BAB4A7;  --ink-3: #8F897D;
-  --rule: #34322E;  --rule-strong: #55524B;
-  --hl: #E3C82C;  --late: #FF6B57;  --late-bg: #3A1714;  --good: #5DBB82;  --good-bg: #14301F;
-  --live: #FF4F86;  --wait: #93A6DE;  --focus: #7FA6FF;
-  --gen-kids: #56B4E9;  --gen-middle: #E69F00;  --gen-old: #CC79A7;
-  --fam-fast: #C9C4B8;  --fam-melodic: #6CB3EB;  --fam-crust: #BFA27A;  --fam-garage: #F08A5D;
-  --fam-emo: #A99AE6;  --fam-metal: #8FB39A;  --fam-art: #E0BF3C;  --fam-party: #5FC6B8;
-  --shadow-paper: calc(var(--p) * 1.6) calc(var(--p) * 2) 0 rgba(0, 0, 0, .6);
-  --scrim: rgba(0, 0, 0, .55);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --desk: #0F0F0E;  --paper: #191917;  --paper-hi: #22211F;  --paper-lo: #131312;
-    --ink: #EDE9DE;  --ink-2: #BAB4A7;  --ink-3: #8F897D;
-    --rule: #34322E;  --rule-strong: #55524B;
-    --hl: #E3C82C;  --late: #FF6B57;  --late-bg: #3A1714;  --good: #5DBB82;  --good-bg: #14301F;
-    --live: #FF4F86;  --wait: #93A6DE;  --focus: #7FA6FF;
-    --gen-kids: #56B4E9;  --gen-middle: #E69F00;  --gen-old: #CC79A7;
-    --fam-fast: #C9C4B8;  --fam-melodic: #6CB3EB;  --fam-crust: #BFA27A;  --fam-garage: #F08A5D;
-    --fam-emo: #A99AE6;  --fam-metal: #8FB39A;  --fam-art: #E0BF3C;  --fam-party: #5FC6B8;
-    --shadow-paper: calc(var(--p) * 1.6) calc(var(--p) * 2) 0 rgba(0, 0, 0, .6);
-    --scrim: rgba(0, 0, 0, .55);
-  }
+/* Cards over the game (a question, a warning, "welcome back") are copy paper on every computer: a machine set to dark
+   mode turned them into dark web pop-ups (and the ones whose words are toner unreadable). Inside the overlay the
+   daylight paper and ink come back. */
+.sb-overlay {
+  --desk: #E9E5DA;  --paper: #F4F1E8;  --paper-hi: #FBFAF5;  --paper-lo: #E2DDCF;
+  --ink: #161513;  --ink-2: #4D4940;  --ink-3: #6B665B;
+  --rule: #CFC8B6;  --rule-strong: #9E978A;
+  --hl: #F2D93B;  --late: #B42318;  --late-bg: #F6DCD6;  --good: #2E6B45;  --good-bg: #DCEBDF;
+  --live: #E8336D;  --wait: #5B6FA8;  --focus: #1F5BD8;
+  --gen-kids: #0068A8;  --gen-middle: #A86D00;  --gen-old: #A1477F;
+  --fam-fast: #3B3B3B;  --fam-melodic: #2F7FBF;  --fam-crust: #6E5A3C;  --fam-garage: #B3471E;
+  --fam-emo: #6A5BA8;  --fam-metal: #3F5145;  --fam-art: #8A6C00;  --fam-party: #2E7D74;
+  --shadow-paper: calc(var(--p) * 1.6) calc(var(--p) * 2) 0 rgba(0, 0, 0, .18), 0 0 0 calc(var(--p) * 1) rgba(0, 0, 0, .06);
+  color: var(--ink);
 }
 
 :root[data-motion="reduce"] { --m-micro: 0ms; --m-ui: 0ms; --m-reveal: 0ms; --m-paper: 0ms; --m-stamp: 0ms; --m-day: 150ms; --tilt: 0deg; }

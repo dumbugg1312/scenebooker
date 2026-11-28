@@ -37,8 +37,15 @@ module.exports = {
     const coin = p => R.chance(p / 3);
     const day0 = state.clock && typeof state.clock.day === 'number' ? state.clock.day : 0;
 
-    /* requests: any of the three replies, at random */
+    /* requests: look into the band (spec 15: a check at random), ask a room about its dates, or any of the old replies */
     L.openRequests(state, SB).forEach(q => {
+      const bandId = q.view.request && q.view.request.bandId;
+      if (bandId && SB.Vet && coin(.6)) SB.Vet.run(state, bandId, pick(['LISTEN', 'PAGE', 'AROUND']), { requestId: q.requestId });
+      if (SB.Rooms.askDates && coin(.4)) {
+        const rid = pick(L.arr(SB.Rooms.list(state, { open: true })));
+        const days = L.arr(q.view.dates).map(d => d.day).filter(d => typeof d === 'number');
+        if (rid) SB.Rooms.askDates(state, rid, { requestId: q.requestId, days: coin(.5) ? days : days.slice(0, 1), anyway: coin(.1) });
+      }
       const roll = R.next();
       if (roll < .35) SB.Mail.reply(state, q.requestId, 'INTERESTED', {});
       else if (roll < .65) {
@@ -58,6 +65,20 @@ module.exports = {
 
     /* every live show: random asks, rooms (tiny zones included), bands (no followers included), prices, labels, crew */
     L.liveShows(state, SB).forEach(show => {
+      /* spec 15: take a night a room offered, tell the band it's on, draft a bill in the notebook */
+      if (SB.Rooms.offers && coin(.5)) {
+        const o = pick(L.arr(SB.Rooms.offers(state, show.id)).filter(x => x.status === 'OPEN' && L.arr(x.open).length));
+        if (o) SB.Rooms.take(state, o.roomId, show.id, pick(o.open));
+      }
+      if (show.requestId && SB.Mail.tellBand && coin(.4)) SB.Mail.tellBand(state, show.requestId, { anyway: coin(.1) });
+      if (SB.Card && SB.Card.setDraft && coin(.3)) {
+        const locals = L.arr(SB.Bands.list(state, { local: true, active: true }));
+        SB.Card.setDraft(state, show.id, { order: R.shuffle(locals).slice(0, R.int(0, 4)) });
+      }
+      if (coin(.2)) {
+        const b = pick(L.arr(SB.Bands.list(state, { local: true, active: true })));
+        if (b && SB.Vet) SB.Vet.run(state, b, pick(['LISTEN', 'PAGE', 'AROUND']), {});
+      }
       if (coin(.25)) {
         const zones = Object.keys(state.zones || {});
         const zid = coin(.3) ? pick(zones) : undefined;

@@ -93,7 +93,7 @@
     next: '{open} jobs open, {replies} answers due.',
     start: 'start week {n}',
     notClosed: 'The week is not closed yet.',
-    toWeek: 'back to the week',
+    toWeek: 'back to the desk',
     year: 'the year',
     aim: 'Next goal: {text}', coming: 'coming up', inDays: 'in {n} days',
     nothingComing: 'Nothing else on the calendar yet.',
@@ -211,7 +211,7 @@
       if (!rep || s.clock.phase !== 'CLOSE') {
         root.appendChild(h('div', { class: 'cc-close', style: { '--hot': HOT } }, [
           thing('white', 'notclosed', '', [h('p', { class: 'cc-verdict-line', text: L('notClosed') })]),
-          h('div', { class: 'cc-tabs' }, [kt.tab({ label: L('toWeek'), on: function () { SB.UI.go('week'); } })])
+          h('div', { class: 'cc-tabs' }, [kt.tab({ label: L('toWeek'), on: function () { SB.UI.go('desk'); } })])
         ]));
         return;
       }
@@ -583,7 +583,9 @@
           h('span', { class: 'cc-ledger-k', text: L('owed') }),
           kt.mk(money(owed.total), 22),
           owed.lines && owed.lines.length ? h('ul', { class: 'cc-ious' }, owed.lines.map(function (l) {
-            return h('li', null, [h('span', { text: SB.time.fmt(l.day, 'short') + ' ' + (l.label || '') }), h('b', { text: money(l.amount) })]);
+            /* a show's line already starts with its date ("Fri Mar 26, the Navy Boulevard Porch"): the date is written once */
+            var d = SB.time.fmt(l.day, 'short'), lab = l.label || '';
+            return h('li', null, [h('span', { text: lab.indexOf(d) === 0 ? lab : d + ' ' + lab }), h('b', { text: money(l.amount) })]);
           })) : null
         ], { torn: true })
       ]);
@@ -715,7 +717,7 @@
     }
     function startNext() {
       var r = SB.UI.act(function (x) { return SB.Week.nextWeek(x); });
-      if (r && r.ok !== false) SB.UI.go('week');
+      if (r && r.ok !== false) SB.UI.go('desk');
     }
     function topGo(s, rep) {
       var kt = k(), owing = rep.bills && !billRecords(s).length, label = owing ? L('payAll') : L('start', { n: rep.week + 2 });

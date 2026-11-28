@@ -1,170 +1,162 @@
 /* Scene Booker — js/desk/scene.js
- * SB.Desk: the desk, looked straight down on: a black table under one hard lamp with the game's things laid out on it
- * as separate islands of paper and xeroxed cut-outs (design/spec/07-desk.md sections 2, 2b and 3).
- * Composition (2b): fewer, bigger objects on a loose grid by zone, bare table all round each one, none overlapping.
- * Left: time (calendar, tape deck, coffee). Middle: the work (paste-up, set lists). Right: places (road map, keys) and
- * people and money (phone, stickers, matchbook, envelope). Bottom: composition book, flyer pile, folder, and the
- * (the mixtape is not on the desk: it is the pocket player, js/ui/musicbar.js, on every screen).
+ * SB.Desk: the desk, looked straight down on: a black table under one hard lamp with six things on it, and nothing else
+ * (design/spec/15-show-flow.md section 14.1). User 2026-11-28: every thing on the desk distinct and showing what you need
+ * to know, laid out in the order a show is booked (left to right, top row then bottom row), and the settings a PAUSE
+ * button at the top, not a thing on the desk:
+ *   phone     (route inbox)      messages, rooms and dates, the feed. Its screen shows how many things need you.
+ *   notebook  (route show/shows) a closed composition book; its label names the show being built and what it needs next.
+ *   paper     (route flyerdesk)  the craft mat: the show's flyer when there is one, else a blank sheet saying what it waits on.
+ *   tonight   (the to-do sheet)  four sticky notes: the jobs due next with their days, then things for yourself.
+ *   wall      (route shows)      a corkboard: the shows coming up, each with its flyer pinned up once it is made.
+ *   drawer    (route files)      the manila folder: how many shows and lessons are filed in it.
+ * PAUSE (top centre, SB.Pause) holds sound, saves and the settings.
+ * The cash envelope is the frame's (js/ui/frame.js, bottom right): it is kept here as a hidden object so the frame can
+ * draw it the desk's way (art('tin', true)) and so its route has an object to be greyed by.
  * Every object is its own <button> holding its own drawing: SVG from SB.DeskKit, rasterised onto a canvas and run
- * through the copier (SB.DeskKit.photocopy, the flyer's toner pass). Each carries a label-maker strip with its name on
- * the same corner, and a second strip with its live state; the city's hot ink marks only what needs the player.
- * Hover and focus straighten and lift the object and invert its strip (css/desk-scene.css). The table and its few
- * gray scraps are one background canvas. The SVG stays as the fallback (and is what the Node smoke test sees).
- * Reads the game only through engine views (Game.strip, Week.view, Mail, Shows, Jobs.flyerSpec, Bands, Rooms,
- * Money, People, Notebook, Legacy, Cities) and state.clock / state.player / state.seed.
- * The tape deck plays the night out (design/spec/10-night-clock.md): it pauses and plays it on and closes the week.
- * Calling it a night is the pinned clock's alone (js/ui/nightclock.js, user 2026-11-21: one place); pressed at an
- * evening, the deck nudges that clock.
- * Also registers the 'desk' route: the home of a running game. It shows nothing in #main except a hidden week
- * screen that keeps the play loop (js/ui/screens/week.js) running while you sit at the desk.
+ * through the copier (SB.DeskKit.photocopy, the flyer's toner pass). Hover and focus straighten and lift the object
+ * (css/desk-scene.css). The table is one background canvas. The SVG stays as the fallback (and is what the Node smoke
+ * test sees). A guided start greys what is not open yet (SB.Rungs.locked, css/flow-desk.css).
+ * Reads the game only through engine views (Game.strip, Mail, Rooms, Shows, Jobs, Money, IRL, Cities) and
+ * state.clock / state.player / state.seed.
+ * Calling it a night is the pinned clock's alone (js/ui/nightclock.js).
+ * Also registers the 'desk' route: the home of a running game. It shows nothing in #main except a hidden week screen that
+ * keeps the play loop (js/ui/screens/week.js) running while you sit at the desk; the week is not a place to go any more.
  */
 (function (SB) {
   'use strict';
 
   SB.Content.ui.desk = {
     title: 'Your desk',
-    names: {
-      calendar: 'Calendar page', flyers: 'Flyer pile', map: 'Road map', keys: 'Key ring', phone: 'Phone', paper: 'Paste-up and markers',
-      clips: 'Set lists', clip: 'Set list for {when}', stickers: 'Sticker pile', notebook: 'Composition book', tin: 'Cash envelope', mug: 'Coffee',
-      book: 'Matchbook', lamp: 'Tape deck', drawer: 'Manila folder', pad: 'Sticky notes', tonight: 'To-do list', jacket: 'Jean jacket'
-    },
-    strip: {
-      calendar: 'CALENDAR', flyers: 'FLYERS', map: 'TOWN', keys: 'ROOMS', phone: 'PHONE', paper: 'NEXT FLYER', clips: 'SHOWS', clip: 'SHOW',
-      stickers: 'BANDS', notebook: 'NOTEBOOK', tin: 'MONEY', mug: 'COFFEE', book: 'PEOPLE', lamp: 'TAPE DECK', drawer: 'FILES', pad: 'SETTINGS', tonight: 'TONIGHT', jacket: 'JACKET'
-    },
+    names: { phone: 'Phone', notebook: 'Notebook', paper: 'Craft mat', tonight: 'To-do list', wall: 'Flyer board', drawer: 'Manila folder', tin: 'Cash envelope' },
+    /* the label-maker strips, and the shortcut strip over a close-up */
+    strip: { phone: 'PHONE', notebook: 'NOTEBOOK', paper: 'CRAFT MAT', tonight: 'TO-DO', wall: 'FLYER BOARD', drawer: 'FOLDER', tin: 'MONEY' },
+    pause: 'PAUSE', pauseSay: 'Pause: sound, saves and settings',
     state: {
-      week: 'WEEK {n}: {from}-{to}', late: '{n} LATE', lateOne: '1 LATE', lateNamed: 'LATE: {what}', flyersNone: 'NONE YET', flyers: '{n} MADE', flyersStar: '{n} MADE, {k} STARRED',
-      keysNone: 'NO KEYS YET', keys: '{n} [?one: ROOM | ROOMS]', keysHeld: '{n} [?one: ROOM | ROOMS], {k} HELD', phoneNone: 'QUIET', phone: '{n} NEED YOU',
-      paperNone: 'NOTHING TO FLYER', paperTodo: '{when}: NOT MADE', paperDone: '{when}: MADE', clipsNone: 'NOTHING BOOKED: START ONE',
-      clip: '{when}', clipDays: '{when} · {n} DAYS', clipToday: '{when} · TONIGHT', clipTomorrow: '{when} · TOMORROW',
-      stickers: '{n} LOCAL', stickersNone: 'NONE YET', notebook: '{n} THINGS', notebookNew: 'NEW PAGE', tin: '{total}', tinBank: 'BANK {bank}', tinDue: '{what} IN {n} DAYS', tinToday: '{what} DUE TODAY',
-      mug: '{zone}', book: '{n} PEOPLE', bookNone: 'NONE', drawer: '', pad: '', tonight: '{left} LEFT', tonightNone: '', jacket: '{n} ON IT', jacketNone: 'BARE', new: 'NEW'
+      phoneNone: 'QUIET', phone: '{n} NEED YOU', tonight: '{left} LEFT TONIGHT', new: 'NEW',
+      tin: '{total}', tinBank: 'BANK {bank}', tinDue: '{what} IN {n} DAYS', tinToday: '{what} DUE TODAY'
     },
+    /* the first line of each thing's hover slip and its spoken name */
     tag: {
-      new: 'new on the desk. {what}', week: 'week {n}: {from} to {to}', weekShows: 'week {n}, {k} show nights', late: '{n} jobs running late',
-      flyersNone: 'no flyers made yet', flyers: '{n} flyers in the pile', flyersStar: '{n} flyers, {k} remembered', map: '{town} and the road',
-      keysNone: 'no keys yet', keys: '{n} [?one: room | rooms] you know(?more:, {more} more to find)', keysHeld: '{n} [?one: room | rooms], {k} dates held(?more:, {more} more to find)',
-      phoneNone: 'nothing needs you', phone: '{n} need an answer', phoneOne: '1 needs an answer',
-      paperNone: 'nothing to flyer yet', paperTodo: 'flyer for {when}: not made', paperDone: 'flyer for {when}: made',
-      clipsNone: 'no shows on the way: press to start one', clip: '{when}: {days}', today: 'tonight', tomorrow: 'tomorrow', days: '{n} days out',
-      stickers: '{n} local bands', stickersNone: 'no local bands yet', notebook: '{n} things learned', notebookNew: 'something new in here',
-      tin: 'fund {fund}, bank {bank}', tinBank: 'You have {bank} in the bank.', tinDue: 'fund {fund}, {what} due {when}', mug: 'stress: {zone}',
-      book: '{n} people you can call', bookNone: 'nobody in here yet', drawer: 'settled shows and cheat sheets', pad: 'settings and saves', tonight: 'things to do with the rest of tonight', tonightOff: 'things to do, once it\u2019s evening', lampNight: 'call it a night on the clock in the corner',
-      jacket: '{n} patches and buttons on it', jacketNone: 'nothing sewn on yet'
+      new: 'new on the desk. {what}',
+      phoneNone: 'nothing needs you right now', phone: '{n} things need an answer', phoneOne: 'one thing needs an answer',
+      notebookNone: 'no show is being built yet', notebook: '{band}, {when}. Next: {next}',
+      paperNone: 'no show to make a flyer for yet', paperWait: 'the flyer for {when} waits on a room saying yes',
+      paperTodo: 'the flyer for {when} is not made yet', paperDone: 'the flyer for {when} is made',
+      tonightNone: 'nothing is due', tonightNext: 'next due: {what}', tonightLeft: '{left} left tonight. Next due: {what}',
+      drawer: '{shows} played [?oneShow: show | shows] and {lessons} [?oneLesson: lesson | lessons] filed',
+      wallNone: 'no shows coming up yet', wall: '{n} [?one: show | shows] coming up, the next {when}',
+      tin: 'fund {fund}, bank {bank}', tinBank: 'You have {bank} in the bank.', tinDue: 'fund {fund}, {what} due {when}'
     },
     /* the hover slip (js/ui/tooltip.js): what each thing on the desk is for */
     tip: {
-      calendar: 'Your week, night by night: what is planned, jobs due, and closing out the week.',
-      flyers: 'Every flyer you have made. Star the ones worth remembering.',
-      map: 'Your town and the road: the places you can go and who is out there.',
-      keys: 'The rooms you know: book dates, see their rules, find new ones.',
-      phone: 'Messages from bands and rooms. Answer here; a band asking for a night starts a show.',
-      paper: 'The flyer for your next show. Make it before the show to bring people in.',
-      clips: 'Your shows on the way. Open one to work through its card.',
-      clip: 'This show\'s card: room, bands, sound, flyer, money. NEXT on it says what is left.',
-      stickers: 'The local bands you know and how they feel about you.',
-      notebook: 'What you have learned so far.',
-      tin: 'Your money: the scene fund, your bank, and what is due.',
-      mug: 'How stressed you are. Rest or stop early if it climbs.',
-      book: 'People you can call for help: sound, door, rides.',
-      lamp: 'The tape deck: music while you work. The night itself is ended on the clock in the corner.',
-      drawer: 'Your paperwork: a sheet for every show you\u2019ve settled, and cheat sheets on booking in real life.',
-      pad: 'Settings and saves.',
-      tonight: 'Things to do with the rest of tonight, at home or out: write, work out, dig for bands, see a show, sleep early.',
-      jacket: 'Patches and buttons you have earned.'
+      phone: 'Bands and rooms write here. Answer them, look into a band before you book them, and read what people post after a show.',
+      notebook: 'The show you are building: the bands, the room, the money, and the one thing it needs next. Dates and what you know are in here too.',
+      paper: 'Cut and paste the show’s flyer. Nobody comes to a show they never heard about.',
+      tonight: 'What to do with tonight’s hours: the jobs that get the word out, then things for yourself.',
+      drawer: 'Every show you played, the lessons you kept, and the patches on your jacket.',
+      wall: 'Every show you have coming up, with its flyer pinned up once it is made. Press it for the list of shows.',
+      tin: 'Your money: the scene fund, your bank, and what is due.'
     },
     zone: { STEADY: 'steady', STRETCHED: 'stretched', FRIED: 'fried', BURNING_OUT: 'burning out', BURNT_OUT: 'burnt out' },
-    words: { notes: 'NOTES', safe: 'get home safe', nothing: 'NOTHING BOOKED', flyersHere: 'NO FLYERS YET', mom: 'call mom',
-             roadMap: 'OFFICIAL ROAD MAP', composition: 'COMPOSITION', learned: '{n} things', deposit: 'DEPOSIT', week: 'WEEK {n}',
-             folder: 'FILES', folderLabel: 'SHOWS + CHEAT SHEETS', padNote: 'SETTINGS', padSub: '+ saves', todoHead: 'TONIGHT', todo: 'write,see a show,find bands,sleep', matches: 'COCKTAILS * POOL', noKeys: 'no keys yet', noBands: 'no local bands yet', newMsg: '{n} NEW',
-             glue: 'GLUE STICK', perm: 'PERMANENT', nothingToFlyer: 'nothing to flyer yet', doors: 'doors {t}', due: 'DUE {when}', pastDue: 'PAST DUE' }
+    words: {
+      needYou: 'NEED YOU', needsYou: 'NEEDS YOU', quiet: 'QUIET', quietSub: 'nobody is waiting on you',
+      /* the phone's lock screen: what each waiting thing is, in a few words */
+      nk: { REQUEST: 'WANTS A NIGHT', COUNTER: 'WROTE BACK', NEED_BY: 'NO ANSWER YET', DATES: 'ROOM OFFERED DATES', CHALLENGE: 'HOLD CHALLENGED',
+            OFFER: 'AN OFFER', HARM: 'SOMETHING HAPPENED', TROUBLE: 'BILL TROUBLE', FEED: 'THE FEED' },
+      feedNew: 'People posted about your show.', answerBy: 'BY {day}', answerToday: 'TODAY', answerLate: 'LATE', recent: 'EARLIER', datesOffer: 'A room has dates for you.',
+      theShow: 'THE SHOW', next: 'NEXT', noShow: 'NO SHOW YET', noRoom: 'no room yet', tonight: 'TONIGHT', tomorrow: 'TOMORROW', daysOut: '{n} DAYS OUT',
+      noShowNext: 'When a band writes asking for a night, answer them on the phone. That starts a show.',
+      book: 'COMPOSITION BOOK', bookSub: '100 SHEETS · WIDE RULED', shows: 'SHOWS', noShowLabel: 'Answer a band on the phone to start one.',
+      board: 'COMING UP', boardNone: 'Flyers go up here once they are printed.', noFlyer: 'no flyer yet', more: '+{n} more',
+      nx: {
+        tonight: 'The show is tonight. Get to the room before the doors.',
+        room: 'Get a room to say yes to a date. The offers come in on the phone.',
+        bands: 'Line up the bands. Ask a local band or two to play.',
+        flyer: 'Make the flyer on the craft mat.',
+        job: '{job}, by {when}.',
+        jobNow: '{job}.',
+        wait: 'Everything is done. Now you wait for the night.'
+      },
+      matNone: 'Nothing to make a flyer for yet.', matWait: 'Waiting on a room to say yes to {when}.', matTodo: 'Not made yet. The show is {when}.',
+      glue: 'GLUE STICK', perm: 'PERMANENT',
+      todoHead: 'TO DO', todoNone: 'nothing due', todoNoneSub: 'Spend tonight on yourself.', by: 'by {when}', now: 'now',
+      moreJobs: '{n} more jobs', forYou: 'FOR YOURSELF', forYouList: 'Go to a show in town|Write in your journal|Go for a run|Dig up local bands',
+      folder: 'FILES', folderShows: '{n} [?one: SHOW | SHOWS]', folderLessons: '{n} [?one: LESSON | LESSONS]',
+      deposit: 'DEPOSIT', due: 'DUE {when}', pastDue: 'PAST DUE'
+    }
   };
 
   SB.module('Desk', function () {
     var W = 1600, H = 1000, M = 30;
-    /* the loose grid: [x, y, w, h, crooked degrees] in desk units */
+    /* each thing's drawing box: [x, y, w, h, crooked degrees] in drawing units (the cash envelope keeps the box the frame
+       has always drawn it in) */
     var BOX = {
-      calendar: [40, 42, 340, 410, -2.4], lamp: [54, 438, 330, 176, 2], mug: [78, 712, 290, 196, -1.5],
-      paper: [446, 40, 604, 412, 1.4], notebook: [470, 742, 300, 176, -3], flyers: [752, 726, 260, 190, 2.5],
-      map: [1104, 44, 268, 250, 2.4], keys: [1386, 36, 180, 282, -2],
-      phone: [1112, 352, 156, 268, -3], stickers: [1292, 382, 280, 250, 1.6],
-      book: [1092, 686, 166, 150, 3], tin: [1276, 668, 284, 160, -2], drawer: [1046, 700, 330, 230, -1], pad: [1100, 640, 270, 270, 0],   /* a small square stack (smaller than any sheet of paper) with tacks lying round it */ tonight: [880, 520, 190, 230, 2],
-      jacket: [292, 716, 172, 200, 4]
+      phone: [40, 40, 240, 534, 0], notebook: [40, 40, 380, 490, 0], paper: [40, 40, 862, 386, 0],
+      tonight: [40, 40, 250, 379, 0], wall: [40, 40, 400, 339, 0], drawer: [40, 40, 420, 331, 0],
+      tin: [1276, 668, 284, 160, -2]
     };
-    var CLIP = { x: 452, y: 440, w: 142, h: 206, step: 144, dy: [0, 0, 0, 0], rot: [-1, 0.8, -0.6, 1] };   // a straight row
-
-    /* Where each thing lies on the table (polish brief job 7): [centre x, centre y, zoom, crooked degrees]. BOX above is
-       what each drawing is drawn in; this is where it is put and how big it is shown, so a bigger calendar is the same
-       calendar seen closer (its type and toner scale with it). Things overlap like papers piled on a real desk: later
-       in the list lies on top. The table is laid out full; whatever is out (a guided start puts things out show by show,
-       SB.Rungs) is then zoomed to fill the table, so a week-one desk is a few big things in the lamp's light, not islands
-       in the dark. The folder is pinned over the table's front edge, and the bottom right corner is left to the
-       pocket player (js/ui/musicbar.js). */
-    /* laid out in three columns (user 2026-11-22: "reorganize this desk and make it look more organized", "too much
-       overlapping at the bottom"): time on the left (calendar, the settings folder where the tape deck was, coffee),
-       the work in the middle (paste-up, the set lists in a row under it, notebook and flyers), people and places on
-       the right in two columns. Nothing lies on anything else; tilts are a degree or so. The bottom band is left to
-       the guide's strip, the pinned clock and the pocket player (js/ui/musicbar.js). */
+    /* Where each thing lies on the table: [centre x, centre y, zoom, crooked degrees] in stage units (1600 x 1000).
+       The frame (js/ui/frame.js) holds a band at the top (to about 82) and one at the bottom (from about 852); the six
+       fill what is between, AREA, in the order a show is booked (user 2026-11-28): the phone stands tall down the left
+       edge; beside it two rows of the same height (user 2026-11-28: not 60/40, an even break, no dead space): along the
+       back, the composition book and the craft mat, the mat long and running to the table edge; along the front, the
+       sticky notes, the flyer board and the folder. Each row's things are sized to fill the row (about 345 tall, with
+       34 above for the label strip). Nothing touches anything else, so no two things read as one; a degree or two of
+       tilt. (A true-to-life scale was tried the same day and taken back: the user liked the full desk better.) */
+    var AREA = { x: 50, y: 82, w: 1500, h: 770 };
     var LAYOUT = {
-      calendar: [265, 270, 1.0, -1.2], drawer: [265, 610, 1.18, -0.6], mug: [150, 860, 0.86, 1], jacket: [392, 870, 1, -1],
-      paper: [770, 268, 1.08, 0.8], notebook: [670, 892, 1.08, -1], flyers: [935, 892, 1.08, 1],
-      map: [1220, 150, 1.0, 1], keys: [1480, 150, 0.95, -1], phone: [1205, 548, 1.4, -1.2], pad: [1215, 188, 1.0, 1.5], tonight: [985, 628, 1.0, 2.2],   // phone + pad span the same height as the calendar + folder and the mat + set lists (user 2026-11-22)
-      stickers: [1480, 450, 1.08, 0.8], book: [1220, 790, 1.2, 1], tin: [1480, 780, 1.1, -0.8]
+      /* placed by the user in the desk edit mode (js/desk/edit.js, ?deskedit), 2026-11-28 */
+      phone: [217, 480, 1.353, 0],   /* a hair lower than placed, so its label clears STRESS and CRED */
+      notebook: [554, 267, 0.70, -1.8],
+      paper: [1134, 277, 0.96, 0.8],
+      tonight: [552, 662, 1.0, 1.0],
+      wall: [922, 675, 1.109, -1.0],
+      drawer: [1363, 659, 0.92, 1.2],
+      /* the cash envelope is the frame's, pinned in the bottom band (hidden here) */
+      tin: [1362, 930, 0.74, -1.5]
     };
-    var CLIPLAY = { x: 580, y: 620, step: 184, z: 1.12 };
-    /* the cash envelope is pinned in the bottom band, like the night clock (user 2026-11-24: on the
-       table it stretched the fitted desk and left "a lot of dead space"; "it could be a pop up thing like the clock
-       piece"). Pinned things keep their place and size and are left out of the fit, so the desk fills the table. */
-    var PINNED = { tin: true };
-    /* in the bottom right corner, where the pocket player was (user 2026-11-24: "put the mixtape up there and the envelope
-       where the mixtape is"); the player picks the first corner that covers nothing (js/ui/musicbar.js corner()), so on
-       the desk it goes up to the top right */
-    LAYOUT.tin = [1462, 926, 0.74, -2];
     var TABLE = { x: 34, y: 20, w: 1532, h: 920, lip: 34 };          // the table top; its front edge drops lip units to the floor
-    var AREA = { x: 60, y: 34, w: 1480, h: 850 }, AREA_GUIDED = { x: 60, y: 34, w: 1480, h: 786 };   // the walkthrough's strip takes the bottom band
     var LIGHT = { x: 760, y: 420 };                                   // the lamp's pool on the table
-    function layoutOf(id) {
-      var m = /^clip(\d)$/.exec(id), i;
-      if (id === 'clips') m = [0, '0'];
-      if (m) { i = +m[1]; return [CLIPLAY.x + i * CLIPLAY.step, CLIPLAY.y + CLIP.dy[i % 4] * CLIPLAY.z, CLIPLAY.z, CLIP.rot[i % 4]]; }
-      return LAYOUT[id] || null;
-    }
     /* each object's place on the stage: disp = { x0, y0, scale, rot }, the top left of its drawing box (with its margin of
-       bare table) in desk units, and desk units per drawing unit */
+       bare table) in stage units, and stage units per drawing unit */
     function fit(list) {
-      var guided = typeof document !== 'undefined' && document.body && document.body.classList.contains('sy-guiding'),
-          area = guided ? AREA_GUIDED : AREA, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, sc, tx, ty;
       list.forEach(function (o) {
-        var l = layoutOf(o.id), hw, hh;
-        if (!l || PINNED[o.id]) return;
-        hw = o.box[2] * l[2] / 2; hh = o.box[3] * l[2] / 2;
-        x0 = Math.min(x0, l[0] - hw); x1 = Math.max(x1, l[0] + hw); y0 = Math.min(y0, l[1] - hh); y1 = Math.max(y1, l[1] + hh);
-      });
-      if (x1 <= x0) { x0 = 0; y0 = 0; x1 = W; y1 = H; }
-      x0 -= 14; y0 -= 14; x1 += 14; y1 += 14;
-      sc = Math.max(0.8, Math.min(1.32, area.w / (x1 - x0), area.h / (y1 - y0)));
-      tx = area.x + area.w / 2 - (x0 + x1) / 2 * sc; ty = area.y + area.h / 2 - (y0 + y1) / 2 * sc;
-      list.forEach(function (o) {
-        var l = layoutOf(o.id) || [o.box[0] + o.box[2] / 2, o.box[1] + o.box[3] / 2, 1, o.box[4] || 0], pin = !!PINNED[o.id],
-            z = pin ? l[2] : l[2] * sc, cx = pin ? l[0] : l[0] * sc + tx, cy = pin ? l[1] : l[1] * sc + ty;
-        o.disp = { x0: cx - (o.box[2] / 2 + M) * z, y0: cy - (o.box[3] / 2 + M) * z, scale: z, rot: l[3] };
+        var l = LAYOUT[o.id] || [o.box[0] + o.box[2] / 2, o.box[1] + o.box[3] / 2, 1, o.box[4] || 0], z = l[2];
+        o.disp = { x0: l[0] - (o.box[2] / 2 + M) * z, y0: l[1] - (o.box[3] / 2 + M) * z, scale: z, rot: l[3] };
       });
       return list;
     }
     var host = null, stage = null, bgCv = null, bgArt = null, hits = null, memo = {}, built = {}, hitKey = '', lastV = null,
-        lastLearned = null, seenLearned = null, resizeOn = false, resizeT = null, gens = {};
+        resizeOn = false, resizeT = null, gens = {};
     var thumbs = {};
 
     function K() { return SB.DeskKit; }
     function L(key, ctx) { return SB.text.label('ui.desk.' + key, ctx); }
     function safe(fn, fb) { try { var v = fn(); return v === undefined ? fb : v; } catch (e) { return fb; } }
     function f(n) { return Math.round(n * 10) / 10; }
-    function stripTitle(svg) { return String(svg || '').replace(/<title>[\s\S]*?<\/title>/g, '').replace(/ role="img"/, '').replace(/ aria-label="[^"]*"/, ''); }
     function money(n) { n = Math.round(n || 0); return (n < 0 ? '-$' : '$') + Math.abs(n); }
     function dowShort(day) { return SB.time.fmt(day, 'dow3'); }
     function md(day) { var d = SB.time.date(day); return d.m + '/' + d.d; }
-    function short(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '.' : s; }
-    function roomWord(name) { return String(name || '').replace(/^the\s+/i, '').split(/\s+/).slice(0, 2).join(' ').toUpperCase().slice(0, 12); }
+    function when(day) { return dowShort(day).toUpperCase() + ' ' + md(day); }
+    /* too long for its line: cut at a word with ' ...' (goesOn), never mid-word with a dot ("cicadas louder than th.") */
+    function short(s, n) { s = String(s || ''); return s.length > n ? goesOn(s, n) : s; }
+    /* a line that goes on: whole words dropped until ' ...' fits, so it never ends on a lone dot or half a word */
+    function goesOn(s, n) {
+      s = String(s || '').replace(/[\s.,;:]+$/, '');
+      while ((s + ' ...').length > n && s.indexOf(' ') > 0) s = s.slice(0, s.lastIndexOf(' ')).replace(/[\s.,;:]+$/, '');
+      if ((s + ' ...').length > n) s = s.slice(0, Math.max(1, n - 4));
+      return s + ' ...';
+    }
+    /* words to lines of at most n characters (hand lettering has no measure of its own) */
+    function wrap(text, n, most) {
+      var words = String(text || '').split(/\s+/).filter(Boolean), out = [], cur = '';
+      words.forEach(function (w) {
+        if (cur && (cur + ' ' + w).length > n) { out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w;
+      });
+      if (cur) out.push(cur);
+      if (most && out.length > most) { out = out.slice(0, most); out[most - 1] = goesOn(out[most - 1], n); }
+      return out;
+    }
     var HOT = ['fluorPink', 'fireRed', 'fluorOrange', 'fluorYellow'];
     var T = '#141413', PAPER = '#f4f2ea';
 
@@ -172,71 +164,106 @@
     /* what the desk shows: engine views only                           */
     /* ---------------------------------------------------------------- */
 
+    /* the show being built: the one the walkthrough is drafting, else the soonest show not yet played */
+    function buildingShow(s, upcoming) {
+      var id = safe(function () { var c = SB.Tutorial && SB.Tutorial.current ? SB.Tutorial.current(s) : null; return c && c.showId ? c.showId : null; }, null), i;
+      for (i = 0; id && i < upcoming.length; i++) if (upcoming[i].id === id) return upcoming[i];
+      return upcoming[0] || null;
+    }
+    function bandOfShow(s, sh, spec) {
+      var bl = (spec && spec.billing) || [], tour = bl.filter(function (b) { return b.touring; })[0], req, b;
+      if (tour && tour.name) return tour.name;
+      if (bl[0] && bl[0].name) return bl[0].name;
+      req = sh.requestId && s.requests ? s.requests[sh.requestId] : null;
+      b = req && req.bandId && s.bands ? s.bands[req.bandId] : null;
+      return b ? b.name : '';
+    }
+    /* the one thing the show being built needs next, in a plain sentence */
+    function nextNeed(s, v, sh) {
+      var slots = (sh.bill && sh.bill.slots) || [], jobs = [], g;
+      if (v.daysTo(sh.day) <= 0) return L('words.nx.tonight');
+      if (sh.status !== 'CONFIRMED' || !sh.roomId) return L('words.nx.room');
+      if (slots.length < 2) return L('words.nx.bands');
+      if (!(sh.promo && sh.promo.flyer)) return L('words.nx.flyer');
+      v.todo.forEach(function (x) { if (x.showId === sh.id) jobs.push(x); });
+      if (jobs.length) {
+        g = jobs[0];
+        return g.dueLabel ? L('words.nx.job', { job: g.label, when: g.dueLabel }) : L('words.nx.jobNow', { job: g.label });
+      }
+      return L('words.nx.wait');
+    }
+
     function gather(s) {
-      var v = { seed: String(s.seed || 'desk'), clock: s.clock || {}, player: s.player || {} }, today, pack, hot;
+      var v = { s: s, seed: String(s.seed || 'desk'), clock: s.clock || {}, player: s.player || {} }, today, pack, hot, needs, askIds = {}, all, sh, sp, msgs, byId;
       today = v.clock.day || 0;
       v.st = safe(function () { return SB.Game.strip(s); }, null) || { week: 0, from: today, to: today + 6, phase: 'PLAN', fund: 0, bank: 0, stress: { value: 0, zone: 'STEADY' }, badges: {} };
-      v.wk = safe(function () { return SB.Week.view(s); }, null);
       v.today = today;
       v.daysTo = function (day) { return safe(function () { return SB.Week.daysTo(s, day); }, day - today); };   // the one count (2.11)
       v.moneyEarly = !!(s.settings && s.settings.ladder && SB.Rungs && SB.Rungs.rung(s) < 3);
       v.cursor = v.clock.cursor || { dayIdx: 0, half: 'DAY' };
-      v.needs = safe(function () { return SB.Mail.needsYou(s).length; }, 0);
-      v.late = (v.st.badges && v.st.badges.late) || 0;
-      v.lateWhat = (v.st.badges && v.st.badges.lateWhat) || '';
       pack = safe(function () { return SB.Cities.pack(s); }, null);
-      v.pack = pack || {};
-      v.entry = safe(function () { return SB.Cities.entry(pack.slug); }, null) || {};
       v.inks = (pack && pack.style && pack.style.cityInks) || ['fireRed'];
       hot = v.inks.filter(function (n) { return HOT.indexOf(n) >= 0; })[0] || 'fireRed';
       v.hot = K().ink(hot);
-      v.cityName = v.entry.name || (pack && pack.name) || '';
-      var all = safe(function () { return SB.Shows.list(s); }, []);
+      v.hotText = '#470b04';   // hot words on white paper (a city's accent can be unreadable there); deep, as the copier lightens it
+      all = safe(function () { return SB.Shows.list(s); }, []) || [];
       v.upcoming = all.filter(function (x) { return x.day >= today && x.status !== 'PLAYED' && x.status !== 'CANCELLED'; }).sort(function (a, b) { return a.day - b.day; });
-      v.allShows = all.filter(function (x) { return x.status !== 'CANCELLED'; });
-      v.flyered = all.filter(function (x) { return x.promo && x.promo.flyer; });
-      v.held = v.upcoming.filter(function (x) { return x.hold; });
-      v.bands = safe(function () {
-        return SB.Bands.list(s, { local: true, stack: true }).map(function (id) { return SB.Bands.card(s, id); }).filter(Boolean)
-          .sort(function (a, b) { return (a.years || 0) - (b.years || 0) || (a.id < b.id ? -1 : 1); });
-      }, []);
-      /* the key ring: only the rooms the booker knows (the one the handoff named, rooms whose people they have met, rooms
-         they have held or played); the rest are still to find */
-      v.allRooms = safe(function () { return SB.Rooms.list(s); }, []) || [];
-      v.rooms = v.allRooms.filter(function (id) {
-        var r = s.rooms && s.rooms[id], o = r && r.ownerId && s.people ? s.people[r.ownerId] : null, k;
-        if (!r) return false;
-        if ((o && o.met !== null && o.met !== undefined) || (typeof r.ownerRel === 'number' && SB.Config.OWNER && r.ownerRel !== SB.Config.OWNER.start)) return true;
-        for (k in (s.shows || {})) if (s.shows[k] && s.shows[k].roomId === id) return true;
-        return false;
-      }).map(function (id) { return safe(function () { return SB.Rooms.card(s, id); }, null); }).filter(Boolean);
-      v.roomsToFind = Math.max(0, v.allRooms.length - v.rooms.length);
+      v.played = all.filter(function (x) { return x.status === 'PLAYED'; }).length;
+      /* the folder: the last show played, its flyer sticking out of the top */
+      v.last = all.filter(function (x) { return x.status === 'PLAYED' && x.promo && x.promo.flyer; }).sort(function (a, b) { return b.day - a.day; })[0] || null;
+      v.lessons = safe(function () { return SB.IRL.learned(s).length; }, 0) || 0;
+      /* the phone: what needs you, and any room's open offer of dates the inbox has not already counted */
+      needs = safe(function () { return SB.Mail.needsYou(s); }, []) || [];
+      needs.forEach(function (x) { if (x.k === 'DATES') askIds[x.id] = true; });
+      v.needs = needs.length;
+      /* each with who wrote, what they said and when it wants an answer, for the lock screen's cards */
+      msgs = (s.mail && s.mail.messages) || [];
+      byId = {};
+      msgs.forEach(function (m) { byId[m.id] = m; });
+      v.notes = needs.map(function (x) {
+        var m = x.msgId ? byId[x.msgId] : null;
+        return { k: x.k, id: x.id, text: x.text || '', from: m ? m.fromName || '' : '', body: m && m.body !== x.text ? m.body || '' : '', by: x.by == null ? null : x.by };
+      });
+      if (SB.Rooms && typeof SB.Rooms.offers === 'function') v.upcoming.forEach(function (x) {
+        (safe(function () { return SB.Rooms.offers(s, x.id); }, []) || []).forEach(function (o) {
+          if (o.status === 'OPEN' && !askIds[o.askId]) { askIds[o.askId] = true; v.needs++; v.notes.push({ k: 'DATES', id: o.askId, text: L('words.datesOffer') }); }
+        });
+      });
+      /* bill trouble (a band pulling out, a solo offer) waits on the phone too */
+      (s.mail && s.mail.messages || []).forEach(function (m) {
+        if (m.needs && m.kind === 'BAND' && safe(function () { var t = SB.Card.trouble(s, m.id); return t && t.open; }, false)) { v.needs++; v.notes.push({ k: 'TROUBLE', id: m.id, text: m.subject || '', from: m.fromName || '', body: m.body || '', by: null }); }
+      });
+      v.feedNew = !!safe(function () { return SB.Feed && SB.Feed.fresh && SB.Feed.fresh(s); }, false);
+      v.recent = msgs.slice(-5).reverse().map(function (m) { return { id: m.id, from: m.fromName || '', text: m.subject || '', body: m.body || '' }; });
+      /* the to-do list: every job with hours on it, soonest due first */
+      v.todo = [];
+      (safe(function () { return SB.Jobs.todo(s); }, []) || []).forEach(function (g) {
+        (g.jobs || []).forEach(function (j) { v.todo.push({ id: j.id, showId: g.showId, label: j.label || '', due: j.due, dueLabel: j.dueLabel || '' }); });
+      });
+      v.todo.sort(function (a, b) { var da = a.due == null ? 1e9 : a.due, db = b.due == null ? 1e9 : b.due; return da - db || (a.id < b.id ? -1 : 1); });
+      /* things for yourself tonight, for the to-do's spare notes */
+      v.eve = (safe(function () { return SB.Evening.list(s); }, []) || []).filter(function (o) { return o && o.ok && o.label; }).map(function (o) { return o.label; });
       v.owed = safe(function () { return SB.Money.owedAhead(s); }, null);
       v.due = v.owed && v.owed.lines && v.owed.lines[0] ? v.owed.lines[0] : null;
-      /* the matchbook: everyone the booker can call, from day one the sound person, security and the host the handoff named,
-         then the circle */
-      v.circleList = safe(function () {
-        var ids = [], out = [];
-        function add(id) { var p = id && s.people && s.people[id]; if (p && p.met !== null && p.met !== undefined && (!p.state || p.state === 'ACTIVE') && ids.indexOf(id) < 0) ids.push(id); }
-        ['SOUND', 'SECURITY'].forEach(function (role) { (SB.People.crew(s, role) || []).forEach(function (c) { add(c.personId); }); });
-        (SB.Rooms.list(s) || []).forEach(function (rid) { var r = s.rooms && s.rooms[rid]; if (r) add(r.ownerId); });
-        ((SB.People.circle(s) || {}).people || []).forEach(function (c) { add(c.id); });
-        ids.forEach(function (id) { var c = safe(function () { return SB.People.card(s, id); }, null); if (c) out.push(c); });
-        return out;
-      }, []) || [];
-      v.circle = v.circleList.length;
-      v.tally = safe(function () { return SB.Notebook.tally(s); }, { shows: 0 });
-      v.how = safe(function () { return SB.Notebook.pages(s, 'HOW').rows.length; }, 0);
-      v.wall = safe(function () { return SB.Legacy.wall(s); }, []);
-      v.binder = safe(function () { return SB.Legacy.binder(s, {}); }, []);
       v.lamp = safe(function () { return SB.UI.lamp.label(); }, null);
       v.tonight = v.st && v.st.tonight ? v.st.tonight : null;
-      v.crunch = (v.wk && v.wk.crunch) || [];
-      v.playing = safe(function () { return SB.UI.playing(); }, false);
+      /* the notebook: the show being built */
+      sh = buildingShow(s, v.upcoming);
+      v.build = null;
       v.specs = {};
-      v.upcoming.slice(0, 4).forEach(function (sh) { v.specs[sh.id] = safe(function () { return SB.Jobs.flyerSpec(s, sh.id); }, null); });
+      /* the flyer board: the next three shows coming up */
+      v.board = v.upcoming.slice(0, 3).map(function (x) {
+        var spx = safe(function () { return SB.Jobs.flyerSpec(s, x.id); }, null);
+        return { show: x, band: bandOfShow(s, x, spx), flyer: !!(x.promo && x.promo.flyer) };
+      });
+      if (sh) {
+        sp = safe(function () { return SB.Jobs.flyerSpec(s, sh.id); }, null);
+        v.specs[sh.id] = sp;
+        v.build = { show: sh, band: bandOfShow(s, sh, sp), room: sp && sp.room ? sp.room.name : '', next: nextNeed(s, v, sh) };
+      }
       return v;
     }
+
 
     /* A flyer thumbnail as a data URL, drawn once per flyer by SB.Flyer. null where there is no canvas. */
     function flyerUrl(key, recipe, spec) {
@@ -321,319 +348,276 @@
     }
 
     /* ---------------------------------------------------------------- */
-    /* the objects, each drawn inside its own box                        */
+    /* the six, each drawn inside its own box                            */
     /* ---------------------------------------------------------------- */
 
-    /* the calendar page: the month photocopied, show nights in marker, other bookers' nights scribbled out, today
-       circled three times, the weather scrawled on the days */
-    function drawCalendar(v, b) {
-      var k = K(), x = b[0], y = b[1], w = b[2], h = b[3], st = v.st, from = st.from, d0 = SB.time.date(from), first, start, rows, i, inner = '',
-          gx = x + 14, gy = y + 104, cw = (w - 28) / 7, ch, day, dd, wv = v.wk, inWeek, showDays = {}, otherDays = {}, todayDay, weather = {}, idx, cx2, cy2;
-      v.allShows.forEach(function (s) { showDays[s.day] = (showDays[s.day] || 0) + 1; });
-      if (wv && wv.days) wv.days.forEach(function (d) { if (d.other && d.other.length) otherDays[d.day] = true; if (d.forecast) weather[d.day] = d.forecast; });
-      todayDay = from + (st.phase === 'PLAY' ? (v.cursor.dayIdx || 0) : 0);
-      inner += '<path d="M' + (x - 10) + ' ' + (y + 6) + 'H' + (x + w + 10) + 'V' + (y + 74) + 'H' + (x - 10) + 'Z" fill="' + T + '"/>';
-      inner += k.marker(SB.time.fmt(from, 'month').toUpperCase(), x + 20, y + 62, 44, { fill: PAPER, seed: 'cal', maxWidth: w - 110 });
-      inner += k.type(String(d0.y), x + w - 18, y + 54, 17, { fill: PAPER, anchor: 'end', bold: true });
-      ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach(function (c, n) { inner += k.type(c, gx + n * cw + cw / 2, gy - 9, 14, { anchor: 'middle', bold: true }); });
-      first = SB.time.dayOf(d0.y, d0.m, 1);
-      start = first - SB.time.dow(first);
-      rows = Math.ceil((SB.time.dayOf(d0.m === 12 ? d0.y + 1 : d0.y, d0.m === 12 ? 1 : d0.m + 1, 1) - start) / 7);
-      ch = Math.min(56, (y + h - gy - 14) / rows);
-      idx = Math.floor((from - start) / 7);
-      if (idx >= 0 && idx < rows) inner += k.dotsRect(gx, gy + idx * ch, cw * 7, ch, 2);
-      for (i = 0; i <= rows; i++) inner += k.line(gx, gy + i * ch, gx + cw * 7, gy + i * ch, { seed: 'gl' + i, sw: i === 0 ? 3.5 : 1.8, over: 2, wob: 0.6 });
-      for (i = 0; i <= 7; i++) inner += k.line(gx + i * cw, gy, gx + i * cw, gy + rows * ch, { seed: 'gv' + i, sw: 1.8, over: 2, wob: 0.6 });
-      for (i = 0; i < rows * 7; i++) {
-        day = start + i; dd = SB.time.date(day);
-        cx2 = gx + (i % 7) * cw; cy2 = gy + Math.floor(i / 7) * ch;
-        inWeek = day >= from && day <= from + 6;
-        if (dd.m !== d0.m && !inWeek) { inner += k.dotsRect(cx2 + 2, cy2 + 2, cw - 4, ch - 4, 1); continue; }
-        if (inWeek) inner += '<rect x="' + f(cx2 + 2) + '" y="' + f(cy2 + 3) + '" width="' + f(cw * 0.5) + '" height="17" fill="' + PAPER + '"/>';
-        inner += k.type(String(dd.d), cx2 + 4, cy2 + 16, 14, { bold: true, fill: dd.m === d0.m ? T : '#666' });
-        if (otherDays[day] && !showDays[day]) inner += k.scribble(cx2 + 5, cy2 + 6, cw - 10, ch - 12, { seed: 'x' + day, sw: 2.6, n: 6 });
-        if (showDays[day]) inner += k.marker('SHOW', cx2 + cw / 2, cy2 + ch - 7, 12, { anchor: 'middle', seed: 'sw' + day, maxWidth: cw - 6 }) + k.line(cx2 + 5, cy2 + ch - 4, cx2 + cw - 5, cy2 + ch - 5, { seed: 'su' + day, sw: 2.4 });
-        if (inWeek && weather[day] && weather[day] !== 'CLEAR' && !showDays[day]) inner += k.letter(weather[day] === 'STORM' ? 'STORM!' : weather[day].toLowerCase(), cx2 + cw / 2, cy2 + ch - 6, 10, { anchor: 'middle', seed: 'wx' + day, rot: -6 });
-        if (day === todayDay) inner += k.circle3(cx2 + cw / 2, cy2 + ch / 2, cw * 0.58, ch * 0.52, { seed: 'today' + day, stroke: T, sw: 3 });
+    /* the phone: a xeroxed cut-out standing tall; its screen lit with how many things need you, or dark and QUIET */
+    function phoneScreen(b) { return [b[0] + 16, b[1] + 58, b[2] - 32, b[3] - 136]; }
+    function drawPhone(v, b) {
+      /* a lock screen (user 2026-11-28: show what you need to know): the day, then each thing waiting on you as a
+         notification: what it is and when it wants an answer, who wrote, what they asked, and as much of what they said
+         as the screen holds. The cards share the screen between them (user 2026-11-28: messages cut off at two lines
+         and left the rest of the phone empty), so one card fills it and five still fit; nothing waiting, QUIET, the
+         feed if people posted, and the last few messages greyed. */
+      var k = K(), x = b[0], y = b[1], w = b[2], h = b[3], n = v.needs, sc = phoneScreen(b), sx = sc[0], sy = sc[1], sw = sc[2], sh = sc[3], inner = '',
+          at, res, items;
+      inner += '<rect x="' + sx + '" y="' + sy + '" width="' + sw + '" height="' + sh + '" fill="#1b1b1a"/>';
+      inner += k.dots('M' + sx + ' ' + (sy + sh - 120) + 'L' + (sx + sw) + ' ' + (sy + sh - 200) + 'V' + (sy + sh) + 'H' + sx + 'Z', 1, { white: true });
+      inner += k.type(dowShort(v.today).toUpperCase() + ' ' + md(v.today), sx + sw / 2, sy + 30, 17, { anchor: 'middle', bold: true, fill: PAPER });
+      if (n > 0) {
+        inner += k.marker(String(n > 9 ? '9+' : n) + ' ' + (n === 1 ? L('words.needsYou') : L('words.needYou')), sx + sw / 2, sy + 74, 30, { anchor: 'middle', maxWidth: sw - 16, seed: 'pn' + n, fill: v.hot });
+        items = v.notes.map(function (x) {
+          return { head: L('words.nk.' + x.k), tag: byTag(x.by, v.today), from: x.from, text: x.text, body: x.body, lit: true, hot: true };
+        });
+        if (v.feedNew) items.push({ head: L('words.nk.FEED'), text: L('words.feedNew'), lit: true, hot: false });
+        res = phoneCards(k, v, sx, sw, sy + 92, sy + sh - 24, items);
+        inner += res.svg;
+        if (res.more) inner += k.type(L('words.more', { n: res.more }), sx + sw - 12, sy + sh - 8, 12, { anchor: 'end', bold: true, fill: PAPER });
+      } else {
+        inner += k.type(L('words.quiet'), sx + sw / 2, sy + 78, 30, { anchor: 'middle', bold: true, fill: PAPER });
+        inner += k.type(L('words.quietSub'), sx + sw / 2, sy + 100, 11, { anchor: 'middle', fill: '#9a978e' });
+        at = sy + 120;
+        if (v.feedNew) { res = phoneCards(k, v, sx, sw, at, at + 70, [{ head: L('words.nk.FEED'), text: L('words.feedNew'), lit: true, hot: true }]); inner += res.svg; at = res.at + 6; }
+        if (v.recent.length) {
+          inner += k.type(L('words.recent'), sx + 12, at + 12, 11, { bold: true, fill: '#9a978e' }); at += 20;
+          items = v.recent.map(function (m) { return { head: String(m.from || '').toUpperCase(), text: m.text, body: m.body, lit: false, hot: false }; });
+          inner += phoneCards(k, v, sx, sw, at, sy + sh - 10, items).svg;
+        }
       }
-      return k.paper(x, y, w, h, { seed: v.seed + 'cal', stock: 'white', torn: 't', inner: inner, burn: 0.7 }) + k.staple(x + w / 2, y + 14, { rot: -6 });
+      inner += '<rect x="' + (x + w / 2 - 28) + '" y="' + (y + 24) + '" width="56" height="8" fill="#555"/>';
+      inner += '<rect x="' + (x + w / 2 - 18) + '" y="' + (y + h - 56) + '" width="36" height="28" fill="none" stroke="#666" stroke-width="4"/>';
+      return k.cutout([[x + 16, y], [x + w - 16, y], [x + w, y + 16], [x + w, y + h - 16], [x + w - 16, y + h], [x + 16, y + h], [x, y + h - 16], [x, y + 16]], inner, { seed: 'phone', edge: 8 });
     }
-
-    /* the tape deck: a xeroxed cut-out; pressed, it pauses or plays on the night playing out, closes the week (at an
-       evening it points at the pinned clock); the tape's label is the week. Stopped at an evening, playing while the
-       night plays out. */
-    function deckDown(v) {
-      var st = v.st, key = v.lamp ? v.lamp.key : '';
-      return v.playing ? 'PLAY' : (key === 'night' || key === 'close' || st.phase === 'CLOSE' ? 'STOP' : (st.phase === 'PLAY' ? 'PAUSE' : ''));
+    /* when a waiting thing wants its answer, in a few letters for the corner of its card */
+    function byTag(by, today) {
+      if (by == null || today == null) return '';
+      if (by < today) return L('words.answerLate');
+      if (by === today) return L('words.answerToday');
+      return L('words.answerBy', { day: by - today < 7 ? dowShort(by).toUpperCase() : md(by) });
     }
-    function reels(b) { return [[b[0] + 116, b[1] + 70], [b[0] + b[2] - 116, b[1] + 70]]; }
-    function drawLamp(v, b) {
-      var k = K(), x = b[0], y = b[1], w = b[2], h = b[3], st = v.st, inner = '', keys = ['REW', 'PLAY', 'FF', 'STOP', 'PAUSE'], down = deckDown(v), kw = (w - 40) / 5;
-      inner += '<path d="M' + (x + 22) + ' ' + (y + 14) + 'H' + (x + w - 22) + 'V' + (y + 116) + 'H' + (x + 22) + 'Z" fill="#2a2a28" stroke="' + PAPER + '" stroke-width="2"/>';
-      inner += '<path d="M' + (x + 36) + ' ' + (y + 22) + 'H' + (x + w - 36) + 'V' + (y + 110) + 'H' + (x + 36) + 'Z" fill="' + PAPER + '"/>';
-      inner += '<path d="M' + (x + 36) + ' ' + (y + 22) + 'H' + (x + w - 36) + 'V' + (y + 40) + 'H' + (x + 36) + 'Z" fill="' + k.stock('goldenrod') + '"/>';
-      inner += k.type(L('words.week', { n: st.week + 1 }) + '  ' + md(st.from) + '-' + md(st.to), x + 46, y + 36, 13, { bold: true });
-      inner += '<path d="M' + (x + 96) + ' ' + (y + 48) + 'H' + (x + w - 96) + 'V' + (y + 94) + 'H' + (x + 96) + 'Z" fill="' + T + '"/>';
-      reels(b).forEach(function (p) { inner += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="20" fill="' + T + '" stroke="' + PAPER + '" stroke-width="3"/><circle cx="' + p[0] + '" cy="' + p[1] + '" r="8" fill="' + PAPER + '"/>'; });
-      inner += k.letter(String(v.cityName || '').toLowerCase() + ' mix', x + w / 2, y + 106, 10, { anchor: 'middle', seed: 'mix' });
-      inner += k.dotsRect(x + 22, y + 14, 90, 102, 1, { white: true });
-      keys.forEach(function (kk, i) {
-        var kx = x + 20 + i * kw, isDown = kk === down;
-        inner += '<path d="M' + f(kx + 3) + ' ' + (y + 128 + (isDown ? 5 : 0)) + 'h' + f(kw - 6) + 'v' + (isDown ? 31 : 36) + 'h-' + f(kw - 6) + 'Z" fill="' + (isDown ? PAPER : '#3a3a37') + '" stroke="' + PAPER + '" stroke-width="2"/>';
-        inner += k.type(kk, kx + kw / 2, y + 151 + (isDown ? 3 : 0), 11, { anchor: 'middle', bold: true, fill: isDown ? T : PAPER });
+    /* a message's words for a card: the greeting and the links left off, the paragraphs run together */
+    function gist(body) {
+      var parts = String(body || '').replace(/\[link\]/gi, '').split(/\n+/).map(function (t) { return t.trim(); }).filter(Boolean);
+      if (parts.length > 1 && parts[0].length <= 24 && /^(hi|hey|hello|yo|sup|dear|howdy|good (morning|afternoon|evening))\b/i.test(parts[0])) parts.shift();
+      return parts.join(' ');
+    }
+    /* the notification cards, from y = top down to bottom: every card gets its head, who and a line of what they asked;
+       the room left over goes round the cards a line at a time, the rest of what they asked first, then what they said.
+       Cards that will not fit even at one line are counted, not drawn. Returns { svg, at, more }. */
+    function phoneCards(k, v, sx, sw, top, bottom, items) {
+      var LH = 16, BH = 15, GAP = 8, TN = 23, BN = 25, cards = [], room = bottom - top, more = 0, grew, svg = '', at = top;
+      items.forEach(function (it) {
+        var c = { it: it, text: wrap(it.text, TN), body: wrap(gist(it.body), BN), nt: 1, nb: 0, who: it.from && String(it.text || '').indexOf(it.from) !== 0 ? 1 : 0 };
+        if (!c.text.length) c.text = [''];
+        c.h = 26 + c.who * LH + LH;
+        if (c.h + (cards.length ? GAP : 0) > room) { more++; return; }
+        room -= c.h + (cards.length ? GAP : 0);
+        cards.push(c);
       });
-      return k.cutout([[x, y + 8], [x + 8, y], [x + w - 8, y], [x + w, y + 8], [x + w, y + h], [x, y + h]], inner, { seed: 'deck', edge: 7 });
+      do {
+        grew = false;
+        cards.forEach(function (c) {
+          if (c.nt < c.text.length) { if (room >= LH) { c.nt++; c.h += LH; room -= LH; grew = true; } }
+          else if (c.nb < c.body.length && c.nb < 14) { if (room >= BH + (c.nb ? 0 : 4)) { room -= BH + (c.nb ? 0 : 4); c.h += BH + (c.nb ? 0 : 4); c.nb++; grew = true; } }
+        });
+      } while (grew);
+      cards.forEach(function (c) {
+        var it = c.it, cy = at, ly = cy + 35, fill = it.lit ? T : PAPER, soft = it.lit ? T : '#d8d4c9',
+            head = it.tag ? short(it.head, 26 - it.tag.length) : short(it.head, 26), lines = c.text.slice(0, c.nt), body = c.body.slice(0, c.nb);
+        if (c.nt < c.text.length) lines[c.nt - 1] = goesOn(lines[c.nt - 1], TN);
+        if (c.nb && c.nb < c.body.length) body[c.nb - 1] = goesOn(body[c.nb - 1], BN);
+        svg += '<rect x="' + (sx + 8) + '" y="' + cy + '" width="' + (sw - 16) + '" height="' + c.h + '" rx="9" fill="' + (it.lit ? PAPER : '#0f0f0e') + '"' + (it.lit ? '' : ' stroke="#8a877e" stroke-width="1.5"') + '/>';
+        if (it.hot) svg += '<rect x="' + (sx + 8) + '" y="' + cy + '" width="7" height="' + c.h + '" rx="3" fill="' + v.hot + '"/>';
+        svg += k.type(head, sx + 20, cy + 17, 11, { bold: true, fill: it.lit ? (it.hot ? v.hotText : T) : '#c9c5ba' });
+        if (it.tag) svg += k.type(it.tag, sx + sw - 14, cy + 17, 11, { anchor: 'end', bold: true, fill: it.lit ? T : '#c9c5ba' });
+        if (c.who) { svg += k.type(short(it.from, TN), sx + 20, ly, 13, { bold: true, fill: fill }); ly += LH; }
+        lines.forEach(function (t) { svg += k.type(t, sx + 20, ly, 13, { fill: fill }); ly += LH; });
+        if (body.length) ly += 4 - LH + BH;
+        body.forEach(function (t) { svg += k.type(t, sx + 20, ly, 12, { fill: soft }); ly += BH; });
+        at += c.h + GAP;
+      });
+      return { svg: svg, at: at, more: more };
     }
 
-    /* coffee: a cup seen from above; more cups and rings as stress rises */
-    function cupAt(k, cx, cy, rad, full, seed) {
-      var pts = [], i, inner;
-      for (i = 0; i < 22; i++) pts.push([cx + Math.cos(i / 22 * Math.PI * 2) * rad, cy + Math.sin(i / 22 * Math.PI * 2) * rad]);
-      inner = '<circle cx="' + cx + '" cy="' + cy + '" r="' + f(rad - 2) + '" fill="' + PAPER + '" stroke="' + T + '" stroke-width="4"/>' +
-              '<circle cx="' + cx + '" cy="' + cy + '" r="' + f(rad * 0.74) + '" fill="' + (full ? '#1a120c' : '#cfc6ae') + '" stroke="' + T + '" stroke-width="3"/>' +
-              (full ? k.dots('M' + f(cx - rad * 0.5) + ' ' + f(cy - rad * 0.2) + 'Q' + f(cx - rad * 0.3) + ' ' + f(cy - rad * 0.6) + ' ' + f(cx + rad * 0.2) + ' ' + f(cy - rad * 0.6) + 'Q' + f(cx - rad * 0.2) + ' ' + f(cy - rad * 0.4) + ' ' + f(cx - rad * 0.5) + ' ' + f(cy - rad * 0.2) + 'Z', 3, { white: true })
-                    : '<circle cx="' + cx + '" cy="' + cy + '" r="' + f(rad * 0.55) + '" fill="none" stroke="#6b4a2a" stroke-width="3" stroke-opacity=".6"/>') +
-              k.dotsRect(cx + rad * 0.25, cy - rad, rad * 0.75, rad * 2, 1);
-      return k.cutouts([{ d: k.polyD(pts) }, { d: k.polyD([[cx + rad - 6, cy - 15], [cx + rad + 30, cy - 13], [cx + rad + 32, cy + 13], [cx + rad - 6, cy + 15]]) }],
-                       { edge: 6, inner: '<path d="M' + f(cx + rad + 4) + ' ' + f(cy - 5) + 'H' + f(cx + rad + 24) + 'V' + f(cy + 5) + 'H' + f(cx + rad + 4) + '" fill="' + PAPER + '"/>' }).replace(/fill="#141413"/g, 'fill="' + PAPER + '"') + inner;
-    }
-    function drawMug(v, b) {
-      var k = K(), sv = v.st.stress ? v.st.stress.value : 0, out = '', x = b[0], y = b[1], n = Math.min(4, Math.floor(sv / 22)), i;
-      for (i = 0; i < n; i++) out += '<circle cx="' + f(x + 60 + i * 52) + '" cy="' + f(y + 60 + (i % 2) * 70) + '" r="46" fill="none" stroke="#5a4a38" stroke-opacity=".7" stroke-width="5" stroke-dasharray="' + (200 + i * 20) + ' 90"/>';
-      if (sv >= 75) out += cupAt(k, x + 236, y + 52, 40, false, 'cup3');
-      if (sv >= 50) out += cupAt(k, x + 236, y + 146, 40, false, 'cup2');
-      out += cupAt(k, x + 100, y + 100, 80, true, 'cup1');
+    /* the notebook: a composition book lying shut (user 2026-11-28: open, it did not read as one). The black and white
+       marbled cover, the black cloth spine down the left, and the white label: SHOWS, the band and the night in marker,
+       what it needs next in ballpoint; how many days out on a strip of tape under it. */
+    function drawNotebook(v, b) {
+      var k = K(), x = b[0], y = b[1], w = b[2], h = b[3], r = k.rng(v.seed + 'marble'), blue = k.ink('ballpointBlue'), marble = '', i, j, n, cx, cy, rad, a0, pts,
+          bd = v.build, sh = bd ? bd.show : null, sp = 46, lx = x + sp + 28, lw = w - sp - 56, ly = y + 58, lh = 226, inner = '', days, out = '';
+      /* the marble: white cells with black veins between them, the way the real cover looks */
+      for (cy = y + 4; cy < y + h; cy += 15) {
+        for (cx = x + sp + 2; cx < x + w; cx += 15) {
+          if (r.chance(0.22)) continue;
+          rad = r.range(4, 9.5); n = 5 + Math.floor(r.range(0, 3)); a0 = r.range(0, 6.28); pts = [];
+          for (j = 0; j < n; j++) pts.push(f(cx + r.range(-4, 4) + Math.cos(a0 + j * 6.28 / n) * rad * r.range(0.6, 1.3)) + ' ' + f(cy + r.range(-4, 4) + Math.sin(a0 + j * 6.28 / n) * rad * r.range(0.6, 1.3)));
+          marble += '<path d="M' + pts.join('L') + 'Z" fill="' + PAPER + '"/>';
+        }
+      }
+      /* the cloth spine, its weave, and the stitching where it meets the cover */
+      marble += '<rect x="' + x + '" y="' + y + '" width="' + sp + '" height="' + h + '" fill="#0b0b0a"/>';
+      for (i = 0; i < 9; i++) marble += '<path d="M' + (x + 4 + i * 5) + ' ' + y + 'V' + (y + h) + '" stroke="#2a2925" stroke-width="1.2"/>';
+      for (i = 0; i < h / 22; i++) marble += '<rect x="' + (x + sp - 2) + '" y="' + (y + 8 + i * 22) + '" width="3" height="10" fill="#6d6a62"/>';
+      out += k.paper(x, y, w, h, { seed: 'nbc', stock: T, inner: marble, burn: 0, cut: 1.2 });
+      /* the label: a black frame round a white plate, the way the printed ones are */
+      out += '<rect x="' + (lx - 8) + '" y="' + (ly - 8) + '" width="' + (lw + 16) + '" height="' + (lh + 16) + '" rx="22" fill="' + T + '"/>';
+      inner += '<rect x="' + lx + '" y="' + ly + '" width="' + lw + '" height="' + lh + '" rx="16" fill="' + PAPER + '"/>';
+      inner += k.type(L('words.book'), lx + lw / 2, ly + 22, 12, { anchor: 'middle', bold: true });
+      inner += '<path d="M' + (lx + 14) + ' ' + (ly + 32) + 'H' + (lx + lw - 14) + '" stroke="' + T + '" stroke-width="2"/>';
+      inner += k.type(L('words.shows'), lx + 16, ly + 56, 15, { bold: true });
+      if (sh) {
+        days = v.daysTo(sh.day);
+        inner += k.marker(short(String(bd.band || '???').toUpperCase(), 18), lx + lw / 2, ly + 98, 30, { anchor: 'middle', maxWidth: lw - 24, seed: 'nbb' + sh.id });
+        inner += k.marker(when(sh.day), lx + lw / 2, ly + 136, 26, { anchor: 'middle', maxWidth: lw - 40, seed: 'nbd' + sh.id, fill: v.hotText });
+        inner += k.type(L('words.next') + ':', lx + 16, ly + 166, 13, { bold: true });
+        wrap(bd.next, 24, 2).forEach(function (t, q) { inner += k.letter(t, lx + 16, ly + 190 + q * 24, 16, { stroke: blue, rot: -1 + (q % 2), seed: 'nbx' + q, maxWidth: lw - 28 }); });
+      } else {
+        inner += k.marker(L('words.noShow'), lx + lw / 2, ly + 108, 30, { anchor: 'middle', maxWidth: lw - 24, seed: 'nbns' });
+        wrap(L('words.noShowLabel'), 22, 3).forEach(function (t, q) { inner += k.letter(t, lx + 16, ly + 152 + q * 26, 17, { stroke: blue, rot: -1 + (q % 2), seed: 'nby' + q, maxWidth: lw - 28 }); });
+      }
+      out += inner;
+      if (sh) {
+        out += k.paper(lx + 20, ly + lh + 34, lw - 40, 40, { stock: 'white', seed: 'nbdays', rot: -2, burn: 0.2,
+                         inner: k.type(days <= 0 ? L('words.tonight') : days === 1 ? L('words.tomorrow') : L('words.daysOut', { n: days }), lx + lw / 2, ly + lh + 61, 18, { anchor: 'middle', bold: true }) });
+        out += k.tape(lx + 14, ly + lh + 36, 40, 14, { seed: 'nbt', rot: -30 });
+      }
+      out += k.type(L('words.bookSub'), x + sp + (w - sp) / 2, y + h - 18, 11, { anchor: 'middle', bold: true, fill: PAPER });
       return out;
     }
 
-    /* the paste-up: the next show's flyer half pasted up on the cutting mat, scissors, glue stick, markers */
-    function nextShow(v) { return v.upcoming.length ? v.upcoming[0] : null; }
-    function flyerDue(v) { var sh = nextShow(v); return !!(sh && !(sh.promo && sh.promo.flyer) && v.daysTo(sh.day) <= 21); }
+    /* the craft mat: the show's flyer laid on the cutting mat with scissors, a glue stick and markers; no flyer yet, a
+       blank sheet with a note saying what it waits on. A long mat (the back row is as tall as the front, 2026-11-28):
+       the sheet as tall as the mat allows at the left, the tools spread along the rest */
     function drawPaper(v, s, b) {
-      var k = K(), out = '', mx = b[0], my = b[1], mw = b[2], mh = b[3], i, inner = '', sh = nextShow(v), sp = sh ? v.specs[sh.id] : null, url = null,
-          x = mx + 34, y = my + 40, w = 250, h = 324, cid, strip = '', nm;
+      var k = K(), out = '', mx = b[0], my = b[1], mw = b[2], mh = b[3], i, inner = '', bd = v.build, sh = bd ? bd.show : null, url = null,
+          x = mx + 26, y = my + 24, h = mh - 50, w = Math.round(h * 0.767), blue = k.ink('ballpointBlue'), msg;
       for (i = 1; i < mw / 30; i++) inner += '<path d="M' + (mx + i * 30) + ' ' + my + 'V' + (my + mh) + '" stroke="#9a9a5a" stroke-opacity="' + (i % 5 ? 0.35 : 0.8) + '" stroke-width="' + (i % 5 ? 1 : 2) + '"/>';
       for (i = 1; i < mh / 30; i++) inner += '<path d="M' + mx + ' ' + (my + i * 30) + 'H' + (mx + mw) + '" stroke="#9a9a5a" stroke-opacity="' + (i % 5 ? 0.35 : 0.8) + '" stroke-width="' + (i % 5 ? 1 : 2) + '"/>';
       for (i = 1; i < mw / 150; i++) inner += k.type(String(i * 5), mx + i * 150 + 4, my + mh - 8, 10, { fill: '#c9c98a' });
       out += k.paper(mx, my, mw, mh, { seed: 'mat', stock: 'olive', inner: inner, burn: 0.4, cut: 1.2 });
       out += k.regmark(mx + mw - 24, my + 24, 12);
       if (sh && sh.promo && sh.promo.flyer) url = showFlyer(s, sh);
-      if (url) {
-        cid = k.id('pu');
-        inner = '<clipPath id="' + cid + '"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + f(h * 0.68) + '"/></clipPath><g clip-path="url(#' + cid + ')">' + img(url, x, y, w, h) + '</g>';
-        inner += '<path d="M' + (x + 14) + ' ' + f(y + h * 0.72) + 'H' + (x + w - 14) + 'V' + (y + h - 16) + 'H' + (x + 14) + 'Z" fill="none" stroke="#7fb6d9" stroke-width="1.5" stroke-dasharray="7 5"/>' + k.glue(x + 30, y + h * 0.74, w - 60, h * 0.2, { seed: 'gl1' });
-        cid = k.id('ps');
-        strip = '<clipPath id="' + cid + '"><rect x="' + x + '" y="' + f(y + h * 0.68) + '" width="' + w + '" height="' + f(h * 0.32) + '"/></clipPath>' +
-                '<g transform="translate(290 70) rotate(-8 ' + f(x + w / 2) + ' ' + f(y + h * 0.84) + ')"><path d="M' + (x + 4) + ' ' + f(y + h * 0.68 + 6) + 'h' + w + 'v' + f(h * 0.32) + 'h-' + w + 'Z" fill="#000" fill-opacity=".6"/><g clip-path="url(#' + cid + ')">' + img(url, x, y, w, h) + '</g></g>';
-      } else if (sh && sp) {
-        nm = String(sp.billing && sp.billing[0] ? sp.billing[0].name : 'SHOW').toUpperCase();
+      if (url) inner = img(url, x, y, w, h);
+      else {
         inner = '<path d="M' + (x + 14) + ' ' + (y + 14) + 'H' + (x + w - 14) + 'V' + (y + h - 14) + 'H' + (x + 14) + 'Z" fill="none" stroke="#7fb6d9" stroke-width="1.5" stroke-dasharray="7 5"/>';
-        inner += k.ransom(short(nm, 14), x + w / 2, y + 64, 22, { anchor: 'middle', seed: 'pu' + sh.id, grounds: [T, PAPER, T, k.stock('goldenrod')] });
-        inner += '<path d="M' + (x + 30) + ' ' + (y + 96) + 'H' + (x + w - 30) + 'V' + (y + 196) + 'H' + (x + 30) + 'Z" fill="none" stroke="' + T + '" stroke-width="2"/>' + k.xout(x + 30, y + 96, w - 60, 100, { seed: 'pux', sw: 1.6 });
-        inner += k.marker((sp.date ? sp.date.dow + ' ' + md(sh.day) : md(sh.day)), x + w / 2, y + 250, 40, { anchor: 'middle', seed: 'pd' + sh.id, maxWidth: w - 30 });
-        inner += k.under3(x + 40, y + 260, w - 80, { seed: 'pdu', sw: 3 });
-        inner += k.type(short(sp.room ? sp.room.name : '', 24), x + w / 2, y + 304, 12, { anchor: 'middle', bold: true });
-        if (sp.billing && sp.billing[1]) strip = k.paper(x + w + 40, my + 300, 200, 34, { seed: 'pus', stock: 'white', rot: -5, inner: '<rect x="' + (x + w + 40) + '" y="' + (my + 300) + '" width="200" height="34" fill="' + T + '"/>' + k.type('+ ' + short(String(sp.billing[1].name).toUpperCase(), 14), x + w + 52, my + 323, 15, { fill: PAPER, bold: true }) });
-      } else {
-        inner = k.marker('???', x + w / 2, y + 150, 60, { anchor: 'middle', seed: 'pq' }) + k.type(L('words.nothingToFlyer'), x + w / 2, y + 200, 13, { anchor: 'middle' });
+        if (sh) inner += k.marker(when(sh.day), x + w / 2, y + 86, 40, { anchor: 'middle', seed: 'pd' + sh.id, maxWidth: w - 50 }) + k.under3(x + 50, y + 98, w - 100, { seed: 'pdu', sw: 3 });
+        msg = !sh ? L('words.matNone') : (sh.status !== 'CONFIRMED' ? L('words.matWait', { when: when(sh.day) }) : (sh.promo && sh.promo.flyer ? '' : L('words.matTodo', { when: when(sh.day) })));
+        wrap(msg, 16, 5).forEach(function (t, j) { inner += k.letter(t, x + w / 2, y + 150 + j * 30, 21, { anchor: 'middle', stroke: blue, rot: -1.5 + (j % 2) * 2, seed: 'pm' + j, maxWidth: w - 40 }); });
       }
       out += k.paper(x, y, w, h, { seed: 'pusheet', stock: 'white', rot: -1.5, inner: inner, burn: 0.45 });
-      out += strip;
       out += k.tape(x + 6, y + 4, 54, 18, { seed: 'put1', rot: -35 }) + k.tape(x + w - 4, y + 6, 54, 18, { seed: 'put2', rot: 30 });
-      /* on the mat: scissors, a glue stick, markers, as cut-outs */
-      out += k.scissors(mx + 420, my + 110, 230, -20, { seed: 'sc' });
-      out += k.cutout([[mx + 540, my + 170], [mx + 580, my + 170], [mx + 580, my + 300], [mx + 540, my + 300]],
-                      '<rect x="' + (mx + 540) + '" y="' + (my + 170) + '" width="40" height="36" fill="#3a3a37"/>' + k.type(L('words.glue'), 0, 0, 11, { fill: PAPER, bold: true }).replace('<text', '<text transform="translate(' + (mx + 565) + ' ' + (my + 292) + ') rotate(-90)"'), { seed: 'glue', edge: 6, rot: 6, cx: mx + 560, cy: my + 235 });
-      [[mx + 330, my + 200, 12], [mx + 322, my + 244, 4], [mx + 336, my + 288, -6]].forEach(function (m, n) {
-        out += k.cutout([[m[0], m[1]], [m[0] + 170, m[1]], [m[0] + 170, m[1] + 26], [m[0], m[1] + 26]],
-                        '<rect x="' + (m[0] + 132) + '" y="' + m[1] + '" width="38" height="26" fill="#55544e"/>' + k.type(L('words.perm'), m[0] + 10, m[1] + 18, 11, { fill: PAPER, bold: true }), { seed: 'mk' + n, edge: 5, rot: m[2], cx: m[0] + 85, cy: m[1] + 13 });
+      /* on the mat, spread over all of it right of the sheet (user 2026-11-28: fill the space): markers down the left, the
+         scissors across the top right, the glue stick standing at the right edge, letters cut out of old flyers in the
+         middle waiting to be glued down, the X-Acto knife and a roll of tape low down, a steel ruler along the front */
+      [[mx + 300, my + 56, 8], [mx + 292, my + 122, 2], [mx + 304, my + 188, -5]].forEach(function (m, n) {
+        out += k.pen(m[0], m[1], 196, m[2], { label: L('words.perm'), seed: 'mk' + n });
+      });
+      out += k.scissors(mx + 660, my + 78, 290, -12, { seed: 'sc' });
+      out += k.glueStick(mx + 808, my + 168, 160, 4, { label: L('words.glue'), seed: 'glue' });
+      [['S', 540, 200, -6, 'white'], ['H', 582, 214, 5, '#141413'], ['O', 624, 196, -3, 'white'], ['W', 668, 212, 7, '#141413']].forEach(function (q, n) {
+        out += k.ransom(q[0], mx + q[1], my + q[2], 34, { rot: q[3], seed: 'mat-cut' + n, fill: q[4] === 'white' ? '#f4f2ea' : '#141413', ink: q[4] === 'white' ? '#141413' : '#f4f2ea' });
+      });
+      out += k.xacto(mx + 300, my + 272, 220, -6, {});
+      out += k.tapeRoll(mx + 650, my + 288, 54, {});
+      out += k.steelRule(mx + 296, my + 340, 460, -1, {});
+      return out;
+    }
+
+    /* the to-do list: sticky notes (user 2026-11-28: not a clipboard; a plain sheet had read as a page of the notebook).
+       Always four notes in a staggered two by two (user, same day: always three if not four, it fills the space): the
+       jobs due next first, the day each is due on its glue strip and the job in marker; then things for yourself
+       tonight (SB.Evening's list, else a few standing ones), FOR YOURSELF on the strip. More than four jobs: three
+       jobs and a fourth note saying how many more. Nothing due: the first note says so. */
+    var NOTE_STOCK = ['#fff06a', '#ff8cc6', '#ffb057', '#9ef08a'];
+    function drawTonight(v, b) {
+      var k = K(), x = b[0], y = b[1], out = '', s = 120, bh = b[3], blue = '#233a8f', notes = [], jobs = v.todo, i,   // ballpoint, darker: it is written on pink and orange
+          spots = [[x + 2, y + 40, -4], [x + 128, y + 68, 4], [x + 4, y + bh - 170, 3], [x + 126, y + bh - 136, -3]];
+      function note(n, nx, ny, rot, body) {
+        var col = NOTE_STOCK[n % NOTE_STOCK.length], cx = nx + s / 2, cy = ny + s / 2, inner = '';
+        inner += '<rect x="' + nx + '" y="' + ny + '" width="' + s + '" height="24" fill="#000" fill-opacity=".08"/>';
+        /* the lifted corner: a fold of the note's own colour, shaded, over a sliver of its shadow */
+        inner += '<path d="M' + (nx + s) + ' ' + (ny + s - 22) + 'L' + (nx + s - 22) + ' ' + (ny + s) + 'L' + (nx + s) + ' ' + (ny + s) + 'Z" fill="#141413" fill-opacity=".55"/>';
+        inner += '<path d="M' + (nx + s) + ' ' + (ny + s - 22) + 'L' + (nx + s - 22) + ' ' + (ny + s) + 'L' + (nx + s - 17) + ' ' + (ny + s - 17) + 'Z" fill="' + col + '" stroke="#141413" stroke-opacity=".35" stroke-width="1"/>';
+        inner += body;
+        return '<g transform="rotate(' + rot + ' ' + cx + ' ' + cy + ')">' +
+               k.paper(nx, ny, s, s, { stock: col, burn: 0.15, seed: 'tn-note' + n, cut: 0.6, inner: inner }) + '</g>';
+      }
+      /* strip: what goes on the glue strip (and its ink); text: the note in marker */
+      if (!jobs.length) notes.push({ strip: '', text: L('words.todoNone'), sub: L('words.todoNoneSub') });
+      jobs.slice(0, jobs.length > 4 ? 3 : 4).forEach(function (job) {
+        notes.push({ strip: job.dueLabel ? L('words.by', { when: job.dueLabel }).toUpperCase() : L('words.now').toUpperCase(), hot: !job.dueLabel, text: job.label });
+      });
+      if (jobs.length > 4) notes.push({ strip: '', text: L('words.moreJobs', { n: jobs.length - 3 }), big: true });
+      (v.eve.length ? v.eve : L('words.forYouList').split('|')).forEach(function (t) { if (notes.length < 4) notes.push({ strip: L('words.forYou'), text: t, mine: true }); });
+      for (i = 0; notes.length < 4 && i < 4; i++) notes.push({ strip: L('words.forYou'), text: L('words.forYouList').split('|')[i], mine: true });
+      notes.slice(0, 4).forEach(function (it, n) {
+        var p = spots[n], nx = p[0], ny = p[1], body = '', lines = wrap(it.text, it.big ? 8 : 10, it.sub ? 2 : 4);
+        if (it.strip) body += k.type(it.strip, nx + 10, ny + 16, 11, { bold: true, fill: T, maxWidth: s - 20 });
+        lines.forEach(function (t, j) { body += k.letter(t, nx + 10, ny + (it.big ? 56 : 44) + j * (it.big ? 26 : 20), it.big ? 22 : 16, { stroke: it.mine ? blue : T, rot: -1 + ((n + j) % 2), seed: 'tn' + n + j, maxWidth: s - 20 }); });
+        if (it.sub) wrap(it.sub, 13, 2).forEach(function (t, j) { body += k.letter(t, nx + 10, ny + 44 + lines.length * 20 + 6 + j * 18, 13, { stroke: blue, seed: 'tn-s' + j, maxWidth: s - 20 }); });
+        out += note(n, nx, ny, p[2], body);
       });
       return out;
     }
 
-    /* set lists: one typed, marked-up sheet per show on the way, days out circled */
-    function clipShows(v) { return v.upcoming.slice(0, 4); }
-    function clipBox(i) { return [CLIP.x + i * CLIP.step, CLIP.y + CLIP.dy[i % 4], CLIP.w, CLIP.h, CLIP.rot[i % 4]]; }
-    function drawClip(v, b, sh, i) {
-      var k = K(), x = b[0], y = b[1], w = b[2], h = b[3], inner, sp, days, lines;
-      if (!sh) {
-        inner = k.marker(L('words.nothing'), x + w / 2, y + 100, 20, { anchor: 'middle', maxWidth: w - 20, seed: 'nb', rot: -8 }) + k.scrawl(x + 14, y + 150, w - 40, { seed: 'sl1' });
-        return k.paper(x, y, w, h, { seed: 'sl0', stock: 'bone', inner: inner });
+    /* the flyer board: a corkboard in a wood frame, COMING UP on a label-maker strip, and the next three shows pinned up:
+       the flyer once it is made, else an index card with the night and the band. Pressed, the list of shows. */
+    function drawWall(v, s, b) {
+      var k = K(), x = b[0], y = b[1], w = b[2], h = b[3], r = k.rng(v.seed + 'cork'), out = '', cork = '', i, blue = k.ink('ballpointBlue'),
+          PINS = ['#E03A2F', '#E8C73A', '#2F4FB5', '#f4f2ea'], cw = 104, ch = 136;
+      function pin(px, py, col) {
+        return '<circle cx="' + f(px + 3) + '" cy="' + f(py + 4) + '" r="10" fill="#000" fill-opacity=".5"/><circle cx="' + f(px) + '" cy="' + f(py) + '" r="10" fill="' + col + '" stroke="' + T + '" stroke-width="2"/>' +
+               '<circle cx="' + f(px - 3) + '" cy="' + f(py - 3) + '" r="3" fill="#fff" fill-opacity=".7"/>';
       }
-      sp = v.specs[sh.id] || {}; days = v.daysTo(sh.day);
-      lines = (sp.billing || []).slice(0, 5).map(function (bb, j) { return (j + 1) + '.' + short(String(bb.name || '').toUpperCase(), 13) + (bb.unconfirmed ? '?' : ''); });
-      inner = '<path d="M' + (x - 4) + ' ' + (y - 4) + 'H' + (x + w + 4) + 'V' + (y + 40) + 'H' + (x - 4) + 'Z" fill="' + T + '"/>';
-      inner += k.marker(dowShort(sh.day).toUpperCase() + ' ' + md(sh.day), x + 10, y + 32, 22, { seed: 'sd' + sh.id, maxWidth: w - 20, fill: PAPER });
-      inner += k.type(short(sp.room ? sp.room.name : '', 19), x + 10, y + 58, 10);
-      inner += k.typeLines(lines.length ? lines : ['1.???'], x + 10, y + 82, 11, 17, {});
-      inner += k.type(days <= 0 ? 'TONIGHT' : days === 1 ? 'TOMORROW' : days + ' DAYS', x + w - 14, y + h - 16, 13, { anchor: 'end', bold: true });
-      inner += k.circle3(x + w - 46, y + h - 21, 42, 14, { seed: 'sc' + sh.id, stroke: T, sw: 2.4 });
-      if (i === 0) inner += k.heart(x + 18, y + h - 20, 13, { seed: 'slh' });
-      return k.paper(x, y, w, h, { seed: 'sl' + sh.id, stock: ['white', 'blue', 'bone', 'goldenrod'][i % 4], inner: inner, burn: 0.5 });
-    }
-
-    /* the composition book: black marbled cover, a typed label, fatter as it fills, a scrap sticking out when something is new */
-    function learnedKey(v) { return String((v.tally.shows || 0) + v.how); }
-    function isNotebookNew(v) {
-      var key = learnedKey(v);
-      if (seenLearned === null) seenLearned = key;
-      lastLearned = key;
-      return key !== seenLearned;
-    }
-    function drawNotebook(v, b) {
-      var k = K(), x = b[0], y = b[1], w = b[2], h = b[3] - 12, learned = (v.tally.shows || 0) + v.how, thick = Math.min(12, 3 + Math.floor(learned / 2)), fresh = isNotebookNew(v),
-          r = k.rng(v.seed + 'marble'), marble = '', i, px, py, out = '';
-      for (i = 0; i < 190; i++) {
-        px = x + r.range(0, w); py = y + r.range(0, h);
-        marble += '<path d="M' + f(px) + ' ' + f(py) + 'l' + f(r.range(3, 13)) + ' ' + f(r.range(-5, 5)) + 'l' + f(r.range(-6, 3)) + ' ' + f(r.range(3, 9)) + 'l' + f(r.range(-11, -2)) + ' ' + f(r.range(-3, 5)) + 'Z" fill="' + PAPER + '"/>';
-      }
-      marble += '<rect x="' + (x - 4) + '" y="' + (y - 4) + '" width="28" height="' + (h + 8) + '" fill="' + T + '"/>';
-      marble += '<path d="M' + (x + 70) + ' ' + (y + 36) + 'H' + (x + w - 30) + 'V' + (y + 124) + 'H' + (x + 70) + 'Z" fill="' + PAPER + '" stroke="' + T + '" stroke-width="3"/>';
-      marble += k.type(L('words.composition'), x + 80, y + 56, 12, { bold: true });
-      marble += k.marker(L('words.notes'), x + 82, y + 98, 28, { seed: 'nb' });
-      marble += k.type(L('words.learned', { n: learned }), x + w - 38, y + 117, 11, { anchor: 'end' });
-      if (fresh) out += k.paper(x + 200, y - 26, 40, 50, { seed: 'nbnew', stock: 'pink', torn: 't' });
-      for (i = thick; i > 0; i -= 3) out += '<path d="M' + (x + i) + ' ' + (y + i) + 'h' + w + 'v' + h + 'h-' + w + 'Z" fill="' + (i % 2 ? '#e7ddc4' : '#d6cbb0') + '"/>';
-      out += k.paper(x, y, w, h, { seed: 'nbc', stock: T, inner: marble, burn: 0, cut: 1.2 });
-      return out;
-    }
-
-    /* the flyer pile: every flyer made, newest on top, the remembered ones starred in marker */
-    function drawFlyers(v, s, b) {
-      var k = K(), out = '', r = k.rng(v.seed + 'fp'), items = [], seen = {}, starred = {}, i, it, x, y, w = 124, h = 160, url, inner;
-      v.wall.forEach(function (rec) { if (rec && rec.id) starred[rec.id] = true; if (rec && rec.showId) starred[rec.showId] = true; });
-      v.binder.forEach(function (rec) {
-        var sid = rec.showId || rec.id;
-        if (!rec.flyer || seen[sid]) return;
-        seen[sid] = true; items.push({ key: sid, rec: rec, star: !!(rec.wall || starred[rec.id]) });
-      });
-      v.flyered.forEach(function (sh) { if (!seen[sh.id]) { seen[sh.id] = true; items.push({ key: sh.id, show: sh, star: !!starred[sh.id] }); } });
-      items = items.slice(-4);
-      if (!items.length) {
-        ['goldenrod', 'blue', 'pink'].forEach(function (st, n) { out += k.paper(b[0] + 20 + n * 34, b[1] + 6 + n * 4, w, h + 10, { rng: r, stock: st, rot: -8 + n * 7, burn: 0.4 }); });
-        out += k.paper(b[0] + 50, b[1] + 80, 170, 34, { seed: 'nfs', stock: 'bone', rot: -4, inner: k.type(L('words.flyersHere'), b[0] + 135, b[1] + 103, 15, { anchor: 'middle', bold: true }) });
+      for (i = 0; i < 420; i++) cork += '<circle cx="' + f(r.range(x + 14, x + w - 14)) + '" cy="' + f(r.range(y + 14, y + h - 14)) + '" r="' + f(r.range(0.8, 2.6)) + '" fill="' + (i % 3 ? '#7d5428' : '#e0b27a') + '" fill-opacity=".8"/>';
+      out += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="#2b1d10" stroke="' + T + '" stroke-width="3"/>';
+      out += '<rect x="' + (x + 14) + '" y="' + (y + 14) + '" width="' + (w - 28) + '" height="' + (h - 28) + '" fill="#b5844c"/>' + cork;
+      out += '<rect x="' + (x + 14) + '" y="' + (y + 14) + '" width="' + (w - 28) + '" height="6" fill="#000" fill-opacity=".3"/>';
+      /* the label-maker strip */
+      out += '<g transform="rotate(-2 ' + (x + 30) + ' ' + (y + 34) + ')"><rect x="' + (x + 26) + '" y="' + (y + 22) + '" width="128" height="26" fill="' + T + '"/>' +
+             k.type(L('words.board'), x + 90, y + 41, 15, { anchor: 'middle', bold: true, fill: PAPER }) + '</g>';
+      if (!v.board.length) {
+        out += k.paper(x + w / 2 - 110, y + 92, 220, 120, { stock: 'white', seed: 'wall-none', rot: 2,
+                         inner: wrap(L('words.boardNone'), 20, 3).map(function (t, j) { return k.letter(t, x + w / 2 - 92, y + 132 + j * 28, 18, { stroke: blue, seed: 'wn' + j, maxWidth: 190 }); }).join('') });
+        out += pin(x + w / 2, y + 100, PINS[0]);
         return out;
       }
-      for (i = 0; i < items.length; i++) {
-        it = items[i];
-        x = b[0] + 4 + i * 38 + r.range(-4, 4); y = b[1] + 4 + (i % 2) * 14;
-        url = it.show ? showFlyer(s, it.show) : (it.rec.flyer && it.rec.flyer.spec ? flyerUrl('rec' + it.key, it.rec.flyer.recipe, it.rec.flyer.spec) : null);
-        inner = url ? img(url, x, y, w, h) : k.marker('SHOW', x + w / 2, y + 70, 26, { anchor: 'middle', seed: it.key });
-        if (it.star) inner += k.line(x + w - 46, y + h - 30, x + w - 34, y + h - 16, { seed: 'ck1' + it.key, sw: 5 }) + k.line(x + w - 34, y + h - 16, x + w - 10, y + h - 50, { seed: 'ck2' + it.key, sw: 5 }) + k.letter('KEEP', x + w - 60, y + h - 6, 10, { seed: it.key });
-        out += k.paper(x, y, w, h, { seed: 'fl' + it.key, stock: 'white', rot: r.range(-9, 9), inner: inner, burn: 0.55, cut: 2 });
-      }
+      v.board.forEach(function (it, n) {
+        var px = x + 30 + n * 122, py = y + 66, rot = [-3, 2, -1.5][n], sh = it.show, url = it.flyer ? showFlyer(s, sh) : null, inner;
+        if (url) inner = img(url, px, py, cw, ch);
+        else inner = k.marker(when(sh.day), px + cw / 2, py + 40, 19, { anchor: 'middle', maxWidth: cw - 12, seed: 'wd' + sh.id }) +
+                     k.under3(px + 14, py + 48, cw - 28, { seed: 'wu' + n, sw: 2 }) +
+                     wrap(short(it.band || '', 26), 12, 2).map(function (t, j) { return k.type(t.toUpperCase(), px + cw / 2, py + 72 + j * 15, 11, { anchor: 'middle', bold: true }); }).join('') +
+                     k.letter(L('words.noFlyer'), px + 10, py + ch - 16, 14, { stroke: blue, seed: 'wnf' + n, maxWidth: cw - 16 });
+        out += k.paper(px, py, cw, ch, { stock: url ? 'white' : 'bone', seed: 'wall' + n, rot: rot, inner: inner, burn: 0.3 });
+        out += pin(px + cw / 2, py + 8, PINS[n % PINS.length]);
+      });
+      if (v.upcoming.length > 3) out += k.type(L('words.more', { n: v.upcoming.length - 3 }), x + w - 26, y + h - 24, 13, { anchor: 'end', bold: true, fill: PAPER });
       return out;
     }
 
-    /* the road map: a folded gas-station map of the real region, the town circled, routes inked on it */
-    function drawMap(v, b) {
-      var k = K(), x = b[0], y = b[1], w = b[2], h = b[3], inner = '', pts = (v.pack.points || []).slice(0, 10), town = v.entry, all, lo, la, bb, p, near,
-          mx0 = x + 22, my0 = y + 58, mw = w - 44, mh = h - 80, kx, proj, tpos, roads = (v.pack.roads || []).slice(0, 2), i;
-      for (i = 0; i < 3; i++) if (i % 2 === 0) inner += k.dotsRect(x + i * w / 3, y, w / 3, h, 1);
-      inner += '<path d="M' + f(x + w / 3) + ' ' + y + 'V' + (y + h) + 'M' + f(x + 2 * w / 3) + ' ' + y + 'V' + (y + h) + 'M' + x + ' ' + f(y + h / 2) + 'H' + (x + w) + '" stroke="#3a3a36" stroke-width="2.5"/>';
-      inner += '<path d="M' + (x - 5) + ' ' + (y - 5) + 'H' + (x + w + 5) + 'V' + (y + 40) + 'H' + (x - 5) + 'Z" fill="' + T + '"/>';
-      inner += k.type(L('words.roadMap'), x + w - 12, y + 26, 11, { fill: PAPER, bold: true, anchor: 'end' });
-      all = pts.concat(town && town.lat ? [town] : []);
-      if (all.length) {
-        lo = all.map(function (q) { return q.lon; }); la = all.map(function (q) { return q.lat; });
-        bb = { x0: Math.min.apply(null, lo), x1: Math.max.apply(null, lo), y0: Math.min.apply(null, la), y1: Math.max.apply(null, la) };
-        kx = Math.cos((town.lat || 32) * Math.PI / 180);
-        var sc = Math.min(mw / Math.max(0.5, (bb.x1 - bb.x0) * kx), mh / Math.max(0.5, bb.y1 - bb.y0));
-        proj = function (q) { return [mx0 + mw / 2 + (q.lon - (bb.x0 + bb.x1) / 2) * kx * sc, my0 + mh / 2 - (q.lat - (bb.y0 + bb.y1) / 2) * sc]; };
-        tpos = town.lat ? proj(town) : [x + w / 2, y + h / 2];
-        near = pts.slice().sort(function (a, c) { return Math.abs(a.lat - town.lat) + Math.abs(a.lon - town.lon) - Math.abs(c.lat - town.lat) - Math.abs(c.lon - town.lon); });
-        near.slice(0, 4).forEach(function (q, n) {
-          p = proj(q);
-          inner += '<path d="M' + f(tpos[0]) + ' ' + f(tpos[1]) + 'L' + f(p[0]) + ' ' + f(p[1]) + '" stroke="' + T + '" stroke-width="' + (n < 2 ? 5 : 3) + '"/>';
-          if (n < 2) inner += '<path d="M' + f(tpos[0]) + ' ' + f(tpos[1]) + 'L' + f(p[0]) + ' ' + f(p[1]) + '" stroke="' + PAPER + '" stroke-width="1.4" stroke-dasharray="6 6"/>';
-        });
-        near.slice(-2).forEach(function (q, n) { p = proj(q); inner += k.path([tpos, [(tpos[0] + p[0]) / 2 + (n ? 16 : -16), (tpos[1] + p[1]) / 2 - 12], p], { seed: 'rt' + n, sw: 3, stroke: T, wob: 3, dash: '9 5' }); });
-        pts.forEach(function (q) {
-          p = proj(q);
-          inner += '<rect x="' + f(p[0] - 3.5) + '" y="' + f(p[1] - 3.5) + '" width="7" height="7" fill="' + T + '"/>';
-          inner += k.type(short(q.name, 11).toUpperCase(), p[0] + (p[0] > x + w - 90 ? -7 : 7), p[1] - 6, 9.5, { anchor: p[0] > x + w - 90 ? 'end' : 'start', bold: true });
-        });
-        roads.forEach(function (rd, n) {
-          var q = near[n] ? proj(near[n]) : tpos, mx = (tpos[0] + q[0]) / 2, my = (tpos[1] + q[1]) / 2, tw = k.typeWidth(rd, 9) + 8;
-          inner += '<rect x="' + f(mx - tw / 2) + '" y="' + f(my - 8) + '" width="' + f(tw) + '" height="15" fill="' + PAPER + '" stroke="' + T + '" stroke-width="2"/>' + k.type(rd, mx, my + 4, 9, { anchor: 'middle', bold: true });
-        });
-        inner += '<rect x="' + f(tpos[0] - 7) + '" y="' + f(tpos[1] - 7) + '" width="14" height="14" fill="' + T + '"/>';
-        inner += k.ransom(String(v.cityName), Math.min(tpos[0] + 14, x + w - 16 - k.ransomWidth(String(v.cityName), 15)), tpos[1] + 30, 15, { seed: 'tn' });
-        inner += k.circle3(tpos[0], tpos[1], 24, 20, { seed: 'tc', stroke: T, sw: 3.5 });
+    /* the manila folder lying shut: the back cover with its tab, two sheets showing past the top edge, the front cover a
+       little shorter, and a typed label on it counting what is filed */
+    function drawDrawer(v, s, b) {
+      var k = K(), x = b[0], y = b[1], w = b[2], h = b[3], tabW = Math.round(w * 0.42), fy = y + 46, out = '', url = v.last ? showFlyer(s, v.last) : null;
+      out += k.paper(0, 0, 0, 0, { pts: [[x, y + 24], [x + 12, y + 2], [x + tabW, y], [x + tabW + 12, y + 22], [x + w, y + 22], [x + w, y + h], [x, y + h]],
+                                   stock: 'manila', burn: 0.7, inner: k.type(L('words.folder'), x + 22, y + 17, 15, { bold: true }) });
+      /* the last show's flyer, filed and sticking out of the top (user 2026-11-28: the desk shows what you need) */
+      out += k.paper(x + w * 0.46, y + 26, w * 0.46, 40, { stock: 'white', burn: 0.3, seed: 'fold-s1' });
+      out += k.paper(x + w * 0.3, y + 34, w * 0.4, 30, { stock: 'bone', burn: 0.3, seed: 'fold-s2' });
+      out += k.paper(0, 0, 0, 0, { pts: [[x - 2, fy], [x + w + 2, fy + 4], [x + w, y + h + 2], [x, y + h]], stock: 'manila', burn: 0.5,
+                                   inner: k.dotsRect(x, y + h - 46, w, 46, 1) +
+                                          '<path d="M' + (x + 4) + ' ' + (fy + 10) + 'H' + (x + w - 4) + '" stroke="#8c7f60" stroke-width="1.5"/>' });
+      /* the last show's flyer, paper-clipped to the front (user 2026-11-28: the desk shows what you need) */
+      /* (user 2026-11-28: the flyer bigger, the count smaller) */
+      var lx = url ? x + 214 : x + w * 0.22, lw = url ? w - 232 : w * 0.56;
+      if (url) {
+        out += k.paper(x + 18, fy + 12, 172, 222, { stock: 'white', burn: 0.2, seed: 'fold-fly', rot: -3, inner: img(url, x + 18, fy + 12, 172, 222) });
+        out += '<path d="M' + (x + 80) + ' ' + (fy - 2) + 'v40a9 9 0 0 0 18 0v-33a6 6 0 0 0-12 0v29" fill="none" stroke="#8d8a82" stroke-width="3.6"/>';
       }
-      return k.paper(x, y, w, h, { seed: v.seed + 'map', stock: 'white', inner: inner, burn: 0.6 });
-    }
-
-    /* the key ring: keys as xeroxed cut-outs, each with a paper tag lettered with its room; a held date is a second tag */
-    function drawKeys(v, b) {
-      var k = K(), out = '', x = b[0], y = b[1], w = b[2], cx = x + 56, cy = y + 34, rooms = v.rooms.slice(0, 4), heldBy = {}, n = rooms.length, tags = '', keys = '', strings = '';
-      v.held.forEach(function (sh) { if (sh.roomId && !heldBy[sh.roomId]) heldBy[sh.roomId] = sh; });
-      rooms.forEach(function (room, i) {
-        var deg = n === 1 ? 92 : 64 + i * (52 / Math.max(1, n - 1)), a = deg * Math.PI / 180, len = 104, rm = k.rng('key' + room.id),
-            tipx = cx + Math.cos(a) * (len + 20), tipy = cy + Math.sin(a) * (len + 20), tx = x + 4 + (i % 2) * 52, ty = y + 156 + i * 28, held = heldBy[room.id];
-        keys += k.keyShape(cx + Math.cos(a) * 26, cy + Math.sin(a) * 26, len, deg, { rng: rm, fill: i % 2 ? '#3a3a37' : '#232321' });
-        strings += '<path d="M' + f(tipx) + ' ' + f(tipy - 10) + 'L' + f(tx + 10) + ' ' + f(ty + 12) + '" stroke="' + PAPER + '" stroke-width="1.4"/>';
-        tags += k.paper(tx, ty, 102, 26, { rng: rm, stock: held ? 'pink' : ['manila', 'goldenrod', 'blue', 'white'][i % 4], cut: 1.6, burn: 0.4,
-                                         inner: '<circle cx="' + (tx + 9) + '" cy="' + (ty + 13) + '" r="3.5" fill="' + T + '"/>' + k.marker(roomWord(room.name), tx + 17, ty + 20, 13, { maxWidth: held ? 46 : 80, seed: room.id }) +
-                                                (held ? k.type(md(held.day), tx + 98, ty + 18, 10, { anchor: 'end', bold: true }) : '') });
-      });
-      out = keys + strings + tags;
-      out += '<circle cx="' + cx + '" cy="' + cy + '" r="26" fill="none" stroke="#000" stroke-opacity=".7" stroke-width="18" transform="translate(4 6)"/>' +
-             '<circle cx="' + cx + '" cy="' + cy + '" r="26" fill="none" stroke="' + PAPER + '" stroke-width="16"/><circle cx="' + cx + '" cy="' + cy + '" r="26" fill="none" stroke="' + T + '" stroke-width="7"/>' +
-             '<path d="M' + (cx + 18) + ' ' + (cy - 20) + 'A26 26 0 0 1 ' + (cx + 26) + ' ' + (cy - 2) + '" stroke="' + PAPER + '" stroke-width="2" fill="none"/>';
-      if (v.rooms.length > 4) out += k.type('+' + (v.rooms.length - 4), x + w - 6, y + 70, 14, { anchor: 'end', bold: true, fill: PAPER });
-      if (!n) out += k.paper(x + 10, y + 110, 140, 30, { seed: 'nokey', stock: 'manila', inner: k.type(L('words.noKeys'), x + 80, y + 130, 12, { anchor: 'middle' }) });
-      return out;
-    }
-
-    /* the phone: a xeroxed cut-out, screen lit when someone wrote */
-    function drawPhone(v, b) {
-      var k = K(), x = b[0], y = b[1], w = b[2], h = b[3], n = v.needs, inner = '', sx = x + 12, sy = y + 36, sw = w - 24, sh = h - 84, i;
-      if (n > 0) {
-        inner += '<rect x="' + sx + '" y="' + sy + '" width="' + sw + '" height="' + sh + '" fill="' + PAPER + '"/>';
-        inner += k.type(dowShort(v.st.from + (v.cursor.dayIdx || 0)).toUpperCase(), sx + 8, sy + 20, 12, { bold: true });
-        inner += k.marker(L('words.newMsg', { n: n > 9 ? '9+' : n }), sx + sw / 2, sy + 74, 32, { anchor: 'middle', maxWidth: sw - 14, seed: 'pn' });
-        for (i = 0; i < Math.min(3, n); i++) {
-          inner += '<rect x="' + (sx + 8) + '" y="' + (sy + 94 + i * 34) + '" width="' + (sw - 16) + '" height="26" fill="' + T + '"/>';
-          inner += k.scrawl(sx + 14, sy + 108 + i * 34, sw - 34, { seed: 'pm' + i, stroke: PAPER, sw: 1.8 });
-        }
-      } else {
-        inner += '<rect x="' + sx + '" y="' + sy + '" width="' + sw + '" height="' + sh + '" fill="#222"/>' + k.dots('M' + sx + ' ' + (sy + 30) + 'L' + (sx + sw) + ' ' + sy + 'V' + (sy + 70) + 'L' + sx + ' ' + (sy + 140) + 'Z', 1, { white: true });
-        inner += '<path d="M' + (sx + 18) + ' ' + (sy + 10) + 'L' + (sx + 62) + ' ' + (sy + 90) + 'L' + (sx + 48) + ' ' + (sy + 150) + 'M' + (sx + 62) + ' ' + (sy + 90) + 'L' + (sx + sw - 6) + ' ' + (sy + 112) + '" stroke="' + PAPER + '" stroke-width="1.2" fill="none"/>';
-      }
-      inner += '<rect x="' + (x + w / 2 - 20) + '" y="' + (y + 16) + '" width="40" height="6" fill="#555"/>';
-      inner += '<rect x="' + (x + w / 2 - 13) + '" y="' + (y + h - 38) + '" width="26" height="20" fill="none" stroke="#666" stroke-width="3"/>';
-      return k.cutout([[x + 10, y], [x + w - 10, y], [x + w, y + 10], [x + w, y + h - 10], [x + w - 10, y + h], [x + 10, y + h], [x, y + h - 10], [x, y + 10]], inner, { seed: 'phone', edge: 7 });
-    }
-
-    /* the sticker pile: the local bands' marks, through the toner: black on one or two stocks, halftone, die-cut */
-    function markSize(svg) { var m = /width="([\d.]+)"/.exec(svg || ''), n = /height="([\d.]+)"/.exec(svg || ''); return [m ? +m[1] : 120, n ? +n[1] : 50]; }
-    function drawStickers(v, b) {
-      var k = K(), out = '', list = v.bands.slice(0, 3), r = k.rng(v.seed + 'stk'), backs = [PAPER, k.stock('goldenrod'), PAPER, k.stock('blue')];
-      if (!list.length) return k.paper(b[0] + 20, b[1] + 30, 220, 160, { seed: 'nostk', stock: 'white', inner: k.type(L('words.noBands'), b[0] + 130, b[1] + 114, 12, { anchor: 'middle' }) + '<path d="M' + (b[0] + 40) + ' ' + (b[1] + 70) + 'H' + (b[0] + 220) + 'M' + (b[0] + 40) + ' ' + (b[1] + 160) + 'H' + (b[0] + 220) + '" stroke="#999" stroke-dasharray="4 4"/>' });
-      list.forEach(function (bd, i) {
-        var mk = safe(function () { return SB.Identity.bandMark({ id: bd.id, name: bd.name, genre: bd.genre }, 40); }, ''), sz = markSize(mk), sc = Math.min(2.2, 206 / sz[0]), bw = sz[0] * sc + 20, bh = sz[1] * sc + 14,
-            cx = b[0] + 6 + r.range(0, 12) + (i % 2) * 4, cy = b[1] + 8 + i * 82, back = backs[i % backs.length], ht = i % 2 === 1;
-        out += k.sticker({ rect: [cx, cy, bw, bh] }, (ht ? k.dotsRect(cx, cy, bw, bh, 1) : '') +
-                         (mk ? '<g transform="translate(' + f(cx + 10) + ' ' + f(cy + 7) + ') scale(' + f(sc * 100) / 100 + ')" style="color:' + T + '" filter="url(#dk-tonerize)">' + stripTitle(mk).replace('<svg', '<svg x="0" y="0"') + '</g>' : k.type(bd.name, cx + 8, cy + 30, 12)),
-                         { rng: r, fill: back, edge: 5, rot: r.range(-4, 4), cx: cx + bw / 2, cy: cy + bh / 2 });
-      });
-      return out;
-    }
-
-    /* the matchbook and the scraps with numbers on them: the people who help */
-    function drawBook(v, b) {
-      var k = K(), out = '', x = b[0] + 6, y = b[1] + 12, w = 154, h = 80, list = v.circleList.slice(0, 2), inner;
-      list.forEach(function (p, i) {
-        var r = k.rng(v.seed + 'num' + i), nm = String((p && (p.name || p.first)) || '').split(/\s+/)[0].toUpperCase().slice(0, 9),
-            num = '555-' + String(1000 + Math.floor(r.next() * 8999)).slice(0, 4), sx = b[0] + i * 66, sy = b[1] + 102;
-        out += k.paper(sx, sy, 96, 40, { rng: r, stock: i % 2 ? 'white' : 'bone', torn: 'tr', rot: r.range(-6, 6),
-                                        inner: k.letter(nm, sx + 7, sy + 17, 11, { seed: 'pn' + i }) + k.type(num, sx + 7, sy + 33, 11, { fill: K().ink('ballpointBlue'), bold: true }) });
-      });
-      inner = '<path d="M' + x + ' ' + (y + h - 20) + 'H' + (x + w) + 'V' + (y + h) + 'H' + x + 'Z" fill="#8a8984"/>' + k.dotsRect(x, y + h - 20, w, 20, 4) +
-              '<path d="M' + x + ' ' + (y + 6) + 'H' + (x + w) + 'V' + (y + 28) + 'H' + x + 'Z" fill="' + T + '"/>' + k.type(L('words.matches'), x + w / 2, y + 22, 11, { fill: PAPER, anchor: 'middle', bold: true }) +
-              k.letter(L('words.mom'), x + 14, y + 50, 14, { stroke: K().ink('ballpointBlue'), rot: -4, seed: 'mom' });
-      out += k.paper(x, y, w, h, { seed: 'match', stock: 'goldenrod', inner: inner, burn: 0.5 });
+      out += k.paper(lx, fy + 62, lw, 86, { stock: 'white', burn: 0.2, seed: 'fold-lbl',
+                                   inner: k.marker(L('words.folderShows', { n: v.played, one: v.played === 1 }), lx + lw / 2, fy + 98, 24, { anchor: 'middle', seed: 'fls', maxWidth: lw - 20 }) +
+                                          k.marker(L('words.folderLessons', { n: v.lessons, one: v.lessons === 1 }), lx + lw / 2, fy + 132, 24, { anchor: 'middle', seed: 'fll', maxWidth: lw - 20 }) });
       return out;
     }
 
@@ -651,8 +635,8 @@
         inner += k.marker(money(total), x + 22, y + 70, 24, { seed: 'm1', fill: '#555', maxWidth: 120 }) + k.line(x + 16, y + 61, x + 128, y + 59, { seed: 'mx', sw: 4 });
         inner += k.marker(money(total - (due.amount || 0)), x + w / 2, y + h - 14, 36, { anchor: 'middle', seed: 'm2' });
         /* the stamp sits in the top-right corner, clear of both figures (no number under the stamp) */
-        inner += '<g transform="rotate(-7 ' + (x + w - 62) + ' ' + (y + 28) + ')"><rect x="' + (x + w - 114) + '" y="' + (y + 10) + '" width="104" height="34" fill="none" stroke="' + v.hot + '" stroke-width="4"/>' +
-                 k.marker(past ? L('words.pastDue') : L('words.due', { when: md(due.day) }), x + w - 62, y + 36, 18, { anchor: 'middle', fill: v.hot, maxWidth: 94, seed: 'due' }) + '</g>';
+        inner += '<g transform="rotate(-7 ' + (x + w - 62) + ' ' + (y + 28) + ')"><rect x="' + (x + w - 114) + '" y="' + (y + 10) + '" width="104" height="34" fill="none" stroke="' + v.hotText + '" stroke-width="4"/>' +
+                 k.marker(past ? L('words.pastDue') : L('words.due', { when: md(due.day) }), x + w - 62, y + 36, 18, { anchor: 'middle', fill: v.hotText, maxWidth: 94, seed: 'due' }) + '</g>';
       } else {
         inner += k.marker(money(total), x + w / 2, y + h - 20, 46, { anchor: 'middle', seed: 'm3' });
       }
@@ -660,69 +644,16 @@
       return out;
     }
 
-    /* the manila folder: lying along the bottom edge with a typed tab */
-    /* a whole manila folder lying shut (user 2026-11-22: "settings should be an actual manila folder not just the top of
-       one"): the back cover with its tab, two sheets showing past the top edge, the front cover a little shorter, and
-       a typed label stuck on it */
-    function drawDrawer(v, b) {
-      var k = K(), x = b[0], y = b[1], w = b[2], h = b[3], tabW = Math.round(w * 0.42), fy = y + 46, out = '';
-      out += k.paper(0, 0, 0, 0, { pts: [[x, y + 24], [x + 12, y + 2], [x + tabW, y], [x + tabW + 12, y + 22], [x + w, y + 22], [x + w, y + h], [x, y + h]],
-                                   stock: 'manila', burn: 0.7, inner: k.type(L('words.folder'), x + 22, y + 17, 13, { bold: true }) });
-      out += k.paper(x + w * 0.46, y + 26, w * 0.46, 40, { stock: 'white', burn: 0.3, seed: 'fold-s1' });
-      out += k.paper(x + w * 0.3, y + 34, w * 0.4, 30, { stock: 'bone', burn: 0.3, seed: 'fold-s2' });
-      out += k.paper(0, 0, 0, 0, { pts: [[x - 2, fy], [x + w + 2, fy + 4], [x + w, y + h + 2], [x, y + h]], stock: 'manila', burn: 0.5,
-                                   inner: k.dotsRect(x, y + h - 46, w, 46, 1) +
-                                          '<path d="M' + (x + 4) + ' ' + (fy + 10) + 'H' + (x + w - 4) + '" stroke="#8c7f60" stroke-width="1.5"/>' });
-      out += k.paper(x + w * 0.2, fy + 46, w * 0.6, 44, { stock: 'white', burn: 0.2, seed: 'fold-lbl',
-                                   inner: k.type(L('words.folderLabel'), x + w * 0.5, fy + 75, 16, { bold: true, anchor: 'middle' }) });
-      return out;
-    }
-
-    /* the rest of tonight: a sheet torn off a lined pad, TONIGHT at the top and a few things to do with boxes, in ballpoint */
-    function drawTonight(v, b) {
-      var k = K(), x = b[0], y = b[1], w = b[2], h = b[3], blue = K().ink('ballpointBlue'), items = L('words.todo'), inner = '', i, ly;
-      if (!Array.isArray(items)) items = String(items).split(',');
-      for (ly = y + 58; ly < y + h - 8; ly += 30) inner += '<path d="M' + x + ' ' + ly + 'H' + (x + w) + '" stroke="#8fb3d9" stroke-width="1.2" stroke-opacity=".8"/>';
-      inner += '<path d="M' + (x + 30) + ' ' + y + 'V' + (y + h) + '" stroke="#d9534f" stroke-width="1.4" stroke-opacity=".7"/>';
-      inner += k.letter(L('words.todoHead'), x + 38, y + 40, 20, { stroke: blue, rot: -3, seed: 'tn-h' });
-      for (i = 0; i < items.length && i < 5; i++) {
-        ly = y + 82 + i * 30;
-        inner += '<rect x="' + (x + 38) + '" y="' + (ly - 15) + '" width="14" height="14" fill="none" stroke="' + blue + '" stroke-width="1.6"/>';
-        inner += k.letter(items[i], x + 60, ly - 2, 14, { stroke: blue, rot: -1.5 + (i % 2) * 2, seed: 'tn' + i });
+    /* the frame's bottom right (js/ui/frame.js): two plain envelopes fanned out behind the money one, nothing written
+       on them; only the money envelope carries a number (user 2026-11-24) */
+    function drawTinStack(b) {
+      var k = K(), x = b[0], y = b[1] + 26, h = b[3] - 26, w = 250, out = '';
+      function env(ex, ey, rot, stock, seed) {
+        var inner = '<path d="M' + ex + ' ' + ey + 'L' + (ex + w / 2) + ' ' + (ey + h * 0.45) + 'L' + (ex + w) + ' ' + ey + '" fill="none" stroke="#8c7f60" stroke-width="2.5"/>';
+        return k.paper(ex, ey, w, h, { seed: seed, stock: stock, rot: rot, inner: inner, burn: 0.6 });
       }
-      return k.paper(x, y, w, h, { stock: 'white', burn: 0.4, seed: 'tonight', torn: 't', inner: inner });
-    }
-
-    /* the settings: a pad of sticky notes, SETTINGS written on the top one in sharpie (user 2026-11-22) */
-    function drawPad(v, b) {
-      /* the stack of sticky notes, and a few push pins dumped next to it, lying on their sides (user 2026-11-22: "they
-         are push pin thumb tacks and they should just lie next to the note pad") */
-      var k = K(), x0 = b[0], y0 = b[1], bw = b[2], bh = b[3], S = 150, x = x0 + 24, y = y0 + 28, w = S + 8, h = S + 10, out;
-      out = k.paper(x + 8, y + 10, w - 8, h - 10, { stock: '#d9c34a', burn: 0.3, seed: 'pad-u' }) +
-            k.paper(x + 4, y + 5, w - 8, h - 10, { stock: '#e6cf52', burn: 0.3, seed: 'pad-m', shadow: false }) +
-            k.paper(x, y, w - 8, h - 10, { stock: '#f2dc5d', burn: 0.4, seed: 'pad-t', shadow: false,
-                                          inner: '<rect x="' + x + '" y="' + y + '" width="' + (w - 8) + '" height="24" fill="#000" fill-opacity=".07"/>' +
-                                                 k.type(L('words.padNote'), x + (w - 8) / 2, y + 72, 21, { bold: true, anchor: 'middle' }) +
-                                                 k.type(L('words.padSub'), x + (w - 8) / 2, y + 100, 13, { anchor: 'middle' }) });
-      /* a push pin on its side, seen from above: a fat plastic grip (barrel, flared collar, wide flat end) and a short
-         stubby steel point, a hard paste-up shadow under it; chunky, so it reads as a push pin and not a needle */
-      function pin(px, py, deg, col) {
-        var g = '<g transform="translate(' + px.toFixed(1) + ' ' + py.toFixed(1) + ') rotate(' + deg + ')">';
-        g += '<path d="M4 5H38" stroke="#000" stroke-opacity=".55" stroke-width="16" stroke-linecap="round"/>';
-        g += '<path d="M-9 0H3" stroke="#c9c6bd" stroke-width="3" stroke-linecap="round"/>';
-        g += '<rect x="2" y="-6" width="20" height="12" rx="3" fill="' + col + '" stroke="#141413" stroke-width="1.8"/>';
-        g += '<ellipse cx="23" cy="0" rx="4" ry="9" fill="' + col + '" stroke="#141413" stroke-width="1.8"/>';
-        g += '<rect x="25" y="-5" width="9" height="10" rx="2" fill="' + col + '" stroke="#141413" stroke-width="1.8"/>';
-        g += '<ellipse cx="35" cy="0" rx="4" ry="9" fill="' + col + '" stroke="#141413" stroke-width="1.8"/>';
-        g += '<path d="M6 -3H19" stroke="#fff" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/>';
-        return g + '</g>';
-      }
-      /* spilled round the stack, filling the corner: [x, y] as a share of the box, the angle, the colour */
-      var C = ['#E03A2F', '#f4f2ea', '#141413', '#E8C73A', '#2F4FB5'];
-      [[0.80, 0.10, -18, 0], [0.92, 0.30, 24, 1], [0.78, 0.40, -62, 2], [0.94, 0.56, 158, 3], [0.80, 0.70, 40, 4],
-       [0.60, 0.90, -150, 0], [0.36, 0.94, 12, 2], [0.12, 0.90, 75, 1], [0.04, 0.12, 200, 3]].forEach(function (q) {
-        out += pin(x0 + q[0] * bw, y0 + q[1] * bh, q[2], C[q[3]]);
-      });
+      out += env(x - 236, y + 10, -5, 'manila', 'env-a');
+      out += env(x - 124, y - 2, 3, 'bone', 'env-b');
       return out;
     }
 
@@ -730,129 +661,70 @@
     /* the objects: boxes, names, strips                                 */
     /* ---------------------------------------------------------------- */
 
-    function zoneWord(v) { return safe(function () { return L('zone.' + v.st.stress.zone); }, ''); }
     function objects(v) {
-      var st = v.st, list = [], night, sh = nextShow(v), clips = clipShows(v), learnedNew = lastLearned !== null && seenLearned !== null && lastLearned !== seenLearned,
-          due = v.due, nf = Math.max(v.flyered.length, v.binder.length), dd = due ? due.day - v.today : 0, what = due ? String(due.label || 'bills').toUpperCase() : '';
-      function add(id, box, name, tag, state, hotNow, route, params, extra) {
-        list.push({ id: id, box: box, name: name, tag: tag, strip: L('strip.' + (/^clip\d/.test(id) ? 'clip' : id)), state: state || '', hot: !!hotNow, route: route, params: params || {}, cls: extra && extra.cls,
-                    hidden: !!(extra && extra.hidden) });
+      var st = v.st, list = [], bd = v.build, sh = bd ? bd.show : null, due = v.due, dd = due ? due.day - v.today : 0, what = due ? String(due.label || 'bills').toUpperCase() : '',
+          next = v.todo[0], eve, left;
+      function add(id, tag, state, hotNow, route, params, extra) {
+        list.push({ id: id, box: BOX[id], name: L('names.' + id), tag: tag, strip: L('strip.' + id), state: state || '', hot: !!hotNow, route: route, params: params || {},
+                    cls: extra && extra.cls, hidden: !!(extra && extra.hidden) });
       }
-      add('calendar', BOX.calendar, L('names.calendar'), v.late ? L('tag.late', { n: v.late }) : L('tag.week', { n: st.week + 1, from: md(st.from), to: md(st.to) }),
-          v.late ? (v.late === 1 && v.lateWhat ? L('state.lateNamed', { what: String(v.lateWhat).toUpperCase() }) : L(v.late === 1 ? 'state.lateOne' : 'state.late', { n: v.late })) : L('state.week', { n: st.week + 1, from: md(st.from), to: md(st.to) }), v.late > 0, 'week');
-      night = !!v.lamp && v.lamp.key === 'night';
-      /* no tape deck on the desk any more (user 2026-11-22): the pinned clock calls the night and closes the week */
-      void night; void clockSay;
-      add('mug', BOX.mug, L('names.mug'), L('tag.mug', { zone: zoneWord(v) }), zoneWord(v).toUpperCase(), false, null, {}, { cls: 'is-mug' });
-      add('paper', BOX.paper, L('names.paper'),
-          !sh ? L('tag.paperNone') : L(sh.promo && sh.promo.flyer ? 'tag.paperDone' : 'tag.paperTodo', { when: dowShort(sh.day) + ' ' + md(sh.day) }),
-          !sh ? L('state.paperNone') : L(sh.promo && sh.promo.flyer ? 'state.paperDone' : 'state.paperTodo', { when: md(sh.day) }), flyerDue(v),
-          /* the flyer desk is locked until the room says yes: until then the flyer opens the show's card */
+      /* first in the list lies underneath: the mat under the notebook's edge, the to-do list over the notebook's foot */
+      add('paper', !sh ? L('tag.paperNone') : sh.status !== 'CONFIRMED' ? L('tag.paperWait', { when: when(sh.day) }) : L(sh.promo && sh.promo.flyer ? 'tag.paperDone' : 'tag.paperTodo', { when: when(sh.day) }),
+          '', false,
+          /* the flyer desk opens once the room says yes: until then the mat opens the show's page */
           !sh ? 'shows' : (sh.status === 'CONFIRMED' ? 'flyerdesk' : 'show'), sh ? { showId: sh.id } : {});
-      if (!clips.length) add('clips', clipBox(0), L('names.clips'), L('tag.clipsNone'), L('state.clipsNone'), false, 'shows');
-      clips.forEach(function (c, i) {
-        var d = v.daysTo(c.day), when = dowShort(c.day) + ' ' + md(c.day);
-        add('clip' + i, clipBox(i), L('names.clip', { when: when }), L('tag.clip', { when: when, days: d <= 0 ? L('tag.today') : d === 1 ? L('tag.tomorrow') : L('tag.days', { n: d }) }),
-            d <= 0 ? 'TONIGHT' : d === 1 ? 'TOMORROW' : d + ' DAYS', false, 'show', { showId: c.id });
-      });
-      add('notebook', BOX.notebook, L('names.notebook'), learnedNew ? L('tag.notebookNew') : L('tag.notebook', { n: (v.tally.shows || 0) + v.how }),
-          learnedNew ? L('state.notebookNew') : L('state.notebook', { n: (v.tally.shows || 0) + v.how }), false, 'notebook');
-      add('flyers', BOX.flyers, L('names.flyers'), !nf ? L('tag.flyersNone') : (v.wall.length ? L('tag.flyersStar', { n: nf, k: v.wall.length }) : L('tag.flyers', { n: nf })),
-          !nf ? L('state.flyersNone') : (v.wall.length ? L('state.flyersStar', { n: nf, k: v.wall.length }) : L('state.flyers', { n: nf })), false, 'legacy');
-      add('map', BOX.map, L('names.map'), L('tag.map', { town: v.cityName }), String(v.cityName).toUpperCase(), false, 'town');
-      add('keys', BOX.keys, L('names.keys'), !v.rooms.length ? L('tag.keysNone') : v.held.length ? L('tag.keysHeld', { n: v.rooms.length, one: v.rooms.length === 1, k: v.held.length, more: v.roomsToFind || null }) : L('tag.keys', { n: v.rooms.length, one: v.rooms.length === 1, more: v.roomsToFind || null }),
-          !v.rooms.length ? L('state.keysNone') : v.held.length ? L('state.keysHeld', { n: v.rooms.length, one: v.rooms.length === 1, k: v.held.length }) : L('state.keys', { n: v.rooms.length, one: v.rooms.length === 1 }), false, 'rooms');
-      add('phone', BOX.phone, L('names.phone'), v.needs === 1 ? L('tag.phoneOne') : v.needs ? L('tag.phone', { n: v.needs }) : L('tag.phoneNone'),
+      add('notebook', sh ? L('tag.notebook', { band: bd.band || '', when: when(sh.day), next: bd.next }) : L('tag.notebookNone'), '', false,
+          sh ? 'show' : 'shows', sh ? { showId: sh.id } : {});
+      add('phone', v.needs === 1 ? L('tag.phoneOne') : v.needs ? L('tag.phone', { n: v.needs }) : L('tag.phoneNone'),
           v.needs ? L('state.phone', { n: v.needs }) : L('state.phoneNone'), v.needs > 0, 'inbox');
-      add('stickers', BOX.stickers, L('names.stickers'), v.bands.length ? L('tag.stickers', { n: v.bands.length }) : L('tag.stickersNone'),
-          v.bands.length ? L('state.stickers', { n: v.bands.length }) : L('state.stickersNone'), false, 'bands');
-      add('book', BOX.book, L('names.book'), v.circle ? L('tag.book', { n: v.circle }) : L('tag.bookNone'), v.circle ? L('state.book', { n: v.circle }) : L('state.bookNone'), false, 'people');
-      /* the bank is on the desk from night one (1.17); the fund and the bills grow in at rung 3 */
-      add('tin', BOX.tin, L('names.tin'), v.moneyEarly ? L('tag.tinBank', { bank: money(st.bank || 0) }) : billsNear(v) ? L('tag.tinDue', { fund: money(st.fund), what: due.label || 'bills', when: md(due.day) }) : L('tag.tin', { fund: money(st.fund), bank: money(st.bank || 0) }),
-          v.moneyEarly ? L('state.tinBank', { bank: money(st.bank || 0) }) : billsNear(v) ? (dd <= 0 ? L('state.tinToday', { what: what }) : L('state.tinDue', { what: what, n: dd })) : L('state.tin', { total: money((st.fund || 0) + (st.bank || 0)) }), !v.moneyEarly && billsNear(v), 'money');
-      add('drawer', BOX.drawer, L('names.drawer'), L('tag.drawer'), L('state.drawer'), false, 'files');
-      add('pad', BOX.pad, L('names.pad'), L('tag.pad'), L('state.pad'), false, 'settings');
-      /* the rest of tonight (spec 12): a torn to-do list; pressed, the things to do (js/ui/evening.js). Lit while an
-         evening has hours left to spend (user 2026-11-22: "it should be an icon on the desk like everything else") */
-      var eve = v.tonight && v.tonight.left > 0 && v.lamp && v.lamp.key === 'night' && !!SB.UI.evening;
-      add('tonight', BOX.tonight, L('names.tonight'), L(eve ? 'tag.tonight' : 'tag.tonightOff'),
-          eve ? L('state.tonight', { left: SB.Clock && SB.Clock.cost ? String(SB.Clock.cost(v.tonight.left)).toUpperCase() : v.tonight.left + 'H' }) : '', eve, null);
-      /* the jean jacket on the back of the chair (09 section 4): its patches and buttons */
-      var worn = jacketItems(s0(v)).length;
-      add('jacket', BOX.jacket, L('names.jacket'), worn ? L('tag.jacket', { n: worn }) : L('tag.jacketNone'), worn ? L('state.jacket', { n: worn }) : L('state.jacketNone'), false, 'jacket');
-      return fit(quiet(ladder(list, s0(v))));
+      add('drawer', L('tag.drawer', { shows: v.played, oneShow: v.played === 1, lessons: v.lessons, oneLesson: v.lessons === 1 }), '', false, 'files');
+      add('wall', v.board.length ? L('tag.wall', { n: v.upcoming.length, one: v.upcoming.length === 1, when: when(v.board[0].show.day) }) : L('tag.wallNone'), '', false, 'shows');
+      /* the to-do list (spec 12, spec 15 section 7): pressed, the to-do sheet (js/ui/evening.js). Lit while an evening has
+         hours left to spend */
+      eve = !!(v.tonight && v.tonight.left > 0 && v.lamp && v.lamp.key === 'night' && SB.UI.evening);
+      left = eve ? (SB.Clock && SB.Clock.cost ? String(SB.Clock.cost(v.tonight.left)) : v.tonight.left + 'h') : '';
+      add('tonight', !next ? L('tag.tonightNone') : eve ? L('tag.tonightLeft', { left: left, what: next.label }) : L('tag.tonightNext', { what: next.label }),
+          eve ? L('state.tonight', { left: left.toUpperCase() }) : '', eve, null);
+      /* the bank is shown from night one (1.17); the fund and the bills grow in at rung 3. Drawn by the frame, bottom right */
+      add('tin', v.moneyEarly ? L('tag.tinBank', { bank: money(st.bank || 0) }) : billsNear(v) ? L('tag.tinDue', { fund: money(st.fund), what: due.label || 'bills', when: md(due.day) }) : L('tag.tin', { fund: money(st.fund), bank: money(st.bank || 0) }),
+          v.moneyEarly ? L('state.tinBank', { bank: money(st.bank || 0) }) : billsNear(v) ? (dd <= 0 ? L('state.tinToday', { what: what }) : L('state.tinDue', { what: what, n: dd })) : L('state.tin', { total: money((st.fund || 0) + (st.bank || 0)) }),
+          !v.moneyEarly && billsNear(v), 'money', {}, { hidden: true });
+      return fit(quiet(ladder(list, v.s)));
     }
 
-    /* what the clock slip under the deck says, for the deck's name: ". tonight, 2½ of 4 hrs left. thursday: ..." */
-    function clockSay(v) {
-      var t = v.tonight, out = '';
-      if (!t || !SB.Clock || v.st.phase !== 'PLAY') return '';
-      out = '. ' + SB.Clock.line(t).toLowerCase();
-      if (v.crunch.length) out += '. ' + SB.Clock.crunchLine(v.crunch[0], { today: t.day }).toLowerCase();
-      return out;
-    }
-
-    /* the second strip says what the drawing does not: drop it where the thing already shows it (the map's town, the
-       envelope's total, "nothing booked" on the empty set list...), unless it is the hot one that needs you */
+    /* each face shows its own state: the strip under a thing is kept only for what is hot (needs you, or just came out) */
     function quiet(list) {
-      var SAYS = { drawer: 1, map: 1, notebook: 1, tin: 1, flyers: 1, paper: 1, clips: 1 };
-      list.forEach(function (o) { if (SAYS[o.id] && !o.hot && !/^(NEW|NEW PAGE)$/.test(o.state)) o.state = ''; });
+      list.forEach(function (o) { if (!o.hot) o.state = ''; });
       return list;
     }
 
-    /* A guided start fills the desk in show by show (SB.Rungs): what is not out yet is left off the table, and what
-     * just came out says NEW and wears the hot ink until it is picked up. */
+    /* A guided start greys what is not open yet (SB.Rungs.locked: the walkthrough decides while it is on), and what just
+     * opened says NEW and wears the hot ink until it is picked up. */
+    var wasLocked = {}, fresh = {}, whyTimers = {};
     function ladder(list, s) {
       if (!s || !SB.Rungs) return list;
-      return list.filter(function (o) { return SB.Rungs.onDesk(s, o.id); }).map(function (o) {
-        if (!SB.Rungs.isNew(s, o.id)) return o;
+      return list.map(function (o) {
+        var lk = SB.Rungs.locked ? SB.Rungs.locked(s, o.id) : null, id = o.id;
+        /* greyed, not gone: drawn where it always sits, washed out, no hot state, it says why when pressed */
+        if (lk && lk.locked) {
+          wasLocked[id] = true; o.locked = true; o.why = lk.why || ''; o.hot = false; o.state = '';
+          return o;
+        }
+        if (wasLocked[id]) { delete wasLocked[id]; fresh[id] = true; }   // just opened: NEW once
+        if (!fresh[id] && !SB.Rungs.isNew(s, id)) return o;
         o.state = L('state.new'); o.tag = L('tag.new', { what: o.tag }); o.hot = true;
         return o;
       });
     }
 
-    /* the jacket: what is sewn or pinned on it (earned only), in the words of SB.Content.story.patches */
-    function s0(v) { return v && v.s ? v.s : (SB.UI.game ? SB.UI.game() : null); }
-    function jacketItems(s) {
-      var names = (SB.Content.story && SB.Content.story.patches) || {};
-      return safe(function () { return SB.Patches.all(s); }, []).filter(function (p) { return p.earned; }).map(function (p) {
-        return { id: p.id, name: (names[p.id] && names[p.id].name) || p.id.replace(/_/g, ' '), kind: p.kind, earned: true, hidden: false };
-      });
-    }
-    /* drawn by SB.Scenes.jacket (the art kit's own copier grit) onto a canvas in the object's live layer */
-    function drawJacket(p, o, s) {
-      var items = jacketItems(s).slice(-6), key = items.map(function (i) { return i.id; }).join(',') + '|' + (stage ? stage.clientWidth : 0) + '|' + (o.disp ? o.disp.scale.toFixed(2) : 1), cv, vb = vbOf(o.box), sc;
-      if (p.jacketKey === key || !SB.Scenes || !SB.Scenes.jacket) return;
-      p.jacketKey = key;
-      cv = canvasEl('dk-jacket');
-      if (!cv) return;
-      sc = Math.max(1, Math.min(3, ((stage && stage.clientWidth) || W) / W * 2 * (o.disp ? o.disp.scale : 1)));
-      cv.width = Math.round(o.box[2] * sc * 1.6); cv.height = Math.round(o.box[3] * sc * 1.6);
-      cv.style.left = pct(M, vb[2]); cv.style.top = pct(M, vb[3]); cv.style.width = pct(o.box[2], vb[2]); cv.style.height = pct(o.box[3], vb[3]);
-      try { SB.Scenes.jacket(cv, items, { seed: String(s && s.seed || '') }); } catch (e) { SB.log('warn', 'SB.Desk', 'jacket: ' + (e && e.message)); }
-      SB.UI.clear(p.live);
-      p.live.appendChild(cv);
-      p.obj.classList.add('is-copied');
-    }
-
     function layerHtml(id, v, s, b) {
-      if (/^clip\d$/.test(id)) { var i = +id.slice(4); return drawClip(v, b, clipShows(v)[i], i); }
       switch (id) {
-        case 'clips': return drawClip(v, b, null, 0);
-        case 'calendar': return drawCalendar(v, b);
-        case 'lamp': return drawLamp(v, b);
-        case 'mug': return drawMug(v, b);
         case 'paper': return drawPaper(v, s, b);
         case 'notebook': return drawNotebook(v, b);
-        case 'flyers': return drawFlyers(v, s, b);
-        case 'map': return drawMap(v, b);
-        case 'keys': return drawKeys(v, b);
         case 'phone': return drawPhone(v, b);
-        case 'stickers': return drawStickers(v, b);
-        case 'book': return drawBook(v, b);
         case 'tin': return drawTin(v, b);
-        case 'drawer': return drawDrawer(v, b);
-        case 'pad': return drawPad(v, b);
+        case 'drawer': return drawDrawer(v, s, b);
+        case 'wall': return drawWall(v, s, b);
         case 'tonight': return drawTonight(v, b);
         default: return '';
       }
@@ -860,22 +732,16 @@
 
     /* What each drawing depends on: when its key is unchanged it is not redrawn or recopied. */
     function layerKey(id, v) {
-      var st = v.st, sh;
-      if (/^clip\d$/.test(id)) { sh = clipShows(v)[+id.slice(4)]; return sh ? sh.id + sh.status + (sh.day - v.today) + JSON.stringify(v.specs[sh.id] ? [v.specs[sh.id].billing, v.specs[sh.id].room] : null) : ''; }
+      var st = v.st, bd = v.build, sh = bd ? bd.show : null;
       switch (id) {
-        case 'table': case 'drawer': case 'clips': return v.seed;
-        case 'calendar': return [st.from, st.week, st.phase, v.cursor.dayIdx, v.allShows.map(function (x) { return x.day; }).join(','), v.wk && v.wk.days ? v.wk.days.map(function (d) { return (d.other || []).length + (d.forecast || ''); }).join('') : ''].join('|');
-        case 'flyers': return [v.flyered.map(function (x) { return x.id + JSON.stringify(x.flyer || null); }).join(','), v.binder.length, v.wall.length].join('|');
-        case 'map': return v.cityName + (v.pack.points || []).length;
-        case 'keys': return [v.rooms.map(function (r) { return r.id; }).join(','), v.held.map(function (x) { return x.roomId + x.day; }).join(',')].join('|');
-        case 'paper': sh = nextShow(v); return sh ? sh.id + (sh.promo && sh.promo.flyer ? 'f' : '') + JSON.stringify(sh.flyer || null) + sh.day + JSON.stringify(v.specs[sh.id] ? v.specs[sh.id].billing : null) : 'none';
-        case 'book': return v.circleList.map(function (p) { return p && p.id; }).join(',');
-        case 'mug': return String(Math.floor((st.stress ? st.stress.value : 0) / 11));
-        case 'phone': return [v.needs, st.from, v.cursor.dayIdx].join('|');
-        case 'notebook': return learnedKey(v) + '|' + seenLearned;
-        case 'stickers': return v.bands.slice(0, 3).map(function (b) { return b.id; }).join(',');
+        case 'table': return v.seed;
+        case 'wall': return v.board.map(function (it) { var sh = it.show; return [sh.id, sh.day, it.band, it.flyer ? 'f' + JSON.stringify(sh.flyer || null).length + SB.rng.hash(JSON.stringify(v.specs[sh.id] ? v.specs[sh.id].billing : null)) : ''].join(':'); }).join(',') + '|' + v.upcoming.length;
+        case 'drawer': return v.played + '|' + v.lessons + '|' + (v.last ? v.last.id + JSON.stringify(v.last.flyer || null).length : '');
+        case 'paper': return sh ? sh.id + sh.status + (sh.promo && sh.promo.flyer ? 'f' : '') + JSON.stringify(sh.flyer || null) + sh.day + JSON.stringify(v.specs[sh.id] ? v.specs[sh.id].billing : null) : 'none';
+        case 'notebook': return sh ? [sh.id, sh.day, v.daysTo(sh.day), bd.band, bd.room, bd.next, v.hot].join('|') : 'none';
+        case 'phone': return [v.needs, v.today, v.hot, v.feedNew ? 'f' : '', v.notes.map(function (x) { return x.k + x.id + x.text + x.from + x.by; }).join(','), v.recent.map(function (m) { return m.id; }).join(',')].join('|');
+        case 'tonight': return v.todo.length + '|' + v.todo.slice(0, 4).map(function (j) { return j.id + ':' + j.label + ':' + j.dueLabel; }).join(',') + '|' + v.eve.slice(0, 4).join(',');
         case 'tin': return [st.fund, st.bank, v.moneyEarly ? 'e' : '', v.today, v.due ? v.due.day + ':' + v.due.amount : ''].join('|');
-        case 'lamp': return [deckDown(v), st.week, st.from].join('|');
         default: return '';
       }
     }
@@ -915,7 +781,7 @@
     function sizeUnit() { if (stage && stage.style && stage.style.setProperty) stage.style.setProperty('--u', ((stage.clientWidth || W) / W) + 'px'); }
 
     /* draw svg onto canvas cv at the stage's scale, run the copier and the lamp; vb is the drawing's place on the desk */
-    function raster(key, cv, svg, vb, seed, done, disp) {
+    function raster(key, cv, svg, vb, seed, done, disp, grey) {
       var gen, url, im, cw, ch, scale, wd, pxu;
       if (!cv || !stage || typeof Image === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) return;
       wd = stage.clientWidth || 0;
@@ -944,6 +810,8 @@
             g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.7, 'rgba(0,0,0,0.12)'); g.addColorStop(1, 'rgba(0,0,0,0.5)');
             ctx.globalCompositeOperation = 'source-atop';
             ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+            /* a locked thing is washed out: a pale grey over its toner, lower contrast, nothing hot */
+            if (grey) { ctx.fillStyle = 'rgba(150,148,142,0.5)'; ctx.fillRect(0, 0, cw, ch); }
             ctx.globalCompositeOperation = 'source-over';
             if (done) done();
           } catch (e) { SB.log('warn', 'SB.Desk', 'copier: ' + (e && e.message)); }
@@ -968,19 +836,23 @@
       var vb = vbOf(o.box), art = h('div', { class: 'dk-ink', aria: { hidden: 'true' } }), cv = canvasEl('dk-cut'), live = h('div', { class: 'dk-live', aria: { hidden: 'true' } }),
           name = h('span', { class: 'dk-strip', text: o.strip }), state = h('span', { class: 'dk-state' }),
           strips = h('span', { class: 'dk-strips', aria: { hidden: 'true' } }, [name, state]),
-          obj = h('span', { class: 'dk-obj' }, cv ? [art, cv, live, strips] : [art, live, strips]),
+          why = h('span', { class: 'dk-why', role: 'status' }),
+          obj = h('span', { class: 'dk-obj' }, cv ? [art, cv, live, strips, why] : [art, live, strips, why]),
           pad = h('span', { class: 'dk-pad', aria: { hidden: 'true' } }),
           b = h('button', { type: 'button', class: 'dk-hit ' + (o.cls || ''), data: { obj: o.id }, on: { click: function () { open(o.id); } } }, [pad, obj]);
       pad.style.left = pct(M, vb[2]); pad.style.top = pct(M, vb[3]); pad.style.width = pct(o.box[2], vb[2]); pad.style.height = pct(o.box[3], vb[3]);
+      built[o.id] = { b: b, art: art, cv: cv, live: live, state: state, obj: obj, why: why, strips: strips };
       put(b, o);
-      strips.style.left = pct(M - 12, vb[2]); strips.style.top = pct(M - 27, vb[3]);
-      built[o.id] = { b: b, art: art, cv: cv, live: live, state: state, obj: obj };
       return b;
     }
     /* where a thing sits and how big it is shown (fit): its button covers its drawing box, scaled */
     function put(b, o) {
       var vb = vbOf(o.box), d = o.disp || { x0: vb[0], y0: vb[1], scale: 1, rot: o.box[4] || 0 }, obj = b.querySelector ? b.querySelector('.dk-obj') : null;
       b.style.left = pct(d.x0, W); b.style.top = pct(d.y0, H); b.style.width = pct(vb[2] * d.scale, W); b.style.height = pct(vb[3] * d.scale, H);
+      /* the label strips sit the same distance off every thing's corner on the stage, whatever its zoom */
+      var p = built[o.id], z = d.scale || 1;
+      if (p && p.strips) { p.strips.style.left = pct(M - 12 / z, vb[2]); p.strips.style.top = pct(M - 27 / z, vb[3]); }
+      if (p && p.why) { p.why.style.left = pct(M - 12 / z, vb[2]); p.why.style.top = pct(M + 6 / z, vb[3]); }
       if (obj && obj.style && obj.style.setProperty) obj.style.setProperty('--r', (d.rot || 0) + 'deg');
     }
 
@@ -999,10 +871,13 @@
       list.forEach(function (o) {
         var p = built[o.id], k2, svg, vb;
         if (!p) return;
-        p.b.setAttribute('aria-label', o.name + (o.tag ? ': ' + o.tag : ''));
-        k2 = SB.Content.ui.desk && SB.Content.ui.desk.tip ? SB.Content.ui.desk.tip[/^clip\d/.test(o.id) ? 'clip' : o.id] : '';
+        p.b.setAttribute('aria-label', o.name + (o.locked ? ': ' + o.why : o.tag ? ': ' + o.tag : ''));
+        if (o.locked) p.b.setAttribute('aria-disabled', 'true'); else p.b.removeAttribute('aria-disabled');
+        p.b.classList.toggle('is-locked', !!o.locked);
+        if (!o.locked && p.b.classList.contains('is-asking')) p.b.classList.remove('is-asking');
+        k2 = SB.Content.ui.desk && SB.Content.ui.desk.tip ? SB.Content.ui.desk.tip[o.id] : '';
         p.b.setAttribute('data-tip-head', o.name);
-        p.b.setAttribute('data-tip', (o.tag ? o.tag.charAt(0).toUpperCase() + o.tag.slice(1) + '.' : '') + (k2 ? '\n' + k2 : ''));
+        p.b.setAttribute('data-tip', o.locked ? o.why : (o.tag ? o.tag.charAt(0).toUpperCase() + o.tag.slice(1) + '.' : '') + (k2 ? '\n' + k2 : ''));
         k2 = undefined;
         if (p.state.textContent !== o.state) p.state.textContent = o.state;
         p.state.hidden = !o.state;
@@ -1010,29 +885,21 @@
         p.b.hidden = !!o.hidden;
         if (p.b.style && p.b.style.setProperty) p.b.style.setProperty('--hl', hexA(v.hot, 0.72));
         put(p.b, o);
-        k2 = layerKey(o.id, v) + '|' + o.box.join(',') + '|' + (o.disp ? o.disp.scale.toFixed(3) + ',' + Math.round(o.disp.x0) + ',' + Math.round(o.disp.y0) : '');
+        k2 = layerKey(o.id, v) + '|' + o.box.join(',') + '|' + (o.disp ? o.disp.scale.toFixed(3) + ',' + Math.round(o.disp.x0) + ',' + Math.round(o.disp.y0) : '') + (o.locked ? '|grey' : '');
         if (memo[o.id] !== k2) {
           memo[o.id] = k2;
           vb = vbOf(o.box);
           svg = svgDoc(vb, layerHtml(o.id, v, s, o.box));
           p.art.innerHTML = svg;
           p.obj.classList.remove('is-copied');
-          raster(o.id, p.cv, svg, vb, v.seed + o.id, (function (obj) { return function () { obj.classList.add('is-copied'); }; })(p.obj), o.disp);
+          raster(o.id, p.cv, svg, vb, v.seed + o.id, (function (obj) { return function () { obj.classList.add('is-copied'); }; })(p.obj), o.disp, !!o.locked);
         }
-        if (o.id === 'lamp') drawLive(p, v, o);
-        if (o.id === 'jacket') drawJacket(p, o, s);
-        if (o.id === 'phone') p.live.innerHTML = v.needs > 0 ? '<svg viewBox="' + vbOf(o.box).join(' ') + '"><rect class="dk-glow" x="' + (o.box[0] + 12) + '" y="' + (o.box[1] + 36) + '" width="' + (o.box[2] - 24) + '" height="' + (o.box[3] - 84) + '" fill="#fffbe0" fill-opacity=".16"/></svg>' : '';
+        if (o.id === 'phone') {
+          vb = phoneScreen(o.box);
+          p.live.innerHTML = v.needs > 0 && !o.locked ? '<svg viewBox="' + vbOf(o.box).join(' ') + '"><rect class="dk-glow" x="' + vb[0] + '" y="' + vb[1] + '" width="' + vb[2] + '" height="' + vb[3] + '" fill="#fffbe0" fill-opacity=".16"/></svg>' : '';
+        }
       });
     }
-    function drawLive(p, v, o) {
-      var out = '';
-      if (v.playing) reels(o.box).forEach(function (q) {
-        out += '<g class="dk-reel" style="transform-origin:' + q[0] + 'px ' + q[1] + 'px"><circle cx="' + q[0] + '" cy="' + q[1] + '" r="8" fill="' + PAPER + '"/>' +
-               [0, 60, 120].map(function (a) { return '<path d="M' + q[0] + ' ' + (q[1] - 13) + 'V' + (q[1] + 13) + '" stroke="' + T + '" stroke-width="3" transform="rotate(' + a + ' ' + q[0] + ' ' + q[1] + ')"/>'; }).join('') + '</g>';
-      });
-      p.live.innerHTML = out ? '<svg viewBox="' + vbOf(o.box).join(' ') + '">' + out + '</svg>' : '';
-    }
-
 
     /* ---------------------------------------------------------------- */
     /* render                                                           */
@@ -1042,7 +909,7 @@
     function render(s, info) {
       var el = typeof document !== 'undefined' && document.getElementById ? document.getElementById('desk') : null, v, k2, svg, tb;
       if (!el) return;
-      if (!s || (info && info.full)) { el.hidden = true; topBar(false); return; }
+      if (!s || (info && info.full)) { el.hidden = true; topBar(false, false); return; }
       el.hidden = false;
       if (host !== el || !stage) build(el);
       sizeUnit();
@@ -1064,57 +931,80 @@
       el.classList.toggle('is-playing', !!v.playing);
       el.classList.toggle('is-under', !!(info && info.closeup));
       if (hits) { if (info && info.closeup) hits.setAttribute('inert', ''); else hits.removeAttribute('inert'); }
-      topBar(!!(info && info.closeup));
+      topBar(!!(info && info.closeup), true);
     }
 
-    /* The top bar (0.9): while a close-up covers the desk, the phone, the show and the next flyer stay one press away in a
-     * strip above every page, so nobody goes back to the desk to find the phone. Pressing one opens its close-up in place. */
+    /* The top bar: PAUSE (sound, saves and the settings) sits in the middle of the frame's top band on the desk and on
+     * every close-up (user 2026-11-28). While a close-up covers the desk, the six things stay one press away beside it,
+     * so nobody goes back to the desk to find the phone. The one on screen now and the greyed ones are left off; the
+     * flyer board is left off too (its list of shows is the notebook's). */
+    var SIX = ['phone', 'notebook', 'paper', 'tonight', 'wall', 'drawer'];
     var barEl = null, barKey = '';
-    function topBar(on) {
-      var d = typeof document !== 'undefined' ? document : null, ids = ['phone', 'clips', 'clip0', 'clip', 'paper'], list = [], here, k, seen = {};
+    function topBar(on, shown) {
+      var d = typeof document !== 'undefined' ? document : null, list = [], here, k, kids;
       if (!d || !d.body) return;
-      if (!on) { if (barEl && barEl.parentNode) barEl.parentNode.removeChild(barEl); barEl = null; barKey = ''; return; }
+      if (!shown) { if (barEl && barEl.parentNode) barEl.parentNode.removeChild(barEl); barEl = null; barKey = ''; return; }
       here = SB.UI.route ? SB.UI.route() : null;
-      current.forEach(function (o) {
-        if (ids.indexOf(o.id) < 0 || o.hidden || !o.route || o.route === here || seen[o.route + (o.id === 'phone' ? 'p' : '')]) return;
-        seen[o.route + (o.id === 'phone' ? 'p' : '')] = 1;
+      if (on) SIX.forEach(function (id) {
+        var o = null, i;
+        if (id === 'wall') return;
+        for (i = 0; i < current.length; i++) if (current[i].id === id) o = current[i];
+        if (!o || o.hidden || o.locked || (o.route && o.route === here)) return;
+        if (!o.route && id !== 'tonight') return;
         list.push(o);
       });
-      list = list.slice(0, 3);
       k = here + '|' + list.map(function (o) { return o.id + ':' + (o.tag || '') + ':' + (o.state || ''); }).join(',');
       if (barEl && barKey === k && barEl.isConnected !== false) return;
       barKey = k;
       if (barEl && barEl.parentNode) barEl.parentNode.removeChild(barEl);
-      if (!list.length) { barEl = null; return; }
-      barEl = h('nav', { class: 'dk-bar', aria: { label: 'Desk shortcuts' },
-                         style: { position: 'fixed', top: '0', right: '0', zIndex: '40', display: 'flex', gap: '6px', padding: '6px 8px', background: 'rgba(14,14,15,.9)' } },
-        list.map(function (o) {
+      kids = list.map(function (o) {
           return h('button', { type: 'button', class: 'dk-bar-b pz-hl' + (o.hot ? ' is-hot' : ''), data: { fk: 'bar-' + o.id },
-                               aria: { label: o.name + (o.tag ? ': ' + o.tag : ''), keyshortcuts: o.id === 'phone' ? 'P' : null },
-                               text: (o.id === 'phone' && o.state ? o.name + ' ' + o.state : o.name),
-                               on: { click: function () { SB.UI.go(o.route, o.params); } } });
-        }));
+                               aria: { label: o.name + (o.tag ? ': ' + o.tag : ''), keyshortcuts: String(SIX.indexOf(o.id) + 1) },
+                               text: o.strip + (o.id === 'phone' && o.state ? ' · ' + o.state : ''),
+                               on: { click: function () { open(o.id); } } });
+        });
+      kids.push(h('button', { type: 'button', class: 'dk-bar-b dk-pause pz-hl', data: { fk: 'pause' }, aria: { label: L('pauseSay') }, text: L('pause'),
+                              on: { click: function () { if (SB.Pause && SB.Pause.open) SB.Pause.open(); } } }));
+      barEl = h('nav', { class: 'dk-bar' + (list.length ? '' : ' is-alone'), aria: { label: 'Desk shortcuts' } }, kids);   // top centre of the frame (css/desk-scene.css)
       /* first in the document, so it is the first Tab stop on every page (keyboard play, 0.9), not the last after the whole page */
       if (d.body.firstChild) d.body.insertBefore(barEl, d.body.firstChild); else d.body.appendChild(barEl);
     }
 
-    /** open(id): pick up a thing on the desk: its route opens as a close-up, the tape deck plays the night out (at an
-     *  evening it points at the pinned clock, the one place a night is called), the coffee answers. */
+
+    /* a locked thing says in one line when it opens, near the thing, for a couple of seconds */
+    function whyNow(o) {
+      var p = built[o.id];
+      if (!p || !p.why) return;
+      p.why.textContent = o.why || '';
+      p.b.classList.add('is-asking');
+      if (whyTimers[o.id]) clearTimeout(whyTimers[o.id]);
+      whyTimers[o.id] = setTimeout(function () { whyTimers[o.id] = null; p.b.classList.remove('is-asking'); }, 2600);
+    }
+    /** locked(id): does the desk have this object greyed right now (for the shortcuts), { locked, why } */
+    function lockOf(id) {
+      var o = null, i;
+      for (i = 0; i < current.length; i++) if (current[i].id === id) o = current[i];
+      return o && o.locked ? { locked: true, why: o.why } : { locked: false, why: '' };
+    }
+
+    /** open(id): pick up a thing on the desk: its route opens as a close-up; the to-do list opens the to-do sheet. */
     function open(id) {
       var o = null, i;
       for (i = 0; i < current.length; i++) if (current[i].id === id) o = current[i];
       if (!o) return;
+      if (o.locked) { whyNow(o); return; }
+      delete fresh[id];
       if (SB.Rungs && SB.UI.game && SB.UI.game() && SB.Rungs.isNew(SB.UI.game(), id)) SB.UI.act(function (st) { SB.Rungs.opened(st, id); });
-      if (id === 'notebook') { seenLearned = lastLearned; memo.notebook = null; }
-      if (id === 'lamp') {
-        if (SB.UI.lamp && (SB.UI.lamp.label() || {}).key === 'night') { if (SB.NightClock) SB.NightClock.nudge(); }
-        else if (SB.UI.lamp) SB.UI.lamp.pull();
-        return;
-      }
-      if (id === 'mug') { if (SB.DeskCloseup) SB.DeskCloseup.stress(); return; }
+      /* picking up the thing the walkthrough just brought out reads its "new on your desk" note (js/ui/story.js) */
+      safe(function () {
+        var g = SB.UI.game ? SB.UI.game() : null, c = g && SB.Tutorial && SB.Tutorial.current ? SB.Tutorial.current(g) : null;
+        if (c && c.opens === id && SB.Chapters && SB.Chapters.markSeen && !(g.story && g.story.seen && g.story.seen.indexOf('DESKNEW_' + id) >= 0))
+          SB.UI.act(function (st) { SB.Chapters.markSeen(st, 'DESKNEW_' + id); return { ok: true }; });
+      }, null);
       if (id === 'tonight') { if (SB.UI.evening) SB.UI.evening.open(); return; }
       if (o.route) SB.UI.go(o.route, o.params);
     }
+
 
     /* The 'desk' route: nothing in #main but a hidden week screen, so the play loop runs while you sit here. */
     SB.UI.screen('desk', { rail: null, title: 'ui.desk.title', full: false, desk: true, mount: function (root) {
@@ -1129,6 +1019,20 @@
       };
     } });
 
-    return { render: render, open: open, objects: function () { return current.slice(); } };
+    /** art(id): a thing's drawing as the desk draws it, for the frame (js/ui/frame.js): { svg, key, name, tag, state,
+     *  hot, route, params } or null before the desk has drawn */
+    function art(id, stack) {
+      var o = null, i, vb, g = SB.UI.game();
+      if (!lastV || !g) return null;
+      for (i = 0; i < current.length; i++) if (current[i].id === id) o = current[i];
+      if (!o) return null;
+      vb = [o.box[0] - 10, o.box[1] - 10, o.box[2] + 20, o.box[3] + 20];   // a thin margin: the frame shows the thing, not the table round it
+      if (stack && id === 'tin') vb = [o.box[0] - 252, o.box[1] - 10, o.box[2] + 262, o.box[3] + 30];
+      return { svg: svgDoc(vb, (stack && id === 'tin' ? drawTinStack(o.box) : '') + layerHtml(id, lastV, g, o.box)), key: layerKey(id, lastV) + '|' + o.box.join(',') + (stack ? '|stack' : '') + (o.locked ? '|grey' : ''), w: vb[2], h: vb[3],
+               name: o.name, tag: o.tag, state: o.state, hot: o.hot, route: o.route, params: o.params };
+    }
+    return { render: render, open: open, art: art, locked: lockOf, objects: function () { return current.slice(); },
+             /* the six and where they lie, for tests */
+             SIX: SIX.slice(), AREA: AREA, LAYOUT: LAYOUT, BOX: BOX, M: M };
   });
 })(SB);

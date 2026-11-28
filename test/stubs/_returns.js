@@ -42,6 +42,11 @@ var CLOSE_REPORT = '{ week: (arguments[0] && arguments[0].week && arguments[0].w
 module.exports = {
   /* things the manifest does not list but a neighbour may call: { Module: 'source of members, comma separated' } */
   EXTRA: {
+    /* spec 15 (show flow): what the vetting, date-asking and to-do work added to modules the manifest lists */
+    Jobs: "billDone: function () { return true; }, todo: function () { return []; }",
+    Rooms: "askDates: function () { return { ok: true, askId: 'a0', showId: null, records: [] }; }, askable: function () { return []; }, hasCalendar: function () { return false; }, publicCalendar: function () { return []; }",
+    Mail: "markAnswered: function () { return { ok: true }; }, tellBand: function () { return { ok: true, askId: 'a0', records: [] }; }, passSlots: function () { return {}; }, answerInPerson: function () { return { ok: true, records: [] }; }",
+    Bands: "inStack: function () { return true; }, addToStack: function () { return undefined; }",
     Notebook: "key: { aff: function (f, b) { return 'aff:' + f + ':' + b; }, draw: function (b, z) { return 'draw:' + b + ':' + z; }, cross: function (b) { return 'cross:' + b; }, live: function (b) { return 'live:' + b; }, rel: function (b) { return 'rel:' + b; }, promo: function (b) { return 'promo:' + b; }, honest: function (b) { return 'honest:' + b; }, night: function (g, d) { return 'night:' + g + ':' + d; }, roomgen: function (r, g) { return 'roomgen:' + r + ':' + g; }, roomcap: function (r) { return 'roomcap:' + r; }, roomfit: function (r) { return 'roomfit:' + r; }, chan: function (c, g) { return 'chan:' + c + ':' + g; }, price: function (g) { return 'price:' + g; }, zone: function (z) { return 'zone:' + z; }, heat: function (g) { return 'heat:' + g; }, person: function (p) { return 'person:' + p; } }"
   },
 
@@ -76,6 +81,19 @@ module.exports = {
   'Week.endNight': OK,
   'Week.crunch': '[]',
 
+  'Shows.addOwnBand': OK,
+  'Shows.setHouseRules': OK,
+  'Shows.tellOff': '{ ok: true, records: [] }',
+  'Bands.yesWords': "{ k: 'EVEN', yes: 0.5 }",
+  'Bands.filledLine': "''",
+  'Bands.cancelLine': "''",
+  'Bands.ensurePlayerBand': 'null',
+  'Rooms.facts': "{ cap: 0, curfew: null, host: '', hostStage: 'STRANGER', hostKind: null, parking: null, neighbor: null, pa: 'NONE', soundFee: 0, ages: ['ALL'], outdoor: false, house: false, drinks: false }",
+  'Rooms.howIn': "{ ok: true, steps: [] }",
+  'Moments.afterShow': 'undefined',
+  'Moments.note': 'undefined',
+  'Moments.milestones': '[]',
+  'Moments.kept': 'null',
   'Shows.create': "{ ok: true, showId: 's0' }",
   'Shows.get': "{ id: arguments[1], status: 'DRAFT', day: 0, roomId: null, bill: { slots: [], times: [], doors: 0, ends: 0, locked: false }, deal: null, door: {}, promo: {}, prep: {}, crew: {}, mods: {}, result: null }",
   'Shows.list': '[]',

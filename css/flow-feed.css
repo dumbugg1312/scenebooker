@@ -1,0 +1,71 @@
+/* Scene Booker — css/flow-feed.css: the feed (js/ui/screens/feed.js), prefix fd-.
+ * Each post is a small scrap torn off a printout, pasted down a little crooked with a hard shadow, the handle typed in
+ * bold and the post under it. A post with a lesson has a paper clip over its top edge; a kept post is stamped FILED.
+ * Works held in a close-up or inside the phone's THE FEED tab: the view fills its host and its list scrolls. */
+.fd { position: relative; display: flex; flex-direction: column; gap: calc(var(--p) * 12); height: 100%; min-height: 0; box-sizing: border-box;
+  padding: calc(var(--p) * 10) calc(var(--p) * 14) calc(var(--p) * 12); color: var(--toner); }
+.fd-top { flex: none; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: calc(var(--p) * 8) calc(var(--p) * 16); }
+.fd-title { margin: 0; }
+.fd-tabs { min-height: calc(var(--p) * 40); }
+.fd-panel, .fd-open { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: calc(var(--p) * 6) calc(var(--p) * 12) calc(var(--p) * 18) calc(var(--p) * 6); }
+.fd-none { max-width: calc(var(--p) * 520); padding: calc(var(--p) * 16) calc(var(--p) * 18); }
+
+/* the list */
+.fd-list { list-style: none; margin: 0 auto; padding: 0; max-width: calc(var(--p) * 620); display: flex; flex-direction: column; gap: calc(var(--p) * 16); }
+.fd-li { display: block; }
+.fd-post { all: unset; box-sizing: border-box; position: relative; display: flex; flex-direction: column; gap: calc(var(--p) * 6); width: 100%; cursor: pointer;
+  padding: calc(var(--p) * 14) calc(var(--p) * 18) calc(var(--p) * 18); background: var(--fd-paper, var(--pp-white)); color: var(--toner);
+  transform: rotate(calc(var(--fd-rot, 0deg) * var(--kt-tilt, 1))); box-shadow: calc(var(--p) * 4) calc(var(--p) * 5) 0 rgba(0, 0, 0, .5);
+  /* torn along the bottom, cut clean on top */
+  clip-path: polygon(0 0, 100% 0, 100% 92%, 96% 97%, 91% 93%, 85% 99%, 78% 94%, 71% 98%, 64% 93%, 57% 99%, 50% 95%, 43% 100%, 36% 94%, 29% 98%, 22% 93%, 15% 99%, 8% 94%, 3% 98%, 0 93%); }
+.fd-post:hover, .fd-post:focus-visible { outline: calc(var(--p) * 3) solid var(--hl-solid); outline-offset: calc(var(--p) * -3); }
+.fd-post:focus-visible { clip-path: none; }
+.fd-paper--white { --fd-paper: var(--pp-white); }
+.fd-paper--bone { --fd-paper: var(--pp-bond); }
+.fd-paper--canary { --fd-paper: var(--kt-canary, #f3e27a); }
+.fd-paper--blue { --fd-paper: var(--pp-blue); }
+.fd-paper--pink { --fd-paper: var(--kt-pink, #f2c4cf); }
+.fd-paper--green { --fd-paper: var(--pp-green); }
+.fd-post.is-filed { opacity: .82; }
+
+.fd-head { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--p) * 4) calc(var(--p) * 10); }
+.fd-who { flex: none; display: inline-flex; }
+.fd-ini { width: calc(var(--p) * 30); height: calc(var(--p) * 30); place-items: center; justify-content: center; align-items: center; background: var(--toner); color: var(--pp-bond);
+  font: 400 calc(var(--fs) * 18)/1 var(--f-gothic); transform: rotate(-4deg); }
+.fd-handle { font: 700 calc(var(--fs) * 15)/1.2 var(--f-type); }
+.fd-kind { font: italic 400 calc(var(--fs) * 13)/1.2 var(--f-type); opacity: .8; }
+.fd-when { margin-left: auto; font: 400 calc(var(--fs) * 12.5)/1.2 var(--f-type); text-transform: uppercase; letter-spacing: .06em; opacity: .7; }
+/* NEW is a strip stuck along the post's top edge, above the header, so a long handle never pushes it onto a line of
+   its own (the post's torn-paper clip keeps it inside the paper) */
+.fd-post:has(.fd-new) { padding-top: calc(var(--p) * 24); }
+.fd-new { position: absolute; z-index: 2; left: calc(var(--p) * 14); top: calc(var(--p) * 3); padding: calc(var(--p) * 1) calc(var(--p) * 6); background: var(--hl-solid); font: 400 calc(var(--fs) * 13)/1.2 var(--f-gothic); letter-spacing: .08em; transform: rotate(-2deg); }
+.fd-body { display: block; font: 400 calc(var(--fs) * 15.5)/1.45 var(--f-type); white-space: pre-line; overflow-wrap: anywhere; }
+.fd-meta { display: flex; align-items: center; gap: calc(var(--p) * 12); margin: 0; font: 400 calc(var(--fs) * 12.5)/1.2 var(--f-type); text-transform: uppercase; letter-spacing: .06em; }
+.fd-likes { opacity: .75; }
+.fd-rp, .fd-filedtag { padding: calc(var(--p) * 1) calc(var(--p) * 6); border: calc(var(--p) * 1.5) solid currentColor; font-family: var(--f-gothic); letter-spacing: .08em; transform: rotate(-2deg); }
+
+/* the paper clip over the top edge */
+.fd-clip { position: absolute; top: calc(var(--p) * 2); right: calc(var(--p) * 26); transform: rotate(12deg); pointer-events: none; }
+.fd-clip svg { width: calc(var(--p) * 16); height: calc(var(--p) * 40); display: block; }
+.fd-post.has-lesson { padding-right: calc(var(--p) * 50); }
+
+/* an opened post */
+.fd-open { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--p) * 16); max-width: calc(var(--p) * 680); margin: 0 auto; width: 100%; box-sizing: border-box; }
+.fd-big { position: relative; align-self: stretch; display: flex; flex-direction: column; gap: calc(var(--p) * 8); padding: calc(var(--p) * 18) calc(var(--p) * 22) calc(var(--p) * 20);
+  background: var(--pp-white); transform: rotate(-.5deg); box-shadow: calc(var(--p) * 5) calc(var(--p) * 6) 0 rgba(0, 0, 0, .5); }
+.fd-big.has-lesson { padding-right: calc(var(--p) * 56); }
+.fd-big .fd-body { font-size: calc(var(--fs) * 19); line-height: 1.4; margin: 0; }
+.fd-filed { position: absolute; right: calc(var(--p) * 18); bottom: calc(var(--p) * 6); transform: rotate(-9deg); pointer-events: none; }
+.fd-filed .cc-pic svg { width: calc(var(--p) * 140); height: auto; display: block; }
+.fd-filed-t { display: inline-block; padding: calc(var(--p) * 4) calc(var(--p) * 12); border: calc(var(--p) * 4) double var(--toner); font: 400 calc(var(--fs) * 26)/1 var(--f-gothic); }
+.fd-lesson { align-self: stretch; padding: calc(var(--p) * 16) calc(var(--p) * 20) calc(var(--p) * 18); display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--p) * 10); }
+.fd-lesson .kt-label { margin: 0; }
+.fd-lesson-t { margin: 0; font: 400 calc(var(--fs) * 16.5)/1.45 var(--f-type); }
+.fd-where { margin: 0; padding: calc(var(--p) * 3) calc(var(--p) * 8); background: var(--hl-swipe); font: 400 calc(var(--fs) * 15)/1.35 var(--f-type); }
+.fd-nolesson { margin: 0; }
+.fd-rp-card { align-self: stretch; padding: calc(var(--p) * 14) calc(var(--p) * 18) calc(var(--p) * 18); display: flex; flex-direction: column; gap: calc(var(--p) * 10); }
+.fd-rpbox { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--p) * 8) calc(var(--p) * 14); }
+.fd-why { margin: 0; font: italic 400 calc(var(--fs) * 14)/1.35 var(--f-type); color: var(--late, #b42318); }
+
+/* after the ratings: DONE */
+.fd-foot { flex: none; display: flex; justify-content: flex-end; padding-top: calc(var(--p) * 4); }

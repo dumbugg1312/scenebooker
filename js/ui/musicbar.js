@@ -152,7 +152,7 @@
     show = !!(M && M.has && M.has()) && !away();
     if (root.hidden === show) { root.hidden = !show; if (!show) setOpen(false); }
     if (!show) return;
-    n = M.now(); t = n.track;
+    n = M.now(); t = n.track || n.next;   // before anything has played: the song that will
     txt = t ? L('now', { artist: t.artist || '?', title: t.title || '?' }) : L('idle');
     k = [n.playing ? 1 : 0, txt].join('|');
     if (k !== last.key) {
@@ -163,6 +163,7 @@
       kPlay.classList.toggle('is-down', !!n.playing);
       songIn.textContent = txt;
       song.title = txt;
+      song.hidden = !t;   // nothing playing: just the one row of keys, no MIXTAPE strip over it (user 2026-11-24)
     }
     if (t && n.playing && t.file !== last.file) { last.file = t.file; peek(); }
     lit = Math.round(n.volume * 5);
@@ -217,6 +218,9 @@
       try { rt = SB.UI.route() || ''; } catch (e) { rt = ''; }
       if (rt === 'desk') order = ['tr', 'br', 'bl', 'tl'];
       root.classList.toggle('on-desk', rt === 'desk');
+      /* on the desk it always lives top right (user 2026-11-24: "i thought we moved this to the top right corner??"):
+         the hit test there found the push pins by the settings and sent it to the bottom left */
+      if (rt === 'desk' || (D.body && D.body.classList.contains('sb-framed'))) { best = 'tr'; bestN = 0; order = []; }   // the frame's top right (js/ui/frame.js)
       for (i = 0; i < order.length; i++) {
         c = order[i];
         x = c.charAt(1) === 'r' ? ox + 1600 * u - 18 * p - w : ox + 18 * p;
@@ -302,6 +306,7 @@
 
     /* the cassette itself: the way in */
     tape = el('button', 'mb-tape pz-hl', root);
+    tape.setAttribute('data-no-tip', '');   // hovering opens the controls: no tooltip saying so (user 2026-11-24)
     tape.type = 'button';
     tape.setAttribute('aria-controls', 'mb-deck');
     var shell = el('span', 'mb-shell', tape);

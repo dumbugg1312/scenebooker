@@ -1,8 +1,8 @@
 'use strict';
 // model.test — the golden show of mechanics 1.13 (06-harness section 3, `model.test`), built from test/fixtures/golden.js.
 // Written from the spec and mechanics, never from the engine. It runs only when SB.Model and SB.Forecast are real files.
-//   heads 100 +- 4, by generation 23 / 66 / 11 +- 3, night score 69 +- 2, door $910 +- $40, under the lens overrides { stale: false };
-//   Par 87 +- 4 under { followers: 300, invites: false, stale: false } (mechanics' "ordinary job") with the house-rules turnout taken
+//   heads 107 +- 4, by generation 21 / 72 / 14 +- 3, night score 70 +- 2, door $980 +- $40 (re-baselined for the spec 15 lead retune; mechanics' figures were 100 / 23 66 11 / 69 / $910), under the lens overrides { stale: false };
+//   Par 85 +- 4 under { followers: 300, invites: false, stale: false } (mechanics' "ordinary job") with the house-rules turnout taken
 //   back out, its score 64 +- 6 with the bands and sound as booked, and Par as shipped reported beside it;
 //   each row of "what it would have done otherwise" within 6 percent; the lead table of mechanics 3.5 within 0.04 (0.06 for the
 //   house and the club, see the SPEC? note there) and its reach-by-generation table within 0.04;
@@ -11,6 +11,8 @@
 //   the usual's raw reach for a hall at 300 followers is within 0.02 of CHANNELS.REACH_REF; Model.resolve averages under 1 ms.
 // The example's one labelled luck (the first cool evening, +5 percent) is stored on show.night.luck by the fixture (withLuck). If the
 // model does not read it (Demand.luck lacks FINE_EVENING) the figures are scaled by 1.05 instead, and a note says so.
+// The worked example predates the card (design/spec/15-show-flow.md section 4): every TRUTH lens here carries noCard, so these
+// figures are the formula alone. The card's multipliers on top of it are tested in cardmodel.test.js.
 const H = require('../helpers.js');
 const golden = require('../fixtures/golden.js');
 
@@ -21,7 +23,7 @@ module.exports = function (t) {
   const fx = golden.build(SB, { notebook: true });
 
   function run(f, mode, over, withLuck) {
-    const lens = SB.Forecast.lens(f.state, mode || 'TRUTH', over || { stale: false });
+    const lens = SB.Forecast.lens(f.state, mode || 'TRUTH', Object.assign({ noCard: true }, over || { stale: false }));
     if (withLuck === false) lens.luck = false;
     const r = SB.Model.resolve(f.state, f.show, lens, f.show.mods);
     const luck = r && r.demand && r.demand.luck || [];
@@ -34,7 +36,7 @@ module.exports = function (t) {
   /* ---- the golden show ---- */
   H.section(t, 'golden show', () => {
     const f = fx.withLuck();
-    const r = run(f, 'TRUTH', { stale: false });
+    const r = run(f, 'TRUTH', { stale: false, noCard: true });
     const n = r.night;
     if (!r.luckApplied) t.note('model: the stored FINE_EVENING luck was not applied (Demand.luck lacks it); figures scaled by 1.05');
     t.near(adj(r, n.heads), X.heads, X.headsTol, 'heads');
@@ -67,7 +69,7 @@ module.exports = function (t) {
     //   the bands and the sound person as booked, so the score is read from Model.night on the Par demand under the truth lens.
     const parHeads = par.night.heads / C.HOUSE_RULES_TURNOUT;
     t.near(parHeads, X.par, X.parTol, 'Par under the ordinary-job overrides (' + par.night.heads + ' with the house-rules turnout)');
-    const truthLens = SB.Forecast.lens(f.state, 'TRUTH', { stale: false }); truthLens.luck = false;
+    const truthLens = SB.Forecast.lens(f.state, 'TRUTH', { stale: false, noCard: true }); truthLens.luck = false;
     const parLens = SB.Forecast.lens(f.state, 'PAR', over);
     const asBooked = SB.Model.night(f.state, f.show, SB.Model.demand(f.state, f.show, parLens), {}, truthLens);
     t.near(asBooked.q, X.parQ, 6, 'Par night score, the Par crowd with the bands and sound as booked');
@@ -83,7 +85,7 @@ module.exports = function (t) {
     golden.VARIANTS.forEach(name => {
       const v = fx.variant(name), exp = X.rows[name]; if (!exp) return;
       let r;
-      try { r = run(v, 'TRUTH', v.lensOver || { stale: false }); } catch (e) { t.fail('variant ' + name + ' threw: ' + e.message); return; }
+      try { r = run(v, 'TRUTH', v.lensOver || { stale: false, noCard: true }); } catch (e) { t.fail('variant ' + name + ' threw: ' + e.message); return; }
       const rain = name === 'rain';
       const heads = adj(r, r.night.heads, rain);
       t.near(heads, exp.heads, Math.max(2, X.rowTol * exp.heads), 'variant ' + name + ': heads');
@@ -91,17 +93,19 @@ module.exports = function (t) {
       if (exp.q !== undefined) t.near(r.night.q, exp.q, Math.max(4, X.rowTol * 100), 'variant ' + name + ': night score');
       if (exp.door !== undefined && r.night.gross !== undefined) t.near(adj(r, r.night.gross, rain), exp.door, Math.max(30, X.rowTol * exp.door), 'variant ' + name + ': door');
     });
-    const ro = run(fx.variant('barRoom'), 'TRUTH', { stale: false });
+    const ro = run(fx.variant('barRoom'), 'TRUTH', { stale: false, noCard: true });
     t.eq(ro.night.byGen[0], 0, 'a 21-and-over room admits no kids');
     t.ok(ro.demand.byGen[0] >= 0, 'the kids\' demand is reported (and the room, not the demand, keeps them out)');
   });
 
   /* ---- the lead table of mechanics 3.5 ---- */
   H.section(t, 'lead table', () => {
+    // Re-baselined 2026-11-27 for the spec 15 retune (TAU 3 / 4.5 / 6, LEAD_EXP 1, WOM_T 8, LISTING_DEADLINE 8): mechanics' table was
+    // for the slower curves (a month's notice, now about two weeks). The shape is held: shares rise with notice and flatten out.
     const table = {
-      HOUSE: { 42: .99, 35: .99, 28: .97, 21: .93, 14: .80, 10: .58, 7: .41, 5: .30, 3: .18, 1: .11 },
-      HALL:  { 42: .99, 35: .98, 28: .96, 21: .89, 14: .74, 10: .52, 7: .36, 5: .26, 3: .17, 1: .11 },
-      CLUB:  { 42: .98, 35: .96, 28: .92, 21: .82, 14: .66, 10: .43, 7: .30, 5: .23, 3: .16, 1: .11 }
+      HOUSE: { 42: 1, 35: 1, 28: 1, 21: .99, 14: .97, 10: .90, 7: .70, 5: .50, 3: .35, 1: .18 },
+      HALL:  { 42: 1, 35: 1, 28: .99, 21: .98, 14: .95, 10: .87, 7: .66, 5: .47, 3: .33, 1: .17 },
+      CLUB:  { 42: 1, 35: .99, 28: .99, 21: .97, 14: .93, 10: .84, 7: .63, 5: .45, 3: .30, 1: .15 }
     };
     // "everything started on the given day and done promptly after": flyer and announce that day, bands sharing two days later,
     // runs five days later, listings only if still open; compared with eight weeks' notice. Only the room kind changes.
@@ -119,7 +123,7 @@ module.exports = function (t) {
     }
     function heads(kind, daysOut) {
       const v = retimed(kind, daysOut);
-      return SB.Model.resolve(v.state, v.show, SB.Forecast.lens(v.state, 'TRUTH', { stale: false }), {}).night.heads;
+      return SB.Model.resolve(v.state, v.show, SB.Forecast.lens(v.state, 'TRUTH', { stale: false, noCard: true }), {}).night.heads;
     }
     Object.keys(table).forEach(kind => {
       const base = heads(kind, 56);
@@ -133,10 +137,10 @@ module.exports = function (t) {
       });
     });
     // "who is lost first": the hall show's reach by generation
-    const lost = { 42: [1.18, 1.18, 1.11], 28: [1.10, 1.06, 1.00], 21: [1.00, .94, .91], 14: [.80, .75, .79], 7: [.39, .30, .18], 3: [.18, .14, .10] };
+    const lost = { 42: [1.21, 1.24, 1.21], 28: [1.20, 1.23, 1.20], 21: [1.18, 1.20, 1.17], 14: [1.11, 1.13, 1.09], 7: [.80, .72, .48], 3: [.38, .32, .18] };
     Object.keys(lost).forEach(d => {
       const v = retimed('HALL', Number(d));
-      const r = SB.Model.reach(v.state, v.show, SB.Forecast.lens(v.state, 'TRUTH', { stale: false }), v.day);
+      const r = SB.Model.reach(v.state, v.show, SB.Forecast.lens(v.state, 'TRUTH', { stale: false, noCard: true }), v.day);
       r.reach.forEach((x, g) => t.near(x, lost[d][g], .04, 'hall, promotion from ' + d + ' days out: reach of generation ' + g));
     });
   });
@@ -161,7 +165,7 @@ module.exports = function (t) {
       // rule, and at $10 it lifts Can with every band added; a donation door takes price out so only the bill changes.
       s.door.donation = true; s.door.suggested = 5;
       st.player.mailingList = 0; Object.keys(st.regulars.by).forEach(z => { st.regulars.by[z] = st.regulars.by[z].map(r => r.map(() => 0)); }); st.regulars.total = 0;
-      const lens = SB.Forecast.lens(st, 'TRUTH', { stale: false, invites: false });
+      const lens = SB.Forecast.lens(st, 'TRUTH', { stale: false, invites: false, noCard: true });
       lens.luck = false;
       const r = SB.Model.resolve(st, s, lens, {});
       const br = r.demand.byReason || {}; let sum = 0; Object.keys(br.BAND || {}).forEach(b => { sum += br.BAND[b]; });
@@ -186,7 +190,7 @@ module.exports = function (t) {
     s.promo.flyer.day = f.day - 80; s.promo.announce = f.day - 80; s.promo.printed = f.day - 70; s.promo.listings = f.day - 60; s.promo.push = f.day - 3;
     Object.keys(s.promo.runs).forEach(k => { s.promo.runs[k].day = f.day - 60; s.promo.runs[k].effect = 1.2; });
     s.promo.shares = {}; ids.forEach(id => { s.promo.shares[id] = f.day - 70; });
-    const r = SB.Model.resolve(st, s, SB.Forecast.lens(st, 'TRUTH', {}), {});
+    const r = SB.Model.resolve(st, s, SB.Forecast.lens(st, 'TRUTH', { noCard: true }), {});
     t.ok(isFinite(r.night.heads) && r.night.heads >= 0, 'five tier-4 bands at heat +1 and full reach give a finite number of heads');
     const flat = []; Object.keys(st.zones).forEach(z => st.zones[z].pop.forEach(row => row.forEach(v => flat.push(v))));
     const cells = r.demand.cells || [];
@@ -201,13 +205,13 @@ module.exports = function (t) {
   H.section(t, 'deals and pays', () => {
     Object.keys(E.DEAL).forEach(shape => {
       const f = fx.variant('noPush'); f.show.deal.shape = shape;
-      const r = SB.Model.reach(f.state, f.show, SB.Forecast.lens(f.state, 'TRUTH', { stale: false }), f.day);
+      const r = SB.Model.reach(f.state, f.show, SB.Forecast.lens(f.state, 'TRUTH', { stale: false, noCard: true }), f.day);
       t.ok(r.reach.every(isFinite) && Object.keys(r.perBand).every(b => r.perBand[b].every(isFinite)), 'deal ' + shape + ' gives finite reach per band');
       t.ok(C.CHANNELS.SHARE_KEY[shape], 'SHARE_KEY has the deal shape ' + shape);
     });
     Object.keys(E.LOCAL_PAY).forEach(pay => {
       const f = fx.variant('noPush'); f.show.bill.slots[0].pay = pay;
-      const r = SB.Model.reach(f.state, f.show, SB.Forecast.lens(f.state, 'TRUTH', { stale: false }), f.day);
+      const r = SB.Model.reach(f.state, f.show, SB.Forecast.lens(f.state, 'TRUTH', { stale: false, noCard: true }), f.day);
       t.ok(Object.keys(r.perBand).every(b => r.perBand[b].every(isFinite)), 'local pay ' + pay + ' gives finite reach per band');
       t.ok(C.CHANNELS.SHARE_KEY[pay], 'SHARE_KEY has the local pay ' + pay);
     });
@@ -216,7 +220,7 @@ module.exports = function (t) {
   H.section(t, 'incidents', () => {
     // SPEC?: 02-engine 7.7 says Q adds "sum of incident.q" but not how incidents reach Model.night. This test passes them as
     // mods.incidents = [{ kind, q }] and, failing that, as mods.qAdd; a model that ignores both is noted, not failed.
-    const f = fx.withLuck(), lens = SB.Forecast.lens(f.state, 'TRUTH', { stale: false });
+    const f = fx.withLuck(), lens = SB.Forecast.lens(f.state, 'TRUTH', { stale: false, noCard: true });
     const d = SB.Model.demand(f.state, f.show, lens);
     const base = SB.Model.night(f.state, f.show, d, {}, lens);
     const all = Object.keys(C.INCIDENTS).map(k => ({ kind: k, q: k === 'FIGHT' ? -14 : (k === 'HURT' ? -10 : (k === 'NOISE' ? -5 : -3)) }));
@@ -227,10 +231,10 @@ module.exports = function (t) {
     t.ok(qAdd.q < base.q || base.q <= 10, 'mods.qAdd is signed: -10 lowers the score');
     // a one-set show
     const one = fx.variant('noPush'); const sl = one.show.bill.slots[1]; one.show.bill.slots = [sl]; one.show.bill.billing = [sl.bandId]; one.show.bill.times = [1285]; one.show.bill.ends = 1315;
-    const ro = SB.Model.resolve(one.state, one.show, SB.Forecast.lens(one.state, 'TRUTH', { stale: false }), {});
+    const ro = SB.Model.resolve(one.state, one.show, SB.Forecast.lens(one.state, 'TRUTH', { stale: false, noCard: true }), {});
     t.ok(ro.night.q >= 0 && ro.night.q <= 100, 'a one-set show scores 0..100 (' + ro.night.q + ')');
     const two = fx.variant('noPush'); two.show.bill.slots = two.show.bill.slots.slice(0, 2); two.show.bill.billing = two.show.bill.billing.slice(0, 2);
-    const rt = SB.Model.resolve(two.state, two.show, SB.Forecast.lens(two.state, 'TRUTH', { stale: false }), {});
+    const rt = SB.Model.resolve(two.state, two.show, SB.Forecast.lens(two.state, 'TRUTH', { stale: false, noCard: true }), {});
     t.ok(rt.night.q >= 0 && rt.night.q <= 100, 'a two-set show scores 0..100');
   });
 
@@ -244,7 +248,7 @@ module.exports = function (t) {
 
   /* ---- speed ---- */
   H.section(t, 'speed', () => {
-    const f = fx.withLuck(), lens = SB.Forecast.lens(f.state, 'TRUTH', { stale: false });
+    const f = fx.withLuck(), lens = SB.Forecast.lens(f.state, 'TRUTH', { stale: false, noCard: true });
     const t0 = process.hrtime.bigint();
     const N = 300;
     for (let i = 0; i < N; i++) SB.Model.resolve(f.state, f.show, lens, f.show.mods);

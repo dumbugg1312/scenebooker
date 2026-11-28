@@ -15,6 +15,7 @@ SB.module('Jobs', function (SB) {
     promise: function () { return { ok: true }; },
     resolve: function () { return []; },
     flyerSpec: function () { return { showId: arguments[1] }; },
-    setFlyer: function () { return { ok: true }; }
+    setFlyer: function () { return { ok: true }; },
+    billDone: function () { return true; }, todo: function () { return []; }
   };
 });

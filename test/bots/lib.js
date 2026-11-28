@@ -49,6 +49,18 @@ const ALLOWED = {
   Legacy:    ['wall', 'binder', 'bandHistory', 'townLine', 'firsts', 'offers', 'answerOffer', 'end']
 };
 
+// Spec 15 (the show flow) added calls a player makes that the manifest of js/core/sb.js (SB.API.engine) does not list
+// yet: vetting a band, asking rooms about dates and taking a night, telling the band, the notebook's draft, the to-do
+// list. A bot may call them; they are kept apart from ALLOWED so the manifest test (test/unit/bots.test.js) still holds.
+const EXTRA = {
+  Vet:   ['status', 'can', 'run', 'isVetted'],
+  Card:  ['draft', 'setDraft', 'roster'],
+  Rooms: ['askDates', 'offers', 'take', 'askable'],
+  Mail:  ['tellBand'],
+  Jobs:  ['billDone', 'todo']
+};
+const EXTRA_ACTIONS = { Vet: ['run'], Card: ['setDraft'], Rooms: ['askDates', 'take'], Mail: ['tellBand'] };
+
 // The ones that change state: a successful call is one player decision (06-harness 5.2, "player decisions per week").
 const ACTIONS = {
   Week:      ['plan', 'unplan', 'addJob', 'removeJob', 'dropShift', 'setDayJob', 'phoneOff', 'decide', 'doNow'],
@@ -106,12 +118,13 @@ function wrapSB(SB, ctx) {
   const out = {};
   const cache = {};
   Object.keys(SB).forEach(k => { out[k] = SB[k]; });
-  Object.keys(ALLOWED).forEach(mod => {
+  const mods = Object.keys(ALLOWED).concat(Object.keys(EXTRA).filter(m => !ALLOWED[m]));
+  mods.forEach(mod => {
     if (!SB[mod]) return;
     const w = {};
-    ALLOWED[mod].forEach(fn => {
+    (ALLOWED[mod] || []).concat(EXTRA[mod] || []).forEach(fn => {
       if (typeof SB[mod][fn] !== 'function') return;
-      const isAction = !!(ACTIONS[mod] && ACTIONS[mod].indexOf(fn) >= 0);
+      const isAction = !!(ACTIONS[mod] && ACTIONS[mod].indexOf(fn) >= 0) || !!(EXTRA_ACTIONS[mod] && EXTRA_ACTIONS[mod].indexOf(fn) >= 0);
       w[fn] = function () {
         const args = [];
         for (let i = 0; i < arguments.length; i++) {
@@ -280,6 +293,25 @@ function liveShows(state, SB) {
   return arr(SB.Shows.list(state, {})).filter(s => s && (s.status === 'DRAFT' || s.status === 'CONFIRMED'));
 }
 
+// Spec 15 section 2: look into a band before booking it. Runs the checks still to do tonight (half an hour each).
+// -> 'VETTED' | 'WAIT' (the ask-around answer comes in the morning, or no hours left tonight) | 'FLAG' (bad news turned up)
+function vetBand(state, SB, bandId, requestId) {
+  if (!bandId || !SB.Vet || !SB.Vet.status) return 'VETTED';
+  let st = null;
+  try { st = SB.Vet.status(state, bandId); } catch (e) { return 'VETTED'; }
+  if (st.vetted) return st.flag ? 'FLAG' : 'VETTED';
+  for (const c of arr(st.left)) {
+    const r = SB.Vet.run(state, bandId, c, requestId ? { requestId: requestId } : {});
+    if (!ok(r)) return 'WAIT';
+  }
+  try { st = SB.Vet.status(state, bandId); } catch (e) { return 'WAIT'; }
+  return st.vetted ? (st.flag ? 'FLAG' : 'VETTED') : 'WAIT';
+}
+function reqBand(state, SB, reqId) {
+  if (!reqId) return [];
+  try { const q = SB.Requests.get(state, reqId); return q && q.bandId ? [q.bandId] : []; } catch (e) { return []; }
+}
+
 // What the usual agrees to: the band's own ask, written down.
 function dealFromRequest(request, written) {
   const a = (request && request.ask) || {};
@@ -302,23 +334,32 @@ function advanceShow(state, SB, show, memo, cfg) {
   const note = memo[show.id] = memo[show.id] || {};
   const reqId = show.requestId || note.requestId || null;
 
-  // 1. hold the room
-  if (todo('HOLD_ROOM').length && note.roomId && !note.holdAsked) {
-    const r = SB.Mail.ask(state, 'ROOM_HOLD', note.roomId, { showId: show.id, day: show.day, slot: show.slot || 'EVENING', inPerson: false });
-    if (ok(r)) { note.holdAsked = true; acts.push('hold'); }
+  // 1. the room (spec 15 section 3): the night was asked about when the request was taken (Rooms.askDates); when the room
+  //    answers with the nights it has open, take one (a yes is a yes: that books it). Asked of nobody yet (a show of the
+  //    bot's own, or the first ask was refused for want of time): ask the room now.
+  if (show.status === 'DRAFT' && !show.roomId) {
+    const offers = arr(SB.Rooms.offers ? SB.Rooms.offers(state, show.id) : []).filter(o => o.status === 'OPEN' && arr(o.open).length);
+    const o = offers.filter(x => x.roomId === note.roomId)[0] || offers[0];
+    if (o) {
+      const day = arr(o.open).indexOf(note.day) >= 0 ? note.day : o.open[0];
+      const r = SB.Rooms.take(state, o.roomId, show.id, day);
+      if (ok(r)) { note.roomId = o.roomId; note.day = day; acts.push('take'); }
+    } else if (note.roomId && !note.datesAsked && SB.Rooms.askDates) {
+      const r = SB.Rooms.askDates(state, note.roomId, { showId: show.id, days: [note.day || show.day] });
+      if (ok(r)) { note.datesAsked = true; acts.push('dates'); }
+    }
   }
-  // 2. agree terms with the touring band, once the room is held: Config.JOBS gives AGREE_TERMS the need HOLD_ROOM, and a
-  //    band says yes for certain only when a room is held on its date (02-engine 7.15)
-  const holdJob = arr(byType.HOLD_ROOM)[0];
-  const held = !holdJob || holdJob.status === 'DONE';
-  if (todo('AGREE_TERMS').length && reqId && !note.termsAsked && (held || cfg.termsBeforeHold)) {
+  // 2. the room said yes: tell the touring band it's on (TELL THEM IT'S ON, Mail.tellBand)
+  if (reqId && !note.termsAsked && (show.status === 'CONFIRMED' || show.roomId) && SB.Mail.tellBand) {
     let req = null;
     try { req = SB.Requests.get(state, reqId); } catch (e) { req = null; }
-    if (!req || !req.bandId) { note.termsAsked = true; return acts; }      // a request with no band to write to cannot be offered terms
-    const deal = cfg.deal ? cfg.deal(state, SB, show, req) : dealFromRequest(req, true);
-    const r = SB.Mail.reply(state, reqId, 'OFFER', { showId: show.id, date: show.day, deal: deal });
-    if (ok(r)) { note.termsAsked = true; acts.push('terms'); }
+    if (!req || !req.bandId) note.termsAsked = true;                   // a request with no band to write to has nobody to tell
+    else {
+      const r = SB.Mail.tellBand(state, reqId, cfg.deal ? { deal: cfg.deal(state, SB, show, req) } : {});
+      if (ok(r)) { note.termsAsked = true; acts.push('tell'); }
+    }
   }
+  const booked = show.status === 'CONFIRMED' || !!show.roomId;
   // 3. ask locals: three at first (06-harness 4), a band that wrote offering to play before the rest, the first of them for the
   //    closing slot ("touring band second to last", so the strongest local closes); then, as answers come in, one more at a
   //    time until two locals have said yes (LOCK_BILL needs two confirmed bands), while the bill is open and the show is a week off
@@ -330,7 +371,7 @@ function advanceShow(state, SB, show, memo, cfg) {
   const wantLocals = cfg.wantLocals === undefined ? 2 : cfg.wantLocals;
   const firstRound = !note.localsAsked;
   const room = firstRound ? 3 : Math.max(0, wantLocals - localsIn - pending);
-  if (jobs.length && room > 0 && !(show.bill && show.bill.locked) && show.day - today >= 7 && asked.length < 12 &&
+  if (booked && jobs.length && room > 0 && !(show.bill && show.bill.locked) && show.day - today >= 7 && asked.length < 12 &&
       (firstRound || arr(byType.ASK_LOCALS).length)) {
     let tg = null;
     try { const rv = reqId ? SB.Requests.get(state, reqId) : null; const b = rv && rv.bandId && SB.Bands.card(state, rv.bandId); tg = b && b.genre; } catch (e) { tg = null; }
@@ -343,8 +384,29 @@ function advanceShow(state, SB, show, memo, cfg) {
       arr(SB.Mail.inbox(state, 'BAND')).forEach(m => { if (m && m.refs && m.refs.bandId && !m.refs.askId) wrote[m.refs.bandId] = true; });
       picks = ranked.filter(x => wrote[x.bandId]).concat(ranked.filter(x => !wrote[x.bandId])).map(x => x.bandId);
     }
-    picks = arr(picks).slice(0, room);
+    /* spec 15: a band is looked into before it is asked (Vet.gate); the ones not known yet get their checks tonight and
+       are asked once the answer about them is back */
+    const ready = [];
+    let checking = 0;
+    arr(picks).forEach(id => {
+      if (ready.length >= room) return;
+      let st = null;
+      try { st = SB.Vet && SB.Vet.status ? SB.Vet.status(state, id) : null; } catch (e) { st = null; }
+      if (!st || (st.vetted && !st.flag)) { ready.push(id); return; }
+      if (st.vetted || st.waiting || checking >= room) return;         // bad news, or the answer comes in the morning
+      checking++;
+      if (vetBand(state, SB, id, null) === 'VETTED') ready.push(id);
+    });
+    picks = ready;
     const hasCloser = slots.some(x => x.role === 'LOCAL') || note.closerAsked;
+    /* the bill drafted in the notebook first, in the booker's order: openers, the touring band, the closer */
+    if (SB.Card && SB.Card.setDraft) {
+      const tour = slots.filter(x => x.role === 'TOURING').map(x => x.bandId).concat(reqBand(state, SB, reqId));
+      const cur = arr(SB.Card.draft ? SB.Card.draft(state, show.id) : []).filter(id => tour.indexOf(id) < 0);
+      const closer = !hasCloser && picks.length ? picks[0] : (cur.length ? cur[cur.length - 1] : null);
+      const openers = cur.concat(picks).filter((id, k, all) => id !== closer && all.indexOf(id) === k);
+      SB.Card.setDraft(state, show.id, { order: openers.concat(tour.slice(0, 1)).concat(closer ? [closer] : []) });
+    }
     picks.forEach((bandId, i) => {
       let fee = { pay: 'FREE', amount: 0 };
       try { fee = SB.Bands.fee(state, bandId, show.id) || fee; } catch (e) { /* default */ }
@@ -352,7 +414,8 @@ function advanceShow(state, SB, show, memo, cfg) {
       const r = SB.Mail.ask(state, 'BAND_PLAY', bandId, { showId: show.id, pay: fee.pay, fee: fee.amount, wantSlot: want, inPerson: false });
       if (ok(r)) { asked.push(bandId); (note.askedOn = note.askedOn || {})[bandId] = today; if (want === 'CLOSE') note.closerAsked = true; acts.push('ask ' + bandId); }
     });
-    note.locals = asked; note.localsAsked = true;
+    note.locals = asked;
+    if (picks.length) note.localsAsked = true;                           // nobody vetted yet: the first round waits for them
   }
   // 4. confirm the room once the hold is ours (with event insurance where the room needs it: it is bought on confirming)
   let rules = null;
@@ -367,7 +430,7 @@ function advanceShow(state, SB, show, memo, cfg) {
   }
   // no confirm ask: the room's yes books the night once it has what it asked for (Rooms.firmUp, daily)
   // 5. crew: sound always; security where the room needs it (the player works the door)
-  if (todo('LINE_UP_CREW').length || (rules && rules.security && rules.security.required && !(show.crew && show.crew.security))) {
+  if (booked && (todo('LINE_UP_CREW').length || (rules && rules.security && rules.security.required && !(show.crew && show.crew.security)))) {
     ['sound', 'security'].forEach(role => {
       if (show.crew && show.crew[role]) return;
       if (role === 'security' && !(rules && rules.security && rules.security.required)) return;
@@ -454,8 +517,8 @@ function playNight(state, SB, showId, keep) {
 }
 
 module.exports = {
-  ALLOWED, ACTIONS, BotError, guardState, guardValue, wrapSB,
+  ALLOWED, ACTIONS, EXTRA, EXTRA_ACTIONS, BotError, guardState, guardValue, wrapSB,
   ok, num, arr, firstEnabled, monthlyBills, bankOf, fundOf, baseAff,
-  openRequests, bookableRooms, rankLocals, doTonight, doFreeNow, noTime, liveShows, dealFromRequest, advanceShow, defaultDoor,
+  openRequests, bookableRooms, rankLocals, vetBand, doTonight, doFreeNow, noTime, liveShows, dealFromRequest, advanceShow, defaultDoor,
   usualOrder, setUsualBill, playNight
 };

@@ -12,18 +12,23 @@ SB.module('Director', function (SB) {
   var TIER_RANK = { GENTLE: 0, REAL: 1, HARD: 2 };
   // SPEC?: a night event with no `risk` has no chance in 03-content 8.1; it comes up with this chance times its weight.
   var NIGHT_P_NO_RISK = 0.1;
+  /* spec 15 section 8: trouble a high vibe makes rarer (besides the incidents), and the first show's one sure call */
+  var TROUBLE = { DISRESPECT: 1, HARD_CASE: 1, LET_ME_IN: 1, CREW_IN_FREE: 1 };
+  var SURE_FIRST = 'FIVE_MINUTES';
   // SPEC?: BAND_DROPS is raised "by a band's reliability" with no rate given: (1 - rel) times this, per band per week.
   var BAND_DROP_K = 0.15;
 
   /* The scripted first month of 03-content 10, used when SB.Content.legacy.opening.script is absent.
-   * While the first show is walked through (walking()) an entry can say where it goes instead (spec 14, night 1 has one
-   * message): walkDay is the day of its week it arrives on, walkAfter: true holds it until the guided show is played. */
+   * While the first show is walked through (walking()) an entry can say where it goes instead: walkDay is the day of its
+   * week it arrives on, walkAfter: true holds it until the guided show is played, walkSkip: true leaves it out (spec 15
+   * section 12: the guided show's one message is the touring band's; the two locals go into the band stack (SB.Tutorial)
+   * and are drafted from the notebook's roster, so their "give us a show" texts would only be noise). */
   var DEFAULT_SCRIPT = [
     { week: 0, day: 0, post: 'REQUEST', template: 'CAREFUL', first: true, from: 'PEER', dates: [18, 19], guided: [11, 12], ask: 'DOOR' },
-    { week: 0, day: 0, walkDay: 1, post: 'LOCAL', path: 'people.band.FIRST_ASK', band: 'CLOSER' },
+    { week: 0, day: 0, walkSkip: true, post: 'LOCAL', path: 'people.band.FIRST_ASK', band: 'CLOSER' },
     { week: 0, day: 0, walkAfter: true, post: 'REQUEST', template: 'MASS' },
     { week: 0, day: 0, walkAfter: true, post: 'OWNER', path: 'people.owner.HOST.HELLO' },
-    { week: 0, day: 2, post: 'LOCAL', path: 'people.band.FIRST_ASK', band: 'KIDS_OPENER' },
+    { week: 0, day: 2, walkSkip: true, post: 'LOCAL', path: 'people.band.FIRST_ASK', band: 'KIDS_OPENER' },
     { week: 1, walkAfter: true, event: 'SOUND_GOT_A_GIG' },
     { week: 3, day: 0, post: 'REQUEST', template: 'OVERSELL', calendar: 'ANY', ask: 'GUARANTEE' },
     { week: 3, day: 0, post: 'CONTACT', path: 'people.contact.OUTGOING.NUDGE' },
@@ -247,6 +252,8 @@ SB.module('Director', function (SB) {
     var ctx = { show: live.showId, bind: live.bind || {}, night: decision.kind !== E.DECISION.INTERRUPT, out: {} };
     var chips = SB.Effects.preview(state, opt.effects || [], ctx);
     var records = SB.Effects.apply(state, opt.effects || [], ctx);
+    /* spec 15 section 8: how the player handled it sets the vibe (an option's `vibe`: CALL_OUT, QUIET or LET_GO) */
+    if (opt.vibe && typeof SB.Effects.vibe === 'function') records = records.concat(SB.Effects.vibe(state, opt.vibe, ctx) || []);
     var sl = SB.Effects.slots(state, ctx);
     var text = ctx.out.text || render(opt.result || '', sl, state);
     records.push({ t: E.REC.CHOICE, day: today(state), half: (state.clock && state.clock.cursor && state.clock.cursor.half) || 'DAY',
@@ -332,6 +339,12 @@ SB.module('Director', function (SB) {
     runScript(state, week(state));
   }
 
+  /* an entry the walkthrough leaves out: one marked walkSkip, and the opening week's "give us a show" from the two locals
+   * the guided show drafts (the script in SB.Content.legacy.opening predates spec 15 and does not mark them) */
+  function walkSkip(e) {
+    return !!e.walkSkip || (e.post === 'LOCAL' && (e.week || 0) === 0 && (e.band === 'CLOSER' || e.band === 'KIDS_OPENER'));
+  }
+
   /* Move script entries of weeks up to w out of the script: post day-0 ones now, the rest when their day comes. */
   function runScript(state, w) {
     var d = dir(state), sc = script(state), e, day, walk = walking(state);
@@ -339,8 +352,9 @@ SB.module('Director', function (SB) {
     while (d.opening < sc.length && sc[d.opening].week <= w) {
       e = sc[d.opening];
       day = e.week * 7 + (walk && typeof e.walkDay === 'number' ? e.walkDay : (e.day || 0));
-      /* the walkthrough is on: this one waits until its show is played (due() lets it go) */
-      if (walk && e.walkAfter) d.later.push({ day: today(state), what: 'SCRIPT', idx: d.opening, hold: true });
+      /* the walkthrough is on: this one is left out, or waits until its show is played (due() lets it go) */
+      if (walk && walkSkip(e)) { /* left out: SB.Tutorial puts the two locals in the band stack instead */ }
+      else if (walk && e.walkAfter) d.later.push({ day: today(state), what: 'SCRIPT', idx: d.opening, hold: true });
       else if (e.event) {
         day = e.week * 7 + (e.day === undefined ? 1 : e.day);
         d.queue.push({ id: U.newId(state, 'd'), eventId: e.event, day: Math.max(day, today(state)), half: 'NIGHT', bind: null, scripted: true });
@@ -377,6 +391,10 @@ SB.module('Director', function (SB) {
       return kids.length ? kids[0] : ids.filter(function (id) { return id !== used; }).slice(-1)[0] || ids[0];
     }
     var best = null;
+    /* walked through, the closer is the one the guide names (SB.Tutorial.cast: a draw that fits the guided room), not the
+       town's biggest band */
+    var namedC = walking(state) && SB.Tutorial && SB.Tutorial.cast ? SB.Tutorial.cast(state).closer : null;
+    if (namedC && state.bands[namedC]) { d.cast = d.cast || {}; d.cast.closer = namedC; return namedC; }
     ids.forEach(function (id) {
       var t = SB.Bands.tier(state, state.bands[id], 'city');
       if (best === null || t > best.t) best = { id: id, t: t };
@@ -737,11 +755,48 @@ SB.module('Director', function (SB) {
   }
 
   function nightChance(state, ev, show, room, demand, ctx) {
-    var risk = ev.risk, x;
-    if (!risk) return NIGHT_P_NO_RISK * (ev.weight === undefined ? 1 : ev.weight);
-    x = risk.incident ? incidentP(state, show, room, risk.incident, demand) : (risk.base || 0);
-    (risk.mul || []).forEach(function (m) { if (SB.Effects.test(state, m.if, ctx)) x *= m.x; });
+    var risk = ev.risk, x, V = vibeConf(), vibe, inf;
+    if (!risk) x = NIGHT_P_NO_RISK * (ev.weight === undefined ? 1 : ev.weight);
+    else {
+      x = risk.incident ? incidentP(state, show, room, risk.incident, demand) : (risk.base || 0);
+      (risk.mul || []).forEach(function (m) { if (SB.Effects.test(state, m.if, ctx)) x *= m.x; });
+      /* spec 15 section 2: a band booked after the vet flagged it makes trouble likelier that night */
+      if (risk.incident && SB.Vet && SB.Vet.anywayRisk) x += num(SB.Vet.anywayRisk(state, show), 0);
+    }
+    /* spec 15 section 6: a flyer without the house line at a house or a DIY room makes the disrespect moment likelier */
+    if (ev.id === 'DISRESPECT') {
+      if (room && (room.kind === 'HOUSE' || room.kind === 'DIY') && !flyerHas(state, show, 'rules')) x *= num((C.FLYER_INFO && C.FLYER_INFO.rules && C.FLYER_INFO.rules.risk), 1);
+      inf = cardInfo(state, show);
+      if (inf && typeof inf.riskMul === 'number' && inf.riskMul > 0) x *= inf.riskMul;
+    }
+    /* spec 15 section 8: a room that knows how things go here (a high vibe) has less trouble */
+    vibe = state.player && typeof state.player.vibe === 'number' ? state.player.vibe : V.start;
+    if (vibe >= V.riskAt && ((risk && risk.incident) || TROUBLE[ev.id])) x *= V.riskMul;
     return U.clamp(x, 0, 1);
+  }
+
+  function num(v, d) { return typeof v === 'number' && v === v ? v : d; }
+  function vibeConf() { return (C.NIGHT_FLOW && C.NIGHT_FLOW.vibe) || { start: 30, riskAt: 60, riskMul: 0.6 }; }
+  function cardInfo(state, show) {
+    if (!(SB.Card && typeof SB.Card.info === 'function')) return null;
+    try { return SB.Card.info(state, show) || null; } catch (e) { return null; }
+  }
+  /* Was this fact on the flyer? SB.Card.info when it is there, else show.flyer.info, else yes (an old show: everything was on it). */
+  function flyerHas(state, show, key) {
+    var inf = cardInfo(state, show), fi = show && show.flyer && show.flyer.info;
+    if (inf && typeof inf === 'object') {
+      if (isArr(inf.missing)) return inf.missing.indexOf(key) < 0 && inf.missing.indexOf(String(key).toUpperCase()) < 0;
+      if (inf.on && typeof inf.on[key] === 'boolean') return inf.on[key];
+      if (inf.info && typeof inf.info[key] === 'boolean') return inf.info[key];
+      if (typeof inf[key] === 'boolean') return inf[key];
+    }
+    if (fi && typeof fi[key] === 'boolean') return fi[key];
+    return true;
+  }
+  /* Night events that can only happen on some nights, beyond what the condition language says */
+  function nightAllowed(state, ev, show, room) {
+    if (ev.id === 'TURNED_AWAY') return !!(show.door && show.door.ages && show.door.ages !== 'ALL') && !flyerHas(state, show, 'ages');
+    return true;
   }
 
   function nightStops(state, showId, demand) {
@@ -751,6 +806,10 @@ SB.module('Director', function (SB) {
     var w = week(state), all = events(state), list = all.general.concat(all.city), picks = [], fired = [], hard = false, i;
     var call = show.night && show.night.call ? show.night.call : SB.Forecast.call(state, showId);
     var mid = call && typeof call.mid === 'number' ? call.mid : 0;
+    /* spec 15 section 8: three to five calls spread over the night; the walked-through first show has one sure one */
+    var NF = (C.NIGHT_FLOW && C.NIGHT_FLOW.stops) || { min: D.nightStops.min, max: D.nightStops.max, first: 1 };
+    var first = firstShow(state, show) || walking(state);
+    var maxN = first ? NF.first : NF.max, minN = first ? NF.first : NF.min, taken = {};
     /* doors */
     var present = null, out = null;
     if (SB.Model && typeof SB.Model.night === 'function' && demand) {
@@ -766,55 +825,79 @@ SB.module('Director', function (SB) {
       if (ev.when !== 'NIGHT' && ev.when !== 'EITHER') return;
       if (ev.id === 'DOORS' || ev.id === 'COUNT' || RAISED_ELSEWHERE[ev.id] || ev.at === 'SETTLE' && ev.id === 'DEAL_DISPUTE') return;
       if (typeof d.used[ev.id] === 'number' && ev.cooldown && w - d.used[ev.id] < ev.cooldown) return;
+      if (!nightAllowed(state, ev, show, room)) return;
       var bound = bindEvent(state, ev, { show: show });
       if (!bound) return;
       var p = nightChance(state, ev, show, room, demand, { show: show, bind: bound.bind, night: true });
       var hit = r.chance(p);
-      if (firstShow(state, show)) hit = false;            // the first show: no bad-luck turn (the doors and the count still come)
+      if (first) hit = false;                             // the first show: no bad-luck turn (the doors and the count still come)
       fired.push({ ev: ev, bound: bound, p: p, hit: hit, incident: !!(ev.risk && ev.risk.incident) });
     });
+    function atOf(item) {
+      return item.forced === 'DOORS' ? 'DOORS' : (item.forced === 'COUNT' ? 'SETTLE' : (item.forced === 'DOORS_FULL' ? 'SET:1' : (item.ev.at || 'SET:PEAK')));
+    }
     function add(item) {
-      if (picks.length >= D.nightStops.max) return;
+      if (picks.length >= maxN) return;
+      if (picks.some(function (x) { return x.ev.id === item.ev.id; })) return;
       if (item.ev.tier === 'HARD') { if (hard) return; hard = true; }
       picks.push(item);
+      taken[atOf(item)] = (taken[atOf(item)] || 0) + 1;
     }
-    function drawFrom(items) {
+    /* spread over the night: a moment of the night already holding a call is less likely to get another */
+    function drawFrom(items, cap, weightOf) {
       items = items.slice();
-      while (items.length && picks.length < D.nightStops.max) {
-        var it = r.weighted(items, items.map(function (x) { return x.p; })) || items[0];
+      while (items.length && picks.length < cap) {
+        var it = r.weighted(items, items.map(function (x) { return weightOf(x) / (1 + 2 * (taken[atOf(x)] || 0)); })) || items[0];
         items.splice(items.indexOf(it), 1);
         add(it);
       }
     }
-    drawFrom(fired.filter(function (f) { return f.hit && f.incident; }));
-    [['DOORS', doorsQ], ['COUNT', countQ]].forEach(function (pair) {
-      var ev = pair[1] ? eventById(state, pair[0]) : null;
-      if (ev) add({ ev: ev, bound: { bind: refsFromShow(state, show), showId: show.id }, p: 1, forced: pair[0] });
-    });
+    function forced(id, extra) {
+      var ev = eventById(state, id);
+      if (ev) add({ ev: ev, bound: { bind: refsFromShow(state, show), showId: show.id }, p: 1, forced: id, extra: extra || null });
+    }
+    var byP = function (x) { return Math.max(1e-6, x.p); };
     /* the first show that fills the room always meets one gentle stop at the door (a guided first show has no bad-luck turn, so without
      * this nothing could ever slide onto the table) */
     var fullCap = room && typeof room.cap === 'number' ? room.cap : 0, fullQ = firstShow(state, show) && out && fullCap > 0 && (out.turnedAway > 0 || out.heads > fullCap);
-    var fullEv = fullQ ? eventById(state, 'DOORS_FULL') : null;
-    if (fullEv) add({ ev: fullEv, bound: { bind: refsFromShow(state, show), showId: show.id }, p: 1, forced: 'DOORS_FULL',
-                      extra: { cap: Math.round(fullCap), gate: Math.max(5, Math.round(Math.max(out.turnedAway || 0, out.heads - fullCap))) } });
-    drawFrom(fired.filter(function (f) { return f.hit && !f.incident; }));
-    if (!picks.length && !firstShow(state, show)) {
-      var gentle = fired.filter(function (f) { return (f.ev.tier || 'GENTLE') === 'GENTLE'; });
-      gentle.sort(function (a, b) { return (b.ev.weight || 1) - (a.ev.weight || 1); });
-      if (gentle.length) add(gentle[0]);
+    var fullExtra = fullQ ? { cap: Math.round(fullCap), gate: Math.max(5, Math.round(Math.max(out.turnedAway || 0, out.heads - fullCap))) } : null;
+    if (first) {
+      if (fullQ) forced('DOORS_FULL', fullExtra);
+      if (doorsQ) forced('DOORS');
+      if (countQ) forced('COUNT');
+      /* the sure one: telling the next band they're on */
+      if (!picks.length) fired.forEach(function (f) { if (f.ev.id === SURE_FIRST) add(f); });
+      if (!picks.length) drawFrom(fired.filter(function (f) { return !f.incident && f.ev.weight !== 0 && (f.ev.tier || 'GENTLE') === 'GENTLE'; }), maxN,
+                                  function (x) { return x.ev.weight === undefined ? 1 : x.ev.weight; });
+    } else {
+      drawFrom(fired.filter(function (f) { return f.hit && f.incident; }), maxN, byP);
+      if (doorsQ) forced('DOORS');
+      if (countQ) forced('COUNT');
+      if (fullQ) forced('DOORS_FULL', fullExtra);
+      drawFrom(fired.filter(function (f) { return f.hit && !f.incident; }), maxN, byP);
+      /* up to the least the night has: gentle and real moments nobody rolled, never an incident and never a second hard one */
+      drawFrom(fired.filter(function (f) { return !f.hit && !f.incident && f.ev.weight !== 0 && f.ev.tier !== 'HARD'; }), minN,
+               function (x) { return x.ev.weight === undefined ? 1 : x.ev.weight; });
     }
+    var cos = 0;
     var decisions = picks.map(function (it) {
-      var at = it.forced === 'DOORS' ? 'DOORS' : (it.forced === 'COUNT' ? 'SETTLE' : (it.forced === 'DOORS_FULL' ? 'SET:1' : (it.ev.at || 'SET:PEAK')));
+      var at = atOf(it);
       var kind = it.forced === 'DOORS' ? E.DECISION.DOORS : (it.forced === 'COUNT' ? E.DECISION.COUNT : E.DECISION.NIGHT_STOP);
       /* the doors question comes when the first band is tuned and waiting, with the count the clicker shows at that minute */
       var mins = it.forced === 'DOORS' && out && out.sets && out.sets[0] && typeof out.sets[0].start === 'number' ? out.sets[0].start - 1 : atMinutes(show, at);
       if (it.forced === 'DOORS_FULL' && out && out.sets && out.sets[0] && typeof out.sets[0].start === 'number') mins = out.sets[0].start + 10;
+      /* a second call at a changeover goes to the next changeover */
+      if (at === 'CHANGEOVER' && out && out.sets && out.sets.length > 1) {
+        var k = Math.min(cos, out.sets.length - 2);
+        mins = out.sets[k].end + Math.max(1, Math.round(C.SET.changeover / 2));
+        cos += 1;
+      }
       var dec = buildDecision(state, it.ev, it.bound, kind, mins, show.day, 'NIGHT', it.forced === 'DOORS' ? { heads: doorsCount(out, present) } : (it.extra || null));
       dec.atKey = at;
       d.used[it.ev.id] = w;
       return dec;
     });
-    decisions.sort(function (a, b) { return AT_ORDER.indexOf(a.atKey) - AT_ORDER.indexOf(b.atKey) || (a.at || 0) - (b.at || 0); });
+    decisions.sort(function (a, b) { return (a.at === null ? Infinity : a.at) - (b.at === null ? Infinity : b.at) || AT_ORDER.indexOf(a.atKey) - AT_ORDER.indexOf(b.atKey); });
     if (hard) { d.lastHardWeek = w; if (D.quietAfterHardNight) d.quietWeek = w + 1; }
     for (i = 0; i < decisions.length; i++) delete decisions[i].atKey;
     return decisions;
@@ -883,5 +966,5 @@ SB.module('Director', function (SB) {
 
   return { opening: opening, planWeek: planWeek, due: due, resolve: resolve, nightStops: nightStops, risks: risks,
            /* extra (not in the manifest) */
-           firstShow: firstShow, firstRequestId: firstReqId, walking: walking, written: written };
+           firstShow: firstShow, firstRequestId: firstReqId, walking: walking, written: written, nightChance: nightChance, flyerHas: flyerHas };
 });

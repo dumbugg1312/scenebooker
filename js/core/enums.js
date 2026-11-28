@@ -123,7 +123,7 @@
                        'REUNION', 'TERSE', 'BREAKDOWN', 'LOCAL']);
   E.REQ = en(['NEW', 'REPLIED', 'NEGOTIATING', 'ACCEPTED', 'PASSED', 'LAPSED', 'IGNORED', 'WITHDRAWN']);
   E.LOCAL_ASK = en(['RELEASE', 'BENEFIT', 'FIRST_SHOW', 'EMPTY_NIGHT', 'LAST_SHOW', 'GOING_AWAY']);
-  E.VET = en(['LISTEN', 'CLIP', 'HISTORY', 'ASK_BOOKER', 'ASK_AROUND']);
+  E.VET = en(['LISTEN', 'CLIP', 'HISTORY', 'ASK_BOOKER', 'ASK_AROUND', 'PAGE', 'AROUND']);   // PAGE, AROUND: the three mandatory checks of spec 15 (LISTEN, PAGE, AROUND)
   E.PASS_TONE = en(['SHORT', 'REASON', 'LEAD']);
   E.DEAL = en(['DOOR', 'GUARANTEE', 'GUARANTEE_PLUS', 'VERSUS', 'HAT']);
   E.LOCAL_PAY = en(['FREE', 'GAS', 'FLAT', 'SHARE']);                // how a local band on a bill is paid
@@ -140,7 +140,7 @@
     'HOLD_ROOM', 'AGREE_TERMS', 'ASK_LOCALS', 'LOCK_BILL', 'CONFIRM_ROOM',
     /* telling people */
     'MAKE_FLYER', 'ANNOUNCE', 'BANDS_SHARE', 'PRINT', 'FLYER_RUN', 'LISTINGS', 'LOCAL_AD', 'MAILING_LIST', 'HAND_OUT',
-    'INVITES', 'WEEK_PUSH', 'DAY_OF_POST',
+    'INVITES', 'WEEK_PUSH', 'DAY_OF_POST', 'ZINE', 'RADIO', 'ADDRESS_RUN',
     /* making it run */
     'LINE_UP_CREW', 'SORT_GEAR', 'HOUSE_RULES', 'NEIGHBORS', 'ADVANCE', 'LODGING', 'DAY_BEFORE', 'FOOD',
     /* the night and after */
@@ -173,7 +173,7 @@
   E.MSG = en(['REQUEST', 'BAND', 'ROOM', 'CREW', 'HELPER', 'BOOKER', 'CONTACT', 'REGULAR', 'SCENE', 'GOSSIP',
               'GAME', 'OFFER', 'HARM', 'HANDOFF']);
   E.ASK = en(['TERMS', 'BAND_PLAY', 'ROOM_HOLD', 'ROOM_CONFIRM', 'HOLDER_RELEASE', 'CREW', 'HELPER_JOB', 'LODGING',
-              'CONTACT_VET', 'CONTACT_SHARE', 'QUIET_WORD', 'TOUR_DATE', 'BORROW']);
+              'CONTACT_VET', 'CONTACT_SHARE', 'QUIET_WORD', 'TOUR_DATE', 'BORROW', 'ROOM_DATES']);   // ROOM_DATES: spec 15 section 3
   E.ASK_STATUS = en(['QUEUED', 'SENT', 'YES', 'NO', 'COUNTER', 'SILENT', 'WITHDRAWN']);
   E.REPLY = en(['INTERESTED', 'OFFER', 'PASS']);                     // the player's reply to a request
 
@@ -216,7 +216,7 @@
   E.CAUSE = en(['GENRE_MIX', 'GEN_MIX', 'ORDER', 'RUNTIME', 'ROOM_FIT', 'AGE_GATE', 'NIGHT', 'PROMO_ANNOUNCE',
                 'PROMO_FLYER', 'PROMO_POSTERS', 'PROMO_SHARES', 'PROMO_DMS', 'PROMO_PUSH', 'PROMO_EXIT', 'DOOR_PRICE',
                 'DOOR_COUNT', 'SOUND', 'COMPETITION', 'TOWN_EVENT', 'TREND', 'DRAW_AWAY', 'LOCAL_DRAW', 'OVERUSE',
-                'REPEAT', 'REGULARS', 'HOSPITALITY', 'PAY', 'ADVANCE', 'VENUE_REP', 'SAFETY']);
+                'REPEAT', 'REGULARS', 'HOSPITALITY', 'PAY', 'ADVANCE', 'VENUE_REP', 'SAFETY', 'FLYER_INFO']);   // FLYER_INFO: spec 15 section 6
   E.VOICE = en(['SOUND', 'DOOR', 'TOURING', 'OLD_HEAD', 'KID', 'REGULAR', 'OWNER', 'POSTS', 'BOOKER', 'HELPER',
                 'LOCAL_BAND']);
   /* Which voices can notice which cause, most fitting first. The picker never uses a voice outside this list.
@@ -252,7 +252,8 @@
     PAY:            ['TOURING', 'LOCAL_BAND'],
     ADVANCE:        ['TOURING', 'SOUND', 'OWNER', 'LOCAL_BAND'],
     VENUE_REP:      ['OLD_HEAD', 'REGULAR', 'OWNER', 'KID'],
-    SAFETY:         ['OWNER', 'DOOR', 'REGULAR', 'HELPER']
+    SAFETY:         ['OWNER', 'DOOR', 'REGULAR', 'HELPER'],
+    FLYER_INFO:     ['DOOR', 'KID', 'REGULAR', 'POSTS']
   });
   /* What each voice blames when its reading is wrong (mechanics 2.4). A voice with null is never wrong. */
   E.VOICE_HOBBY = Object.freeze({ SOUND: 'ROOM_FIT', DOOR: null, TOURING: 'PROMO_ANNOUNCE', OLD_HEAD: 'RUNTIME',
@@ -265,7 +266,7 @@
   /* ---------------- Money and stress ---------------- */
   E.POT = en(['FUND', 'BANK']);
   E.MONEY = en(['DOOR', 'HAT', 'ROOM', 'DEPOSIT', 'SOUND', 'SECURITY', 'INSURANCE', 'DAMAGES', 'HOST', 'TOURING', 'LOCAL', 'PRINT', 'PROMO',
-                'FOOD', 'HELPER', 'FLYER', 'MOTEL', 'THEFT', 'WAGES', 'BILLS', 'FEE', 'LOAN', 'MOVE', 'EVENT', 'OTHER']);
+                'FOOD', 'HELPER', 'FLYER', 'MOTEL', 'THEFT', 'WAGES', 'BILLS', 'FEE', 'LOAN', 'MOVE', 'EVENT', 'OTHER', 'GEAR']);
   E.BILL = en(['RENT', 'UTILITIES', 'CAR', 'FOOD']);
   E.LADDER = en(['OVERDRAFT', 'EXTRA_SHIFT', 'BORROW', 'LATE_RENT', 'COUCH']);
   E.STRESS_ZONE = en(['STEADY', 'STRETCHED', 'FRIED', 'BURNING_OUT', 'BURNT_OUT']);
@@ -314,7 +315,7 @@
   });
 
   /* ---------------- Result records (design/spec/02-engine.md section 6) ---------------- */
-  E.REC = en([
+  E.REC = en(['LEAVES', 
     /* a day */
     'DAY_START', 'QUIET_DAY', 'JOB_DONE', 'JOB_BLOCKED', 'SLIP', 'HELPER_REPORT', 'MESSAGE', 'ASK_ANSWERED',
     'HOLD', 'REQUEST_GONE', 'EVENT', 'CHOICE', 'OVERTIME', 'MONEY', 'STRESS', 'TRUST', 'NEWS', 'NOTE', 'RANGE', 'EVENING',
@@ -354,7 +355,7 @@
   E.EVENT_AT = en(['DOORS', 'SET:1', 'SET:PEAK', 'CHANGEOVER', 'LATE', 'SETTLE']);   // when in a night an event stops
 
   /* ---------------- Refusals: Result.code when an action says no ---------------- */
-  E.REFUSE = en(['PHASE', 'STOP_PENDING', 'NO_HOURS', 'WRONG_HALF', 'WINDOW', 'NEEDS', 'TAKEN', 'LOCKED', 'STAGE',
+  E.REFUSE = en(['NOT_VETTED', 'PHASE', 'STOP_PENDING', 'NO_HOURS', 'WRONG_HALF', 'WINDOW', 'NEEDS', 'TAKEN', 'LOCKED', 'STAGE',
                  'RELATIONSHIP', 'NO_MONEY', 'ALREADY', 'TOO_MANY', 'BUSY', 'CONFIRM_LIST', 'BILLS_FIRST', 'PLAN',
                  'BURNT_OUT', 'INVALID', 'OVER', 'NO_TIME']);   // NO_TIME: it does not fit tonight, even staying up
 

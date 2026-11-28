@@ -43,7 +43,8 @@
     fewTapes: 'Fewer tapes',
     importK: 'Bring in a saved scene',
     importStrip: 'Bring in a save',
-    importHelp: 'Paste the text of an exported save.',
+    importHelp: 'Paste the text of an exported save, or pick the file.',
+    importFile: 'Pick a save file',
     importGo: 'Open it',
     importBad: 'That save could not be opened. It may be from a newer version of the game.',
     loadBad: 'That save could not be opened.',
@@ -366,15 +367,36 @@
 
   function mountStart(root) {
     var tm = clock(), msg = h('div', { class: 'st-msg', aria: { live: 'polite' } }), list = [], ta, tapesBox, importBox, showAll = false, showImport = false;
-    try { list = SB.Save.list(); } catch (e) { list = []; }
-    if (!Array.isArray(list)) list = [];
-    list = list.slice().sort(function (a, b) { return (b.savedAt || 0) - (a.savedAt || 0); });
+    function saves() {
+      var l = [];
+      try { l = SB.Vault ? SB.Vault.list() : SB.Save.list(); } catch (e) { l = []; }
+      if (!Array.isArray(l)) l = [];
+      return l.slice().sort(function (a, b) { return (b.savedAt || 0) - (a.savedAt || 0); });
+    }
+    list = saves();
     function fail(t) { SB.UI.clear(msg); msg.appendChild(errLine(t)); }
-    function cont(s) {
-      var r;
-      try { r = SB.Save.load(s.slot); } catch (e) { r = null; }
+    var opening = false;
+    function opened(r, s) {
+      opening = false;
       if (!r || !r.ok || !r.state) { fail(L('start', 'loadBad')); return; }
       openState(r.state, s.slot, fail, s.savedAt);
+    }
+    /* the game is unpacked from the browser's database (js/ui/vault.js): it answers a moment later */
+    function cont(s) {
+      var r;
+      if (opening) return;
+      opening = true;
+      if (SB.Vault) { try { SB.Vault.read(s.slot, function (res) { opened(res, s); }); } catch (e) { opened(null, s); } return; }
+      try { r = SB.Save.load(s.slot); } catch (e) { r = null; }
+      opened(r, s);
+    }
+    function bringIn(text) {
+      function done(r) {
+        if (!r || !r.ok || !r.state) { fail((r && r.why) || L('start', 'importBad')); return; }
+        openState(r.state, null, fail);
+      }
+      if (SB.Vault) { try { SB.Vault.importText(text || '', done); } catch (e) { done(null); } return; }
+      try { done(SB.Save.importText(text || '')); } catch (e) { done(null); }
     }
     function tape(s, i, wide) {
       var a = drawn() ? tapeArt(s, i) : null, label = L('start', 'cont') + ': ' + (s.bookingName || L('start', 'noName')) + ', ' + (s.cityName || s.city || '') + ', ' + L('start', 'contWeek', { n: (s.week || 0) + 1 }) + (sitsAt(s) ? ', ' + sitsAt(s) : '') + (agoText(s.savedAt) ? ', ' + agoText(s.savedAt) : '');
@@ -406,12 +428,8 @@
       ta = ta || h('textarea', { class: 'st-import-ta pz-hl', rows: '4', aria: { label: L('start', 'importK') } });
       importBox.appendChild(h('div', { class: 'st-icard st-import' }, [
         h('p', { class: 'st-typed', text: L('start', 'importHelp') }), ta,
-        slipBtn(L('start', 'importGo'), 'import-go', function () {
-          var r;
-          try { r = SB.Save.importText(ta.value || ''); } catch (e) { r = null; }
-          if (!r || !r.ok || !r.state) { fail((r && r.why) || L('start', 'importBad')); return; }
-          openState(r.state, null, fail);
-        })
+        slipBtn(L('start', 'importGo'), 'import-go', function () { bringIn(ta.value || ''); }),
+        SB.Vault ? slipBtn(L('start', 'importFile'), 'import-file', function () { SB.Vault.pickFile(bringIn); }) : null
       ]));
     }
     var t = drawn() ? titleArt() : null, w = drawn() ? wayArt() : null, F = SB.Finish, el, way, titleEl, subEl, guideEl, smallEl, wallEl;
@@ -437,6 +455,15 @@
     ]);
     root.appendChild(el);
     tapes(); imp();
+    /* the save list may hold games only the browser's database knows (localStorage cleared): draw them when it has opened */
+    if (SB.Vault) {
+      try {
+        SB.Vault.ready(function () {
+          var l = saves();
+          if (l.length !== list.length && tapesBox && tapesBox.parentNode) { list = l; tapes(); }
+        });
+      } catch (e) { /* the list as it is */ }
+    }
     if (F) {
       slapIn([titleEl, subEl, guideEl, tapesBox, smallEl], 0);
       F.move(way, 'stamp', { delay: 520, cue: 'stamp', cueAt: 83, cueOpts: { gain: -5, el: way } });
@@ -879,7 +906,8 @@
     probe(sel, probed);
     drawOver(); drawCard(true); drawCount(); rackBox.appendChild(rack());
     try { search.focus(); } catch (e) { /* fine */ }
-    point(function () { return byFk(root, 'city-pick'); });
+    /* the tape goes beside BOOK HERE: over its corner it covered the line about the friend's texts */
+    point(function () { var b = byFk(root, 'city-pick'); if (b) b.setAttribute('data-tape', 'side'); return b; });
     return { unmount: function () { alive = false; point(null); } };
   }
 

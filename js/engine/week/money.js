@@ -175,10 +175,26 @@ SB.module('Money', function (SB) {
   function optCost(state, type, opt) {
     var j = C.JOBS[type], c = 0;
     if (!j || !j.opt || !opt) return 0;
-    if (j.opt === 'PRINT_RUN' && C.FLYER.PRINT[opt]) c = C.FLYER.PRINT[opt].cost;
+    if (j.opt === 'PRINT_RUN' && C.FLYER.PRINT[opt]) c = C.FLYER.PRINT[opt].cost * (SB.Gear ? SB.Gear.printMul(state) : 1);
     else if (j.opt === 'PUSH' && C.CHANNELS.PAID_PUSH[opt]) c = C.CHANNELS.PAID_PUSH[opt].cost;
     else if (j.opt === 'AD' && C.CHANNELS.LOCAL_AD[opt]) c = C.CHANNELS.LOCAL_AD[opt].cost;
     return Math.round(c * priceIndex(state));
+  }
+
+  /* What booking paid the booker lately, a month, against a month of bills: every ledger line of the last `months`
+   * months that is not the day job, the bills, a fee, a loan, a move between pots or gear. A game younger than that
+   * is read over the weeks it has. -> { months, weeks, total, perMonth, bills, covers } */
+  var NOT_BOOKING = { WAGES: 1, BILLS: 1, FEE: 1, LOAN: 1, MOVE: 1, GEAR: 1 };
+  function showIncome(state, months) {
+    var n = months > 0 ? months : 3, to = today(state), from = Math.max(0, to - Math.round(n * 30.4)), led = state.money.ledger, i, l, t = 0,
+        weeks = Math.max(1, (to - from) / 7), per, bills = billsOn(state) ? billsTotalOf(state) : 0;
+    for (i = 0; i < led.length; i++) {
+      l = led[i];
+      if (l.day < from || NOT_BOOKING[l.cat]) continue;
+      t += l.amount;
+    }
+    per = Math.round(t / weeks * 52 / 12);
+    return { months: n, weeks: Math.round(weeks), total: Math.round(t), perMonth: per, bills: bills, covers: bills > 0 && per >= bills };
   }
 
   var COUNTED = { ROOM: 1, DEPOSIT: 1, SOUND: 1, SECURITY: 1, HOST: 1, TOURING: 1, LOCAL: 1 };
@@ -303,7 +319,8 @@ SB.module('Money', function (SB) {
     mid = (call && typeof call.mid === 'number') ? call.mid : 0;
     paid = Math.max(0, Math.round(mid) - (door.comps || 0));
     G = Math.round(paid * (door.donation ? (door.suggested || door.price || 0) * C.PRICE.HAT_RATE : (door.price || 0)));
-    function off(lbl, a) { a = Math.max(0, Math.round(a || 0)); if (a > 0) { offTop.push({ label: lbl, amount: a }); offSum += a; } }
+    var offWho = [];
+    function off(lbl, a, who) { a = Math.max(0, Math.round(a || 0)); if (a > 0) { offTop.push({ label: lbl, amount: a }); offWho.push(who || 'ROOM'); offSum += a; } }
     if (t) {
       if (kind === 'CLUB') {
         off(label('settle.ROOM'), t.houseCosts || 0);
@@ -313,9 +330,9 @@ SB.module('Money', function (SB) {
     }
     sound = (t && t.soundFee) ? t.soundFee : personRate(state, crew.sound);
     /* sound is always hired: before anyone has said yes, what the sound person the booker knows charges (else the going rate) */
-    if (!sound && !crew.sound) off(label('settle.SOUND_EXPECTED'), expectedSound(state));
-    else off(label('settle.SOUND'), sound);
-    off(label('settle.SECURITY'), securityRate(state, crew));
+    if (!sound && !crew.sound) off(label('settle.SOUND_EXPECTED'), expectedSound(state), 'SOUND');
+    else off(label('settle.SOUND'), sound, 'SOUND');
+    off(label('settle.SECURITY'), securityRate(state, crew), 'SECURITY');
     after = Math.max(0, deal.afterCosts === false ? G : G - offSum);
     switch (hasTouring(slots) ? deal.shape : null) {
       case 'DOOR': guarantee = 0; touringShare = Math.round((deal.pct || 0) * after); break;
@@ -332,12 +349,26 @@ SB.module('Money', function (SB) {
     }
     left = Math.max(0, G - offSum - guarantee - touringShare - localSum);
     if (deal.shape === 'GUARANTEE_PLUS' && hasTouring(slots)) { touringShare = Math.round(C.PLUS_SHARE * left); left -= touringShare; }
-    else if (deal.shape === 'GUARANTEE' || !deal.shape) {
-      // the custom split of what is left: touring / locals / player
-      if (slots.some(function (s) { return s && s.role === 'TOURING'; })) touringShare = Math.round(C.SPLIT.custom[0] * left);
-      shareLocals = Math.round(C.SPLIT.custom[1] * left);
-      left = Math.max(0, left - touringShare - shareLocals);
+    /* spec 15 section 9, as Night.settle pays it: the agreed amounts are floors, a local on a share of the door gets its share,
+     * and what is left over is the player's (no split of the rest is assumed any more) */
+    var sharers = slots.filter(function (s) { return s && s.role !== 'TOURING' && s.pay === 'SHARE'; }), each;
+    if (sharers.length) {
+      each = Math.floor(left * C.SPLIT.custom[1] / sharers.length);
+      sharers.forEach(function (s) { if (each > 0) { locals.push({ bandId: s.bandId, amount: each }); shareLocals += each; } });
+      left = Math.max(0, left - shareLocals);
     }
+    /* money a band was given up front counts against what it is owed: the totals above are what each band gets for the night */
+    var upfront = [], rows = [];
+    slots.forEach(function (s) { var u = s ? Math.max(0, Math.round(s.upfront || 0)) : 0; if (u > 0) upfront.push({ bandId: s.bandId, amount: u }); });
+    function upOf(id) { var u = 0; upfront.forEach(function (x) { if (x.bandId === id) u += x.amount; }); return u; }
+    offTop.forEach(function (o, j) { rows.push({ id: offWho[j].toLowerCase(), who: offWho[j], bandId: null, agreed: o.amount, upfront: 0 }); });
+    slots.forEach(function (s) {
+      if (!s) return;
+      var a = 0;
+      if (s.role === 'TOURING') { a = guarantee + touringShare; rows.push({ id: 'touring', who: 'TOURING', bandId: s.bandId, agreed: a, upfront: upOf(s.bandId) }); return; }
+      locals.forEach(function (x) { if (x.bandId === s.bandId) a += x.amount; });
+      rows.push({ id: 'local:' + s.bandId, who: 'LOCAL', bandId: s.bandId, agreed: a, upfront: upOf(s.bandId) });
+    });
     for (i = 0; i < state.money.ledger.length; i++) {
       l = state.money.ledger[i];
       if (l.showId !== showId || l.amount >= 0 || COUNTED[l.cat]) continue;
@@ -345,8 +376,9 @@ SB.module('Money', function (SB) {
     }
     l = insuranceDue(state, show);
     if (l > 0) { playerCosts.push({ label: label('money.INSURANCE'), amount: l }); costSum += l; }
+    rows.push({ id: 'you', who: 'YOU', bandId: null, agreed: left, upfront: 0 });
     return { door: G, offTop: offTop, guarantee: guarantee, locals: locals, left: left, touringShare: touringShare,
-             playerCosts: playerCosts, player: left - costSum };
+             playerCosts: playerCosts, player: left - costSum, upfront: upfront, rows: rows };
   }
 
   function ledger(state, filter) {
@@ -555,7 +587,7 @@ SB.module('Money', function (SB) {
 
   return {
     weekPay: weekPay, spend: spend, earn: earn, move: move, canCover: canCover, exposure: exposure, owedAhead: owedAhead,
-    showAccounts: showAccounts, ledger: ledger, billsView: billsView, payBills: payBills, weekly: weekly,
+    showAccounts: showAccounts, showIncome: showIncome, ledger: ledger, billsView: billsView, payBills: payBills, weekly: weekly,
     /* not in the manifest: used by Week.nextWeek and Week.close */
     billsSettled: billsSettled, billsTotal: billsTotalOf
   };

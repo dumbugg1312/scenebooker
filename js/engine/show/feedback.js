@@ -16,14 +16,18 @@ SB.module('Feedback', function (SB) {
                     roomfit: 'ROOM_FIT', promo: 'PROMO_SHARES', price: 'DOOR_PRICE', heat: 'TREND', live: 'SOUND', rel: 'RUNTIME' };
   var CONTROLLED = ['PROMO_ANNOUNCE', 'PROMO_FLYER', 'PROMO_POSTERS', 'PROMO_SHARES', 'PROMO_DMS', 'PROMO_EXIT', 'PROMO_PUSH', 'DOOR_PRICE', 'ORDER',
                     'RUNTIME', 'ROOM_FIT', 'AGE_GATE', 'NIGHT', 'SOUND', 'COMPETITION', 'TOWN_EVENT', 'OVERUSE', 'REPEAT', 'REGULARS', 'VENUE_REP',
-                    'SAFETY', 'ADVANCE', 'GENRE_MIX', 'GEN_MIX', 'TREND'];
+                    'SAFETY', 'ADVANCE', 'GENRE_MIX', 'GEN_MIX', 'TREND', 'FLYER_INFO'];
   var HELPER_CAUSE = { RUNNER: 'PROMO_POSTERS', ARTIST: 'PROMO_FLYER', FLOOR: 'SAFETY', LODGING: 'HOSPITALITY' };
-  var SUBJECT = { KIDS: { voice: 'KID', causes: ['AGE_GATE', 'DOOR_PRICE', 'NIGHT', 'PROMO_DMS', 'TREND', 'RUNTIME', 'VENUE_REP', 'GEN_MIX'] },
+  var SUBJECT = { KIDS: { voice: 'KID', causes: ['AGE_GATE', 'DOOR_PRICE', 'NIGHT', 'PROMO_DMS', 'TREND', 'RUNTIME', 'VENUE_REP', 'GEN_MIX', 'FLYER_INFO'] },
                   OLD_HEADS: { voice: 'OLD_HEAD', causes: ['PROMO_POSTERS', 'RUNTIME', 'VENUE_REP', 'GENRE_MIX', 'ROOM_FIT', 'SOUND', 'GEN_MIX', 'OVERUSE'] },
                   ROOM: { voice: 'OWNER', causes: ['ROOM_FIT', 'SOUND', 'SAFETY', 'VENUE_REP', 'AGE_GATE', 'RUNTIME', 'TOWN_EVENT', 'ADVANCE'] },
-                  MONEY: { voice: 'DOOR', causes: ['DOOR_PRICE', 'DOOR_COUNT', 'PAY', 'REGULARS', 'LOCAL_DRAW', 'PROMO_SHARES'] },
+                  MONEY: { voice: 'DOOR', causes: ['DOOR_PRICE', 'DOOR_COUNT', 'PAY', 'REGULARS', 'LOCAL_DRAW', 'PROMO_SHARES', 'FLYER_INFO'] },
                   TOURING: { voice: 'TOURING', causes: ['DRAW_AWAY', 'HOSPITALITY', 'PAY', 'ADVANCE', 'PROMO_ANNOUNCE', 'ORDER', 'SOUND', 'ROOM_FIT'] } };
   var GEN_WORD = ['kids', 'middle', 'old'];
+  /* the facts a flyer carries (show.flyer.info, spec 15 section 6), the costliest to leave off first */
+  var INFO_ORDER = ['venue', 'date', 'ages', 'music', 'price', 'doors', 'from', 'rules', 'bands'];
+  var INFO_FLAG = { venue: 'noVenue', date: 'noDate', ages: 'noAges', music: 'noMusic', price: 'noPrice', doors: 'noDoors', from: 'noFrom', rules: 'noRules', bands: 'noBands' };
+  var RULES_ROOMS = { HOUSE: 1, DIY: 1 };
 
   function num(v, d) { return (typeof v === 'number' && v === v && v !== Infinity && v !== -Infinity) ? v : d; }
   function r1(x) { return Math.round(x * 10) / 10; }
@@ -45,6 +49,31 @@ SB.module('Feedback', function (SB) {
     for (i = 0; i < slots.length; i++) if (slots[i].role === 'TOURING' && state.bands[slots[i].bandId]) return state.bands[slots[i].bandId];
     return slots.length ? state.bands[slots[0].bandId] : null;
   }
+
+  /* The facts this show's flyer left off, the costliest first. A fact counts only where it matters: the ages on a night
+   * the room restricts, the house line at a house or a DIY room, where the touring band is from when there is one.
+   * A show with no flyer.info (a flyer rolled the old way, an old save) is read as a flyer that says everything. */
+  function flyerMissing(state, show) {
+    var info = show.flyer && show.flyer.info, room = roomOf(state, show), slots = (show.bill && show.bill.slots) || EMPTY, out = [], i, k, touring = false;
+    var ages = (show.door && show.door.ages) || (room && room.ages && room.ages[0]) || 'ALL', m;
+    if (!info || typeof info !== 'object') return out;
+    /* the card keeps the rule of which facts count; this copy stands in when it is not loaded */
+    if (SB.Card && typeof SB.Card.info === 'function') {
+      m = (SB.Card.info(state, show) || {}).missing;
+      if (Array.isArray(m)) { for (i = 0; i < INFO_ORDER.length; i++) if (m.indexOf(INFO_ORDER[i]) >= 0) out.push(INFO_ORDER[i]); return out; }
+    }
+    for (i = 0; i < slots.length; i++) if (slots[i].role === 'TOURING') touring = true;
+    for (i = 0; i < INFO_ORDER.length; i++) {
+      k = INFO_ORDER[i];
+      if (info[k] !== false) continue;
+      if (k === 'ages' && ages === 'ALL') continue;
+      if (k === 'rules' && !(room && RULES_ROOMS[room.kind])) continue;
+      if (k === 'from' && !touring) continue;
+      out.push(k);
+    }
+    return out;
+  }
+  function factWord(k) { return !SB.text.off && k && SB.text.has('feedback.flyerFacts.' + k) ? SB.text.line('feedback.flyerFacts.' + k, {}, null) : ''; }
 
   function causeOfKey(state, k) {
     var p = k.split(':'), b;
@@ -100,6 +129,7 @@ SB.module('Feedback', function (SB) {
           if (f < bf) { bf = f; id = slots[i].bandId; }
         }
         return id;
+      case 'FLYER_INFO': return flyerMissing(state, show)[0] || '';
       default: return '';
     }
   }
@@ -301,6 +331,16 @@ SB.module('Feedback', function (SB) {
     if ((c.cause === 'PROMO_POSTERS' || c.cause === 'SAFETY') && room && C.CHANNELS.ADDRESS.kinds.indexOf(room.kind) >= 0) {
       if (show.door && show.door.address === 'FULL') s.addressOut = true; else s.askAPunk = true;
     }
+    /* what the flyer left off: {fact} is the one this comment is about (the context it is filed under), {facts} all of them,
+     * and one flag for the fact (noAges, noMusic, noDoors, noPrice, noFrom, noVenue, noDate, noRules, noBands) */
+    if (c.cause === 'FLYER_INFO') {
+      ks = flyerMissing(state, show);
+      e = INFO_FLAG[c.ctx] ? c.ctx : (ks[0] || '');
+      if (e) { s[INFO_FLAG[e]] = true; s.fact = factWord(e); }
+      ks = ks.map(factWord).filter(Boolean);
+      s.facts = ks.length > 1 ? ks.slice(0, ks.length - 1).join(', ') + ' and ' + ks[ks.length - 1] : (ks[0] || s.fact || '');
+      s.ages = show.door && show.door.ages && show.door.ages !== 'ALL' && SB.text.has('strings.ages.' + show.door.ages) ? SB.text.label('ages.' + show.door.ages) : '';
+    }
     return s;
   }
 
@@ -491,5 +531,5 @@ SB.module('Feedback', function (SB) {
     return out;
   }
 
-  return { causes: causes, build: build, debrief: debrief };
+  return { causes: causes, build: build, debrief: debrief, flyerMissing: flyerMissing };
 });

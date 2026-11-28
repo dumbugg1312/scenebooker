@@ -15,7 +15,7 @@
 
   SB.Content.ui.settings = {
     title: 'Settings',
-    tabs: { game: 'the game', look: 'how it looks', saves: 'saves', credits: 'credits' },
+    tabs: { game: 'the game', how: 'how things work', look: 'how it looks', saves: 'saves', credits: 'credits' },
     credits: 'Credits',
     creditsNote: 'The music you hear through the wall is cut from these recordings, shared by the people who made them. Each loop keeps the licence of the recording it was cut from.',
     creditsSfx: 'Sound effects: Kenney (kenney.nl), public domain (CC0).',
@@ -36,8 +36,6 @@
     billsLocked: 'set when the career began.',
     billsOn: 'Changes on Monday: the day job starts.', billsOff: 'Changes on Monday: the day job goes off.',
     display: 'Display',
-    theme: 'theme',
-    themes: { auto: 'follow the computer', light: 'light', dark: 'dark' },
     textSize: 'text size',
     sizes: { s100: '100%', s125: '125%', s150: '150%' },
     density: 'density',
@@ -58,10 +56,11 @@
     saved: 'Saved.',
     slot: 'slot name',
     export: 'export this save',
-    exportHelp: 'copy this text somewhere safe.',
+    exportHelp: 'copy this text somewhere safe, or download it as a file.',
     download: 'download it',
     import: 'import a save',
-    importHelp: 'paste a save here',
+    importHelp: 'paste a save here, or pick the file',
+    importFile: 'pick a save file',
     importGo: 'open it',
     importBad: 'That save could not be opened. It may be from a newer version of the game.',
     packBad: 'That city could not be opened.',
@@ -101,7 +100,8 @@
   var TAB = null;   // which tab the folder was left open on (display memory)
   /* the photo taped inside the cover, per tab, and the stub stocks and photos for the saves (cut-outs, never drawn people) */
   var COVER = { game: { id: 'crowd-01', paper: 'canary', w: 250, h: 150 }, look: { id: 'drums-01', paper: 'blue', w: 190, h: 200 },
-                saves: { id: 'crowd-03', paper: 'pink', w: 210, h: 170 }, credits: { id: 'guitar-04', paper: 'green', w: 200, h: 190 } };
+                saves: { id: 'crowd-03', paper: 'pink', w: 210, h: 170 }, credits: { id: 'guitar-04', paper: 'green', w: 200, h: 190 },
+                how: { id: 'singer-02', paper: 'canary', w: 200, h: 180 } };
   var STUB_PAPER = ['canary', 'pink', 'blue', 'green', 'salmon', 'goldenrod'];
   var STUB_PHOTO = ['singer-02', 'guitar-04', 'bass-01', 'drums-02', 'singer-09', 'guitar-07'];
 
@@ -134,15 +134,16 @@
   function num(v) { return typeof v === 'number' && isFinite(v); }
   function hashOf(t) { var x = 0, i; t = String(t); for (i = 0; i < t.length; i++) x = (x * 31 + t.charCodeAt(i)) >>> 0; return x; }
 
-  function mount(root) {
+  function mount(root, params) {
     var exportText = null, msg = '', slotName = null;
+    if (params && params.tab) TAB = params.tab;     // render() falls back to the first tab when this one is not offered
 
     function render() {
-      var s = SB.UI.game(), tabs = s ? ['game', 'look', 'saves', 'credits'] : ['look', 'saves', 'credits'], a = (typeof document !== 'undefined') ? document.activeElement : null,
+      var s = SB.UI.game(), tabs = s ? ['game', 'how', 'look', 'saves', 'credits'] : ['look', 'saves', 'credits'], a = (typeof document !== 'undefined') ? document.activeElement : null,
           fk = a && a.getAttribute ? a.getAttribute('data-fk') : null, body;
       if (!TAB || tabs.indexOf(TAB) < 0) TAB = tabs[0];
       SB.UI.clear(root);
-      body = TAB === 'game' ? gameSec(s) : (TAB === 'look' ? displaySec() : (TAB === 'credits' ? creditsSec() : saveSec(s)));
+      body = TAB === 'game' ? gameSec(s) : (TAB === 'how' ? howSec() : (TAB === 'look' ? displaySec() : (TAB === 'credits' ? creditsSec() : saveSec(s))));
       var loose = !s, folder;
       /* without a game (from the start screen) the folder is a full screen: it sits on the stage and nothing scrolls the window */
       folder = h('div', { class: 'sf' + (loose ? ' is-loose' : '') }, [
@@ -193,9 +194,32 @@
         choices('windows', L('windows'), S.windows, Object.keys(SB.Enums.WINDOWS).map(function (k) { return [k, word('windows.' + k, k.toLowerCase())]; }), function (v) { set('windows', v); }),
         tickBox('pause', L('pause'), S.pauseOnReplies !== false, function (v) { set('pauseOnReplies', v); }),
         tickBox('ladder', L('ladder'), !!S.ladder, function (v) { set('ladder', v); }, { hint: L('ladderHint') }),
-        tickBox('bills', L('bills'), !!S.bills, function (v) { set('bills', v); }, { disabled: !billsOpen, hint: billsOpen ? null : (typeof S.billsNext === 'boolean' ? L(S.billsNext ? 'billsOn' : 'billsOff') : L('billsLocked')) })
+        tickBox('bills', L('bills'), !!S.bills, function (v) { set('bills', v); }, { disabled: !billsOpen, hint: billsOpen ? null : (typeof S.billsNext === 'boolean' ? L(S.billsNext ? 'billsOn' : 'billsOff') : L('billsLocked')) }),
+        /* stopping the walkthrough (user 2026-11-24: off the strip, into settings and the Esc menu) */
+        SB.UI.story && SB.UI.story.canSkip && SB.UI.story.canSkip() ? h('div', { class: 'sf-skip' }, Kt().button({ label: SB.text.label('ui.story.skipLink'), fk: 'tut-skip',
+          on: function () { confirmCard(SB.text.label('ui.story.skipAsk', { outgoing: SB.UI.story.outgoing() }), SB.text.label('ui.story.skipYes'), SB.text.label('ui.story.skipNo'), function () { SB.UI.story.skipWalk(); render(); }); } })) : null
       ])),
       Kt().photo({ id: 'guitar-04', cut: true, w: 200, h: 250, rot: -1.6, seed: 'sf-cut2', cls: 'sf-cut2' })];
+    }
+
+    /* HOW THINGS WORK (spec 15 section 14.4): every tour by name with PLAY IT. Playing one closes the folder, goes to
+     * that screen when it can and plays the tour there (SB.UI.tour.play, js/ui/tour.js); one that can't be reached
+     * from here plays by itself the next time its screen is up. Words: SB.Content.tours.ui and each tour's name. */
+    function howSec() {
+      var TR = SB.UI.tour, TU = (SB.Content.tours && SB.Content.tours.ui) || {}, rows = TR && TR.list ? safe(function () { return TR.list(); }, []) : [];
+      return [Kt().card({ tag: 'section', paper: 'white', tape: ['tl', 'tr'], rot: -0.3, seed: 'sf-how', cls: 'sf-form tr-how' }, formHead(5, TU.heading || L('tabs.how'), true).concat([
+        h('p', { class: 'kt-type tr-how-note', text: TU.intro || '' }),
+        rows.length ? h('ol', { class: 'tr-how-list' }, rows.map(function (x) {
+          return h('li', { class: 'tr-how-row' + (x.seen ? '' : ' is-fresh') }, [
+            h('div', { class: 'tr-how-text' }, [
+              h('h3', { class: 'kt-type tr-how-name', text: x.name }),
+              h('p', { class: 'kt-pencil tr-how-where', text: x.where + (x.seen ? '' : ' (' + (TU.fresh || '') + ')') })
+            ]),
+            Kt().button({ label: TU.play || 'PLAY IT', say: String(TU.playSay || '{name}').replace('{name}', x.name), fk: 'tour-' + x.id, paper: 'white', cls: 'tr-how-go',
+                          on: function () { TR.play(x.id); } })
+          ]);
+        })) : null
+      ]))];
     }
 
     /* the credits: every loop's recording, its maker, its licence and where it came from (attribution the licences ask
@@ -245,7 +269,6 @@
       var p = P();
       function set(k, v) { p.set(k, v); render(); }
       return Kt().card({ tag: 'section', paper: 'white', tape: ['tl', 'tr'], rot: 0.4, seed: 'sf-look', cls: 'sf-form' }, formHead(2, L('display')).concat([
-        choices('theme', L('theme'), p.get('theme'), [['auto', L('themes.auto')], ['light', L('themes.light')], ['dark', L('themes.dark')]], function (v) { set('theme', v); }),
         choices('textScale', L('textSize'), p.get('textScale'), [[1, L('sizes.s100')], [1.25, L('sizes.s125')], [1.5, L('sizes.s150')]], function (v) { set('textScale', Number(v)); }),
         choices('density', L('density'), p.get('density'), [['normal', L('densities.normal')], ['dense', L('densities.dense')]], function (v) { set('density', v); }),
         choices('motion', L('motion'), p.get('motion'), [['auto', L('motions.auto')], ['reduce', L('motions.reduce')], ['full', L('motions.full')]], function (v) { set('motion', v); }),
@@ -287,7 +310,8 @@
           mine ? h('p', { class: 'kt-pencil', text: L('thisOne') }) : null,
           Kt().button({ label: L('del'), say: L('delSay', { name: name, city: city, n: wk }), fk: 'del-' + x.slot, paper: 'white', cls: 'sf-del', on: function () {
             confirmCard(L('delSure', { name: name, city: city, n: wk }), L('delYes'), L('keep'), function () {
-              safe(function () { return SB.Save.remove(x.slot); }, null); render();
+              if (SB.Vault) safe(function () { return SB.Vault.remove(x.slot, function () { render(); }); }, null);
+              else { safe(function () { return SB.Save.remove(x.slot); }, null); render(); }
             });
           } })
         ])
@@ -295,7 +319,15 @@
     }
 
     function saveSec(s) {
-      var list = safe(function () { return SB.Save.list(); }, []), ta, kids = [];
+      var list = safe(function () { return SB.Vault ? SB.Vault.list() : SB.Save.list(); }, []), ta, kids = [];
+      function bringIn(text) {
+        function done(r) {
+          if (!r || !r.ok || !r.state) { msg = (r && r.why) || L('importBad'); render(); return; }
+          openState(r.state);
+        }
+        if (SB.Vault) { if (safe(function () { SB.Vault.importText(text || '', done); return true; }, false) !== true) done(null); return; }
+        done(safe(function () { return SB.Save.importText(text || ''); }, null));
+      }
       if (!Array.isArray(list)) list = [];
       if (slotName === null) slotName = s ? ('g-' + String(s.seed || 'game').replace(/[^A-Za-z0-9_-]/g, '')).slice(0, 40) : '';
       if (s) {
@@ -304,14 +336,19 @@
                        on: function (v) { slotName = String(v || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40); } }),
           h('div', { class: 'sf-acts' }, [
             Kt().button({ label: L('saveNow'), kind: 'primary', fk: 'save', on: function () {
-              var r = safe(function () { return SB.Save.save(s, slotName || 'game', Date.now()); }, null);
-              msg = r && r.ok !== false ? L('saved') : ((r && r.why) || ''); render();
+              function done(r) { if (r && r.superseded) return; msg = r && r.ok !== false ? L('saved') : ((r && r.why) || ''); render(); }
+              if (SB.Vault) { if (safe(function () { SB.Vault.write(slotName || 'game', s, Date.now(), done); return true; }, false) !== true) done(null); return; }
+              done(safe(function () { return SB.Save.save(s, slotName || 'game', Date.now()); }, null));
             } }),
-            Kt().button({ label: L('export'), fk: 'export', on: function () { exportText = safe(function () { return SB.Save.exportText(s); }, ''); render(); } })
+            /* the export is the packed save (js/ui/vault.js): a sixth the size of the plain one, and what a save file holds */
+            Kt().button({ label: L('export'), fk: 'export', on: function () {
+              if (SB.Vault) { if (safe(function () { SB.Vault.exportText(s, function (t) { exportText = t || ''; render(); }); return true; }, false) === true) return; }
+              exportText = safe(function () { return SB.Save.exportText(s); }, ''); render();
+            } })
           ]),
           exportText !== null ? h('div', { class: 'sf-export' }, [
             Kt().input({ label: L('export'), hint: L('exportHelp'), value: exportText, area: true, readonly: true, rows: 4, fk: 'exported' }),
-            Kt().button({ label: L('download'), fk: 'download', paper: 'white', on: function () { download(exportText, (slotName || 'scene-booker') + '.json'); } })
+            Kt().button({ label: L('download'), fk: 'download', paper: 'white', on: function () { download(exportText, (slotName || 'scene-booker') + (exportText.charAt(0) === '{' ? '.json' : '.sbsave')); } })
           ]) : null
         ])));
       }
@@ -322,11 +359,10 @@
       kids.push(Kt().card({ tag: 'section', paper: 'blue', tape: ['tr'], rot: 0.6, seed: 'sf-import', cls: 'sf-form sf-import' }, [
         Kt().headline(L('import'), { size: 24, cls: 'sf-head' }),
         ta,
-        h('div', { class: 'sf-acts' }, Kt().button({ label: L('importGo'), fk: 'import', on: function () {
-          var r = safe(function () { return SB.Save.importText(ta.field.value || ''); }, null);
-          if (!r || !r.ok || !r.state) { msg = (r && r.why) || L('importBad'); render(); return; }
-          openState(r.state);
-        } }))
+        h('div', { class: 'sf-acts' }, [
+          Kt().button({ label: L('importGo'), fk: 'import', on: function () { bringIn(ta.field.value || ''); } }),
+          SB.Vault ? Kt().button({ label: L('importFile'), fk: 'import-file', paper: 'white', on: function () { SB.Vault.pickFile(bringIn); } }) : null
+        ])
       ]));
       if (s && s.clock.phase !== 'OVER') kids.push(h('div', { class: 'sf-end' }, Kt().button({ label: L('end'), fk: 'end', on: function () {
         confirmCard(L('endSure'), L('endYes'), L('keep'), function () { SB.UI.go('legacy', { tab: 'end' }); });
@@ -337,7 +373,7 @@
     function download(text, name) {
       var a, url;
       try {
-        url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+        url = URL.createObjectURL(new Blob([text], { type: text.charAt(0) === '{' ? 'application/json' : 'text/plain' }));
         a = h('a', { href: url, download: name, class: 'sb-vh' });
         document.body.appendChild(a); a.click(); document.body.removeChild(a);
         setTimeout(function () { URL.revokeObjectURL(url); }, 1000);

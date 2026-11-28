@@ -60,7 +60,7 @@
 .sb-fd-roll .sb-flyer-thumb, .sb-fd-roll canvas { display: block; box-shadow: none; }
 .sb-fd-roll:hover:not([disabled]) { translate: 0 calc(var(--p) * -4); scale: 1.06; z-index: 20; }
 .sb-fd-empty { position: absolute; left: calc(var(--p) * 10); top: calc(var(--p) * 40); width: calc(var(--p) * 280); height: calc(var(--p) * 100); display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 0 calc(var(--p) * 14);
-  border: calc(var(--p) * 2) dashed var(--toner-soft); color: var(--toner-mid); font: calc(var(--fs) * 13)/1.2 var(--f-type); letter-spacing: .04em; text-transform: lowercase; transform: rotate(-1.5deg); }
+  border: calc(var(--p) * 2) dashed var(--toner-soft); color: var(--pp-bond); font: calc(var(--fs) * 13)/1.2 var(--f-type); letter-spacing: .04em; text-transform: lowercase; transform: rotate(-1.5deg); }
 
 /* the roll sheet and the two small re-roll scraps */
 .sb-fd-stage .sb-fd-rollbtn { position: absolute; z-index: 9; width: calc(var(--p) * 196); height: calc(var(--p) * 92); padding: calc(var(--p) * 10) calc(var(--p) * 12) calc(var(--p) * 8); border: 0; border-radius: 0;
@@ -74,7 +74,7 @@
   font: calc(var(--fs) * 12)/1.1 var(--f-type); letter-spacing: .02em; text-transform: uppercase; text-align: left; --paper: var(--pp-salmon); }
 .sb-fd-reroll[data-for="type"] { --paper: var(--pp-blue); }
 .sb-fd-reroll kbd { right: calc(var(--p) * 5); bottom: calc(var(--p) * 5); font-size: calc(var(--fs) * 12); padding: calc(var(--p) * 2) calc(var(--p) * 4); }
-.sb-fd-rollbtn:disabled, .sb-fd-reroll:disabled, .sb-fd-use:disabled { opacity: .55; }
+.sb-fd-rollbtn:disabled, .sb-fd-reroll:disabled, .sb-fd-use:disabled { opacity: .7; }
 
 /* the flyer, taped down on the mat: the loud thing */
 .sb-fd-art--tools { position: absolute; left: 0; top: 0; z-index: 1; }
@@ -99,9 +99,13 @@
 .sb-fd-step { flex: none; width: calc(var(--p) * 30); height: calc(var(--p) * 28); padding: 0; border: 0; background: var(--toner); color: var(--pp-bond);
   font: calc(var(--fs) * 15)/1 var(--f-type); clip-path: var(--edge-cut-2); }
 .sb-fd-step:hover:not([disabled]) { background: var(--toner-mid); }
-.sb-fd-step:disabled { opacity: .35; }
+.sb-fd-step:disabled { opacity: .62; }
 .sb-fd-knob-value { --paper: var(--pp-buff); flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: calc(var(--p) * 5); padding: calc(var(--p) * 5) calc(var(--p) * 7);
-  font: calc(var(--fs) * 12)/1.15 var(--f-type); letter-spacing: .02em; text-transform: uppercase; overflow-wrap: anywhere; transform: rotate(-.8deg); }
+  font: calc(var(--fs) * 12)/1.15 var(--f-type); letter-spacing: .01em; text-transform: uppercase; overflow-wrap: normal; transform: rotate(-.8deg); }
+/* the ink swatches ride on the label's top edge like chips stuck on, so the name gets the whole label and breaks only
+   between words ("TONER + / HIGHLIGHTER", never "HIGHLIG / HTER") */
+.sb-fd-knob-value:has(.sb-fd-swatches) { padding-top: calc(var(--p) * 8); }
+.sb-fd-knob-value .sb-fd-swatches { position: absolute; z-index: 1; left: calc(var(--p) * 6); top: calc(var(--p) * -6); }
 .sb-fd-swatches { display: inline-flex; gap: calc(var(--p) * 2); flex: none; }
 .sb-fd-swatch { display: inline-block; flex: none; width: calc(var(--p) * 12); height: calc(var(--p) * 12); border: calc(var(--p) * 1.5) solid var(--toner); }
 .sb-fd-lock { position: absolute; z-index: 6; right: calc(var(--p) * 10); top: calc(var(--p) * -14); display: inline-flex; align-items: center;
@@ -120,6 +124,7 @@
 
 /* the copier's count dial: the generations are keys round the dial */
 .sb-fd-st--copies { height: calc(var(--p) * 176); }
+.sb-fd-st--copies .sb-fd-knob-label { left: calc(var(--p) * 14); }   /* clear of the picture's LOCK tag, which ends where this station starts */
 .sb-fd-st--copies .sb-fd-art--dial { position: absolute; left: 0; top: 0; }
 .sb-fd-copies { position: absolute; left: 0; top: 0; width: calc(var(--p) * 168); height: calc(var(--p) * 160); z-index: 4; }
 .sb-fd-gen { position: absolute; width: calc(var(--p) * 38); height: calc(var(--p) * 24); padding: 0; border: 0; background: var(--pp-bond); color: var(--toner);
@@ -191,3 +196,6 @@ body:has(.sb-fd) .nc-say { bottom: auto; top: 100%; margin: calc(var(--u) * 14) 
 .sb-fd-namesheet .cs-namecard { transform: rotate(-.4deg); }
 .sb-fd-namesheet .sb-fd-nameback { display: inline-block; margin: calc(var(--p) * 12) 0 0; }
 
+
+/* the roll desk's way back to the paste-up (spec 15 section 6; the paste-up itself is css/flow-pasteup.css) */
+.sb-fd-stage .sb-fd-reroll.pu-backpaste { width: calc(var(--p) * 196); --paper: var(--pp-blue); }

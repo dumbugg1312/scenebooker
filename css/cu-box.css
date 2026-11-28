@@ -52,7 +52,7 @@
 
 .bx-filters { display: flex; flex-wrap: wrap; gap: calc(var(--p) * 8) calc(var(--p) * 16); align-items: flex-end; margin: calc(var(--p) * -20) 0 calc(var(--p) * 22) calc(var(--p) * 4); }
 .bx-filters .cb-tabslip { box-shadow: calc(var(--p) * 3) calc(var(--p) * 4) 0 rgba(0, 0, 0, .4); }
-.bx-hint { color: var(--toner-mid); max-width: 26ch; }
+.bx-hint { color: var(--toner); max-width: 26ch; }
 
 /* each year: a manila divider with the year in sharpie, then its flyers piled crooked, newest on top */
 .bx-years { display: flex; flex-direction: column; gap: calc(var(--p) * 30); }

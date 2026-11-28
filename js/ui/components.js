@@ -72,7 +72,7 @@
       ASK_ANSWERED: 'An answer came back.', HOLD: 'A hold changed.', REQUEST_GONE: 'A request is gone.',
       EVENT: 'Something came up.', CHOICE: 'You chose.', OVERTIME: 'Overtime.', MONEY: 'Money moved.',
       STRESS: 'How you are holding up.', TRUST: 'Trust moved.', NEWS: 'News.', NOTE: 'A note.', RANGE: 'A guess narrowed.',
-      NIGHT_START: 'Doors.', TICK: '', ARRIVALS: 'People coming in.', SET_START: 'A set starts.', SET_END: 'A set ends.',
+      NIGHT_START: 'Doors.', TICK: '', ARRIVALS: 'People coming in.', LEAVES: 'People heading out.', SET_START: 'A set starts.', SET_END: 'A set ends.',
       POST: 'A post.', INCIDENT: 'Something happened.', NIGHT_END: 'The night is over.', SETTLE_LINE: '',
       SETTLE_DONE: 'Settled.', SHOW_RESULT: 'How it went.', LEDGER: '', LUCK: '', COMMENT: '', LEARNED: 'Learned.',
       REGULARS: 'Regulars.', NAME: 'Your name.', WORD: 'The town\'s standing.', MEMORY: 'Remembered.', DRAW: '',
@@ -312,6 +312,7 @@
     good = dir === 0 ? null : ((dir > 0) !== !!BAD_UP[c.k]);
     label = (T('chip')[c.k] !== undefined) ? T('chip')[c.k] : lower(c.k);
     if (c.k === 'MONEY') value = Array.isArray(v) ? SB.text.money(Math.abs(v[0])) + '–' + SB.text.money(Math.abs(v[1])) : SB.text.money(Math.abs(mid || 0));
+    else if (c.k === 'HEADS' && !Array.isArray(v) && mid && Math.abs(mid) < 1) value = Math.max(1, Math.round(Math.abs(mid) * 100)) + '%';   /* a multiplier: a share of the people */
     else value = num(mid) || Array.isArray(v) ? rangeText(v) : U('unknown');
     return h('span', { class: ['sb-chip', 'sb-chip--' + lower(c.k), good === true ? 'is-good' : '', good === false ? 'is-bad' : ''] }, [
       h('span', { class: 'sb-chip-icon', aria: { hidden: 'true' } }),
@@ -835,7 +836,7 @@
     HELPER_REPORT: 'day log', MESSAGE: 'day log', ASK_ANSWERED: 'day log', HOLD: 'day log', REQUEST_GONE: 'day log',
     EVENT: 'overlay', CHOICE: 'day log', OVERTIME: 'day log', MONEY: 'day log', STRESS: 'strip', TRUST: 'day log',
     NEWS: 'day log', NOTE: 'day log', RANGE: 'day log', EVENING: 'day log',
-    NIGHT_START: 'night', TICK: 'night', ARRIVALS: 'night', SET_START: 'night', SET_END: 'night', POST: 'night',
+    NIGHT_START: 'night', TICK: 'night', ARRIVALS: 'night', LEAVES: 'night', SET_START: 'night', SET_END: 'night', POST: 'night',
     INCIDENT: 'night', NIGHT_END: 'night', SETTLE_LINE: 'night', SETTLE_DONE: 'night',
     SHOW_RESULT: 'night', LEDGER: 'show result', LUCK: 'show result', COMMENT: 'show result', LEARNED: 'show result',
     DRAW: 'show result', REGULARS: 'show result', NAME: 'show result', WORD: 'show result', MEMORY: 'show result',

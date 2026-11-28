@@ -239,6 +239,7 @@ SB.Content.strings = {
     replyBy: '{band|A band} needs an answer by {dow}, and your phone is off that day.'
   },
   refuse: {
+    NOT_VETTED: 'Look into them first. Nobody gets booked until you have.',
     PHASE: 'Not now.',
     STOP_PENDING: 'Something is waiting on you first.',
     NO_HOURS: 'That\'s more hours than the day has.',
@@ -271,6 +272,7 @@ SB.Content.strings = {
     noTimeNone: 'Not enough time tonight: that\'s {need} and you\'re out of hours.',
     early: 'Too early for that. It opens {day}.',
     nightOver: 'You called it a night. That waits for tomorrow.',
+    atWork: 'You\'re at work. That waits till you\'re home tonight.',
     stayedUp: 'You stayed up {hours} past your night. Tomorrow starts {hours} short.',
     half: 'half an hour', one: 'an hour', many: '{n} hours'
   },
@@ -321,7 +323,19 @@ SB.Content.strings = {
            INSURANCE: 'event insurance', DAMAGES: 'damages',
            HOST: 'the host', TOURING: 'touring band', LOCAL: 'local bands', PRINT: 'printing', PROMO: 'paid push and ads',
            FOOD: 'food', HELPER: 'helpers', FLYER: 'flyer art', MOTEL: 'motel', THEFT: 'stolen', WAGES: 'day job',
-           BILLS: 'bills', FEE: 'fees', LOAN: 'loan', MOVE: 'moved between pots', EVENT: 'something came up', OTHER: 'other' },
+           BILLS: 'bills', FEE: 'fees', LOAN: 'loan', MOVE: 'moved between pots', EVENT: 'something came up', OTHER: 'other', GEAR: 'gear' },
+  /* Gear (SB.Gear): what each piece is and what it does, in plain words */
+  gear: {
+    have: 'You already have this.', short: 'You\'re {amount} short.', bought: '{what}: yours for {amount}.',
+    PA:       { label: 'A better PA', blurb: 'Powered speakers and a small mixer. Houses, DIY spaces and outdoor shows sound better, because you bring the sound there.' },
+    MICS:     { label: 'Mics, stands and cables', blurb: 'Three mics that work and spare cables. The sound holds up where you bring it.' },
+    MONITOR:  { label: 'A monitor wedge', blurb: 'The band can hear themselves, so they play better where you bring the sound.' },
+    FANS:     { label: 'Box fans', blurb: 'A hot room with no AC loses fewer people, and the ones who stay are less miserable.' },
+    CASH_BOX: { label: 'A cash box and a hand stamp', blurb: 'Door money is a lot less likely to walk off.' },
+    TENT:     { label: 'A pop-up tent and extension cords', blurb: 'Rain costs an outdoor show far fewer people.' },
+    MATTRESS: { label: 'Air mattresses', blurb: 'A band on your floor sleeps fine, and having them over wears on you less.' },
+    PRINTER:  { label: 'A used printer and a long stapler', blurb: 'Flyer runs cost half.' }
+  },
   bill: { RENT: 'rent', UTILITIES: 'lights and water', CAR: 'the car', FOOD: 'groceries' },
   ladder: {
     OVERDRAFT:   { name: 'overdraft', says: 'The bank covers it and charges you for it.' },
@@ -396,6 +410,7 @@ SB.Content.strings = {
    * what it does for you, one plain line; done: what happened, said once it is done. */
   evening: {
     home: 'At home', out: 'Out',
+    FEED:      { label: 'See what people posted', benefit: 'Who is talking about the shows, and what they said. It takes no time.' },
     JOURNAL:   { label: 'Write in your journal', benefit: 'Eases stress a little.',
                  benefitStretched: 'Eases stress. Twice as much when you\'re stretched thin, like now.',
                  done: 'You wrote three pages about everything, and it helped.' },
@@ -409,19 +424,19 @@ SB.Content.strings = {
                  found: 'You turned up {band}. They\'re in your notebook now.',
                  done: 'You went through {band}\'s old shows. Your guess at their draw is closer.',
                  nothing: 'Nothing new turned up tonight.' },
-    STICKERS:  { label: 'Make stickers or a zine', benefit: 'About {cost}. Spreads word of mouth and wins a few regulars. Once a week.',
+    STICKERS:  { label: 'Make stickers or a zine', benefit: 'About {cost}. A little word of mouth, a regular now and then, a little more cred. Once a week.',
                  done: 'You left a stack of stickers and a zine around town, and people are talking about them.', memo: 'stickers and a zine' },
-    SHOW:      { label: 'Go to the show at {room}', benefit: 'See how the bands draw, meet whoever booked it, and unwind.',
+    SHOW:      { label: 'Go to the show at {room}', benefit: 'See how the bands draw, meet whoever booked it, unwind, and raise your cred a little.',
                  done: 'You went to {what}. You saw how the bands drew, and it took your mind off things.',
                  any: { label: 'Go to a show in town' } },
-    OPEN_MIC:  { label: 'Go to the open mic', benefit: 'Nothing else is on tonight. A few regulars, maybe someone new, a little less stress.',
+    OPEN_MIC:  { label: 'Go to the open mic', benefit: 'Nothing else is on tonight. A regular now and then, maybe someone new, a little less stress and a little more cred.',
                  met: 'You got talking to {name} between songs. "I come every week," {name} said. "Put something on a Thursday and I\'ll bring people."',
                  done: 'Somebody got through two songs on one guitar string and the whole room clapped like he had won something. You went home with a few new faces and a head clear of the phone.' },
-    DROP_BY:   { label: 'Drop by {room}', benefit: 'Say hi to {name}. Owners who know you say yes to more holds and better terms. Once a week.',
+    DROP_BY:   { label: 'Drop by {room}', benefit: 'Say hi to {name}. Owners who know you say yes to more holds and better terms, and it raises your cred a little. Once a week.',
                  done: '{name} was glad you came by. "Don\'t be a stranger," {name} said. "Text me before you ask for a date and I\'ll tell you what\'s open."', open: 'Nights they have open: {nights}.', owner: 'the owner' },
     MARKET:    {
-      ART:  { label: 'Go to the art market', benefit: 'Meet someone who can help with a show (the door, sound, flyer art), and a couple of regulars.' },
-      SHOP: { label: 'Hang out at the record store', benefit: 'Meet someone who can help with a show (the door, sound, flyer art), and a couple of regulars.' },
+      ART:  { label: 'Go to the art market', benefit: 'Meet someone who can help with a show (the door, sound, flyer art), win a regular now and then and raise your cred a little.' },
+      SHOP: { label: 'Hang out at the record store', benefit: 'Meet someone who can help with a show (the door, sound, flyer art), win a regular now and then and raise your cred a little.' },
       metHelp: 'You got talking to {name} at one of the tables. "I do {role}," {name} said. "If you ever need it, text me."',
       met: 'You got talking to {name} at one of the tables, and {name} wanted to know what kind of shows you book.',
       done: 'Nobody new tonight, but a couple of people took a flyer. One of them asked when the next show was.'
@@ -434,6 +449,13 @@ SB.Content.strings = {
     again: { night: 'You already did that tonight.', week: 'Once a week. You can again on {day}.' },
     repeat: { half: 'Done this week already: half as much.', quarter: 'Done a lot this week: a quarter as much.',
               halfDone: '(Half as much: you did it this week already.)', quarterDone: '(A quarter as much: you\'ve done it a lot this week.)' }
+  },
+
+  /* What a show job did for the show, one line, said on its ticked line on the to-do list (js/ui/evening.js). */
+  show: {
+    effect: { ZINE: 'The zine will list the show. The people who pick it up already go to shows.',
+              RADIO: 'The station will read the show out. A few more people hear about it who never see a flyer.',
+              ADDRESS_RUN: 'The list got a card about the show. People who like your shows will know.' }
   },
 
   glossary: {

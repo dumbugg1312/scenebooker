@@ -77,7 +77,7 @@ module.exports = function (t) {
   // call the night and play on to the next evening
   function nextEvening(state) { SB.Week.endNight(state); return toEvening(state); }
   const localBands = state => SB.Bands.list(state, { local: true, active: true });
-  const askBand = (state, showId, b) => SB.Mail.ask(state, 'BAND_PLAY', b, { showId: showId, pay: 'FREE', fee: 0, wantSlot: 'OPEN', inPerson: false });
+  const askBand = (state, showId, b) => (SB.Vet && SB.Vet.markKnown(state, b.id || b), SB.Mail.ask(state, 'BAND_PLAY', b, { showId: showId, pay: 'FREE', fee: 0, wantSlot: 'OPEN', inPerson: false }));
 
   H.section(t, 'phone off', () => {
     const state = fresh('week-phone');
@@ -209,7 +209,7 @@ module.exports = function (t) {
     for (let seed = 1; seed <= 6 && !found; seed++) {
       const run = require('../bots/run.js').runGame({
         sb: H.fresh({ packs: ['pensacola'] }), seed: 'night-log-' + seed, bot: bot, weeks: 8, city: 'pensacola',
-        hooks: { afterClose: (state, S, report) => { const ids = Object.keys(logs); if (!found && ids.length) found = { showId: ids[0], report: report, log: state.week.log.slice(), logs: logs[ids[0]].log }; } }
+        hooks: { afterClose: (state, S, report) => { /* a show with a bill: since the vetting rules the bot plays some nights empty, and an empty night has no sets */ const res = state.week.log.filter(x => x.t === 'SHOW_RESULT'); const ids = res.length === 1 && logs[res[0].showId] && logs[res[0].showId].log.some(x => x.t === 'SET_START') ? [res[0].showId] : []; if (!found && ids.length) found = { showId: ids[0], report: report, log: state.week.log.slice(), logs: logs[ids[0]].log }; } }
       });
       if (!run.ok) { t.fail('a game by hand threw: ' + run.error.message); return; }
     }

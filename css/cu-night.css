@@ -24,6 +24,8 @@ body.is-full .sb-main:has(> .nt.sb-stage) { background: var(--toner); }
 /* the decision: the card is the hero, so its slot is wide and clear of a clipping edge */
 .nt-stage .nt-at--stop.is-note { left: calc(var(--p) * 230); top: calc(var(--p) * 96); width: calc(var(--p) * 800); max-height: none; overflow: visible; padding: calc(var(--p) * 20); }
 .nt-stage .nt-at--stop.is-env { transform: none; }
+/* the envelope keeps to the same column as the pay sheet (500 to 920), clear of the door clicker at 938 */
+.nt-stage .nt-at--stop.is-env:not(.is-sheet) { left: calc(var(--p) * 500); width: calc(var(--p) * 420); }
 .nt-stage .nt-at--result { left: calc(var(--p) * 26); top: calc(var(--p) * 396); width: calc(var(--p) * 480); height: auto; max-height: calc(var(--p) * 398); pointer-events: auto; overflow-x: clip; overflow-y: auto; z-index: 16;
   padding: calc(var(--p) * 4) calc(var(--p) * 18) calc(var(--p) * 16) calc(var(--p) * 4); box-sizing: border-box; }
 .nt-stage .nt-at--result:empty { display: none; }
@@ -32,7 +34,7 @@ body.is-full .sb-main:has(> .nt.sb-stage) { background: var(--toner); }
 
 /* the hero has the light: the rest of the table sits back while a decision or the doors wait */
 .nt.is-quiet .nt-stage > .nc-piece:not(.nc-sign),
-.nt.is-quiet .nt-stage > .nt-at:not(.nt-at--stop):not(.nt-at--sign) > .nc-piece { opacity: .46; }
+.nt.is-quiet .nt-stage > .nt-at:not(.nt-at--stop):not(.nt-at--sign) > .nc-piece { opacity: .75; }
 
 .nt-now-line { margin: 0; }
 .nt-now-tick { color: var(--toner-mid); }
@@ -64,7 +66,7 @@ body.is-full .sb-main:has(> .nt.sb-stage) { background: var(--toner); }
 .nt-tab:hover:not(:disabled) { transform: translateY(calc(var(--p) * 6)); background: var(--toner); color: var(--pp-bond); z-index: 3; }
 .nt-tab:hover:not(:disabled) .nt-cost { background: var(--pp-bond); color: var(--toner); }
 .nt-tab:hover:not(:disabled) .nt-tab-likely { color: var(--pp-bond); }
-.nt-tab:disabled { opacity: .45; }
+.nt-tab:disabled { opacity: .62; }
 
 /* the envelope, laid open: the cash box emptied into it line by line; its total is the hero */
 .nt-env { --paper: var(--pp-white); --edge: var(--edge-torn-b); --ring: calc(var(--p) * 2); --drop: calc(var(--p) * 5); margin: 0 0 calc(var(--p) * 14); padding: calc(var(--p) * 12) calc(var(--p) * 16) calc(var(--p) * 18); }

@@ -74,8 +74,23 @@
   C.SCENE_RATE_FEEDER = 1.6;       // multiplier in a feeder town's own room
 
   /* 1.6 Reach.   >>> ASK THE BOOKER (B): the whole lateness curve hangs on TAU and LEAD_EXP. */
-  C.TAU = [12, 19, 26];            // days of notice each generation needs
-  C.LEAD_EXP = 1.3;                // lead(d, tau) = 1 - exp(-(d / tau)^LEAD_EXP)
+  /* Spec 15 section 7 (2026-11-27): the player books 6 to 30 days out, so the curve is retuned to C.LEAD's bands.
+   * Was TAU [12, 19, 26], LEAD_EXP 1.3 (tuned for shows booked four to ten weeks out: a flyer ten days out reached
+   * half the crowd). The working: lead(d, tau) = 1 - exp(-(d / tau)^k) with k = 1 (a plain saturating curve).
+   *   kids  tau 3:   lead(10) = .96   lead(6) = .86   lead(4) = .74   lead(18) = 1.00
+   *   mid   tau 4.5: lead(10) = .89   lead(6) = .74   lead(4) = .59   lead(18) = .98
+   *   old   tau 6:   lead(10) = .81   lead(6) = .63   lead(4) = .49   lead(18) = .95
+   * so a flyer up ten days out is close to everything these channels can reach (par), and old heads, who plan
+   * furthest ahead, are the first lost on short notice. Run through Model.resolve on the golden hall show (flyer and
+   * announcement on day d, print the day after, runs two days after, shares the day after, listings when still open),
+   * heads against a flyer ten days out: d = 6 gives .82, d = 5 about .76 (SHORT: 15 to 25 percent fewer),
+   * d = 16 gives 1.17, d = 20 gives 1.19, d = 40 gives 1.22. The club and BIG rooms (ROOM_TAU 1.4, 1.8) lose more
+   * short and gain more ahead (BIG: 1.27 at d = 20), which is the "BIG show booked under 17 days is hurt" rule.
+   * The gain ahead is more than "a little" because word of mouth (CHANNELS.WOM_T 18) and the listings deadline
+   * (CHANNELS.LISTING_DEADLINE 12) still run on the old calendar; with WOM_T 8 and LISTING_DEADLINE 8 the same run
+   * gives d = 20 at 1.08 and d = 40 at 1.10, the C.LEAD.CROWD aim. Those two are the model lane's to move. */
+  C.TAU = [3, 4.5, 6];             // days of notice each generation needs
+  C.LEAD_EXP = 1.0;                // lead(d, tau) = 1 - exp(-(d / tau)^LEAD_EXP)
   C.ROOM_TAU = { HOUSE: .8, DIY: .9, HALL: 1.0, BAR: 1.0, CLUB: 1.4, BIG: 1.8, SHOP: .8, OUTDOOR: .8 };
   C.FORGIVING_TAU = 0.7;           // Windows: Forgiving multiplies every tau by this
   C.CHANNELS = {
@@ -98,9 +113,9 @@
     /* R2. An announcement older than this many days that nobody pushed the week of counts NO_PUSH twice. */
     ANNOUNCE_STALE: 35,
     LISTING_CEIL: [.03, .10, .28],
-    LISTING_DEADLINE: 12,          // in by this many days before, or nothing
+    LISTING_DEADLINE: 8,           // in by this many days before, or nothing
     WOM_MAX: [.40, .28, .22],
-    WOM_T: 18,                     // word of mouth lead = 1 - exp(-days since announce / WOM_T)
+    WOM_T: 8,                      // word of mouth lead = 1 - exp(-days since announce / WOM_T)
     EXCITE: { base: .5, perTier: .25, hot: .2, big: .1, backFromTour: .25, min: .5, max: 1.5 },
     SHARE_CEIL: [.04, .04, .02],   // each band sharing, x that band's promotes
     SHARE_TAU: 12,
@@ -237,7 +252,10 @@
   C.AWAY = { sceneRef: 2400, sceneExp: .8, wordBase: .7, wordSpan: .6, nearHours: 4, near: 1.3, knownHere: [1.0, 2.0] };
   C.RETURN_BONUS = [1.4, 1.2];     // second visit after a night of 60 or better, then later visits
   C.RETURN_Q = 60;
-  C.PAR = { promotes: .6, shareDay: 24 };
+  /* luckQ: what ordinary bad luck (a hot room, rain, a cold snap) takes off a night's score on average. Par is drawn
+   * without luck, so without this an ordinary well-run night sat under Par and bled Name (balance pass 2026-11-28:
+   * measured 3.4 points over 34 bot shows). The town expects an ordinary night, weather and all. */
+  C.PAR = { promotes: .6, shareDay: 24, luckQ: 3 };
   /* R2. "The usual": what Par assumes was done to tell people. Every job below on its ideal day (the last on-time
    * day), by the player, at standard quality, with the player's real followers, regulars and mailing
    * list, and the public (unshuffled) channel values. Hand-outs, paid pushes, ads, a big print run, a sharp flyer
@@ -310,6 +328,7 @@
    * The DAY / NIGHT split is only how the pool is drawn; nothing is tied to a half any more. Half hours are legal. */
   C.HOURS = { shift: { DAY: 0, NIGHT: 4 }, off: { DAY: 5, NIGHT: 5 }, noJob: { DAY: 4, NIGHT: 4 } };
   C.SHIFTS = { FULL: [0, 1, 2, 3, 4], PART: [0, 2, 4], NONE: [] };   // weekdays worked (0 = Monday)
+  C.WORK_HOURS = { start: 9, end: 17 };   // a shift on the clock's schedule card: 9 to 5, home by 7 (words only; the hours are HOURS)
   C.BILLS_OFF_BUSY = [0, 2, 4];    // with bills off, three short days stand in for a life: 52 hours a week
   C.OVERTIME_MAX = 1;              // staying up: at most this far past tonight's hours; it costs stress, and tomorrow that much
   C.SHIFT_DROPS_PER_MONTH = 2;
@@ -323,7 +342,9 @@
 
   /* 3.3 Waiting on other people: [min, max] days and the chance of no answer at all. */
   C.WAIT = {
-    LOCAL_BAND: { base: 5, perTrust: 4, min: .5, silent: .20, silentExp: 1.5, inPersonYes: .10 },
+    /* balance 2026-11-28: was base 5, perTrust 4 (about 4 days for a band you don't know), set for shows booked four to ten
+     * weeks out. With spec 15's 6-to-30-day leads a second round of asks never landed; a text to a local comes back in two days. */
+    LOCAL_BAND: { base: 3, perTrust: 2.5, min: .5, silent: .20, silentExp: 1.5, inPersonYes: .10 },
     TOURING: { days: [1, 3], silent: .10 },
     BAR: { days: [1, 3], silent: .05 },
     HALL: { days: [2, 5], weekdaysOnly: true, silent: .10 },
@@ -359,13 +380,17 @@
    * day 6); last: the final stretch (invites and the push in the last 3 days). Never earlier than the job's own ideal. */
   /* 1.22 (D6): the touring band's food, two buttons with their prices */
   C.FOOD = { HOME: { cost: 15 }, OUT: { cost: 30 } };   // L.9: a pizza run for a van of four, not $40
+  /* Spec 15 section 7: shows are booked 6 to 30 days out and the bands take a few days to say yes, so the plan for a
+   * show booked inside a job's ideal is spread over the first week: the asks in 2 days, the flyer and the post in 4
+   * (the flyer also gets two days from the day the bill is done, Jobs.computeWindow), print and the runs by day 6.
+   * ZINE and RADIO have none: the zine and the station have their own deadlines (C.MARKET), so they are not moved. */
   C.JOB_STAGGER = {
-    AGREE_TERMS: { by: 2 }, ASK_LOCALS: { by: 3 }, MAKE_FLYER: { by: 2 }, ANNOUNCE: { by: 2 }, PRINT: { by: 3 }, BANDS_SHARE: { by: 3 },
-    FLYER_RUN: { by: 6 }, LISTINGS: { by: 4 }, LOCAL_AD: { by: 4 }, MAILING_LIST: { by: 5 },
+    AGREE_TERMS: { by: 2 }, ASK_LOCALS: { by: 2 }, LOCK_BILL: { by: 4 }, MAKE_FLYER: { by: 4 }, ANNOUNCE: { by: 4 }, PRINT: { by: 5 },
+    BANDS_SHARE: { by: 6 }, FLYER_RUN: { by: 6 }, LISTINGS: { by: 3 }, LOCAL_AD: { by: 4 }, MAILING_LIST: { by: 5 }, ADDRESS_RUN: { by: 6 },
     INVITES: { last: 3 }, WEEK_PUSH: { last: 3 }
   };
-  /* 1.11 step 4: the short-notice note only shows for a date inside about three weeks */
-  C.SHORT_NOTICE_DAYS = 21;
+  /* Spec 15 section 7: 6 to 9 days out is short notice (C.LEAD.BANDS.SHORT); the note shows under 10. Was 21. */
+  C.SHORT_NOTICE_DAYS = 10;
   C.JOBS = {
     ANSWER_REQUEST: { mode: 'MESSAGE', group: 'GETTING', hours: 0, half: 'ANY', clock: 'REQUEST' },
     VET_LISTEN:     { mode: 'HOURS', group: 'GETTING', hours: 1, half: 'ANY', clock: 'CONFIRM' },
@@ -374,59 +399,75 @@
     VET_ASK_BOOKER: { mode: 'MESSAGE', group: 'GETTING', hours: 0, half: 'ANY', clock: 'CONFIRM' },
     VET_ASK_AROUND: { mode: 'HOURS', group: 'GETTING', hours: 1, half: 'ANY', clock: 'CONFIRM' },
     HOLD_ROOM:      { mode: 'MESSAGE', group: 'GETTING', hours: 0, half: 'ANY', clock: 'REQUEST' },
-    /* 1.11: terms run off the show date (about two weeks out), not off the confirm, so a show booked 40 days out is
-     * never late on day two. A short show gets the stagger below. */
-    AGREE_TERMS:    { mode: 'MESSAGE', group: 'GETTING', hours: 0, half: 'ANY', clock: 'SHOW', opens: null, ideal: 14, missed: -1, needs: ['HOLD_ROOM'] },
-    /* R2. Locals are asked a week before the bill has to lock, so an on-time ask can give an on-time lock. */
-    ASK_LOCALS:     { mode: 'MESSAGE', group: 'GETTING', hours: 0, half: 'ANY', clock: 'SHOW', opens: null, ideal: 35, missed: 0, repeat: 'BAND',
-                      by: { HOUSE: { ideal: 28 }, SHOP: { ideal: 28 }, OUTDOOR: { ideal: 28 }, CLUB: { ideal: 49 } } },
-    LOCK_BILL:      { mode: 'HOURS', group: 'GETTING', hours: 1, half: 'ANY', clock: 'SHOW', opens: null, ideal: 28, missed: 0,
-                      by: { HOUSE: { ideal: 21 }, SHOP: { ideal: 21 }, OUTDOOR: { ideal: 21 }, CLUB: { ideal: 42 } },
+    /* Spec 15 section 7 (2026-11-27): every SHOW window moved to shows booked 6 to 30 days out (was 4 to 10 weeks).
+     * A normal show (10 to 16 days) is booked, the locals asked in two days, the bill done a few days later, the
+     * flyer up by 10 days out, printed and run by a week out. CLUB and BIG rooms want everything two days sooner.
+     * A show booked inside an ideal gets JOB_STAGGER, and a job gets two days from when it became possible. */
+    AGREE_TERMS:    { mode: 'MESSAGE', group: 'GETTING', hours: 0, half: 'ANY', clock: 'SHOW', opens: null, ideal: 7, missed: -1, needs: ['HOLD_ROOM'] },
+    /* Locals are asked as soon as the date is taken, a few days before the bill has to be done. */
+    ASK_LOCALS:     { mode: 'MESSAGE', group: 'GETTING', hours: 0, half: 'ANY', clock: 'SHOW', opens: null, ideal: 12, missed: 0, repeat: 'BAND',
+                      by: { CLUB: { ideal: 14 }, BIG: { ideal: 14 } } },
+    LOCK_BILL:      { mode: 'HOURS', group: 'GETTING', hours: 1, half: 'ANY', clock: 'SHOW', opens: null, ideal: 7, missed: 0,
+                      by: { CLUB: { ideal: 9 }, BIG: { ideal: 9 } },
                       needs: ['ASK_LOCALS'] },
     CONFIRM_ROOM:   { mode: 'MESSAGE', group: 'GETTING', hours: 0, half: 'ANY', clock: 'HOLD', needs: ['HOLD_ROOM'] },
 
-    MAKE_FLYER:     { mode: 'HOURS', group: 'TELLING', hours: 2, half: 'ANY', clock: 'SHOW', opens: null, ideal: 28, missed: 0,
-                      by: { HOUSE: { ideal: 21 }, SHOP: { ideal: 21 }, OUTDOOR: { ideal: 21 }, CLUB: { ideal: 42 } },
+    /* Spec 15 section 6: the flyer waits for the bill to be done (every band said yes, or the bill locked;
+     * SB.Jobs.billDone), and is on time until 10 days out or two days after the bill was done, whichever is later. */
+    MAKE_FLYER:     { mode: 'HOURS', group: 'TELLING', hours: 2, half: 'ANY', clock: 'SHOW', opens: null, ideal: 10, missed: 0,
+                      by: { CLUB: { ideal: 12 }, BIG: { ideal: 12 } },
                       needs: ['CONFIRM_ROOM'], helper: 'ARTIST', cost: [0, 40] },
-    ANNOUNCE:       { mode: 'HOURS', group: 'TELLING', hours: 1, half: 'ANY', clock: 'SHOW', opens: 70, ideal: 28, missed: -1,
-                      by: { HOUSE: { ideal: 21 }, SHOP: { ideal: 21 }, OUTDOOR: { ideal: 21 }, CLUB: { ideal: 42 } },
-                      needs: ['CONFIRM_ROOM'], opt: 'PUSH', cost: [0, 100] },
-    BANDS_SHARE:    { mode: 'AUTO', group: 'TELLING', hours: 0, half: 'ANY', clock: 'SHOW', opens: null, ideal: 24, missed: -1,
+    /* "Post it online" (C.WORD_OUT): after the flyer (user 2026-11-28: the flyer first, then the word), best a week or
+       more before the night. Posting carries the listings, the invites and the week-of reminder with it (WORD_OUT.CARRIES). */
+    ANNOUNCE:       { mode: 'HOURS', group: 'TELLING', hours: 1, half: 'ANY', clock: 'SHOW', opens: 70, ideal: 7, missed: -1,
+                      needs: ['MAKE_FLYER'], opt: 'PUSH', cost: [0, 100] },
+    BANDS_SHARE:    { mode: 'AUTO', group: 'TELLING', hours: 0, half: 'ANY', clock: 'SHOW', opens: null, ideal: 8, missed: -1,
                       needs: ['MAKE_FLYER', 'ANNOUNCE'] },
-    PRINT:          { mode: 'HOURS', group: 'TELLING', hours: 1, half: 'DAY', clock: 'SHOW', opens: null, ideal: 19, missed: 1,
+    PRINT:          { mode: 'HOURS', group: 'TELLING', hours: 1, half: 'DAY', clock: 'SHOW', opens: null, ideal: 8, missed: 1,
                       needs: ['MAKE_FLYER'], opt: 'PRINT_RUN', cost: [12, 45] },
     /* R2. One instance per route the print run can cover; `again: 1` lets the player add a second run of a route
-     * to freshen it (FLYER_STALE). A town route costs a paid runner PAY.HELPER_RUN_TOWN. */
-    FLYER_RUN:      { mode: 'HOURS', group: 'TELLING', hours: 1.5, half: 'DAY', clock: 'SHOW', opens: 42, ideal: 18, missed: 1,
+     * to freshen it (FLYER_STALE). A town route costs a paid runner PAY.HELPER_RUN_TOWN. Opens three weeks out:
+     * posters up longer than that get covered. */
+    FLYER_RUN:      { mode: 'HOURS', group: 'TELLING', hours: 1.5, half: 'DAY', clock: 'SHOW', opens: 21, ideal: 7, missed: 1,
                       needs: ['PRINT'], helper: 'RUNNER', repeat: 'ROUTE', again: 1, cost: [15, 40] },
-    LISTINGS:       { mode: 'HOURS', group: 'TELLING', hours: 0.5, half: 'ANY', clock: 'SHOW', opens: 49, ideal: 12, missed: 11,
-                      needs: ['CONFIRM_ROOM'], helper: 'CIRCLE', helperStage: 3 },
-    LOCAL_AD:       { mode: 'HOURS', group: 'TELLING', hours: 1, half: 'ANY', clock: 'SHOW', opens: 42, ideal: 12, missed: 4,
+    /* the paper's deadline is the model's (CHANNELS.LISTING_DEADLINE); a show booked inside it never had the chance */
+    LISTINGS:       { mode: 'HOURS', group: 'TELLING', hours: 0.5, half: 'ANY', clock: 'SHOW', opens: 35, ideal: C.CHANNELS.LISTING_DEADLINE,
+                      missed: C.CHANNELS.LISTING_DEADLINE - 1, needs: ['CONFIRM_ROOM'], helper: 'CIRCLE', helperStage: 3 },
+    LOCAL_AD:       { mode: 'HOURS', group: 'TELLING', hours: 1, half: 'ANY', clock: 'SHOW', opens: 30, ideal: 10, missed: 4,
                       needs: ['CONFIRM_ROOM'], opt: 'AD', cost: [40, 60], optional: true },
-    MAILING_LIST:   { mode: 'HOURS', group: 'TELLING', hours: 1, half: 'ANY', clock: 'SHOW', opens: 28, ideal: 7, missed: 0,
+    MAILING_LIST:   { mode: 'HOURS', group: 'TELLING', hours: 1, half: 'ANY', clock: 'SHOW', opens: 21, ideal: 5, missed: 0,
                       needs: ['ANNOUNCE'] },
     HAND_OUT:       { mode: 'HOURS', group: 'TELLING', hours: 3, half: 'NIGHT', clock: 'SHOW', opens: 21, ideal: 3, missed: 0,
                       needs: ['PRINT'], optional: true },
-    INVITES:        { mode: 'HOURS', group: 'TELLING', hours: 1, half: 'ANY', clock: 'SHOW', opens: 21, ideal: 2, missed: 0,
+    INVITES:        { mode: 'HOURS', group: 'TELLING', hours: 1, half: 'ANY', clock: 'SHOW', opens: 14, ideal: 2, missed: 0,
                       needs: ['ANNOUNCE'], repeat: 2, helper: 'CIRCLE', helperStage: 3 },
     WEEK_PUSH:      { mode: 'HOURS', group: 'TELLING', hours: 1, half: 'ANY', clock: 'SHOW', opens: 7, ideal: 2, missed: 0,
                       needs: ['ANNOUNCE'], opt: 'PUSH', cost: [0, 100] },
     DAY_OF_POST:    { mode: 'PROMISE', rides: 'RUN_SHOW', group: 'TELLING', hours: 0, half: 'DAY', clock: 'SHOW', opens: 0, ideal: 0, missed: -1,
                       needs: ['ANNOUNCE'] },
+    /* Spec 15 section 7. ZINE and RADIO have hard deadlines: in by C.MARKET[type].lead days out (Jobs reads it from
+     * there; the 12 and 5 here are the same numbers) or not in at all, so they get no grace and no stagger (`hard`).
+     * ADDRESS_RUN's hours are SB.Outreach.hours (C.MARKET.LIST): this 0.5 is the floor for an empty list. */
+    ZINE:           { mode: 'HOURS', group: 'TELLING', hours: 1, half: 'ANY', clock: 'SHOW', opens: 35, ideal: 12, missed: 11, hard: true,
+                      needs: ['MAKE_FLYER'] },
+    RADIO:          { mode: 'HOURS', group: 'TELLING', hours: 1, half: 'DAY', clock: 'SHOW', opens: 21, ideal: 5, missed: 4, hard: true,
+                      needs: ['MAKE_FLYER'] },
+    ADDRESS_RUN:    { mode: 'HOURS', group: 'TELLING', hours: 0.5, half: 'DAY', clock: 'SHOW', opens: 14, ideal: 5, missed: 0,
+                      needs: ['PRINT'] },
 
-    LINE_UP_CREW:   { mode: 'MESSAGE', group: 'RUNNING', hours: 0, half: 'ANY', clock: 'SHOW', opens: null, ideal: 14, missed: -1 },
+    LINE_UP_CREW:   { mode: 'MESSAGE', group: 'RUNNING', hours: 0, half: 'ANY', clock: 'SHOW', opens: null, ideal: 5, missed: -1 },
     /* R2. The jobs with nothing to schedule are promises ticked on the advance (or carried by the show day). */
-    SORT_GEAR:      { mode: 'PROMISE', rides: 'ADVANCE', group: 'RUNNING', hours: 1, half: 'ANY', clock: 'SHOW', opens: null, ideal: 7, missed: -1 },
+    SORT_GEAR:      { mode: 'PROMISE', rides: 'ADVANCE', group: 'RUNNING', hours: 1, half: 'ANY', clock: 'SHOW', opens: null, ideal: 3, missed: -1 },
     /* The first time ever it is an hour of writing the rules down (HOURS). Once player.houseRules is set it is a
      * free promise on the advance. */
-    HOUSE_RULES:    { mode: 'HOURS', group: 'RUNNING', hours: 1, half: 'ANY', clock: 'SHOW', opens: null, ideal: 28, missed: -1,
-                      by: { HOUSE: { ideal: 21 }, SHOP: { ideal: 21 }, OUTDOOR: { ideal: 21 }, CLUB: { ideal: 42 } },
+    HOUSE_RULES:    { mode: 'HOURS', group: 'RUNNING', hours: 1, half: 'ANY', clock: 'SHOW', opens: null, ideal: 6, missed: -1,
+                      by: { CLUB: { ideal: 8 }, BIG: { ideal: 8 } },
                       thenPromise: { rides: 'ADVANCE', hours: 0 } },
     NEIGHBORS:      { mode: 'HOURS', group: 'RUNNING', hours: 1, half: 'DAY', clock: 'SHOW', opens: 2, ideal: 1, missed: -1,
                       kinds: ['HOUSE', 'OUTDOOR', 'DIY'] },
-    ADVANCE:        { mode: 'HOURS', group: 'RUNNING', hours: 1, half: 'ANY', clock: 'SHOW', opens: 14, ideal: 10, missed: 0,
+    ADVANCE:        { mode: 'HOURS', group: 'RUNNING', hours: 1, half: 'ANY', clock: 'SHOW', opens: 7, ideal: 3, missed: 0,
                       needs: ['LOCK_BILL'], helper: 'CIRCLE', helperStage: 3 },
-    LODGING:        { mode: 'MESSAGE', group: 'RUNNING', hours: 0, half: 'ANY', clock: 'SHOW', opens: null, ideal: 7, missed: -1 },
+    LODGING:        { mode: 'MESSAGE', group: 'RUNNING', hours: 0, half: 'ANY', clock: 'SHOW', opens: null, ideal: 4, missed: -1 },
     DAY_BEFORE:     { mode: 'PROMISE', rides: 'ADVANCE', group: 'RUNNING', hours: 0, half: 'ANY', clock: 'SHOW', opens: 1, ideal: 1, missed: 0 },
     FOOD:           { mode: 'PROMISE', rides: 'RUN_SHOW', group: 'RUNNING', hours: 1, half: 'DAY', clock: 'SHOW', opens: 0, ideal: 0, missed: -1, cost: [15, 40] },
 
@@ -450,20 +491,46 @@
    * the user retunes after playing. hours: what it takes of tonight; once: 'NIGHT' | 'WEEK' (per room for DROP_BY);
    * repeat: what a second and a third time inside `days` days give (the first gives all of it). Money at Pensacola
    * prices. stress is negative (it eases). SHOW and SHIFT are the old GO_TO_SHOW and EXTRA_SHIFT jobs. */
+  /* name: out in the scene, people see you (user 2026-11-24: activities should move credibility, the desk's CRED).
+   * Balance pass 2026-11-28 (test/economy.js, the learner+out bot): at the first numbers (name .3 to .5, regulars 1 to 3,
+   * word 2) a player out every spare hour reached Name 99 and 298 regulars in a year against 16 and 25 from shows alone,
+   * so shows stopped mattering. Now that player gains about 9 Name and 20 regulars a year from evenings: a real help,
+   * about half of what a year of shows gives, and a few outings a week give a third of that. */
   C.EVENING = {
     days: 7, repeat: [1, .5, .25],
     JOURNAL:   { hours: .5, once: 'NIGHT', stress: -3, stretchedX: 2 },
     WORKOUT:   { hours: 1, once: 'NIGHT', stress: -6 },
     BED_EARLY: { hours: 0, rested: 1, stress: -2 },
-    POST_PAGE: { hours: 1, followers: 6 },
+    POST_PAGE: { hours: 1, followers: 3 },
     DIG_BANDS: { hours: 1, narrow: .75 },
-    STICKERS:  { hours: 2, once: 'WEEK', cost: 15, word: 2, regulars: 3 },
-    SHOW:      { hours: 3 },
-    OPEN_MIC:  { hours: 2, stress: -2, regulars: 1 },
-    DROP_BY:   { hours: 1, once: 'WEEK', ownerRel: 3 },
-    MARKET:    { hours: 2, regulars: 2, offOnly: 'ART' },
+    STICKERS:  { hours: 2, once: 'WEEK', cost: 15, word: .2, regulars: .2, name: .05 },
+    SHOW:      { hours: 3, name: .05 },
+    OPEN_MIC:  { hours: 2, stress: -2, regulars: .1, name: .03 },
+    DROP_BY:   { hours: 1, once: 'WEEK', ownerRel: 3, name: .02 },
+    MARKET:    { hours: 2, regulars: .15, offOnly: 'ART', name: .03 },
     FRIENDS:   { hours: 2, stress: -4, rel: 3 },
-    SHIFT:     { hours: 6, offOnly: true }
+    SHIFT:     { hours: 6, offOnly: true },
+    FEED:      { hours: 0, opens: 'feed' }     // spec 15 section 11: read what people posted; offered when SB.Feed.fresh
+  };
+  /* Gear: things bought once and kept (SB.Gear; user 2026-11-28: "you spend it on stuff like PAs"). Money at Pensacola
+   * prices, x the city's price index. Each piece changes a number the night already uses, and none of it is in Par.
+   * ownKinds: rooms where the booker brings the sound. pa: the room's PA is at least this good there. soundAdd: added to
+   * the night's sound there. heat / heatQ replace WEATHER.HEAT_NO_AC / HEAT_Q, rainOut replaces WEATHER.RAIN_OUT.
+   * theftP multiplies the chance door money walks off. print multiplies a print run's cost. houseguest multiplies the
+   * stress of a band on the booker's floor. Starting points: the user corrects the list and the prices.
+   * Measured 2026-11-28 (test/economy.js, learner+gear): owning all of it takes Name at the end of year one from 22 to
+   * 28 and year two from 33 to 46. At pa .75 and soundAdd .05 it was 30 and 50, which made the PA close to required. */
+  C.GEAR = {
+    ORDER: ['PA', 'MICS', 'MONITOR', 'FANS', 'CASH_BOX', 'TENT', 'MATTRESS', 'PRINTER'],
+    ownKinds: ['HOUSE', 'DIY', 'SHOP', 'OUTDOOR'],
+    PA:       { cost: 500, pa: .6 },
+    MICS:     { cost: 120, soundAdd: .02 },
+    MONITOR:  { cost: 150, soundAdd: .02 },
+    FANS:     { cost: 60, heat: .93, heatQ: -2 },
+    CASH_BOX: { cost: 40, theftP: .4 },
+    TENT:     { cost: 250, rainOut: .8 },
+    MATTRESS: { cost: 60, houseguest: 0 },
+    PRINTER:  { cost: 150, print: .5 }
   };
   /* R2. Work gets lighter with people and rooms you know. A room the player has put roomShows shows in waives
    * HOUSE_RULES and NEIGHBORS and halves ADVANCE (and SORT_GEAR rides free). A band at bandTrust shares the flyer
@@ -488,10 +555,12 @@
    * its owner, its deposit and what it needs to confirm (7.14), and any deal can be offered once its exposure has
    * been shown. What a stage changes is who thinks of the player: which tours write (REQUESTS.STAGE1), who offers
    * to help, what helpers will take on, tours for local bands, and offers. */
+  /* Balance 2026-11-28: with shows booked 6 to 30 days out, three years of bot play left name between 15 and 22: stage 2
+   * came after a year and a half and stage 3 (name 45) never. Was 2 { 15, 5 }, 3 { 45, 40, 30 }, 4 { 60, 60 }. */
   C.STAGES = {
-    2: { name: 15, shows: 5 },
-    3: { name: 45, word: 40, shows: 30 },
-    4: { name: 60, word: 60 }
+    2: { name: 11, shows: 6 },
+    3: { name: 20, word: 60, shows: 40 },
+    4: { name: 35, word: 85 }
   };
   C.STAGE_HELPERS = 2;             // people start offering to help
   C.STAGE_HELPER_JOBS = 3;         // helpers will take invitations, listings and the advance (JOBS.helperStage)
@@ -513,7 +582,7 @@
     RETURN: { p: .6, hostAbove: .3, weeks: [26, 60] },
     SWAP: { perContact: .03, contactAt: 50 },                        // R2: per contact at this strength or better
     LOCAL_ASK_PER_WEEK: .25,                                         // about one a month, from the first week (R2)
-    REPLY_BY: [2, 5],                                                  // days the band will wait (L.10: was 3 to 10; real bookers answer in a day or two)
+    REPLY_BY: [4, 8],                                                  // days the band will wait (L.10: was 3 to 10; real bookers answer in a day or two)
     GUARANTEE_MAX: 120,                                              // L.7: a touring band's ask at a small room never exceeds what a full house can pay
     FOLLOWUP_DAYS: [8, 14],
     DATES: [1, 3],
@@ -875,6 +944,85 @@
     STACK: 0.60, COMFORT: [7, 10, 12], BILLS: 1450, SHIFT_PAY: 88, START_CASH: 700,
     WORD_START: 22, TRAFFIC: 6, TREND_LAG: 20, GLUT_AT: 4, KID_INTAKE: 120, SCENE: 2400
   };
+
+  /* ============================== 18. THE SHOW FLOW (design/spec/15-show-flow.md, 2026-11-27) ==============================
+   * The user's own order of booking a show: vet, ask rooms about dates, draft the bill in the notebook, reach out,
+   * flyer, get the word out, the night, settle, ratings, the feed. Starting values: expect a retune after play. */
+  C.VETTING = { hours: 0.5, checks: ['LISTEN', 'PAGE', 'AROUND'], aroundDays: 1, graceDays: 3,
+                BAD: { COLD: .07, REFERRAL: .01, LOCAL: .03, OTHER: .03 },          // share of bands that are bad news, by how they reached you
+                KINDS: { HATE: .35, CREEP: .25, VIOLENT: .20, THIEF: .20 },
+                warn: { hours: 0.5, word: .5, name: .3 },                           // telling the other bookers
+                anyway: { incident: .25 } };                                        // booked a flagged band: added incident risk that night
+  C.VENUE = { CALENDAR: ['BAR', 'CLUB', 'BIG', 'HALL'],                             // rooms official enough to post a calendar
+              offerDays: 3, minWaitDays: 1, calendarDays: 56, minLead: 6, raceP: .04 };
+  C.LEAD = { BANDS: { SHORT: [6, 9], NORMAL: [10, 16], AHEAD: [17, 30], FAR: [31, 70] },   // days from booking to the show
+             MIX: { SHORT: .15, NORMAL: .50, AHEAD: .28, FAR: .07 },                // how requests arrive
+             CROWD: { SHORT: .80, NORMAL: 1.0, AHEAD: 1.05, FAR: 1.08 },            // the aim for the retuned lead curve, not a second multiplier
+             bigUnder: 17, bigCut: .85 };                                           // a BIG show booked under this many days out
+  C.CARD = { HEADS: [.75, 1.2], MIX: [.95, 1.12], SOUND: [.82, 1.08],
+             /* mean pair fit -> SOUND: neighbouring punk-family genres (.36 to .60) x0.96 to x1.03, a stretch x0.90 to x0.96 */
+             SOUND_MAP: [[0, .82], [.15, .87], [.25, .90], [.36, .96], [.60, 1.03], [.90, 1.08]],
+             /* a real clash: a pair at .155 or less (hardcore beside folk-punk), an acoustic act among loud bands;
+              * a weakest pair under .2 holds the bill to a stretch. under/close/great: the word bands of the row */
+             SOUND_CLASH: { pair: .155, cap: .88, stretchPair: .2, stretchCap: .95, acoustic: .87, acousticOpens: .93, under: .90, close: .96, great: 1.05 },
+             acousticClash: .35, acousticFirst: .5,                                 // fit of an acoustic act beside a loud band; share of the clash left when it opens
+             RUB: { max: 2, ratioAt: 2, fill: .6 },                                 // growth x for a small band under a big one in a room at least this full
+             UPFRONT: { tier: 3, share: .5 },
+             PROMISE: { days: 45, trust: 3, name: .2, broken: -4 },
+             BEEF: { perBands: 8, heat: [.3, .9] },
+             CHECK: { hours: 0.5 },                                                 // check their schedule, ask about bad blood
+             /* DROP_OUT (user 2026-11-28: a band drops a show after saying yes 10 to 15 percent of the time): each local
+              * band on the bill is rolled once; with the solo offers and bad blood it comes to about one booked band in eight */
+             TROUBLE: { perShow: .25, BILL_BEEF: .6, SOLO_INSTEAD: .08, soloPull: .5, DROP_OUT: .13 } };
+  C.YES.perTier = -.06; C.YES.busyPlays = 3; C.YES.busy = -.15; C.YES.tours = -.10;  // popular, busy and touring bands say no more (spec 15 section 5)
+  /* Balance 2026-11-28: with the three spec 15 penalties stacked on the old base, a year of bot play got a yes on a quarter
+   * of its asks (mean judged yes .25) and 37% of shows went out with the touring band alone, which is where every ROUGH
+   * night came from. The small bands (tier 0 and 1) no longer pay the popularity penalty, and the base is lifted to make
+   * up for the penalties added on top of it. */
+  /* user 2026-11-28: bands should say yes 50 to 66 percent of the time; base .58 gave about 45 percent over a year of
+   * bot play (bots ask the bigger bands first) */
+  C.YES.tierFree = 1; C.YES.base = .76;
+  C.FLYER_INFO = { ages:  { turned: .06, regulars: -2 },                            // share of the young crowd turned away; regulars put out
+                   music: { set1: .80, heads: .97 },
+                   doors: { lateMin: 10 },
+                   price: { heads: .97, leave: .02 },
+                   from:  { touring: .95 },
+                   venue: { reach: .35 }, date: { reach: .35 },
+                   rules: { risk: 1.5 } };                                          // x the chance of the DISRESPECT moment at a house or DIY room
+  /* ZINE.reach / RADIO.reach: the heads a listing brings (SB.Outreach.expected), as shares of the people already
+   * coming to shows (state.regulars.total) and of the scene (pack.scene.size), split over kids / mid / old heads.
+   * LIST: hours = base + perHead x names, at most maxHours; come: the chance one name on the list comes when it was
+   * flyered by hand; perShow: names from the door's sign-up sheet each show; churn: share of names lost a week
+   * (people move); max: the most names one person can keep up with. late: what a late job is worth (x). */
+  C.MARKET = { ZINE: { hours: 1, lead: 12, reach: { regulars: .05, scene: .001, gen: [.45, .45, .10] } },
+               RADIO: { hours: 1, lead: 5, reach: { regulars: .02, scene: .002, gen: [.05, .55, .40] } },
+               LIST: { base: .5, perHead: .05, maxHours: 4, come: .35, perShow: [2, 6], churn: .02, max: 200 },
+               late: .6,
+               SCALE: { LOWKEY: ['ANNOUNCE', 'BANDS_SHARE', 'FLYER_RUN', 'ADDRESS_RUN', 'INVITES', 'DAY_OF_POST'],
+                        NORMAL: ['ANNOUNCE', 'BANDS_SHARE', 'PRINT', 'FLYER_RUN', 'LISTINGS', 'ZINE', 'ADDRESS_RUN', 'INVITES', 'WEEK_PUSH', 'DAY_OF_POST'],
+                        BIG:    ['ANNOUNCE', 'BANDS_SHARE', 'PRINT', 'FLYER_RUN', 'LISTINGS', 'ZINE', 'RADIO', 'LOCAL_AD', 'ADDRESS_RUN', 'HAND_OUT', 'INVITES', 'WEEK_PUSH', 'DAY_OF_POST'] } };
+  /* Getting the word out (user 2026-11-28, from the first message of the spec 15 talk): two steps once every band has
+   * said yes. One, make the flyer at the craft mat. Two, pick the ways to spread it on one sheet; only what is picked
+   * becomes a job on the to-do. The sheet comes ticked with what suits the show's size (SUGGEST, by C.MARKET label).
+   * The old one-job-each steps (listings, invites, the week-of push, the mailing list) are carried by the post
+   * (CARRIES: set on the announce, on their own usual days), and the local ad and handing out at other shows are gone.
+   * The one rule the sheet says: out a week or more before the night is best (the jobs' ideal days, 7 or so); the zine
+   * and the station keep their own deadlines (C.MARKET[type].lead). */
+  C.WORD_OUT = {
+    ORDER: ['POST', 'FLYERS', 'ZINE', 'RADIO', 'ADDRESS'],
+    CHANNELS: { POST: ['ANNOUNCE'], FLYERS: ['PRINT', 'FLYER_RUN'], ZINE: ['ZINE'], RADIO: ['RADIO'], ADDRESS: ['PRINT', 'ADDRESS_RUN'] },
+    SUGGEST: { LOWKEY: ['POST', 'FLYERS', 'ADDRESS'], NORMAL: ['POST', 'FLYERS', 'ZINE', 'ADDRESS'], BIG: ['POST', 'FLYERS', 'ZINE', 'RADIO', 'ADDRESS'] },
+    CARRIES: { LOWKEY: ['INVITES', 'WEEK_PUSH'], NORMAL: ['INVITES', 'LISTINGS', 'WEEK_PUSH', 'MAILING_LIST'], BIG: ['INVITES', 'LISTINGS', 'WEEK_PUSH', 'MAILING_LIST'] },
+    best: 7
+  };
+  C.SETTLE = { step: 5, EXPECT: [0, 10, 30, 60, 120],                               // what a local expects, by tier, x the city's price index
+               paid: { trust: 2 }, over: { trust: 3, word: .2 }, stiffed: { trust: -5, yes: -.15, weeks: 26 } };
+  C.NIGHT_FLOW = { stops: { min: 3, max: 5, first: 1 },
+                   vibe: { start: 30, callOut: 6, quiet: 3, letGo: -3, riskAt: 60, riskMul: .6 } };
+  C.FEED = { afterShow: [5, 8], morning: [3, 6], townPerWeek: 2, cap: 200, repostHours: .25, maxPerDay: 4,
+             repost: { followers: 3, name: .1, hype: .02, hypeMax: .10 } };
+  C.RATINGS = { marks: 5 };
+
 
   SB.Config = C;
   SB.C = C;

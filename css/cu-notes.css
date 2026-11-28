@@ -62,7 +62,7 @@
 .nb-ptitle.is-hero::before { content: ""; position: absolute; z-index: -1; left: calc(var(--p) * -10); right: 12%; top: 38%; bottom: 2%; background: var(--hl-swipe); mix-blend-mode: multiply;
   clip-path: polygon(2% 10%, 100% 0, 97% 94%, 0 100%); transform: rotate(-1.5deg); }
 
-/* index tabs: scissor-cut paper stuck out of the book's edge */
+/* index tabs: scissor-cut paper; on WHAT YOU KNOW they lie in a row under the notebook's tab strip (css/flow-notebook.css) */
 .nb-ptabs { position: absolute; right: calc(var(--p) * 8); top: calc(var(--p) * 22); bottom: calc(var(--p) * 22); width: calc(var(--p) * 72); display: flex; flex-direction: column; gap: calc(var(--p) * 5); z-index: 5; }
 .nb-ptab {
   --paper: var(--pp-buff); --edge: var(--edge-cut-1); --ring: calc(var(--p) * 1.5); --drop: calc(var(--p) * 2.5);
@@ -142,7 +142,8 @@
 .nb-related { display: flex; flex-wrap: wrap; gap: calc(var(--p) * 10) calc(var(--p) * 12); margin-top: calc(var(--p) * 6); }
 .nb-pick { max-width: 30ch; margin-top: calc(var(--p) * 30); font-size: calc(var(--fs) * 15); }
 /* a pasted-in scrap (kit photo and one typed line) at the foot of the page */
-.nb-pasted { position: relative; z-index: 2; display: flex; align-items: flex-start; gap: calc(var(--p) * 18); margin: auto 0 0; padding: calc(var(--p) * 22) 0 calc(var(--p) * 4); flex-wrap: wrap; }
+/* the gap clears the photo's tape (it hangs 24 past the photo's corner), so the tape never lies across the caption */
+.nb-pasted { position: relative; z-index: 2; display: flex; align-items: flex-start; gap: calc(var(--p) * 30); margin: auto 0 0; padding: calc(var(--p) * 22) 0 calc(var(--p) * 4); flex-wrap: wrap; }
 .nb-pasted.is-big { margin-top: calc(var(--p) * 22); }
 .nb-scraptext { margin: 0; max-width: calc(var(--p) * 200); font: 400 calc(var(--fs) * 13)/1.4 var(--type); color: var(--toner-mid); }
 .nb-pickarrow { margin-left: calc(var(--p) * 10); }

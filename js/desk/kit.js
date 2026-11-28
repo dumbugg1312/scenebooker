@@ -627,6 +627,93 @@
         '<path d="' + P([[20, -10], [116, -24], [117, -22], [20, -7]]) + '" fill="#f4f2ea" fill-opacity=".7"/>' });
     }
 
+    /** pen(x, y, s, deg, o): a felt-tip marker as a xeroxed cut-out, lying from its back end at x, y (its middle line),
+     *  s px long, turned deg about its middle: the barrel with its maker's print, the ring, the cap with a pocket clip.
+     *  Black and white like the scissors (user 2026-11-24: "can we make these actually markers and glue stick"). */
+    function pen(x, y, s, deg, o) {
+      o = o || {};
+      var k = s / 170, P = function (pts) { return polyD(pts.map(function (p) { return [x + p[0] * k, y + p[1] * k]; })); },
+          W = STOCK.white, inner;
+      inner = '<path d="' + P([[8, -8], [110, -8], [110, -6], [8, -6]]) + '" fill="' + W + '" fill-opacity=".55"/>' +
+              '<path d="' + P([[130, -8], [158, -8], [156, -6], [130, -6]]) + '" fill="' + W + '" fill-opacity=".45"/>' +
+              '<path d="' + P([[104, -11], [108, -11], [108, 11], [104, 11]]) + '" fill="' + W + '" fill-opacity=".8"/>' +
+              type(opt(o, 'label', 'PERMANENT'), x + 16 * k, y + 4.5 * k, 10 * k, { fill: W, bold: true, maxWidth: 80 * k, seed: opt(o, 'seed', '') });
+      return cutouts([
+        { d: P([[-7, -6], [-4, -9], [0, -9], [0, 9], [-4, 9], [-7, 6]]), fill: '#141413' },
+        { d: P([[0, -11], [118, -11], [118, 11], [0, 11]]), fill: '#2c2c2a' },
+        { d: P([[116, -13], [125, -13], [125, 13], [116, 13]]), fill: '#3a3a37' },
+        { d: P([[125, -12], [161, -12], [167, -8], [170, 0], [167, 8], [161, 12], [125, 12]]), fill: '#141413' },
+        { d: P([[129, -18], [157, -18], [160, -12], [129, -12]]), fill: '#2c2c2a' }
+      ], { edge: 4, rot: deg, cx: x + 85 * k, cy: y, inner: inner });
+    }
+
+    /** glueStick(cx, y, s, deg, o): a glue stick standing up as a xeroxed cut-out, its middle line at cx, its top at y,
+     *  s px tall, turned deg: the cap and its rim, the tube with a white label band, the ribbed twist at the bottom. */
+    function glueStick(cx, y, s, deg, o) {
+      o = o || {};
+      var k = s / 130, P = function (pts) { return polyD(pts.map(function (p) { return [cx + p[0] * k, y + p[1] * k]; })); },
+          W = STOCK.white, inner, lbl;
+      lbl = type(opt(o, 'label', 'GLUE STICK'), 0, 0, 10 * k, { fill: '#141413', bold: true, maxWidth: 44 * k, seed: opt(o, 'seed', '') })
+              .replace('<text', '<text transform="translate(' + f(cx + 4 * k) + ' ' + f(y + 98 * k) + ') rotate(-90)"');
+      inner = '<path d="' + P([[-19, 52], [19, 52], [19, 102], [-19, 102]]) + '" fill="' + W + '"/>' + lbl +
+              '<path d="' + P([[-14, 42], [-11, 42], [-11, 50], [-14, 50]]) + '" fill="' + W + '" fill-opacity=".5"/>' +
+              '<path d="' + P([[-14, 104], [-11, 104], [-11, 110], [-14, 110]]) + '" fill="' + W + '" fill-opacity=".5"/>' +
+              '<path d="' + P([[-13, 5], [-10, 5], [-10, 31], [-13, 31]]) + '" fill="' + W + '" fill-opacity=".45"/>' +
+              [116, 121, 126].map(function (t) { return '<path d="' + P([[-15, t], [15, t], [15, t + 1.5], [-15, t + 1.5]]) + '" fill="' + W + '" fill-opacity=".7"/>'; }).join('');
+      return cutouts([
+        { d: P([[-17, 0], [17, 0], [20, 4], [21, 34], [-21, 34], [-20, 4]]), fill: '#141413' },
+        { d: P([[-22, 34], [22, 34], [22, 40], [-22, 40]]), fill: '#3a3a37' },
+        { d: P([[-19, 40], [19, 40], [19, 112], [-19, 112]]), fill: '#2c2c2a' },
+        { d: P([[-17, 112], [17, 112], [16, 130], [-16, 130]]), fill: '#141413' }
+      ], { edge: 4, rot: deg, cx: cx, cy: y + 65 * k, inner: inner });
+    }
+
+    /** xacto(x, y, s, deg, o): a hobby knife as a xeroxed cut-out, lying from its back end at x, y (its middle line), s px
+     *  long, turned deg about its middle: the cap, the knurled aluminium barrel, the collet and the angled blade. */
+    function xacto(x, y, s, deg, o) {
+      o = o || {};
+      var k = s / 170, P = function (pts) { return polyD(pts.map(function (p) { return [x + p[0] * k, y + p[1] * k]; })); },
+          W = STOCK.white, inner = '', t;
+      for (t = 22; t < 106; t += 6) inner += '<path d="' + P([[t, -7], [t + 2, -7], [t + 5, 7], [t + 3, 7]]) + '" fill="#141413" fill-opacity=".55"/>';
+      inner += '<path d="' + P([[18, -5], [108, -5], [108, -3], [18, -3]]) + '" fill="' + W + '" fill-opacity=".6"/>' +
+               '<path d="' + P([[138, -2], [156, -2], [166, 2], [138, 2]]) + '" fill="' + W + '" fill-opacity=".85"/>';
+      return cutouts([
+        { d: P([[0, -6], [12, -7], [16, -5], [16, 5], [12, 7], [0, 6]]), fill: '#141413' },
+        { d: P([[16, -8], [110, -8], [110, 8], [16, 8]]), fill: '#8f918c' },
+        { d: P([[110, -9], [122, -9], [136, -5], [136, 5], [122, 9], [110, 9]]), fill: '#3a3a37' },
+        { d: P([[136, -4], [152, -4], [170, 3], [136, 4]]), fill: '#c9c9c2' }
+      ], { edge: 4, rot: deg, cx: x + 85 * k, cy: y, inner: inner });
+    }
+
+    /** tapeRoll(cx, cy, r, o): a roll of black tape lying flat, seen from above, xeroxed like the scissors: the tape
+     *  wound round a grey card core, the hole showing what it lies on, the loose end peeled back a little. */
+    function tapeRoll(cx, cy, r, o) {
+      o = o || {};
+      var core = r * 0.6, hole = r * 0.48, inner = '', i, tail;
+      for (i = 1; i < 4; i++) inner += '<circle cx="' + f(cx) + '" cy="' + f(cy) + '" r="' + f(core + (r - core) * i / 4) + '" fill="none" stroke="' + STOCK.white + '" stroke-opacity=".22" stroke-width="1.2"/>';
+      inner += '<path d="' + polyD(ring(cx - r * 0.42, cy - r * 0.5, r * 0.22, r * 0.07, 10, -0.6)) + '" fill="' + STOCK.white + '" fill-opacity=".7"/>' +
+               '<g fill-rule="evenodd">' + dots(polyD(ring(cx, cy, core, core, 32, 0)) + polyD(ring(cx, cy, hole, hole, 28, 0)), 2, { white: true }) + '</g>';
+      tail = polyD([[cx + r * 0.62, cy + r * 0.78], [cx + r * 1.35, cy + r * 0.9], [cx + r * 1.4, cy + r * 1.22], [cx + r * 0.42, cy + r * 0.98]]);
+      return cutouts([
+        { d: tail, fill: '#2c2c2a' },
+        { d: polyD(ring(cx, cy, r, r, 40, 0)) + polyD(ring(cx, cy, core, core, 32, 0)), fill: '#1c1c1b', rule: 'evenodd' },
+        { d: polyD(ring(cx, cy, core, core, 32, 0)) + polyD(ring(cx, cy, hole, hole, 28, 0)), fill: '#3a3a37', rule: 'evenodd' }
+      ], { edge: 4, inner: inner + '<path d="' + polyD([[cx + r * 0.7, cy + r * 0.86], [cx + r * 1.3, cy + r * 0.96]]) + '" stroke="' + STOCK.white + '" stroke-opacity=".5" stroke-width="1.5" fill="none"/>' });
+    }
+
+    /** steelRule(x, y, len, deg, o): a steel ruler lying from x, y (its top left), len px long and len/14 wide, turned deg
+     *  about its middle: the ticks along the top edge, a number every fifth one, a hang hole at the end. */
+    function steelRule(x, y, len, deg, o) {
+      o = o || {};
+      var h = Math.max(22, len / 14), step = len / 60, inner = '', i;
+      for (i = 1; i < 60; i++) inner += '<path d="M' + f(x + i * step) + ' ' + f(y) + 'v' + f(i % 5 ? h * 0.25 : h * 0.45) + '" stroke="#141413" stroke-width="1.3"/>';
+      for (i = 5; i < 60; i += 10) inner += type(String(i / 5), x + i * step, y + h * 0.85, h * 0.32, { fill: '#141413', anchor: 'middle', bold: true, seed: 'rule' + i });
+      inner += '<path d="M' + f(x) + ' ' + f(y + h - 3) + 'H' + f(x + len) + '" stroke="' + STOCK.white + '" stroke-opacity=".7" stroke-width="2"/>' +
+               '<circle cx="' + f(x + len - h * 0.6) + '" cy="' + f(y + h / 2) + '" r="' + f(h * 0.18) + '" fill="#141413"/>';
+      return cutouts([{ d: polyD([[x, y], [x + len, y], [x + len, y + h], [x, y + h]]), fill: '#b9bbb5' }],
+                     { edge: 3, rot: deg, cx: x + len / 2, cy: y + h / 2, inner: inner });
+    }
+
     /* ------------------------------------------------------------ */
     /* shared defs and the copier                                    */
     /* ------------------------------------------------------------ */
@@ -784,7 +871,7 @@
       torn: torn, tape: tape, staple: staple, pin: pin, stud: stud, sticker: sticker,
       letter: letter, letterWidth: letterWidth, tag: tag, tagSvg: tagSvg,
       heart: heart, star: star, skull: skull, cat: cat, flower: flower, bolt: bolt, scrawl: scrawl,
-      paper: paper, photo: photo, cutPts: cutPts, cutout: cutout, cutouts: cutouts, keyShape: keyShape, scissors: scissors, dots: dots, dotsRect: dotsRect, regmark: regmark, glue: glue,
+      paper: paper, photo: photo, cutPts: cutPts, cutout: cutout, cutouts: cutouts, keyShape: keyShape, scissors: scissors, pen: pen, glueStick: glueStick, xacto: xacto, tapeRoll: tapeRoll, steelRule: steelRule, dots: dots, dotsRect: dotsRect, regmark: regmark, glue: glue,
       circle3: circle3, under3: under3, arrow: arrow, scribble: scribble, xout: xout,
       marker: marker, markerWidth: markerWidth, ransom: ransom, ransomWidth: ransomWidth, type: type, typeWidth: typeWidth, typeLines: typeLines,
       photocopy: photocopy, photocopyAsync: photocopyAsync, copyCanvas: copyCanvas, copyUrl: copyUrl, dropUrl: dropUrl, stock: stock, polyD: polyD, id: id,

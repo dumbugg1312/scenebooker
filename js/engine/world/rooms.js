@@ -737,6 +737,7 @@ SB.module('Rooms', function (SB) {
       case 'ROOM_HOLD': return phase === 'SEND' ? holdSend(state, ask) : holdDeliver(state, ask);
       case 'ROOM_CONFIRM': return phase === 'SEND' ? confirmSend(state, ask) : confirmDeliver(state, ask);
       case 'HOLDER_RELEASE': return phase === 'SEND' ? releaseSend(state, ask) : releaseDeliver(state, ask);
+      case 'ROOM_DATES': return phase === 'SEND' ? datesSend(state, ask) : datesDeliver(state, ask);
       default: SB.fail('Rooms.answerAsk', 'not a room ask: ' + ask.kind);
     }
   }
@@ -1004,6 +1005,7 @@ SB.module('Rooms', function (SB) {
       });
     });
     bookersDaily(state, day, records);
+    lapseOffers(state, day);
     /* a yes is a yes: any held show that now has what its room asked for is booked */
     Object.keys(state.shows || {}).forEach(function (sid) { records.push.apply(records, firmUp(state, sid, day)); });
     challengesAgainstPlayer(state, day, records, stops);
@@ -1295,11 +1297,259 @@ SB.module('Rooms', function (SB) {
     return records;
   }
 
+  /* ------------------------------------------------------------------ */
+  /* rooms and dates on the phone (spec 15 section 3)                    */
+  /* ------------------------------------------------------------------ */
+  /* The player texts a room about one or more nights (E.ASK.ROOM_DATES through Mail.ask, one message, C.MAIL.hours).
+   * The room answers the next morning at the earliest with the nights it has open, the terms in dollars and what it
+   * wants first; the answer is kept on the ask as ask.offer = { roomId, showId, open: [day], terms, needs: [{ k, text }],
+   * until, status: 'OPEN' | 'TAKEN' | 'PASSED' | 'LAPSED' | 'DROPPED' | 'GONE', day }. TAKE books the night at once
+   * (placeHold + confirm through firmUp) or, when the room wants something first, keeps it for the player and books it
+   * the day they have it (firmUp from daily). Other bookers' nights are never offered. The old hold flow stays for
+   * other bookers and old saves. */
+
+  function vtext(state, key, slots) { return line(state, 'vet.rooms.' + key, slots); }
+  function vno(state, code, key, slots) { var why = vtext(state, 'refuse.' + key, slots); return why ? U.no(code, why) : refuse(state, code); }
+  function minLead() { return (C.VENUE && C.VENUE.minLead) || 6; }
+
+  /* "Friday the 14th and Saturday the 15th" */
+  function nights(list, joiner) {
+    var d = (list || []).slice().sort(function (a, b) { return a - b; }).map(function (x) {
+      return SB.time.fmt(x, 'dow') + ' the ' + SB.text.ordinal(SB.time.date(x).d);
+    });
+    if (d.length <= 1) return d.join('');
+    return d.slice(0, -1).join(', ') + ' ' + (joiner || 'and') + ' ' + d[d.length - 1];
+  }
+
+  function hasCalendarRoom(room) { return !!room && ((C.VENUE && C.VENUE.CALENDAR) || []).indexOf(room.kind) >= 0; }
+  function hasCalendar(state, roomId) { return hasCalendarRoom(getRoom(state, roomId, 'Rooms.hasCalendar')); }
+
+  /* a night nobody else has: empty, or held only by this show of the player's */
+  function nightFree(room, day, showId) {
+    var c = cell(room, day);
+    if (!c) return true;
+    if (c.state === 'OWN') return false;
+    return c.holds.every(function (h) { return h.by === 'player' && h.showId === showId; });
+  }
+
+  /* publicCalendar(state, roomId, from, to) -> [{ day, open, label }]: taken and open nights, whoever you are. A room
+   * with no calendar (a house, a DIY space, a shop, outdoors) gives []: you text the person. */
+  function publicCalendar(state, roomId, from, to) {
+    var room = getRoom(state, roomId, 'Rooms.publicCalendar'), out = [], d, c, mine, open, span = (C.VENUE && C.VENUE.calendarDays) || 56;
+    if (!hasCalendarRoom(room)) return out;
+    if (typeof from !== 'number') from = today(state);
+    if (typeof to !== 'number' || to >= from + span) to = from + span - 1;
+    for (d = from; d <= to; d++) {
+      c = cell(room, d);
+      mine = !!c && c.holds.some(function (h) { return h.by === 'player'; });
+      open = !c || nightState(c) === 'OPEN';
+      out.push({ day: d, open: open, label: mine ? vtext(state, 'cal.YOURS') : (open ? vtext(state, 'cal.OPEN') : ((c && c.label) || vtext(state, 'cal.TAKEN'))), mine: mine });
+    }
+    return out;
+  }
+
+  function liveDateAsks(state, showId, roomId) {
+    return Object.keys(state.asks || {}).map(function (k) { return state.asks[k]; }).filter(function (a) {
+      return a.kind === 'ROOM_DATES' && a.showId === showId && (!roomId || a.toId === roomId);
+    });
+  }
+  function openOffer(a, t) { return !!(a.offer && a.offer.status === 'OPEN' && a.offer.until >= t); }
+  function waitingAsk(a) { return a.status === 'QUEUED' || a.status === 'SENT'; }
+  function quietMessages(state, askId) {
+    ((state.mail && state.mail.messages) || []).forEach(function (m) { if (m.refs && m.refs.askId === askId) m.needs = false; });
+  }
+
+  /* offers(state, showId) -> the rooms' answers for a show: [{ askId, roomId, room, open, nights, terms, needs, until, status }] */
+  function offers(state, showId) {
+    var t = today(state);
+    return liveDateAsks(state, showId).filter(function (a) { return !!a.offer; }).map(function (a) {
+      var o = a.offer, room = state.rooms[a.toId];
+      return { askId: a.id, roomId: a.toId, room: room ? room.name : '', open: o.open.slice(), nights: nights(o.open, 'and'),
+               terms: U.copy(o.terms), needs: U.copy(o.needs), until: o.until, status: o.status === 'OPEN' && o.until < t ? 'LAPSED' : o.status };
+    });
+  }
+
+  function warningFor(state, room) {
+    var w = week(state), fresh = (room.incidents || []).some(function (i) { return w - i.week < C.STANDING.cleanWeeks; });
+    if (fresh) return vtext(state, 'warning.INCIDENTS');
+    if (room.standing && room.standing.length && U.mean(room.standing) < 35) return vtext(state, 'warning.STANDING');
+    return '';
+  }
+
+  /* askable(state, showId) -> the phone's room list: every open room in the show's town, with whether you can ask it */
+  function askable(state, showId) {
+    var show = showId && state.shows ? state.shows[showId] || null : null, zone = (show && show.zoneId) || 'city', t = today(state);
+    return roomIds(state).filter(function (rid) { var r = state.rooms[rid]; return r.open && (r.zoneId || 'city') === zone; }).map(function (rid) {
+      var room = state.rooms[rid], gate = holdGate(state, room, null), asks = show ? liveDateAsks(state, show.id, rid) : [], why = '', tm, hi;
+      var waiting = asks.some(waitingAsk), offer = asks.filter(function (a) { return openOffer(a, t); })[0] || null;
+      if (!gate.ok) {
+        why = gate.code === 'RELATIONSHIP' ? '' : gate.why;
+        if (!why) { hi = howIn(state, room); why = (hi.steps.filter(function (x) { return !x.met; })[0] || {}).text || refuse(state, gate.code).why; }
+      } else if (waiting || offer) why = vtext(state, 'refuse.ASKED', { room: room.name });
+      else if (show && (show.status !== 'DRAFT' || show.roomId)) why = vtext(state, 'refuse.BOOKED', { room: room.name });
+      tm = terms(state, rid, show ? show.id : null);
+      return { roomId: rid, name: room.name, kind: room.kind, cap: room.cap, costLine: tm.words || vtext(state, 'free'),
+               contactName: personName(state, room.ownerId), hasCalendar: hasCalendarRoom(room),
+               canAsk: gate.ok && !waiting && !offer && (!show || (show.status === 'DRAFT' && !show.roomId)), why: why, warning: warningFor(state, room),
+               holding: !!(show && show.roomId === rid),
+               asked: waiting ? 'WAITING' : (offer ? 'OFFER' : null), askId: offer ? offer.id : (asks.filter(waitingAsk)[0] || {}).id || null };
+    }).sort(function (a, b) { return (b.canAsk - a.canAsk) || ((a.cap || 0) - (b.cap || 0)) || (a.roomId < b.roomId ? -1 : 1); });
+  }
+
+  /* askDates(state, roomId, { showId | requestId, days, anyway }) -> Result { askId, showId, records }
+   * Asking a first room for a request's show makes the DRAFT show when there is none and marks the request answered
+   * (REPLIED, reply-by 7 days later) at no extra cost. With neither showId nor requestId, a local show of the player's
+   * own is made from the days (Shows.create { own, days }). */
+  function askDates(state, roomId, opts) {
+    var room = getRoom(state, roomId, 'Rooms.askDates'), show = null, q = null, days, k, r, earliest, g, mk;
+    opts = opts || {};
+    if (state.clock && state.clock.phase === 'OVER') return refuse(state, 'OVER');
+    if (!room.open) return vno(state, 'TAKEN', 'CLOSED', { room: room.name });
+    if (opts.showId) {
+      show = state.shows && state.shows[opts.showId];
+      if (!show) SB.fail('Rooms.askDates', 'unknown show "' + opts.showId + '"');
+      if (show.requestId && state.requests) q = state.requests[show.requestId] || null;
+    } else if (opts.requestId) {
+      q = state.requests && state.requests[opts.requestId];
+      if (!q) SB.fail('Rooms.askDates', 'unknown request "' + opts.requestId + '"');
+      for (k in (state.shows || {})) if (state.shows[k].requestId === q.id && liveShow(state, k)) show = state.shows[k];
+    }
+    if (show && !liveShow(state, show.id)) return refuse(state, 'LOCKED');
+    if (show && (show.status !== 'DRAFT' || show.roomId)) return vno(state, 'ALREADY', 'BOOKED', { room: room.name });
+    if (q && q.bandId && SB.Vet && SB.Vet.gate) { g = SB.Vet.gate(state, q.bandId, opts); if (!g.ok) return g; }
+    days = Array.isArray(opts.days) && opts.days.length ? opts.days.slice() : (q ? (q.dates || []).slice() : (show ? (show.askDays || [show.day]).slice() : []));
+    days = days.filter(function (d, i) { return typeof d === 'number' && d === Math.floor(d) && days.indexOf(d) === i; }).sort(function (a, b) { return a - b; });
+    if (!days.length) return vno(state, 'INVALID', 'NO_DAYS', {});
+    /* a show needs minLead days to come together; a band's own dates count from the day they wrote (their ask
+     * already left the room for it), and the room has to be able to answer before the night */
+    earliest = q ? Math.max(today(state) + 2, (typeof q.day === 'number' ? q.day : today(state)) + minLead()) : today(state) + minLead();
+    if (days[0] < earliest) return vno(state, 'WINDOW', 'SOON', { days: minLead() });
+    g = holdGate(state, room, null);
+    if (!g.ok) return g;
+    if (show && liveDateAsks(state, show.id, roomId).some(function (a) { return waitingAsk(a) || openOffer(a, today(state)); })) {
+      return vno(state, 'ALREADY', 'ASKED', { room: room.name });
+    }
+    if (SB.Week && SB.Week.fits) { r = SB.Week.fits(state, C.MAIL.hours); if (r && r.ok === false) return r; }
+    if (!show) {
+      mk = q ? SB.Shows.create(state, { requestId: q.id }) : SB.Shows.create(state, { own: true, days: days });
+      if (!mk || !mk.ok) return mk || refuse(state, 'INVALID');
+      show = state.shows[mk.showId];
+    }
+    r = SB.Mail.ask(state, 'ROOM_DATES', roomId, { showId: show.id, days: days, anyway: !!opts.anyway });
+    if (!r || r.ok === false) return r;
+    if (q && SB.Mail.markAnswered) SB.Mail.markAnswered(state, q.id);
+    return U.yes({ askId: r.askId, showId: show.id, records: r.records || [] });
+  }
+
+  function datesSend(state, ask) {
+    var room = getRoom(state, ask.toId, 'Rooms.answerAsk'), p = payload(ask), r = SB.rng.stream(state, E.STREAM.ROOMS), w = waitFor(room), days;
+    var floor = (C.VENUE && C.VENUE.minWaitDays) || 1;
+    /* a night the public calendar shows open is answered the next morning */
+    if (hasCalendarRoom(room) && (p.days || []).some(function (d) { return nightFree(room, d, p.showId); })) days = floor;
+    else days = Math.max(floor, sendDays(r, w, false));
+    return { days: days, will: 'YES', counter: null };
+  }
+
+  function datesDeliver(state, ask) {
+    var room = getRoom(state, ask.toId, 'Rooms.answerAsk'), p = payload(ask), t = today(state), show = state.shows && state.shows[p.showId];
+    var slots = { room: room.name, host: personName(state, room.ownerId) }, open, tm, needs;
+    if (!show || !liveShow(state, show.id) || !room.open) { ask.offer = null; return { status: 'NO', text: vtext(state, 'none', slots), counter: null, records: [] }; }
+    open = (p.days || []).filter(function (d) { return d > t && nightFree(room, d, show.id) && holdGate(state, room, d, show.id).ok; });
+    if (!open.length) {
+      ask.offer = null;
+      return { status: 'NO', text: line(state, ownerPath(state, room, 'HOLD_NO'), slots) || vtext(state, 'none', slots), counter: null, records: [] };
+    }
+    tm = terms(state, room.id, show.id);
+    needs = (tm.needs || []).filter(function (n) { return !n.met; }).map(function (n) { return { k: n.k, text: n.text }; });
+    ask.offer = { roomId: room.id, showId: show.id, open: open, until: t + ((C.VENUE && C.VENUE.offerDays) || 3), status: 'OPEN', day: t,
+                  terms: { rent: tm.rent, deposit: tm.deposit, soundFee: tm.soundFee, houseCosts: tm.houseCosts, split: tm.split, hostCut: tm.hostCut, words: tm.words },
+                  needs: needs };
+    slots.nights = nights(open, 'and');
+    slots.terms = tm.words || vtext(state, 'free');
+    slots.needs = needs.map(function (n) { return n.text; }).filter(Boolean).join(' and ');
+    return { status: 'YES', text: vtext(state, 'offer', slots), counter: null, records: [], offer: U.copy(ask.offer) };
+  }
+
+  /* take(state, roomId, showId, day) -> Result { booked: true } | { held: true, needs }: TAKE THE 14TH, C.MAIL.hours */
+  function take(state, roomId, showId, day) {
+    var room = getRoom(state, roomId, 'Rooms.take'), show = state.shows && state.shows[showId], t = today(state), a, o, r, spent, records = [], mv, booked, slots, race, text, idx;
+    if (!show) SB.fail('Rooms.take', 'unknown show "' + showId + '"');
+    if (state.clock && state.clock.phase === 'OVER') return refuse(state, 'OVER');
+    slots = { room: room.name, night: typeof day === 'number' ? nights([day]) : '' };
+    if (!liveShow(state, showId)) return refuse(state, 'LOCKED');
+    if (show.status !== 'DRAFT') return vno(state, 'ALREADY', 'BOOKED', slots);
+    a = liveDateAsks(state, showId, roomId).filter(function (x) { return openOffer(x, t) && x.offer.open.indexOf(day) >= 0; })[0];
+    if (!a || !(day > t)) return vno(state, 'INVALID', 'NO_OFFER', slots);
+    o = a.offer;
+    if (SB.Week && SB.Week.fits) { r = SB.Week.fits(state, C.MAIL.hours); if (r && r.ok === false) return r; }
+    /* rare: another booker who uses this room took the night while the offer sat */
+    race = (C.VENUE && C.VENUE.raceP) > 0 && Object.keys(state.bookers || {}).some(function (bid) {
+      var bk = state.bookers[bid]; return bk.active !== false && (bk.homeRooms || []).indexOf(roomId) >= 0;
+    }) && SB.rng.stream(state, E.STREAM.BOOKERS).chance(C.VENUE.raceP);
+    if (race || !nightFree(room, day, showId) || !holdGate(state, room, day, showId).ok) {
+      o.open = o.open.filter(function (d) { return d !== day; });
+      if (!o.open.length) { o.status = 'GONE'; quietMessages(state, a.id); }
+      return U.no('TAKEN', vtext(state, 'gone', slots) || refuse(state, 'TAKEN').why);
+    }
+    if (SB.Week && SB.Week.spend) { spent = SB.Week.spend(state, C.MAIL.hours); if (spent && spent.ok === false) return spent; }
+    /* the player's other holds for this show (the old flow) go quietly */
+    playerHolds(state, showId).filter(function (x) { return !(x.room.id === roomId && x.day === day); })
+      .sort(function (x, y) { return y.idx - x.idx; }).forEach(function (x) { removeHold(x.room, x.day, x.idx); });
+    idx = holdIndex(cell(room, day), 'player', showId);
+    if (idx < 0) placeHold(state, room, day, 'player', showId, day);
+    else cell(room, day).holds[idx].expires = day;
+    mv = SB.Shows.move(state, showId, { roomId: roomId, day: day, hold: { rank: 1, expires: day }, quiet: true });
+    if (!mv || !mv.ok) {
+      idx = holdIndex(cell(room, day), 'player', showId);
+      if (idx >= 0) removeHold(room, day, idx);
+      if (spent && spent.hours && SB.Week.refund) SB.Week.refund(state, spent.hours, spent.day);
+      return mv || refuse(state, 'INVALID');
+    }
+    o.status = 'TAKEN'; o.took = day;
+    quietMessages(state, a.id);
+    /* taking one room's night lets the others go */
+    liveDateAsks(state, showId).forEach(function (x) {
+      if (x.id === a.id) return;
+      if (waitingAsk(x) && SB.Mail && SB.Mail.withdraw) SB.Mail.withdraw(state, x.id, true);
+      if (x.offer && x.offer.status === 'OPEN') { x.offer.status = 'DROPPED'; quietMessages(state, x.id); }
+    });
+    records = records.concat((spent && spent.records) || []);
+    records = records.concat(firmUp(state, showId, t) || []);
+    booked = show.status === 'CONFIRMED';
+    text = vtext(state, booked ? 'took' : 'held', slots);
+    records.push(rec(state, 'HOLD', { roomId: roomId, night: day, change: booked ? 'CONFIRMED' : 'GRANTED' }, text, showId));
+    if (SB.Week && typeof SB.Week.log === 'function') SB.Week.log(state, records.filter(function (x) { return x && x.t === 'HOLD'; }));
+    return U.yes({ booked: booked, held: !booked, needs: booked ? [] : confirmNeeds(state, room, show).filter(function (n) { return !n.met; }).map(function (n) { return { k: n.k, text: n.text }; }),
+                   records: records, text: text });
+  }
+
+  /* passOffer(state, roomId, showId) -> Result: no to that room's nights; the other rooms' offers stand */
+  function passOffer(state, roomId, showId) {
+    var room = getRoom(state, roomId, 'Rooms.passOffer'), t = today(state), list;
+    if (state.clock && state.clock.phase === 'OVER') return refuse(state, 'OVER');
+    list = liveDateAsks(state, showId, roomId).filter(function (x) { return openOffer(x, t); });
+    if (!list.length) return vno(state, 'INVALID', 'NO_OFFER', { room: room.name, night: '' });
+    list.forEach(function (x) { x.offer.status = 'PASSED'; quietMessages(state, x.id); });
+    return U.yes({ records: [], text: vtext(state, 'passed', { room: room.name }) });
+  }
+
+  /* an offer stands C.VENUE.offerDays days */
+  function lapseOffers(state, day) {
+    Object.keys(state.asks || {}).forEach(function (k) {
+      var a = state.asks[k];
+      if (a.kind !== 'ROOM_DATES' || !a.offer || a.offer.status !== 'OPEN') return;
+      if (a.offer.until < day || !liveShow(state, a.showId)) { a.offer.status = 'LAPSED'; quietMessages(state, a.id); }
+    });
+  }
+
   return {
     get: get, list: list, card: card, calendar: calendar, facts: facts, howIn: function (state, roomId) { return howIn(state, getRoom(state, roomId, 'Rooms.howIn')); }, terms: terms, answerAsk: answerAsk, confirm: confirm, firmUp: firmUp,
     release: release, challenge: challenge, rel: rel, adjustRel: adjustRel, otherShows: otherShows, bookers: bookers,
     bookerRel: bookerRel, adjustBookerRel: adjustBookerRel, afterShow: afterShow, daily: daily, weekly: weekly,
     /* internal outside the manifest: security and event insurance (Shows, Money, Night read them) */
-    crewRules: crewRules, insuranceCost: insuranceCost, insuranceBought: insuranceBought, securityRequired: securityRequired
+    crewRules: crewRules, insuranceCost: insuranceCost, insuranceBought: insuranceBought, securityRequired: securityRequired,
+    /* spec 15 section 3: asking rooms about dates on the phone */
+    askDates: askDates, take: take, passOffer: passOffer, offers: offers, hasCalendar: hasCalendar, publicCalendar: publicCalendar,
+    askable: askable, nights: nights
   };
 });

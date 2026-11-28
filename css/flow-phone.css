@@ -1,0 +1,104 @@
+/* Scene Booker — css/flow-phone.css (spec 15 sections 2, 3, 5, 11): the phone walks a band's request one step at a
+ * time (js/ui/screens/inbox.js). LOOK INTO THEM as three rows, the CHECKS OUT stamp or what was found, the room list
+ * inside the phone with its calendars, a room's answer with TAKE per night, booked and told, trouble's choices, and the
+ * two tabs at the top (MESSAGES, THE FEED). Paper, toner and ink only, sized in phone units (--p) like css/cu-phone.css.
+ * Everything is scoped under .ph with the fp- prefix. */
+
+/* ---------- the two tabs ---------- */
+.ph .fp-panes { flex: none; display: flex; gap: 0; padding: calc(var(--p) * 4) calc(var(--p) * 12) 0; border-bottom: calc(var(--p) * 2) solid var(--t); }
+.ph .fp-pane {
+  position: relative; flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: calc(var(--p) * 5);
+  padding: calc(var(--p) * 7) calc(var(--p) * 6) calc(var(--p) * 5); margin-bottom: calc(var(--p) * -2);
+  background: none; color: var(--toner-mid); border: calc(var(--p) * 2) dashed transparent; border-bottom: 0;
+  font: 400 calc(var(--fs) * 13)/1.2 var(--strip); letter-spacing: .12em; cursor: pointer;
+}
+.ph .fp-pane:hover { color: var(--t); text-decoration: underline calc(var(--p) * 2); text-underline-offset: calc(var(--p) * 4); }
+.ph .fp-pane.is-on { background: var(--pp-white); color: var(--t); border-color: var(--t); border-style: solid; border-bottom: calc(var(--p) * 2) solid var(--pp-white); text-decoration: none; }
+.ph .fp-dot { width: calc(var(--p) * 9); height: calc(var(--p) * 9); border-radius: 50%; background: var(--ink-ball, var(--t)); box-shadow: 0 0 0 calc(var(--p) * 2) var(--pp-white), 0 0 0 calc(var(--p) * 3.5) var(--t); }
+.ph .fp-feed { min-height: 100%; }
+
+/* ---------- plain lines and headings ---------- */
+.ph .fp-line { margin: calc(var(--p) * 4) 0; font-size: calc(var(--fs) * 13); line-height: 1.35; }
+.ph .fp-h { margin: 0 0 calc(var(--p) * 4); font: 400 calc(var(--fs) * 15)/1.2 var(--strip); letter-spacing: .1em; }
+.ph .fp-flow { display: flex; flex-direction: column; gap: calc(var(--p) * 12); margin: calc(var(--p) * 10) 0 calc(var(--p) * 14); }
+
+/* ---------- LOOK INTO THEM: three rows ---------- */
+.ph .fp-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--p) * 8); counter-reset: fpc; }
+.ph .fp-check { position: relative; padding: calc(var(--p) * 6) calc(var(--p) * 8) calc(var(--p) * 6) calc(var(--p) * 26); border-left: calc(var(--p) * 2) dashed var(--t); counter-increment: fpc; }
+.ph .fp-check::before { content: counter(fpc); position: absolute; left: calc(var(--p) * 6); top: calc(var(--p) * 8); font: 400 calc(var(--fs) * 14)/1 var(--num); }
+.ph .fp-check-top { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--p) * 6); }
+.ph .fp-check-name { font: 400 calc(var(--fs) * 13.5)/1.2 var(--strip); letter-spacing: .08em; }
+.ph .fp-check-when { margin-left: auto; padding: calc(var(--p) * 1) calc(var(--p) * 6); border: calc(var(--p) * 2) solid var(--t); font: 400 calc(var(--fs) * 12)/1.2 var(--num); transform: rotate(-3deg); }
+.ph .fp-check.is-waiting .fp-check-when { border-style: dashed; }
+.ph .fp-check-said { margin: calc(var(--p) * 5) 0 0; font-size: calc(var(--fs) * 12.5); line-height: 1.35; color: var(--toner-mid); }
+.ph .fp-check-said.is-said { color: var(--t); }
+.ph .fp-check.is-done { border-left-style: solid; }
+.ph .fp-check .fp-tick { margin: calc(var(--p) * -4) 0 calc(var(--p) * -4) calc(var(--p) * -2); }
+.ph .fp-vet.is-vetted .fp-check-said { font-size: calc(var(--fs) * 12); }
+.ph .fp-extra { margin-top: calc(var(--p) * 8); }
+.ph .ph-tab.fp-extra { min-height: 0; padding: calc(var(--p) * 4) calc(var(--p) * 8) calc(var(--p) * 3); font-size: calc(var(--fs) * 12); }
+
+/* ---------- CHECKS OUT, or what was found ---------- */
+.ph .fp-clear { display: flex; align-items: center; gap: calc(var(--p) * 10); }
+.ph .fp-clear .fp-line { flex: 1 1 auto; }
+.ph .fp-stamp { flex: none; }
+.ph .fp-found { position: relative; padding: calc(var(--p) * 10) calc(var(--p) * 12); --paper: var(--pp-white); --edge: var(--edge-cut-3); color: var(--t); outline: calc(var(--p) * 3) solid var(--hot, var(--t)); outline-offset: calc(var(--p) * -5); transform: rotate(-.5deg); }
+.ph .fp-found-t { margin: 0 0 calc(var(--p) * 6); font-size: calc(var(--fs) * 14); line-height: 1.35; }
+
+/* ---------- the rooms asked, their answers ---------- */
+.ph .fp-asked { display: flex; flex-direction: column; gap: calc(var(--p) * 8); }
+.ph .fp-waiting { margin: calc(var(--p) * 4) 0; font: 400 calc(var(--fs) * 12.5)/1.3 var(--num); letter-spacing: .04em; }
+.ph .fp-why { margin: calc(var(--p) * 6) 0 0; font-size: calc(var(--fs) * 12.5); line-height: 1.35; color: var(--toner-mid); font-style: italic; }
+.ph .fp-offer { position: relative; padding: calc(var(--p) * 10) calc(var(--p) * 12) calc(var(--p) * 12); --paper: var(--pp-white); --edge: var(--edge-cut-2); color: var(--t); }
+.ph .fp-offer.is-closed { background: var(--bone); box-shadow: none; }
+.ph .fp-offer-room { display: inline-block; margin: 0 0 calc(var(--p) * 4); padding: calc(var(--p) * 2) calc(var(--p) * 7) calc(var(--p) * 1); background: var(--t); color: var(--w); font: 400 calc(var(--fs) * 13)/1.25 var(--strip); letter-spacing: .1em; }
+.ph .fp-offer-until { font-family: var(--num); font-size: calc(var(--fs) * 12); }
+.ph .fp-offer-go { display: flex; flex-wrap: wrap; gap: calc(var(--p) * 6) calc(var(--p) * 5); margin-top: calc(var(--p) * 8); }
+.ph .fp-trouble { display: flex; flex-wrap: wrap; gap: calc(var(--p) * 6) calc(var(--p) * 5); margin: calc(var(--p) * 2) 0 calc(var(--p) * 10) calc(var(--p) * 4); }
+
+/* ---------- booked ---------- */
+.ph .fp-booked { position: relative; padding: calc(var(--p) * 8) calc(var(--p) * 12) calc(var(--p) * 10); --paper: var(--pp-white); --edge: var(--edge-cut-2); color: var(--t); }
+.ph .fp-booked .fp-stamp { position: absolute; right: calc(var(--p) * 6); top: calc(var(--p) * -14); }
+.ph .fp-booked-t { margin-right: calc(var(--p) * 80); font-size: calc(var(--fs) * 14); }
+.ph .fp-next { padding-top: calc(var(--p) * 6); border-top: calc(var(--p) * 2) dashed var(--t); }
+
+/* ---------- the room list inside the phone ---------- */
+.ph .fp-rooms { display: flex; flex-direction: column; gap: calc(var(--p) * 6); }
+.ph .fp-roomlist { list-style: none; margin: calc(var(--p) * 6) 0 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--p) * 14); }
+.ph .fp-room { position: relative; margin: 0; padding: calc(var(--p) * 9) calc(var(--p) * 12) calc(var(--p) * 11); --paper: var(--pp-white); --edge: var(--edge-cut-1); color: var(--t); }
+.ph .fp-room.is-off { --paper: var(--bone); opacity: .8; }
+.ph .fp-room-top { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--p) * 8); }
+.ph .fp-room-name { flex: 0 1 auto; min-width: 0; }
+.ph .fp-room-meta, .ph .fp-room-who { margin: calc(var(--p) * 5) 0 0; font-size: calc(var(--fs) * 12.5); line-height: 1.35; }
+.ph .fp-room-meta { font-family: var(--num); }
+.ph .fp-room .ph-tab.fp-ask { margin-top: calc(var(--p) * 9); }
+.ph .ph-tab.fp-chip { min-height: 0; flex: none; padding: calc(var(--p) * 2) calc(var(--p) * 7) calc(var(--p) * 1); font-size: calc(var(--fs) * 12); letter-spacing: .1em; border-top-style: solid; }
+
+/* a calendar room's month: the band's nights circled, taken nights crossed out */
+.ph .fp-cal { margin: calc(var(--p) * 8) 0 0; }
+.ph .fp-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: calc(var(--p) * 2); }
+.ph .fp-cal-dow { text-align: center; font: 400 calc(var(--fs) * 12)/1.4 var(--num); color: var(--toner-mid); }
+.ph .fp-cal-d {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-height: calc(var(--p) * 34);
+  padding: calc(var(--p) * 3) calc(var(--p) * 1); border: calc(var(--p) * 1.5) solid var(--toner-soft); background: none; overflow: hidden;
+  font: 400 calc(var(--fs) * 12)/1.2 var(--num); color: var(--t);
+}
+.ph .fp-cal-d b { font-weight: 400; }
+.ph .fp-cal-d i { font-style: normal; font-size: calc(var(--fs) * 12); line-height: 1; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; opacity: .75; }
+.ph .fp-cal-d.is-past { opacity: .3; }
+.ph .fp-cal-d.is-taken { background: repeating-linear-gradient(135deg, transparent 0 calc(var(--p) * 4), var(--toner-soft) calc(var(--p) * 4) calc(var(--p) * 5.5)); }
+.ph .fp-cal-d.is-theirs { border: calc(var(--p) * 2) solid var(--t); }
+.ph .fp-cal-d.is-mine { background: var(--t); color: var(--w); }
+.ph .fp-cal-tick { cursor: pointer; }
+.ph .fp-cal-tick:hover { box-shadow: var(--shs); }
+.ph .fp-cal-tick.is-on { background: linear-gradient(176deg, transparent 18%, var(--hl-swipe) 20%, var(--hl-swipe) 80%, transparent 82%), var(--pp-white); }
+.ph .fp-cal-mark { position: absolute; right: calc(var(--p) * 1); bottom: calc(var(--p) * 1); }
+
+/* ---------- the dock: the one next step ---------- */
+.ph .fp-dock { align-items: center; }
+.ph .fp-dock-why { flex: 1 1 100%; margin: 0 0 calc(var(--p) * 2); font-size: calc(var(--fs) * 12.5); line-height: 1.35; }
+.ph .fp-link {
+  padding: calc(var(--p) * 4) calc(var(--p) * 4); background: none; border: 0; color: var(--t); cursor: pointer;
+  font: 400 calc(var(--fs) * 12)/1.2 var(--type); letter-spacing: .04em; text-decoration: underline calc(var(--p) * 1.5); text-underline-offset: calc(var(--p) * 3);
+}
+.ph .fp-link:hover { text-decoration-thickness: calc(var(--p) * 2.5); }

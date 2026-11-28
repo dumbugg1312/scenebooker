@@ -4,7 +4,9 @@
  * Picked once, stored. `pick` runs inside Night.finish, from the causes Feedback just measured, and writes result.irl;
  * `settle` runs inside Night.settle and writes night.settled.irl. Each counts the lesson in state.notebook.irl, so a
  * screen only reads what is stored and a close-up drawn twice never counts twice. A lesson stops being picked once it
- * has been shown LIMIT times; `learned` lists every lesson ever shown, for the notebook.
+ * has been shown LIMIT times. Since spec 15 (section 11) a lesson is only learned once the player files a post that
+ * carries it (`file`, called by SB.Feed.file); `learned` lists filed lessons, for the notebook. An entry made before
+ * that change (no `v`) that was shown counts as filed, so old saves keep what they learned.
  * Keys: 'cause:<E.CAUSE>', 'job:<E.JOB type>', 'settle:<E.SHORTFALL>'. The words are in SB.Content.irl and
  * SB.Content.jobs[type].why; this file never reads them, so a missing text prints nothing.
  * Streams: none. Nothing here is left to chance.
@@ -25,7 +27,7 @@ SB.module('IRL', function (SB) {
                GENRE_MIX: 'BILL', GEN_MIX: 'BILL', ORDER: 'BILL', RUNTIME: 'BILL', DRAW_AWAY: 'BILL', LOCAL_DRAW: 'BILL', OVERUSE: 'BILL', TREND: 'BILL',
                SOUND: 'CREW', SAFETY: 'CREW', DOOR_COUNT: 'CREW',
                PROMO_ANNOUNCE: 'ANNOUNCE', PROMO_FLYER: 'ANNOUNCE', PROMO_POSTERS: 'ANNOUNCE', PROMO_SHARES: 'ANNOUNCE', PROMO_DMS: 'ANNOUNCE',
-               PROMO_PUSH: 'ANNOUNCE', PROMO_EXIT: 'ANNOUNCE', REGULARS: 'ANNOUNCE',
+               PROMO_PUSH: 'ANNOUNCE', PROMO_EXIT: 'ANNOUNCE', REGULARS: 'ANNOUNCE', FLYER_INFO: 'ANNOUNCE',
                ADVANCE: 'NIGHT', HOSPITALITY: 'NIGHT', PAY: 'SETTLE' };
   var GROUP_STEP = { GETTING: 'BILL', TELLING: 'ANNOUNCE', RUNNING: 'CREW', NIGHT: 'NIGHT', FREE: 'NIGHT' };
 
@@ -44,7 +46,7 @@ SB.module('IRL', function (SB) {
   function open(state, key) { return shown(state, key) < LIMIT; }
   function bump(state, key) {
     var b = book(state);
-    if (!b[key]) b[key] = { shown: 0 };
+    if (!b[key]) b[key] = { shown: 0, v: 2 };
     b[key].shown = num(b[key].shown, 0) + 1;
   }
 
@@ -80,7 +82,8 @@ SB.module('IRL', function (SB) {
     return out;
   }
 
-  /* pick(state, showId[, result]) -> the irl block it stored. Night.finish passes the result it is building (the show
+  /* pick(state, showId[, result]) -> the irl block it stored. It counts each lesson as shown (the rating screens show
+   * them) but files nothing: the player files a lesson from the feed. Night.finish passes the result it is building (the show
    * has none yet); called without one it reads show.result. A result that already has its lessons is left alone. */
   function pick(state, showId, result) {
     var show = showOf(state, showId, 'IRL.pick'), res = result || show.result, causes, ctl, hid, lessons = [], whatIf = [], unknown = null, price, i, c, k, n, jobs;
@@ -130,12 +133,43 @@ SB.module('IRL', function (SB) {
     return key;
   }
 
-  /* learned(state) -> [{ key, step, shown }]: every lesson shown at least once, in the order they were first shown.
-   * step is one of DATE, ROOM, DEAL, BILL, CREW, ANNOUNCE, NIGHT, SETTLE. Changes nothing. */
+  /* an entry is filed when the player filed a post carrying it, or when it was shown before filing existed (no v) */
+  function entryFiled(e) { return !!e && ((e.filed !== undefined && e.filed !== null && e.filed !== false) || (!e.v && num(e.shown, 0) > 0)); }
+  function validKey(key) {
+    var at = typeof key === 'string' ? key.indexOf(':') : -1, kind, name;
+    if (at <= 0) return false;
+    kind = key.slice(0, at); name = key.slice(at + 1);
+    if (kind === 'cause') return !!E.CAUSE[name];
+    if (kind === 'settle') return !!(E.SHORTFALL && E.SHORTFALL[name]);
+    return kind === 'job' && name.length > 0;
+  }
+
+  /* isFiled(state, key) -> true when the lesson is on the cheat sheets. Changes nothing. */
+  function isFiled(state, key) {
+    var b = state && state.notebook && state.notebook.irl;
+    return !!b && entryFiled(b[key]);
+  }
+
+  /* file(state, key) -> true when the lesson was filed just now, false when it already was. The day filed is kept as
+   * notebook.irl[key].filed. Filing does not count as a showing. */
+  function file(state, key) {
+    var b, day;
+    if (!validKey(key)) SB.fail('IRL.file', 'not a lesson key: "' + key + '"');
+    b = book(state);
+    if (entryFiled(b[key])) return false;
+    if (!b[key]) b[key] = { shown: 0, v: 2 };
+    day = state.clock && typeof state.clock.day === 'number' ? state.clock.day : 0;
+    b[key].filed = day;
+    return true;
+  }
+
+  /* learned(state) -> [{ key, step, shown, filed }]: every lesson the player has filed, in the order they were first
+   * seen. filed is the day, or null for a lesson learned before filing existed. step is one of DATE, ROOM, DEAL, BILL,
+   * CREW, ANNOUNCE, NIGHT, SETTLE. Changes nothing. */
   function learned(state) {
     var b = (state && state.notebook && state.notebook.irl) || {};
-    return Object.keys(b).filter(function (k) { return b[k] && num(b[k].shown, 0) > 0 && k.indexOf(':') > 0; })
-                         .map(function (k) { return { key: k, step: stepOf(k), shown: b[k].shown }; });
+    return Object.keys(b).filter(function (k) { return k.indexOf(':') > 0 && entryFiled(b[k]); })
+                         .map(function (k) { return { key: k, step: stepOf(k), shown: num(b[k].shown, 0), filed: typeof b[k].filed === 'number' ? b[k].filed : null }; });
   }
 
   /* counts(state) -> { key: shown }. Changes nothing. */
@@ -145,5 +179,5 @@ SB.module('IRL', function (SB) {
     return out;
   }
 
-  return { pick: pick, settle: settle, learned: learned, counts: counts, LIMIT: LIMIT };
+  return { pick: pick, settle: settle, learned: learned, counts: counts, file: file, isFiled: isFiled, step: stepOf, LIMIT: LIMIT };
 });

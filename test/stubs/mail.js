@@ -17,6 +17,7 @@ SB.module('Mail', function (SB) {
     post: function () { return 'm0'; },
     flush: function () { return { records: [], hours: 0 }; },
     deliver: function () { return { records: [], stops: [] }; },
-    unqueue: function () { return { ok: true }; }
+    unqueue: function () { return { ok: true }; },
+    markAnswered: function () { return { ok: true }; }, tellBand: function () { return { ok: true, askId: 'a0', records: [] }; }, passSlots: function () { return {}; }, answerInPerson: function () { return { ok: true, records: [] }; }
   };
 });

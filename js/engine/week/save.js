@@ -1,7 +1,10 @@
 /* Scene Booker — engine/week/save.js
- * SB.Save: localStorage slots, export, import, trimming and migrations.
- * Owner: E1a. Spec: design/spec/02-engine.md 2.8; 01-state sections 3 and 4.
+ * SB.Save: what a save is (trimming, migrations, the text of a game, the line the save list shows) and the plain
+ * localStorage slots. Owner: E1a. Spec: design/spec/02-engine.md 2.8; 01-state sections 3 and 4.
  * The one engine file allowed to touch localStorage, and only behind a typeof guard.
+ * Since 2026-11-28 the game in the browser is kept by SB.Vault (js/ui/vault.js): packed, in the browser's database,
+ * with these slots as the fallback and as the place old saves are read from. Save.save / load / remove stay as the
+ * plain, synchronous path (the harness, a browser with no database).
  */
 SB.module('Save', function (SB) {
   'use strict';
@@ -113,6 +116,8 @@ SB.module('Save', function (SB) {
         dead[id] = true; any = true;
         s.trimmed = true;                                  // its jobs and asks go once, below
         if (Array.isArray(s.jobs)) s.jobs = [];
+        /* spec 15: which addresses were flyered only matters until the night is played and the list has grown */
+        if (s.promo && s.promo.addressRun && s.promo.addressRun.ids) s.promo.addressRun = { day: s.promo.addressRun.day, n: s.promo.addressRun.ids.length };
       }
       /* SPEC?: 01-state 3 deletes a played show after 104 weeks and says nothing of a cancelled one, which has no
        * ShowRecord and nothing that reads it (every reader skips CANCELLED): it goes with its jobs and asks, 8 weeks
@@ -195,6 +200,12 @@ SB.module('Save', function (SB) {
     }
     /* the architect's lifetimes, kept by their owners: touring bands nobody is tied to (and their members), closed
      * requests with no show, people nobody has seen in a year. Bands first: they read the requests' closing days. */
+    /* spec 15: what each vetting check said is for the phone thread while the band is being booked; eight weeks after the
+     * last check the sentences go and the result stays */
+    for (k in (state.bands || {})) {
+      o = state.bands[k] && state.bands[k].vet;
+      if (o && o.said && Math.max(o.LISTEN || 0, o.PAGE || 0, o.AROUND || 0) < today - 56) delete o.said;
+    }
     if (SB.Bands && typeof SB.Bands.trim === 'function') SB.Bands.trim(state);
     if (SB.Requests && typeof SB.Requests.trim === 'function') SB.Requests.trim(state);
     if (SB.People && typeof SB.People.trim === 'function') SB.People.trim(state);
@@ -286,6 +297,28 @@ SB.module('Save', function (SB) {
     return { dow: dow, showIn: best === null ? null : best - day };
   }
 
+  /** summary(state, slot, savedAt) -> the line the save list shows for a game. */
+  function summary(state, slot, savedAt) {
+    var at = sitsAt(state);
+    return { slot: slot, city: state.citySlug, cityName: cityName(state), bookingName: state.player.bookingName,
+             mentor: mentorName(state), week: state.clock.week, savedAt: typeof savedAt === 'number' ? savedAt : null, v: SB.SAVE_VERSION,
+             dow: at.dow, showIn: at.showIn };
+  }
+
+  /** indexPut(sum) / indexDrop(slot): the save list itself, for SB.Vault. true when it was written. */
+  function indexPut(sum) {
+    var ls = store();
+    if (!ls || !sum || !isSlot(sum.slot)) return false;
+    try { ls.setItem(INDEX_KEY, JSON.stringify(readIndex(ls).filter(function (x) { return x && x.slot !== sum.slot; }).concat([sum]))); } catch (e) { return false; }
+    return true;
+  }
+  function indexDrop(slot) {
+    var ls = store();
+    if (!ls) return false;
+    try { ls.setItem(INDEX_KEY, JSON.stringify(readIndex(ls).filter(function (x) { return x && x.slot !== slot; }))); } catch (e) { return false; }
+    return true;
+  }
+
   function save(state, slot, savedAt) {
     var ls = store(), text, list, sum;
     if (!state || typeof state !== 'object' || !state.clock) SB.fail('Save.save', 'not a game state');
@@ -295,9 +328,7 @@ SB.module('Save', function (SB) {
     try {
       text = JSON.stringify({ v: SB.SAVE_VERSION, state: state });
       ls.setItem(SLOT_PREFIX + slot, text);
-      sum = { slot: slot, city: state.citySlug, cityName: cityName(state), bookingName: state.player.bookingName,
-              mentor: mentorName(state), week: state.clock.week, savedAt: typeof savedAt === 'number' ? savedAt : null, v: SB.SAVE_VERSION };
-      sum.dow = sitsAt(state).dow; sum.showIn = sitsAt(state).showIn;
+      sum = summary(state, slot, savedAt);
       list = readIndex(ls).filter(function (x) { return x && x.slot !== slot; });
       list.push(sum);
       ls.setItem(INDEX_KEY, JSON.stringify(list));
@@ -350,5 +381,7 @@ SB.module('Save', function (SB) {
 
   return { save: save, load: load, list: list, remove: remove, exportText: exportText, importText: importText,
            /* not in the manifest: for the harness */
-           trim: trim, migrations: MIGRATIONS };
+           trim: trim, migrations: MIGRATIONS,
+           /* not in the manifest: for SB.Vault */
+           summary: summary, indexPut: indexPut, indexDrop: indexDrop, isSlot: isSlot };
 });

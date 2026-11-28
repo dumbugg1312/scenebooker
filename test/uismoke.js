@@ -490,7 +490,7 @@ function main() {
     const skipCut = () => { const b = cut() && cut().querySelector('.cs-skip'); if (!b) throw new Error('the cutscene has no skip button'); b.click(); };
     let sat = false, played = [];
     if (SB.UI.story && SB.UI.story.opening && SB.Cutscene) {
-      if (!state.story.tutorial.on || state.story.tutorial.step !== 'ANSWER') throw new Error('a new game did not start the walkthrough');
+      if (!state.story.tutorial.on || state.story.tutorial.step !== 'TIME') throw new Error('a new game did not start the walkthrough');
       SB.UI.story.opening(state, function () { sat = true; SB.UI.start(state); });
       if (!cut()) throw new Error('the opening cutscene did not play');
       if (sat || SB.UI.game()) throw new Error('the desk appeared before the opening cutscene was over');
@@ -506,19 +506,31 @@ function main() {
         skipCut();
       }
       if (cut() || SB.Chapters.nextCutscene(state)) throw new Error('the cutscene queue did not empty: ' + JSON.stringify(state.story.cutscenes.map(c => c.key)));
-      const tape = fakeDocument.querySelector('#desk .dk-hit[data-obj="phone"][data-taped]');
-      if (!tape) throw new Error('no tape on the phone for the first step (taped: ' + fakeDocument.querySelectorAll('.sy-tape').map(t => t.getAttribute('data-for')).join(',') + ')');
+      /* the first step is the clock lesson (spec 15 section 12): the tape is on the pinned night clock, GOT IT on the strip */
+      const tape = fakeDocument.querySelector('#nightclock [data-taped], #nightclock[data-taped]');
+      if (!tape) throw new Error('no tape on the clock for the first step (taped: ' + fakeDocument.querySelectorAll('.sy-tape').map(t => t.getAttribute('data-for')).join(',') + ')');
+      if (!fakeDocument.querySelector('.sy-strip [data-fk="clock-ok"]')) throw new Error('the clock lesson has no GOT IT on the strip');
       if (fakeDocument.querySelectorAll('.sy-tape').length !== 1) throw new Error('more than one tape on the page');
       const stripText = (fakeDocument.querySelector('.sy-strip') || { textContent: '' }).textContent;
       if (!/\S/.test(stripText) || /\{|\}|  /.test(stripText)) throw new Error('the walkthrough strip is empty or has a hole in it: "' + stripText + '"');
-      if (!fakeDocument.querySelector('#desk .dk-hit[data-obj="jacket"]')) throw new Error('the desk has no jacket');
+      {   // spec 15 section 14.1: the desk has six things, and that is all
+        const six = ['phone', 'notebook', 'paper', 'tonight', 'wall', 'drawer'];
+        const on = Array.from(fakeDocument.querySelectorAll('#desk .dk-hit[data-obj]')).filter(e => !e.hidden).map(e => e.getAttribute('data-obj')).filter((x, i, a) => a.indexOf(x) === i).sort();
+        if (on.join(',') !== six.slice().sort().join(',')) throw new Error('the desk has ' + on.join(',') + ', not the six things');
+      }
       SB.UI.go('inbox');
       if (!fakeDocument.querySelector('#main .sy-dana .ph-bub')) throw new Error('the phone does not show the walkthrough text');
-      if (fakeDocument.querySelector('.sy-strip')) throw new Error('the desk strip stayed up with the phone open');
+      SB.UI.go('inbox', { view: 'rooms' });
+      SB.UI.go('inbox', { tab: 'feed' });
+      /* the clock lesson's strip carries its GOT IT, so it stays up on any screen; any other line is on the phone itself */
+      if (fakeDocument.querySelector('.sy-strip') && !fakeDocument.querySelector('.sy-strip [data-fk="clock-ok"]')) throw new Error('the desk strip stayed up with the phone open');
       SB.UI.go('notebook', { page: 'CHAPTERS' });
       if (!fakeDocument.querySelector('#main .sy-chapter .sy-watch')) throw new Error('the chapters list has nothing to watch again');
+      SB.UI.go('files', { tab: 'patches' });
+      if (!fakeDocument.querySelectorAll('#main .fl-patch').length) throw new Error('the folder\'s PATCHES tab shows no patch');
+      SB.UI.go('files', { tab: 'shows' });      // the folder remembers its tab: leave it on the first one, as a new player finds it
       SB.UI.go('jacket');
-      if (fakeDocument.querySelectorAll('#main .sy-patch').length !== SB.Patches.all(state).length) throw new Error('the jacket does not show every patch');
+      if (SB.UI.route() !== 'desk') throw new Error('the retired jacket route went to ' + SB.UI.route() + ', not the desk');
       SB.UI.go('desk');
       /* the other start: "I've done this before" */
       const st2 = SB.Game.newGame(Object.assign({}, opts, { seed: opts.seed + '-skip', tutorial: false }));
@@ -540,7 +552,7 @@ function main() {
       if (in1.asked !== '' || Object.keys(in1.got).length) throw new Error('a first-timer\'s opening asked: ' + in1.asked + ' -> ' + JSON.stringify(in1.got));
       if (in2.asked !== 'name how band' || in2.got.how !== 'REALISTIC' || in2.got.bills !== true || !in2.got.band || in2.got.band.name !== 'Wet Cement')
         throw new Error('the opening of somebody who booked before asked: ' + in2.asked + ' -> ' + JSON.stringify(in2.got));
-      if (wanted('shell') || wanted('story')) report('story (' + played.join(', ') + '; tape on the phone)');
+      if (wanted('shell') || wanted('story')) report('story (' + played.join(', ') + '; tape on the clock)');
     } else SB.UI.start(state);
     if (SB.UI.game() !== state) throw new Error('SB.UI.game() is not the started state');
     const desk = fakeDocument.getElementById('desk');
@@ -565,9 +577,29 @@ function main() {
   const params = {
     start: {}, city: {}, tune: { slug: 'pensacola' }, name: {}, setup: {}, week: {}, close: {},
     inbox: { messageId: messages.length ? messages[messages.length - 1].id : null }, shows: {}, show: { showId }, bill: { showId },
-    money: {}, settings: {}, night: { showId }, bands: {}, band: { bandId: firstId('bands') }, notebook: {}, rooms: {},
-    room: { roomId: firstId('rooms') }, people: {}, town: {}, legacy: {}, flyerdesk: { showId }
+    money: {}, settings: {}, night: { showId }, notebook: {}, legacy: { tab: 'end' }, flyerdesk: { showId }, ratings: { showId }, feed: {}, files: {}
   };
+  /* spec 15 section 14: the routes that are places to go. A retired route (week, bands, band, rooms, room, people, town,
+     legacy other than its END tab, jacket) must not be registered as one, or if it is (the week hosts the play loop under
+     the desk, the box keeps the end of a career) it must fall back to the desk through SB.UI.go */
+  const RETIRED = ['week', 'bands', 'band', 'rooms', 'room', 'people', 'town', 'legacy', 'jacket'];
+  const KEPT = { week: 'the play loop under the desk', legacy: 'the end of a career, from the settings' };
+  if (wanted('shell')) {
+    try {
+      const bad = RETIRED.filter(r => SB.UI.screens[r] && !KEPT[r]);
+      if (bad.length) throw new Error('retired routes are still registered: ' + bad.join(', '));
+      report('retired routes not registered (kept: ' + Object.keys(KEPT).filter(r => SB.UI.screens[r]).join(', ') + ')');
+    } catch (e) { report('retired routes', e); }
+  }
+  /* routes mounted more than once, with the params that open their other views: the phone's rooms and feed, the
+     notebook's DATES and WHAT YOU KNOW pages, the folder's tabs, the settings' HOW THINGS WORK */
+  const PAGES = ['CROWDS', 'BANDS', 'ROOMS', 'NIGHTS', 'HEAR', 'DOOR', 'TOWNS', 'MOVING', 'PEOPLE', 'HOW', 'LIST', 'CHAPTERS'];
+  const extra = [['inbox', { view: 'rooms', showId }], ['inbox', { tab: 'feed' }], ['inbox', { view: 'rooms' }],
+                 ['notebook', { tab: 'dates' }], ['notebook', { tab: 'know' }]].concat(
+                 PAGES.map(pg => ['notebook', { page: pg }]),
+                 [['notebook', { page: 'BANDS', key: 'draw:' + firstId('bands') }], ['notebook', { page: 'ROOMS', key: 'roomcap:' + firstId('rooms') }]],
+                 ['shows', 'lessons', 'patches'].map(t => ['files', { tab: t }]),
+                 [['settings', { tab: 'how' }], ['feed', { showId }], ['ratings', { showId }], ['close', {}], ['money', {}], ['night', { showId }]]);
 
   /* 5. every registered screen, mounted once into a fresh root, then update and unmount */
   const names = Object.keys(SB.UI.screens);
@@ -584,6 +616,30 @@ function main() {
       if (errorsBefore() > before) throw new Error(SB.log.entries.filter(e => e.level === 'error').slice(-1).map(e => e.where + ': ' + e.message)[0]);
       report(name);
     } catch (e) { report(name, e); }
+    root.remove();
+  }
+  /* what each of those views must show (selectors inside its root) */
+  const NEED = {
+    'notebook {"tab":"dates"}': ['[data-tut="dates-month"]', '[data-tut="dates-today"]', '[data-tut="dates-off"]', '[data-tut="nb-tab"][data-tut-ref="dates"][aria-selected="true"]'],
+    'files {"tab":"shows"}': ['[data-tut="fold-tab"][data-tut-ref="shows"][aria-selected="true"]'],
+    'files {"tab":"lessons"}': ['[data-tut="fold-tab"][data-tut-ref="lessons"][aria-selected="true"]'],
+    'files {"tab":"patches"}': ['[data-tut="fold-tab"][data-tut-ref="patches"][aria-selected="true"]', '.fl-patch'],
+    'settings {"tab":"how"}': ['.tr-how-row']
+  };
+  for (const [name, p] of extra) {
+    if (!wanted(name) || !SB.UI.screens[name]) continue;
+    const root = fakeDocument.createElement('main');
+    fakeDocument.body.appendChild(root);
+    const before = errorsBefore(), label = name + ' ' + JSON.stringify(p);
+    try {
+      const hooks = SB.UI.screens[name].mount(root, Object.assign({}, p)) || {};
+      if (typeof hooks.update === 'function') hooks.update();
+      (NEED[label] || []).forEach(sel => { if (!root.querySelector(sel)) throw new Error('nothing matches ' + sel); });
+      if (label === 'settings {"tab":"how"}' && root.querySelectorAll('.tr-how-row').length !== (SB.Content.tours.order || []).length) throw new Error('HOW THINGS WORK lists ' + root.querySelectorAll('.tr-how-row').length + ' tours, not ' + SB.Content.tours.order.length);
+      if (typeof hooks.unmount === 'function') hooks.unmount();
+      if (errorsBefore() > before) throw new Error(SB.log.entries.filter(e => e.level === 'error').slice(-1).map(e => e.where + ': ' + e.message)[0]);
+      report(label);
+    } catch (e) { report(label, e); }
     root.remove();
   }
   /* and through the shell, once, so go() and the placeholder are exercised */
@@ -728,43 +784,22 @@ function main() {
         SB.UI.story.pump();       // in a browser a MutationObserver moves the tape after a timed redraw; the fake DOM has none
       };
       timers.length = 0;
-      const env = {
-        flush,
-        /* calling it a night plays the night out by itself, on timers, to the next evening; the step moves on within a
-           few nights (cards that come up on the way are answered "later") */
-        autoPause(lampSel) {
-          const before = walk.at(), day0 = st.clock.day, live = sel => Array.from(fakeDocument.querySelectorAll(sel)).filter(e => !e.closest('.is-leaving'))[0];
-          for (let n = 0; n < 24 && walk.at() === before; n++) {
-            const c = live('#overlay .sb-decision') || live('#overlay .cc-slap');
-            if (c) { const bs = Array.from(c.querySelectorAll('button')).filter(b => !b.disabled); (bs.filter(b => /^\s*\d*\s*(later|keep waiting|close)\b/i.test(b.textContent))[0] || bs[0]).click(); continue; }
-            if (!(st.clock.stop && st.clock.stop.kind === 'EVENING')) { SB.UI.fire('sb-play', { cmd: 'next' }); continue; }
-            fakeDocument.querySelector(lampSel).click();
-            if (!SB.UI.playing()) throw new Error('calling it a night did not play the night out');
-            for (let i = 0; i < 80 && SB.UI.playing() && !live('#overlay .cc-slap'); i++) flush(1);
-            if (SB.UI.playing() && !live('#overlay .cc-slap')) throw new Error('the night never stopped');
-            if (st.clock.stop && st.clock.stop.kind === 'END_OF_WEEK') throw new Error('the nights ran from day ' + day0 + ' to the end of the week, past the moment ' + before + ' was done');
-          }
-          if (walk.at() === before) throw new Error('the nights went by from day ' + day0 + ' to ' + st.clock.day + ' without the step moving on (' + before + ')');
-        }
-      };
+      /* the tours wait for a screen to settle (js/ui/tour.js, by Date.now): later(ms) moves the clock on that far */
+      let shift = 0;
+      const realNow = Date.now;
+      Date.now = () => realNow() + shift;
+      const env = { flush, later: ms => { shift += ms; } };
       const walk = SBTutorialWalk(env);
-      for (const p of walk.phases) { where = p.name; flush(); p.run(); if (VERBOSE) console.log('   ' + walk.log[walk.log.length - 1]); }
+      for (const p of walk.phases) { const n0 = walk.log.length; where = p.name; flush(); p.run(); if (VERBOSE) walk.log.slice(n0).forEach(l => console.log('   ' + l)); }
       const warns = SB.log.entries.filter(e => e.level === 'error' && /^SB\.UI/.test(e.where));
       if (warns.length) throw new Error(warns.map(e => e.where + ': ' + e.message).join(' | '));
-      /* the guided start fills the desk in show by show, and the friend who handed it over did the chores (SB.Rungs) */
+      /* the guided start fills the desk in show by show (SB.Rungs) */
       where = 'ladder';
-      const mentor = SB.Rungs.mentor(st), byMentor = Object.keys(st.jobs).map(k => st.jobs[k]).filter(j => j.status === 'DONE' && j.by === mentor);
-      const onDesk = Array.from(fakeDocument.querySelectorAll('[data-obj]')).map(e => e.getAttribute('data-obj'));
-      if (VERBOSE) console.log('   jobs: ' + Object.keys(st.jobs).map(k => st.jobs[k]).map(j => j.type + ':' + j.status + ':' + (j.by || '') + ':' + j.doneDay + ':' + (st.shows[j.showId] ? st.shows[j.showId].day : '')).join(' '));
+      const onDesk = Array.from(fakeDocument.querySelectorAll('#desk .dk-hit[data-obj]')).filter(e => !e.hidden).map(e => e.getAttribute('data-obj'));
       if (!st.settings.ladder) throw new Error('a guided start has no ladder');
       if (SB.Rungs.rung(st) !== 1) throw new Error('after one show the rung is ' + SB.Rungs.rung(st));
-      if (!mentor || byMentor.length < 3) throw new Error('the friend did ' + byMentor.length + ' jobs');
-      const lock = Object.keys(st.jobs).map(k => st.jobs[k]).filter(j => j.type === 'LOCK_BILL' && j.showId)[0], adv = Object.keys(st.jobs).map(k => st.jobs[k]).filter(j => j.type === 'ADVANCE' && j.showId)[0];
-      if (!lock || lock.status !== 'DONE' || !adv || adv.status !== 'DONE') throw new Error('the first show: bill lock ' + (lock && lock.status) + ', advance ' + (adv && adv.status));
       if (st.player.dayJob !== 'FULL') throw new Error('a guided start works its shifts from day one, got ' + st.player.dayJob);
-      /* the tin (bank only) is on the desk from night one (fix-list 1.17) */
-      if (onDesk.length && (onDesk.indexOf('notebook') < 0 || onDesk.indexOf('tin') < 0)) throw new Error('desk after one show: ' + onDesk.join(','));
-      report('tutorial (ten steps by the tape; ' + walk.log[walk.log.length - 2] + '; friend did ' + byMentor.map(j => j.type).join(' ') + '; desk ' + onDesk.join(',') + ')');
+      report('tutorial (fifteen steps by the tape; ' + walk.log[walk.log.length - 1] + '; desk ' + onDesk.join(',') + ')');
     } catch (e) { report('tutorial, at "' + where + '"', e); }
   }
 
@@ -817,6 +852,45 @@ function main() {
       if (st.settings.fog !== 'OPEN') throw new Error('"give me more to go on" was not applied (fog ' + st.settings.fog + ')');
       report('tutorial, skipped at once: the setup in neutral words, the booking name asked first');
     } catch (e) { report('tutorial skipped, setup at "' + where + '"', e); }
+  }
+
+  /* 9. six game paths after the guided show (test/flowpaths.js): only when asked for, node test/flowpaths.js */
+  if (ONLY === 'flowpaths') {
+    let fp = null;
+    try {
+      vm.runInThisContext(fs.readFileSync(path.join(__dirname, 'tutorial-walk.js'), 'utf8'), { filename: 'test/tutorial-walk.js' });
+      vm.runInThisContext(fs.readFileSync(path.join(__dirname, 'flowpaths.js'), 'utf8'), { filename: 'test/flowpaths.js' });
+      SB.UI.go('desk');
+      if (SB.UI.playing()) SB.UI.fire('sb-play', { cmd: 'pause' });
+      const st = SB.Game.newGame({ seed: 'pensacola-flowpaths', citySlug: 'pensacola', bookingName: '', mark: { v: 1, seed: 'flowpaths' },
+                                   settings: { bills: true, fog: 'NORMAL', windows: 'NORMAL' }, tune: null, tutorial: true, setupLater: true });
+      SB.UI.story.opening(st, function () { SB.UI.start(st); });
+      for (let i = 0; i < 12 && fakeDocument.querySelector('.cs-root'); i++) fakeDocument.querySelector('.cs-root .cs-skip').click();
+      if (SB.UI.game() !== st || fakeDocument.querySelector('.cs-root')) throw new Error('the new game did not reach the desk');
+      const flush = (rounds) => {
+        for (let r = 0; r < (rounds || 400) && timers.length; r++) {
+          const batch = timers.splice(0);
+          batch.forEach(t => { if (!t.every && (t.ms || 0) <= 5000) t.fn(); });
+        }
+        SB.UI.story.pump();
+      };
+      /* the tour's own timer (js/ui/tour.js: setInterval(tick, 350)), kept aside before the flush drops the timers */
+      const tourTick = timers.filter(t => t.every && t.ms === 350 && t.fn.name === 'tick')[0];
+      timers.length = 0;
+      let shift = 0;
+      const realNow = Date.now;
+      Date.now = () => realNow() + shift;
+      fp = SBFlowPaths({ flush, later: ms => { shift += ms; }, tick: () => { if (!tourTick) throw new Error('the tour timer was not found'); tourTick.fn(); flush(); } });
+    } catch (e) { report('flowpaths, setting up', e); }
+    for (const p of (fp ? fp.phases : [])) {
+      const before = SB.log.entries.filter(e => e.level === 'error' && /^SB\.UI/.test(e.where)).length;
+      try {
+        p.run();
+        const errs = SB.log.entries.filter(e => e.level === 'error' && /^SB\.UI/.test(e.where)).slice(before);
+        if (errs.length) throw new Error(errs.map(e => e.where + ': ' + e.message).join(' | '));
+        report(p.name);
+      } catch (e) { report(p.name, e); if (p.needed) break; }
+    }
   }
 
   if (VERBOSE) {

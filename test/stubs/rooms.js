@@ -7,6 +7,8 @@ SB.module('Rooms', function (SB) {
     list: function () { return []; },
     card: function () { return { id: arguments[1], name: '', kind: 'HOUSE', zoneId: '', ownerName: '', ownerStage: 'STRANGER', terms: { rent: 0, deposit: 0, soundFee: 0, houseCosts: 0, split: null, hostCut: 0, discount: 0, needs: [], words: '' }, capRange: { lo90: 0, lo50: 0, hi50: 0, hi90: 0, conf: 0, src: 'PRIOR', seen: null, text: '0', known: false }, gens: [], fit: { lo90: 0, lo50: 0, hi50: 0, hi90: 0, conf: 0, src: 'PRIOR', seen: null, text: '0', known: false }, needs: [], yours: { shows: 0, avgVsPar: null }, incidents: [], canHold: { ok: true } }; },
     calendar: function () { return []; },
+    facts: function () { return { cap: 0, curfew: null, host: '', hostStage: 'STRANGER', hostKind: null, parking: null, neighbor: null, pa: 'NONE', soundFee: 0, ages: ['ALL'], outdoor: false, house: false, drinks: false }; },
+    howIn: function () { return { ok: true, steps: [] }; },
     terms: function () { return { rent: 0, deposit: 0, soundFee: 0, houseCosts: 0, split: null, hostCut: 0, discount: 0, needs: [], words: '' }; },
     answerAsk: function () { return (arguments[2] === 'SEND' ? { days: 1, will: 'YES', counter: null } : { status: 'YES', text: '', counter: null, records: [] }); },
     confirm: function () { return { ok: true }; },
@@ -20,6 +22,7 @@ SB.module('Rooms', function (SB) {
     adjustBookerRel: function () { return { t: 'TRUST', day: 0, half: 'DAY', showId: null, text: '', id: arguments[1], name: '', d: 0, k: arguments[3], value: 50, stage: 'STRANGER', stageChanged: false }; },
     afterShow: function () { return []; },
     daily: function () { return { records: [], stops: [] }; },
-    weekly: function () { return []; }
+    weekly: function () { return []; },
+    askDates: function () { return { ok: true, askId: 'a0', showId: null, records: [] }; }, askable: function () { return []; }, hasCalendar: function () { return false; }, publicCalendar: function () { return []; }
   };
 });

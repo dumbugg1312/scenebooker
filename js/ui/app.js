@@ -19,8 +19,7 @@
 
   /* Interface chrome for the shell (00-overview 6.6). Game words come from strings.js. */
   SB.Content.ui.shell = {
-    rail: { week: 'Week', inbox: 'Inbox', shows: 'Shows', bands: 'Bands', rooms: 'Rooms', town: 'Town', notebook: 'Notes',
-            people: 'People', money: 'Money', legacy: 'Legacy', settings: 'Settings' },
+    rail: { inbox: 'Phone', shows: 'Shows', notebook: 'Notebook', files: 'Folder', settings: 'Settings', money: 'Money' },
     phase: { PLAN: 'Planning', PLAY: 'Playing', CLOSE: 'Closing out', OVER: 'Over' },
     week: 'Week {n}',
     dates: '{from} – {to}',
@@ -57,8 +56,27 @@
     skip: 'Skip to the main desk'
   };
 
-  /* The sections reachable by number keys and the address bar (the old rail; the desk's objects open them now). */
-  var RAIL = ['week', 'inbox', 'shows', 'bands', 'rooms', 'town', 'notebook', 'people', 'money', 'legacy', 'settings'];
+  /* The desk has six things and that is all (spec 15 section 14.1, user 2026-11-28): the phone, the notebook, the craft
+   * mat, the to-do sticky notes, the flyer board and the manila folder, in the order a show is booked. The number keys 1 to
+   * 6 pick them up in that order (SB.Desk.open), the same as pressing them. The settings are the PAUSE button. */
+  var DESK_KEYS = ['phone', 'notebook', 'paper', 'tonight', 'wall', 'drawer'];
+  /* the desk object each route is held in: a shortcut to a greyed object does nothing */
+  var ROUTE_OBJ = { inbox: 'phone', feed: 'phone', shows: 'notebook', show: 'notebook', notebook: 'notebook', flyerdesk: 'paper',
+                    files: 'drawer', money: 'tin' };
+  function deskLocked(route) {
+    var id = ROUTE_OBJ[route], r;
+    if (!id || !state || !SB.Rungs || !SB.Rungs.locked) return false;
+    r = SB.Rungs.locked(state, id);
+    return !!(r && r.locked);
+  }
+  /* The routes the address bar may open by name (they need no params). Ratings (full screen, after a settle) and the feed
+   * (held in the phone) are reached only through SB.UI.go. The money route is the frame's cash envelope. */
+  var RAIL = ['inbox', 'shows', 'notebook', 'files', 'settings', 'money'];
+  /* Retired as places to go (spec 15 section 14.2): their hash falls back to the desk, and the game never lands on the
+   * week: the week screen only runs the play loop, hidden under the desk. */
+  var RETIRED = ['week', 'bands', 'band', 'rooms', 'room', 'people', 'town', 'legacy', 'jacket'];
+  /* the one way still into the box: ending a career from the settings (legacy { tab: 'end' }) */
+  function retired(name, params) { return RETIRED.indexOf(name) >= 0 && !(name === 'legacy' && params && params.tab === 'end'); }
 
   var state = null;          // the game in play
   var slot = null;           // its save slot
@@ -282,19 +300,28 @@
     d.body.appendChild(e);
   }
 
+  /* what has changed since the last save that landed: autosave() counts up, a write that lands catches up */
+  var changeSeq = 0, savedSeq = 0;
+  function saved(r, seq) {
+    if (r && r.ok === false) { SB.log('warn', 'SB.UI.autosave', r.why || 'not saved'); saveFailed(); saveLine(true); return; }
+    if (r && r.superseded) return;                         // a newer write took its place: that one answers
+    if (seq > savedSeq) savedSeq = seq;
+    saveWarned = false; saveLine(false);
+    if (SB.Vault && state && state.clock && state.clock.week >= 1) SB.Vault.keep();
+    if (r && typeof r.chars === 'number' && r.chars > 6000000) SB.log('warn', 'SB.UI.autosave', 'the save is ' + Math.round(r.chars / 1024) + ' KB before packing');
+  }
   function doSave() {
+    var sl, seq = changeSeq, r;
     saveTimer = null;
     if (!state || !SB.Save) return;
     saveAt = now();
-    if (lockTaken(slot || slotFor(state))) { saveLine(true, 'This game is open in another tab. This tab is not saving, so it will not overwrite the other one. Close one of the two.'); return; }
+    sl = slot || slotFor(state);
+    if (lockTaken(sl)) { saveLine(true, 'This game is open in another tab. This tab is not saving, so it will not overwrite the other one. Close one of the two.'); return; }
     try {
-      if (!leaving) stampLock(slot || slotFor(state));
-      var r = SB.Save.save(state, slot || slotFor(state), saveAt);
-      if (r && r.ok === false) { SB.log('warn', 'SB.UI.autosave', r.why || 'not saved'); saveFailed(); saveLine(true); }
-      else {
-        saveWarned = false; saveLine(false);
-        if (r && typeof r.bytes === 'number' && r.bytes > 2500000) SB.log('warn', 'SB.UI.autosave', 'the save is ' + Math.round(r.bytes / 1024) + ' KB');
-      }
+      if (!leaving) stampLock(sl);
+      /* SB.Vault packs the game and keeps it in the browser's database (js/ui/vault.js); it answers when it has landed */
+      if (SB.Vault) SB.Vault.write(sl, state, saveAt, function (res) { saved(res, seq); });
+      else { r = SB.Save.save(state, sl, saveAt); saved(r, seq); }
     } catch (e) { SB.log('warn', 'SB.UI.autosave', String(e && e.message)); saveFailed(); saveLine(true); }
   }
   /** flush(): write the save now, whatever the throttle says (leaving the page, a cutscene, a night called). */
@@ -302,10 +329,22 @@
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
     doSave();
   }
+  /** saveOnTheWayOut(): the page is going. There is no time to pack: whatever has not landed is written plain, on the spot. */
+  function saveOnTheWayOut() {
+    var sl;
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+    if (!state || !SB.Save) return;
+    if (!SB.Vault) { doSave(); return; }
+    sl = slot || slotFor(state);
+    if (lockTaken(sl)) return;
+    if (savedSeq === changeSeq && !SB.Vault.busy(sl)) return;
+    try { if (SB.Vault.writeNow(sl, state, now())) savedSeq = changeSeq; } catch (e) { SB.log('warn', 'SB.UI.autosave', String(e && e.message)); }
+  }
   /** At most once a second. */
   function autosave() {
     var t = now();
     if (!state) return;
+    changeSeq++;
     if (t - saveAt >= 1000) { doSave(); return; }
     if (!saveTimer) saveTimer = setTimeout(doSave, 1000 - (t - saveAt));
   }
@@ -440,8 +479,8 @@
   /** go(name, params): unmount the current screen, mount the named one, push history. */
   function go(name, params) {
     if (typeof name !== 'string' || !name) SB.fail('SB.UI.go', 'a route name is needed');
-    /* the show night and the close-out hand the screen back to the desk, not to the calendar */
-    if (name === 'week' && state && current && (current.name === 'night' || current.name === 'close')) name = 'desk';
+    /* the week is not a place to go: the show night, the close-out and everything else hand the screen back to the desk */
+    if (state && retired(name, params)) { name = 'desk'; params = {}; }
     if (current) { trail.push({ name: current.name, params: current.params }); if (trail.length > 50) trail.shift(); }
     mount(name, params || {});
   }
@@ -489,6 +528,8 @@
   function onHash() {
     var name = hashRoute();
     if (!name || (current && current.name === name)) return;
+    if (state && retired(name, null)) name = 'desk';
+    if (current && current.name === name) { try { if (history && history.replaceState) history.replaceState(null, '', '#/' + name); } catch (e) { /* fine */ } return; }
     if (!routeOk(name)) {
       /* put the address back to the screen that is showing, without a new history entry */
       try { if (current && history && history.replaceState) history.replaceState(null, '', '#/' + current.name); } catch (e) { /* fine */ }
@@ -580,7 +621,7 @@
     st = state && state.clock ? state.clock.stop : null;
     if (st && st.kind === 'SHOW_NIGHT') sid = st.showId;
     if (sid && state.shows[sid] && state.shows[sid].status === 'CONFIRMED') { go('night', { showId: sid }); return; }
-    if (!current || (current.name !== 'week' && current.name !== 'desk')) go('desk');
+    if (!current || current.name !== 'desk') go('desk');
     sendPlay('resume');
   }
   function closeWeek() {
@@ -618,7 +659,7 @@
       case 'night': callNight(); break;
       case 'pause': SB.UI.fire('sb-play', { cmd: 'pause', by: 'player' }); break;
       case 'resume':
-        if (!current || (current.name !== 'week' && current.name !== 'desk')) go('desk');
+        if (!current || current.name !== 'desk') go('desk');
         sendPlay('resume'); break;
       case 'close': closeWeek(); break;
       case 'next': nextWeek(); break;
@@ -634,6 +675,10 @@
     /* tonight's clock, pinned to the same corner of the desk and every close-up, with the one CALL IT A NIGHT */
     if (SB.NightClock) {
       try { SB.NightClock.render(state, { full: full }); } catch (e) { SB.log('warn', 'SB.UI.clock', String(e && e.message)); }
+    }
+    /* the to-do list, when it is open over the desk, follows the game too (a new night re-opens what fits) */
+    if (SB.UI.evening && typeof SB.UI.evening.redraw === 'function') {
+      try { SB.UI.evening.redraw(); } catch (e) { SB.log('warn', 'SB.UI.evening', String(e && e.message)); }
     }
     if (typeof document !== 'undefined' && document.body) {
       document.body.classList.toggle('is-full', full || !state);
@@ -677,19 +722,20 @@
     if (k === 'Escape' && SB.Pause && (!SB.Boot || SB.Boot.done())) { e.preventDefault(); SB.Pause.open(); return; }
     if (!state || (current && current.def && current.def.full)) return;
     /* P is the phone from anywhere, the desk and every close-up included (fix list 0.9) */
-    if ((k === 'p' || k === 'P') && current && current.name !== 'inbox' && !document.body.classList.contains('nt-playing')) { e.preventDefault(); go('inbox'); return; }
+    if ((k === 'p' || k === 'P') && current && current.name !== 'inbox' && !document.body.classList.contains('nt-playing')) { e.preventDefault(); if (!deskLocked('inbox')) go('inbox'); return; }
     /* C puts the keyboard on the clock's main button (call it a night, go to the show, close the week): focus only, so a
      * stray key never ends a night by itself (fix list 0.9: it was 9 to 18 Tab stops from a show card) */
     if ((k === 'c' || k === 'C') && !document.body.classList.contains('nt-playing')) {
       var ck = document.querySelector('button.ck-call:not(.ck-stay):not(.ck-skip):not(.ck-act)');
       if (ck) { e.preventDefault(); ck.focus(); return; }
     }
-    if (/^[0-9]$/.test(k)) {
-      idx = k === '0' ? 9 : parseInt(k, 10) - 1;
-      if (RAIL[idx]) { e.preventDefault(); go(RAIL[idx]); }
+    if (/^[1-6]$/.test(k)) {
+      idx = parseInt(k, 10) - 1;
+      e.preventDefault();
+      if (SB.Desk && SB.Desk.open && !(SB.Desk.locked && SB.Desk.locked(DESK_KEYS[idx]).locked)) SB.Desk.open(DESK_KEYS[idx]);
       return;
     }
-    if (k === '?') { e.preventDefault(); go('notebook', { page: 'HOW' }); }
+    if (k === '?') { e.preventDefault(); if (!deskLocked('settings')) go('settings', { tab: 'how' }); }
   }
 
   /* A press that rebuilds the control under the keyboard (the clock, a strip, a card) must not drop it on the page: when the
@@ -776,7 +822,7 @@
     /* leaving the page: write the game, then give up the slot's lock for good, so a save that runs after (the
      * visibilitychange that follows a reload) cannot stamp it again and make the reloaded tab think another one has it */
     if (typeof window !== 'undefined') {
-      SB.UI.on(window, 'pagehide', function () { flush(); releaseLock(); leaving = true; });
+      SB.UI.on(window, 'pagehide', function () { saveOnTheWayOut(); releaseLock(); leaving = true; });
       SB.UI.on(window, 'pageshow', function () { leaving = false; });
       SB.UI.on(window, 'hashchange', onHash);
     }

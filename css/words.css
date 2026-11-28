@@ -5,6 +5,7 @@
 .wd-term.wd-term { cursor: help; font-weight: 700; text-decoration: none; border-radius: 2px;
            display: inline; padding: 0; margin: 0; transform: none; }
 .wd-term:hover, .wd-term:focus-visible, .wd-term.is-open { background: rgba(255, 214, 64, .45); outline: none; }
+.kt-label__k .wd-term { --hl-swipe: transparent; }   /* cream words on a black label: no second, brighter swipe over the tint */
 .wd-note {
   position: fixed; left: 0; top: 0; z-index: 10050; box-sizing: border-box;
   width: min(calc(var(--p, 1px) * 290), calc(100vw - 16px));

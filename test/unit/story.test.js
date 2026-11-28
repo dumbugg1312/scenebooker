@@ -1,12 +1,14 @@
 'use strict';
-// story.test — the first show, the chapters, the patches and the running order (design/spec/09a-build-contract.md).
-//   the walkthrough goes through all ten steps, in order, on a seeded game played by the checklist bot;
+// story.test — the first show, the chapters, the patches and the running order (design/spec/09a-build-contract.md,
+// design/spec/15-show-flow.md section 12).
+//   the walkthrough goes through its fifteen steps, in order, on a guided show driven through the engine (vet, ask the
+//   room, take, tell the band, draft, ask, flyer, two promo jobs, play, settle, file a lesson), the desk opening as it goes;
 //   chapters open (and close) from their triggers; patches are earned; a save round-trips; a version-2 save migrates;
 //   the booker's order (touring band second to last, big local draw last) is the best night and feedback names a wrong one.
 const H = require('../helpers.js');
 const golden = require('../fixtures/golden.js');
 
-const NEED = ['Chapters', 'Tutorial', 'Patches', 'Night', 'Save', 'Game', 'Week', 'Shows', 'Mail', 'Jobs', 'Legacy', 'Model', 'Forecast', 'Feedback'];
+const NEED = ['Chapters', 'Tutorial', 'Patches', 'Night', 'Save', 'Game', 'Week', 'Shows', 'Mail', 'Jobs', 'Legacy', 'Model', 'Forecast', 'Feedback', 'Rooms'];
 
 module.exports = function (t) {
   if (!H.needs(t, NEED, 'the story')) return;
@@ -39,22 +41,31 @@ module.exports = function (t) {
     t.eq(s.v, sb.SAVE_VERSION, 'a new game is at the current save version');
     t.eq(Object.keys(s.story).sort(), ['chapters', 'counts', 'cutscenes', 'drops', 'seen', 'toasts', 'tutorial'], 'state.story has its keys');
     t.eq(s.patches, {}, 'no patches yet');
-    t.ok(s.story.tutorial.on && s.story.tutorial.step === 'ANSWER' && !s.story.tutorial.skipped, 'the walkthrough starts on at ANSWER');
+    t.ok(s.story.tutorial.on && s.story.tutorial.step === 'TIME' && !s.story.tutorial.skipped, 'the walkthrough starts on at TIME');
     const cur = sb.Tutorial.current(s);
-    t.ok(cur && cur.step === 'ANSWER' && cur.target === 'phone' && cur.n === 1 && cur.of === 10, 'current() points at the phone');
-    t.eq(Object.keys(s.story.chapters), ['GOING_AWAY'], 'chapter 0 is open');
+    t.ok(cur && cur.step === 'TIME' && cur.stage === 'B1' && cur.target === 'clock' && cur.n === 1 && cur.of === 15, 'current() points at the clock, first beat');
+    t.ok(sb.Tutorial.deskOpen(s, 'phone') === false && sb.Tutorial.deskOpen(s, 'notebook') === false && sb.Tutorial.deskOpen(s, 'wall') === false, 'nothing on the desk is open yet (only the clock; the settings are the PAUSE button)');
+    /* the desk has six things (spec 15 section 14.1): the walkthrough knows only those, and points at nothing retired */
+    const SIX = ['phone', 'notebook', 'paper', 'tonight', 'wall', 'drawer'];
+    t.eq(Object.keys(sb.Tutorial.OPEN_AT).sort(), SIX.slice().sort(), 'the walkthrough opens the six desk things and nothing else');
+    t.eq(SIX.map(id => sb.Tutorial.OPEN_AT[id]), ['REQUEST', 'DRAFT', 'FLYER', 'WORD', 'WORD', 'FILES'], 'the phone at REQUEST, the notebook at DRAFT, the craft mat at FLYER, the to-do list and the flyer board at WORD, the folder at FILES');
+    t.ok(Object.keys(sb.Tutorial.TARGET).every(k => SIX.concat(['clock', 'lamp', 'night', 'ratings']).indexOf(sb.Tutorial.TARGET[k]) >= 0), 'every step points at one of the six, the clock or a screen (' + JSON.stringify(sb.Tutorial.TARGET) + ')');
+    t.ok(Object.keys(sb.Tutorial.OPENS).every(k => SIX.indexOf(sb.Tutorial.OPENS[k]) >= 0), 'and brings out only the six');
+    t.ok(['calendar', 'clip0', 'clips', 'tin', 'mug', 'stickers', 'keys', 'map', 'book', 'flyers', 'jacket'].every(id => sb.Tutorial.deskOpen(s, id) === false), 'a retired object is never open while walking');
+    t.eq(Object.keys(s.story.chapters)[0], 'GOING_AWAY', 'chapter 0 is open');
     t.eq((sb.Chapters.nextCutscene(s) || {}).key, 'GOING_AWAY_open', 'its opening scene is first on the queue');
     const sl = sb.Chapters.nextCutscene(s).slots;
     t.ok(['outgoing', 'bookingName', 'town', 'bigCity', 'sound', 'host', 'room', 'curfew'].every(k => typeof sl[k] === 'string' && sl[k].length), 'the cutscene carries the common slots (' + JSON.stringify(sl) + ')');
     // views do not write
     const before = JSON.stringify(s);
     sb.Tutorial.current(s); sb.Chapters.list(s); sb.Chapters.nextCutscene(s); sb.Patches.all(s); sb.Chapters.drops(s);
-    t.eq(JSON.stringify(s), before, 'current / list / nextCutscene / all do not change the state');
+    sb.Tutorial.deskOpen(s, 'phone'); sb.Tutorial.deskWhy(s, 'phone'); sb.Tutorial.undone(s);
+    t.eq(JSON.stringify(s), before, 'current / list / nextCutscene / all / deskOpen / deskWhy do not change the state');
     // seen: off the queue, into the box, and chapter 1 opens
     sb.Chapters.markSeen(s, 'GOING_AWAY_open');
     t.ok(s.story.seen.indexOf('GOING_AWAY_open') >= 0 && !s.story.cutscenes.some(c => c.key === 'GOING_AWAY_open'), 'markSeen takes it off the queue');
     const opened = sb.Chapters.check(s);
-    t.ok(opened.indexOf('GOING_AWAY:closed') >= 0 && opened.indexOf('DOORS_AT_8') >= 0, 'chapter 0 ends and chapter 1 opens (' + opened.join(' ') + ')');
+    t.ok(s.story.chapters.GOING_AWAY.closed !== null && !!s.story.chapters.DOORS_AT_8, 'chapter 0 ends and chapter 1 opens (' + opened.join(' ') + ')');
     t.eq(sb.Chapters.check(s), [], 'a second check opens nothing more');
     t.eq(sb.Patches.all(s).length, 33, 'the Act I set is 33 patches and buttons');
     t.ok(sb.Patches.all(s).every(p => (p.kind === 'patch' || p.kind === 'button') && typeof p.hidden === 'boolean' && p.earned === false && p.week === null), 'all() gives { id, kind, hidden, earned, week }');
@@ -66,6 +77,7 @@ module.exports = function (t) {
     const s = H.newGame(sb, { seed: 'story-skip' });
     sb.Tutorial.skip(s);
     t.ok(!s.story.tutorial.on && s.story.tutorial.skipped && sb.Tutorial.current(s) === null, 'skip turns it off');
+    t.ok(sb.Tutorial.deskOpen(s, 'mug') === undefined && sb.Tutorial.deskWhy(s, 'mug') === '', 'and the desk is left to the rungs');
     t.eq(sb.Tutorial.notify(s, 'REPLY', {}), null, 'notify does nothing once it is off');
     t.ok(sb.Patches.check(s).indexOf('SKIPPED_TUTORIAL') >= 0, 'and earns the hidden button');
     t.eq(sb.Patches.nextToast(s), 'SKIPPED_TUTORIAL', 'which waits as a card');
@@ -105,14 +117,14 @@ module.exports = function (t) {
     s.shows = s.shows || {};
     s.shows.fall = { id: 'fall', day: s.clock.day + 6, status: 'DRAFT', requestId: rid, roomId: null, hold: null, night: null,
                      bill: { slots: [], times: [], locked: false }, crew: {}, promo: {}, jobs: [] };
-    T.step = 'PROMO'; T.showId = 'fall'; T.replied = true;
+    T.step = 'WORD'; T.showId = 'fall'; T.read = true; T.time = 5;
     const cur = sb.Tutorial.current(s);
-    t.ok(cur && cur.step === 'HOLD', 'the room fell through: current() goes back to HOLD (' + (cur && cur.step) + ')');
+    t.ok(cur && cur.step === 'ROOM', 'the room fell through: current() goes back to asking a room (' + (cur && cur.step) + ')');
     sb.Tutorial.notify(s, 'CHECK', null);
-    t.eq(T.step, 'HOLD', 'and notify() writes it down');
+    t.eq(T.step, 'ROOM', 'and notify() writes it down');
     s.shows.fall.status = 'CANCELLED';
     if (rid && s.requests[rid]) s.requests[rid].status = 'LAPSED';
-    T.step = 'BILL';
+    T.step = 'ASKS';
     t.eq(sb.Tutorial.current(s), null, 'cancelled with the request gone: nothing to walk through');
     sb.Tutorial.notify(s, 'CHECK', null);
     t.ok(!T.on && T.step === null && T.lapsed && !T.skipped, 'the walkthrough closes, not skipped');
@@ -126,7 +138,12 @@ module.exports = function (t) {
     t.eq(kinds(s), 'HANDOFF,REQUEST', 'night one has the handoff and the touring band\'s request, nothing else');
     t.eq(Object.keys(s.requests).length, 1, 'one request');
     t.eq(s.director.later.filter(x => x.hold).length, 2, 'the mass email and the host\'s hello wait for the show');
-    t.eq(s.director.later.filter(x => !x.hold).map(x => x.day).sort(), [1, 2], 'the local draw writes on day 1, the kids on day 2');
+    t.eq(s.director.later.filter(x => !x.hold).length, 0, 'the two locals do not write in: they are drafted from the roster');
+    sb.Tutorial.notify(s, 'STEP');
+    const cs = sb.Tutorial.cast(s);
+    t.ok(cs.closer && cs.kids && sb.Bands.inStack(s, cs.closer) && sb.Bands.inStack(s, cs.kids), 'the two locals are in the band stack');
+    t.ok(sb.Vet.isVetted(s, cs.closer) && sb.Vet.isVetted(s, cs.kids), 'and known, so nobody has to vet them');
+    t.ok(!sb.Vet.isVetted(s, cs.touring), 'the touring band is not: the player looks into them');
     t.eq(sb.Director.due(s, 0, 'NIGHT'), null, 'no forced decision');
     t.eq(s.director.later.filter(x => x.hold).length, 2, 'and what waits still waits');
     sb.Chapters.markSeen(s, 'GOING_AWAY_open'); sb.Chapters.check(s);
@@ -145,118 +162,176 @@ module.exports = function (t) {
     t.ok(!k.director.later.some(x => x.hold), 'nothing is held');
   });
 
-  /* ---------------- one new thing a night (spec 14, the night table) ---------------- */
-  H.section(t, 'the walkthrough, night by night, as far as the hours go', () => {
-    const sx = H.fresh({ packs: ['pensacola'], text: true }), ok = r => r && r.ok !== false;
-    const s = H.newGame(sx, { seed: 'story-nights' }), T = s.story.tutorial, Tx = sx.Content.story.tutorial;
+  /* ---------------- the walkthrough, in the order a show is booked (spec 15 section 12) ---------------- */
+  H.section(t, 'the guided show, step by step, the desk opening as it goes', () => {
+    const sx = H.fresh({ packs: ['pensacola'], text: true }), L2 = require('../bots/lib.js');
+    const s = H.newGame(sx, { seed: 'story-walk' }), T = s.story.tutorial, Tx = sx.Content.story.tutorial;
+    const seen = [], real = sx.Tutorial.notify;
+    sx.Tutorial.notify = function (state, ev, data) { const r = real(state, ev, data); if (state === s && r && r.advanced) r.advanced.forEach(x => seen.push(x)); return r; };
+    const tell = (ev, data) => sx.Tutorial.notify(s, ev || 'STEP', data);
     const cur = () => sx.Tutorial.current(s), at = () => { const c = cur(); return c ? c.step + ':' + c.stage : null; };
-    const evening = () => { for (let g = 0; g < 80; g++) { const st = s.clock.stop; if (st && (st.kind === 'EVENING' || st.kind === 'END_OF_WEEK')) return st; sx.Week.step(s); } return null; };
-    const night = () => { sx.Week.endNight(s); return evening(); };
-    const cast = () => sx.Tutorial.cast(s);
-    // one definition of "being walked through", and an older save is not
-    t.ok(sx.Tutorial.walking(s) && sx.Director.walking(s), 'a guided new game is walked through, by the one test');
-    const old = copy(s); delete old.director.guided;
-    t.ok(old.story.tutorial.on && !sx.Tutorial.walking(old) && !sx.Director.walking(old), 'a save from before state.director.guided is not, for the Director and the Tutorial alike');
-    // night 1: BOOK IT, the clock, the room
+    const ok = (r, what) => { t.ok(r && r.ok !== false, what + (r && r.ok === false ? ' (' + r.code + ': ' + r.why + ')' : '')); return r; };
+    const evening = () => { for (let g = 0; g < 80; g++) { const st = s.clock.stop; if (st && ['EVENING', 'END_OF_WEEK', 'SHOW_NIGHT', 'SETTLE'].indexOf(st.kind) >= 0) return st; sx.Week.step(s); } return null; };
+    const weekTurn = () => {
+      sx.Week.close(s);
+      let n = sx.Week.nextWeek(s);
+      if (n && n.ok === false && n.code === 'BILLS_FIRST') { const b = sx.Money.billsView(s); sx.Week.payBills(s, { pay: b ? b.lines.map(l => l.k) : [], late: [], ladder: [] }); n = sx.Week.nextWeek(s); }
+    };
+    const night = () => { if (s.clock.stop && s.clock.stop.kind === 'END_OF_WEEK') weekTurn(); else sx.Week.endNight(s); evening(); tell(); };
+    const open = () => ['phone', 'notebook', 'paper', 'tonight', 'wall', 'drawer', 'calendar', 'clip0', 'tin', 'mug', 'stickers', 'keys', 'jacket'].filter(id => sx.Tutorial.deskOpen(s, id));
+    const opened = {};
+    const look = () => { const c = cur(); if (c && !opened[c.step]) opened[c.step] = open().join(' '); return c; };
+    const words = x => String(x).split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length;
+    const said = [];
+    const hear = () => { const c = cur(); if (c && c.more) said.push(c.step + ':' + c.stage + ' ' + c.more); return c; };
     evening();
-    t.eq(T.taught, { day: 0, step: 'ROOM' }, 'night 1 is the room\'s');
-    sx.Shows.create(s, { requestId: cur().requestId }); sx.Week.spend(s, 0.5); sx.Tutorial.notify(s, 'STEP');   // BOOK IT is a message: half an hour
-    let c = cur();
-    t.ok(c.stage === 'CLOCK' && /That took/.test(c.more), 'BOOK IT, then the clock lesson with what it cost');
-    // the night is called before the room is asked: the lesson is still owed the next night, said without a cost
-    const s0 = copy(s);
-    sx.Week.endNight(s0); for (let g = 0; g < 80 && !(s0.clock.stop && s0.clock.stop.kind === 'EVENING'); g++) sx.Week.step(s0);
-    c = sx.Tutorial.current(s0);
-    t.ok(s0.clock.day === 1 && c && c.stage === 'CLOCK' && c.under === 'ASK' && c.target === 'clock', 'called at once: the next night still starts on the clock lesson (' + (c && c.stage) + ')');
-    t.ok(c && /^You've got/.test(c.more) && !/That took|\{/.test(c.more) && c.more.split(/\s+/).length <= 25, 'in the words for a night nothing was spent on: "' + (c && c.more) + '"');
-    sx.Tutorial.notify(s0, 'CLOCK');
-    t.eq(sx.Tutorial.current(s0).stage, 'ASK', 'read, it goes on to asking the room');
-    sx.Tutorial.notify(s, 'CLOCK');
-    t.ok(ok(sx.Mail.ask(s, 'ROOM_HOLD', cast().roomId, { showId: cur().showId })), 'the room is asked');
-    t.eq(at(), 'HOLD:WAIT', 'and the night is the room\'s: call it a night');
-    // night 2: the offer and the draw; the kids and sound are other nights
-    for (let g = 0; g < 4 && at() !== 'BILL:OFFER'; g++) night();
-    t.eq(at(), 'BILL:OFFER', 'the room said yes: the offer');
-    const d2 = s.clock.day;
-    t.ok(ok(sx.Mail.reply(s, cur().requestId, 'OFFER', { showId: cur().showId })), 'the offer goes out');
-    t.eq(at(), 'BILL:LOCAL', 'then the draw, the same night');
-    t.ok(ok(sx.Mail.ask(s, 'BAND_PLAY', cur().bandId, { showId: cur().showId, pay: 'FREE', fee: 0, wantSlot: 'CLOSE' })), 'the draw is asked');
-    // a night does as much as its hours allow (user 2026-11-24: "we dont need one night for every move"): sound next
-    c = cur();
-    t.eq([c.step, c.stage], ['SOUND', 'ASK'], 'the same sitting: sound, no call-it-a-night between');
-    t.eq(sx.Tutorial.undone(s) && sx.Tutorial.undone(s).step, 'SOUND', 'calling it a night now would ask about sound');
-    // the hours run out with sound still to ask: staying up is said once, and the choice is the player's
-    let tn = sx.Week.tonight(s);
-    sx.Week.spend(s, tn.left);
-    c = cur();
-    t.eq([c.step, c.stage, c.target, c.personId], ['SOUND', 'OUT', 'lamp', cast().sound], 'out of hours with sound still to ask: the stay-up line, on the clock');
-    t.eq(c.more, Tx.stayUp, 'in its words');
-    sx.Tutorial.notify(s, 'STEP');
-    t.eq(T.stayTold, s.clock.day, 'written down as told');
+
+    // TIME: the clock, five beats, nothing else open
+    for (let i = 1; i <= 5; i++) { const c = look(); hear(); t.ok(c.step === 'TIME' && c.stage === 'B' + i && c.target === 'clock', 'beat ' + i + ' of the clock lesson (' + at() + ')'); tell('TIME'); }
+    t.ok(/down here/.test(Tx.steps.TIME.stages.B1), 'the first beat says the clock is down here');
+    t.ok(/four hours/.test(Tx.steps.TIME.stages.B3) && /ten/.test(Tx.steps.TIME.stages.B3) && /overnight/.test(Tx.steps.TIME.stages.B4) && /costs time/.test(Tx.steps.TIME.stages.B2) && /show date/.test(Tx.steps.TIME.stages.B5),
+         'the beats say: everything costs time, 4 hours on a work night and 10 off, answers overnight, the show date is coming');
+    t.eq(opened.TIME, '', 'during the clock lesson nothing on the desk is open');
+    t.ok(/clock/.test(sx.Tutorial.deskWhy(s, 'notebook') + ' ') || sx.Tutorial.deskWhy(s, 'notebook').length > 0, 'a greyed object says when it opens: "' + sx.Tutorial.deskWhy(s, 'notebook') + '"');
+
+    // REQUEST: the phone opens; reading the message is the step
+    const c0 = sx.Tutorial.cast(s), q = s.requests[T.requestId];
+    t.ok(look().step === 'REQUEST' && cur().target === 'phone' && cur().opens === 'phone', 'then the phone, with its note');
+    t.eq(opened.REQUEST, 'phone', 'and the phone is open');
+    hear();
+    const msg = s.mail.messages.find(m => m.refs && m.refs.requestId === q.id);
+    sx.Mail.markRead(s, msg.id); tell();
+    // VET: three checks, then the morning
+    for (const k of ['LISTEN', 'PAGE', 'AROUND']) {
+      t.eq(at(), 'VET:' + k, 'vet: ' + k);
+      hear(); ok(sx.Vet.run(s, q.bandId, k, { requestId: q.id }), k + ' is done tonight'); tell();
+    }
+    t.ok(at() === 'VET:WAIT' && cur().target === 'lamp', 'the answer comes in the morning: call it a night');
+    hear();
+    t.ok(!s.bands[q.bandId].hid.bad && !s.bands[c0.closer].hid.bad && !s.bands[c0.kids].hid.bad, 'the guided band and the two locals carry no bad news');
     night();
-    // the next night: the kids first if they have written by now (the bill comes before sound), then sound again
-    const wrote = () => sx.Mail.inbox(s).some(m => m.kind === 'BAND' && m.refs && m.refs.bandId === cast().kids);
-    let kidsAsked = false;
-    if (at() === 'BILL:KIDS') {
-      t.ok(wrote() && sx.Director.written(s, 'KIDS_OPENER'), 'the kids are asked only once their own message came (day ' + s.clock.day + ')');
-      t.ok(ok(sx.Mail.ask(s, 'BAND_PLAY', cur().bandId, { showId: cur().showId, pay: 'FREE', fee: 0, wantSlot: 'OPEN' })), 'the kids are asked');
-      kidsAsked = true;
+    // ROOM, TAKE: the house answers the next morning with the guided night open
+    t.eq(at(), 'ROOM:ASK', 'looked into: ask the room');
+    hear();
+    ok(sx.Rooms.askDates(s, cur().roomId, { requestId: q.id }), 'the room is asked about the dates'); tell();
+    t.eq(at(), 'ROOM:WAIT', 'and it answers overnight');
+    const d0 = s.clock.day;
+    night();
+    t.ok(at() === 'TAKE:TAKE' && s.clock.day === d0 + 1 && [11, 12].indexOf(cur().day) >= 0, 'the next morning the room offers a guided night (' + cur().day + ')');
+    hear();
+    ok(sx.Rooms.take(s, cur().roomId, cur().showId, cur().day), 'the night is taken'); tell();
+    t.eq(at(), 'TAKE:TELL', 'then tell the band');
+    hear();
+    ok(sx.Mail.tellBand(s, q.id), 'the band is told'); tell();
+    const sid = cur().showId, sh = s.shows[sid];
+    t.ok(sh.status === 'CONFIRMED', 'the show is booked');
+    // DRAFT: the notebook opens; order is taught
+    t.ok(look().step === 'DRAFT' && cur().opens === 'notebook', 'then the notebook (' + at() + ')');
+    t.eq(opened.DRAFT, 'phone notebook', 'the notebook is open now');
+    t.eq(cur().target, 'notebook', 'and the tape goes on it');
+    hear();
+    ok(sx.Card.setDraft(s, sid, { order: [c0.touring, c0.kids, c0.closer] }), 'a bill out of order'); tell();
+    t.ok(at() === 'DRAFT:ORDER' && cur().wrong && words(cur().wrong) <= 25 && words(cur().more) <= 25, 'is taught, in its line: "' + (cur() && cur().wrong) + '" / "' + (cur() && cur().more) + '"');
+    hear();
+    ok(sx.Card.setDraft(s, sid, { order: [c0.kids, c0.touring, c0.closer] }), 'put in order'); tell();
+    // ASKS: the locals and sound, then wait for every yes
+    for (let g = 0; g < 5 && cur().step === 'ASKS' && cur().stage !== 'WAIT'; g++) {
+      const c = hear();
+      if (c.stage === 'SOUND') ok(sx.Mail.ask(s, 'CREW', c.personId, { showId: sid, role: 'sound', pay: { kind: 'CASH', amount: 0 } }), 'sound is asked');
+      else ok(sx.Mail.ask(s, 'BAND_PLAY', c.bandId, { showId: sid, pay: 'FREE', fee: 0, wantSlot: c.slot || 'OPEN' }), c.stage + ' is asked');
+      tell();
     }
-    t.eq(at(), 'SOUND:ASK', 'then it is the sound ask again');
-    const s8 = copy(s);
-    sx.Week.spend(s8, sx.Week.tonight(s8).left);
-    t.eq(sx.Tutorial.current(s8).step + ':' + sx.Tutorial.current(s8).stage, 'SOUND:ASK', 'and running out a second time does not say it twice');
-    t.ok(ok(sx.Mail.ask(s, 'CREW', cur().personId, { showId: cur().showId, role: 'sound', pay: { kind: 'CASH', amount: 0 } })), 'sound is asked');
-    // the room is confirmed, so the flyer goes up the same night (the bands go on it as TBA)
-    c = cur();
-    t.ok(c.step === 'FLYER' && /^(NAME|MAKE)$/.test(c.stage), 'then the flyer, the same night (' + c.step + ':' + c.stage + ')');
-    t.ok(ok(sx.Jobs.setFlyer(s, cur().showId, { template: 'x' })), 'the flyer is designed');
-    for (let g = 0; g < 3; g++) {
-      c = cur();
-      const j = c.step === 'PROMO' && c.stage === 'PLAN' && c.jobId && s.jobs[c.jobId];
-      if (!j || j.type !== 'MAKE_FLYER') break;
-      t.ok(ok(sx.Week.doNow(s, c.jobId, {})), 'and made, tonight');
+    t.ok(at() === 'ASKS:WAIT' && sx.Tutorial.deskOpen(s, 'paper') === false, 'everybody asked: wait, the craft mat still greyed');
+    t.ok(sx.Tutorial.deskWhy(s, 'paper').length > 0, 'and it says when it opens');
+    for (let g = 0; g < 4 && cur().step === 'ASKS'; g++) night();
+    t.ok(s.clock.day - d0 <= 3 && sh.bill.slots.length === 3, 'every band and sound said yes within two days (' + sh.bill.slots.map(x => x.bandId).join(' ') + ')');
+    t.ok(!sx.Card.troubles(s, sid).length, 'and no trouble comes after a yes on the guided show');
+    // FLYER: the craft mat
+    t.ok(look().step === 'FLYER' && cur().target === 'paper', 'then the flyer, on the craft mat (' + at() + ')');
+    hear();
+    ok(sx.Jobs.setFlyer(s, sid, { template: 'x' }), 'the flyer is laid out'); tell();
+    t.eq(at(), 'FLYER:PRINT', 'then printed');
+    hear();
+    ok(sx.Week.doNow(s, cur().jobId, {}), 'printed tonight'); tell();
+    // WORD: the to-do list, two jobs
+    t.ok(look().step === 'WORD' && cur().target === 'tonight', 'then getting the word out, on the to-do list (' + at() + ')');
+    let jobsDone = 0;
+    for (let g = 0; g < 12 && cur().step === 'WORD'; g++) {
+      const c = hear();
+      if (c.stage === 'PICK') { t.ok(c.showId === sid, 'the word starts on the sheet of ways to spread the flyer'); tell('WORD_OUT'); }
+      else if (c.stage === 'FIRST' || c.stage === 'MORE') { ok(sx.Week.doNow(s, c.jobId, {}), 'a job for the word: ' + s.jobs[c.jobId].type); jobsDone++; tell(); }
+      else if (c.stage === 'FOR_YOU') tell('FOR_YOU');
+      else night();
     }
-    // the kids, if they had not written yet: once they have
-    let early = false;
-    for (let g = 0; g < 6 && !kidsAsked && at() !== 'BILL:KIDS'; g++) { night(); if (at() === 'BILL:KIDS' && !wrote()) early = true; }
-    if (!kidsAsked) {
-      t.ok(at() === 'BILL:KIDS' && wrote() && !early, 'the kids are asked once their own message came (day ' + s.clock.day + ')');
-      t.ok(ok(sx.Mail.ask(s, 'BAND_PLAY', cur().bandId, { showId: cur().showId, pay: 'FREE', fee: 0, wantSlot: 'OPEN' })), 'the kids are asked');
+    t.ok(jobsDone >= 2, 'two jobs got the word out (' + jobsDone + ')');
+    // WAIT and the night: no new desk thing; the clock's skip (or CALL IT A NIGHT); more of the word only up to PROMO_MAX
+    t.ok(look().step === 'WAIT' && !cur().opens && (cur().target === 'lamp' || cur().target === 'tonight'), 'then the wait, on the clock (' + at() + ' ' + cur().target + ')');
+    t.eq(opened.WAIT, 'phone notebook paper tonight wall', 'nothing new comes out for the wait');
+    for (let g = 0; g < 30 && (cur().step === 'WAIT' || (cur().step === 'DOOR' && cur().stage === 'PLAY')); g++) {
+      const c = hear();
+      if (c.stage === 'JOBS') { ok(sx.Week.doNow(s, c.jobId, {}), 'more of the word tonight'); jobsDone++; tell(); }
+      else night();
     }
-    t.ok(!T.wrong.BILL, 'a bill still waiting on the kids is not called out of order');
-    // paying out: a line for each part of the envelope this show has, in the order it is paid
-    const sp = copy(s); sp.story.tutorial.step = 'SETTLE';
-    const pay = sx.Tutorial.payout(sp);
-    const ORDER = ['ROOM', 'SOUND', 'TOURING', 'LOCALS', 'YOU'], ks = pay.map(x => x.k);
-    t.ok(ks[0] === 'ROOM' && ks[ks.length - 1] === 'YOU' && ks.every((k, i) => i === 0 || ORDER.indexOf(k) > ORDER.indexOf(ks[i - 1])), 'the room first, you last, the rest in the order they are paid (' + ks.join(', ') + ')');
-    t.ok(pay.every(x => x.text && !/\{/.test(x.text) && x.text.split(/\s+/).length <= 25), 'each in 25 words or fewer');
-    t.eq(sx.Tutorial.payout(s), [], 'and none before paying out');
+    t.ok(jobsDone <= sx.Tutorial.PROMO_MAX, 'the guide asks for no more than ' + sx.Tutorial.PROMO_MAX + ' jobs for the word (' + jobsDone + ')');
+    t.ok(at() === 'DOOR:OPEN' && s.clock.day === sh.day, 'show night (' + at() + ', day ' + s.clock.day + ')');
+    t.eq(Object.keys(s.requests).length, 1, 'nothing else arrived while the show was walked through');
+    for (let g = 0; g < 4 && !(s.clock.stop && s.clock.stop.kind === 'SHOW_NIGHT'); g++) { sx.Week.endNight(s); evening(); }
+    let step = sx.Night.begin(s, sid), guard = 0; tell();
+    t.eq(at(), 'DOOR:DOOR', 'you are the door');
+    while (step && step.stop && step.stop.kind === 'DECISION' && guard++ < 12) { const d = step.stop.decision; step = sx.Night.next(s, sid, { decisionId: d.id, optionId: L2.firstEnabled(d) }); }
+    tell();
+    t.ok(at() === 'SETTLE:SETTLE' && cur().target === 'night' && !sx.Tutorial.deskOpen(s, 'tin'), 'then the envelope, on the night screen (no tin on the desk)');
+    hear();
+    t.eq(sx.Tutorial.payout(s).map(x => x.k), ['ROOM', 'SOUND', 'TOURING', 'LOCALS', 'YOU'], 'a line for each part of the envelope, in the order it is paid');
+    const sv = sx.Night.settleView(s, sid) || {}, pay = {};
+    (sv.rows || []).forEach(r => { pay[r.id] = r.pay; });
+    t.ok(!(sv.gap > 0), 'the guided show is not short (its floor)');
+    ok(sx.Night.settle(s, sid, { pay: pay }), 'everybody is paid'); tell('SETTLE');
+    /* comfortably full, not swamped (playtest 2026-11-28: the town's top band in a 45-person carport, 88 wanted in) */
+    const room = s.rooms[sh.roomId], res = sh.result || {};
+    t.ok(sx.Bands.publicDraw(s, s.bands[c0.closer]) <= room.cap * 1.9 + 1e-9, 'the local draw that closes fits the room (' + s.bands[c0.closer].name + ', ' + Math.round(sx.Bands.publicDraw(s, s.bands[c0.closer])) + ' for ' + room.cap + ')');
+    t.ok((res.turnedAway || 0) <= room.cap / 4 && res.heads >= room.cap / 2, 'the guided room is full without turning the town away (' + res.heads + ' in, ' + (res.turnedAway || 0) + ' turned away, holds ' + room.cap + ')');
+    t.ok(!sx.Tutorial.walking(s), 'the show played: no longer walked through');
+    t.eq(at(), 'RATINGS:READ', 'then the ratings');
+    hear(); tell('RATINGS');
+    t.eq(at(), 'FEED:TAP', 'then the feed');
+    hear();
+    const lp = sx.Feed.list(s, { showId: sid }).find(p => p.lessonKey);
+    t.ok(!!lp, 'a post about the show carries a lesson');
+    if (lp) ok(sx.Feed.file(s, lp.id), 'it is filed'); tell();
+    t.ok(at() === 'FILES:OPEN' && sx.Tutorial.deskOpen(s, 'drawer') && cur().target === 'drawer', 'then the folder in the drawer');
+    hear(); tell('FILES');
+    t.eq(seen, sx.Tutorial.STEPS, 'the fifteen steps are finished once each, in order');
+    t.ok(!T.on && T.step === null && typeof T.done === 'number' && !T.skipped && sx.Tutorial.current(s) === null, 'the walkthrough is done');
+    sx.Tutorial.notify = real;
+    t.eq(sx.Tutorial.deskOpen(s, 'mug'), undefined, 'and the desk goes back to the rungs');
+    // every line the guide said is one line of 25 words or fewer, with every slot filled
+    t.ok(said.length >= 25, 'the guide said a line at every stage (' + said.length + ')');
+    said.forEach(x => { const tx = x.replace(/^\S+ /, ''); t.ok(words(tx) <= 25 && !/\{|\}|undefined/.test(tx), x.split(' ')[0] + ' is 25 words or fewer, filled in'); });
+    // an old save in the middle of spec 14's walkthrough: the nearest new step
+    const o = copy(s); o.story.tutorial = { on: true, step: 'BILL', wrong: {}, requestId: T.requestId, showId: null, nudgedAt: 0, done: null, skipped: false };
+    o.shows = {}; o.player.showsPlayed = 0;
+    o.shows.old = { id: 'old', day: o.clock.day + 8, status: 'CONFIRMED', requestId: T.requestId, roomId: c0.roomId, hold: null, night: null,
+                    bill: { slots: [], times: [], locked: false }, crew: {}, promo: {}, jobs: [] };
+    const oc = sx.Tutorial.current(o);
+    t.ok(oc && ['TAKE', 'DRAFT'].indexOf(oc.step) >= 0, 'an old save at BILL reads as a new step (' + (oc && oc.step) + ')');
+    sx.Tutorial.notify(o, 'STEP');
+    t.ok(sx.Tutorial.STEPS.indexOf(o.story.tutorial.step) >= 0 && o.story.tutorial.time === 5, 'and notify() writes the new step down, the clock lesson counted as had');
   });
 
   /* ---------------- the walkthrough, played ---------------- */
   let played = null;
+  /* the chapters and patches of a first show played by the checklist bot (it does not read the walkthrough's lines, so the
+     walkthrough itself is driven in the section above; here the first show played is the one that counts) */
   H.section(t, 'the first show, start to finish', () => {
-    const seen = [], real = sb.Tutorial.notify;
-    sb.Tutorial.notify = function (state, ev, data) {
-      const r = real(state, ev, data);
-      if (r && r.advanced) r.advanced.forEach(x => seen.push(x));
-      return r;
-    };
-    let r;
-    try { r = run.runGame({ seed: 'story-3', bot: 'checklist', weeks: 12, city: 'pensacola', text: false, sb: sb }); }
-    finally { sb.Tutorial.notify = real; }
+    const r = run.runGame({ seed: 'story-3', bot: 'checklist', weeks: 12, city: 'pensacola', text: false, sb: sb });
     t.ok(r.ok, 'twelve weeks play' + (r.error ? ': ' + r.error.message : ''));
     if (!r.ok) return;
-    const s = played = r.state, T = s.story.tutorial;
-    t.eq(seen, STEPS, 'the ten steps are finished once each, in order');
-    t.ok(!T.on && T.step === null && typeof T.done === 'number' && !T.skipped, 'the walkthrough is done (week ' + T.done + ')');
-    t.eq(sb.Tutorial.current(s), null, 'and current() is null');
-    const show = s.shows[T.showId];
-    t.ok(show && show.status === 'PLAYED', 'it followed a real show that was played (' + T.showId + ')');
-    t.ok(show && show.bill.slots.length >= 3 && sb.Chapters.billOrder(s, show).ok && !T.wrong.BILL, 'the bill had three bands in the booker\'s order');
-    t.ok(show && show.crew.sound && show.promo.flyer, 'sound was booked and a flyer made');
-    t.ok(s.legacy.records[T.showId], 'the first show is in the record');
+    const s = played = r.state;
+    const firstId = Object.keys(s.legacy.records).sort((x, y) => s.legacy.records[x].day - s.legacy.records[y].day)[0];
+    const show = firstId && s.shows[firstId];
+    t.ok(show && show.status === 'PLAYED', 'a real show was played (' + firstId + ')');
+    const T = { done: show ? s.legacy.records[firstId].week !== undefined ? s.legacy.records[firstId].week : Math.floor(show.day / 7) : null };
     // chapters from their triggers
     const ch = s.story.chapters;
     t.ok(ch.GOING_AWAY && ch.GOING_AWAY.closed !== null, 'chapter 0 closed');
@@ -268,14 +343,13 @@ module.exports = function (t) {
     t.eq(keys.length, new Set(keys).size, 'no cutscene is queued twice');
     t.ok(s.patches.DOORS_AT_8 && s.patches.DOORS_AT_8.week === T.done, 'the DOORS AT 8 patch was earned that week');
     const showOnly = ['COUNT_IT_TWICE', 'OUT_OF_STATE', 'PACKED', 'ON_THE_WALL', 'FIRST_SHOW_EVER', 'RAINED_OUT', 'WEEKEND_PICK'];
-    t.eq(showOnly.filter(id => s.patches[id] && s.patches[id].week === T.done), [], 'the guided show earns DOORS AT 8 and no other show patch');
     t.ok(sb.Patches.all(s).filter(p => p.earned).length === Object.keys(s.patches).length, 'all() agrees with state.patches');
     const list = sb.Chapters.list(s);
     t.ok(list.length === Object.keys(ch).length && list[0].id === 'GOING_AWAY' && list[0].cutscenes.length === 2, 'list() gives the opened chapters with their cutscenes');
     t.eq(H.jsonIssues(s.story, 3), [], 'state.story is still JSON-safe');
     t.ok(!s.story.setup && keys.indexOf('GOING_AWAY_setup') < 0, 'a game not made to ask its setup later never queues the setup scene');
-    /* the same finished first show on a game that asks afterwards: the setup goes to the front (the recap card is shown
-       with it), and the scenes that stacked up behind the show wait, one an evening from tomorrow (spec 14) */
+    /* the same finished first show on a game that asks afterwards: the setup goes to the front, and the scenes that
+       stacked up behind the show wait, one an evening from tomorrow (spec 14) */
     const s2 = copy(s);
     s2.story.setup = 'LATER';
     t.ok(sb.Chapters.check(s2).indexOf('GOING_AWAY_setup') >= 0, 'with the first show settled the setup scene is queued');
@@ -285,7 +359,7 @@ module.exports = function (t) {
     sb.Chapters.check(s2);
     t.eq(s2.story.cutscenes.filter(c => c.key === 'GOING_AWAY_setup').length, 1, 'it is queued once');
     const d2 = s2.clock.day, rest = s2.story.cutscenes.slice(1);
-    t.ok(rest.length >= 2 && !rest.some(c => c.key === 'DOORS_AT_8_close') && s2.story.seen.indexOf('DOORS_AT_8_close') >= 0, 'the first show\'s own scene goes in the box unplayed: the recap card tells that night');
+    t.ok(rest.length >= 2 && !rest.some(c => c.key === 'DOORS_AT_8_close') && s2.story.seen.indexOf('DOORS_AT_8_close') >= 0, 'the first show\'s own scene goes in the box unplayed: the rating screens tell that night');
     t.ok(s2.story.cutscenes[0].slots.after === true && s2.story.cutscenes[0].slots.cold === false, 'the setup is queued as after the show');
     t.eq(rest.map(c => c.wait), rest.map((c, i) => d2 + 1 + i), 'each scene behind it waits for its own evening, from tomorrow');
     t.eq((sb.Chapters.nextCutscene(s2) || {}).key, 'GOING_AWAY_setup', 'tonight only the setup plays');
@@ -308,9 +382,9 @@ module.exports = function (t) {
     const T = s.story.tutorial, spec = () => { try { return sb.Jobs.flyerSpec(s, 'nm'); } catch (e) { return null; } };
     s.shows.nm = { id: 'nm', day: s.clock.day + 11, status: 'CONFIRMED', requestId: T.requestId, roomId: s.director.cast.roomId, hold: null, night: null,
                    bill: { slots: [], times: [], locked: false }, crew: {}, promo: {}, jobs: [], door: {} };
-    T.step = 'FLYER'; T.showId = 'nm'; T.replied = true; delete T.taught;   // put straight on the flyer's night: no lesson was started tonight
+    T.step = 'FLYER'; T.showId = 'nm'; T.read = true;                       // put straight on the flyer
     const c = sb.Tutorial.current(s);
-    t.ok(c && c.step === 'FLYER' && c.stage === 'NAME' && c.target === 'clip', 'the flyer step starts on the name (' + (c && c.step + ':' + c.stage) + ')');
+    t.ok(c && c.step === 'FLYER' && c.stage === 'NAME' && c.target === 'paper', 'the flyer step starts on the name, at the craft mat (' + (c && c.step + ':' + c.stage + ' ' + c.target) + ')');
     t.ok(sb.text.off || (c.more && c.more.split(/\s+/).length <= 25), 'in 25 words or fewer');
     const sp = spec();
     if (sp) t.eq(sp.presenter, '', 'the flyer has nobody presenting it yet');
@@ -321,38 +395,56 @@ module.exports = function (t) {
     t.ok(r.ok && r.name === 'Tin Lid' && s.player.bookingName === 'Tin Lid', 'the name is saved, tidied');
     t.ok(s.player.mark.treatment === 'stencil' && s.player.mark.seed === 'nm', 'the lettering is the mark\'s treatment, and the rest of the mark is kept');
     const c2 = sb.Tutorial.current(s);
-    t.ok(c2 && c2.step === 'FLYER' && c2.stage === 'MAKE', 'named, the flyer step goes on to making it (' + (c2 && c2.step + ':' + c2.stage) + ')');
+    t.ok(c2 && c2.step === 'FLYER' && c2.stage === 'MAKE', 'named, the flyer step goes on to laying it out (' + (c2 && c2.step + ':' + c2.stage) + ')');
     if (spec()) t.eq(spec().presenter, 'Tin Lid', 'and the flyer is presented by the name');
     const old = H.newGame(sb, { seed: 'story-name-old', tutorial: true });
     old.story.tutorial.step = 'FLYER';
     t.ok(sb.Tutorial.current(old) === null || sb.Tutorial.current(old).stage !== 'NAME', 'a game that has a name is never asked');
   });
 
-  /* ---------------- the walkthrough's words: one line at a time, 25 words, the why under it (spec 14) ---------------- */
+  /* ---------------- the walkthrough's words: one line at a time, 25 words, the why under it ---------------- */
   H.section(t, 'the walkthrough lines fit the text budget', () => {
-    const T = sb.Content.story.tutorial, C = sb.Content.story.coach;
-    /* a slot counts as two words (a band or a person with two names), the clock's as its longest words */
-    const words = x => String(x).replace(/\{cost\}|\{left\}/g, 'half an hour').replace(/\{[^}]+\}/g, 'Aa Bb').split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length;
-    const lines = [['clock', T.clock], ['clockNew', T.clockNew], ['rest', T.rest], ['stayUp', T.stayUp]];
-    t.ok(T.clockNew && !/\{cost\}/.test(T.clockNew) && /\{left\}/.test(T.clockNew), 'the clock lesson has a line for a night nothing was spent on');
-    t.ok(/call it a night/.test(T.rest) && /stay up/.test(T.stayUp), 'one new thing a night and staying up each have their line');
-    ['PLAN_OFF', 'PLAN_FLYER_OFF'].forEach(g => t.ok(/ten hours/.test(T.steps.PROMO.stages[g] || ''), 'PROMO:' + g + ' says a day off has ten hours'));
+    const T = sb.Content.story.tutorial, C = sb.Content.story.coach, N = sb.Content.story.deskNew;
+    /* a slot counts as two words (a band or a person with two names) */
+    const words = x => String(x).replace(/\{[^}]+\}/g, 'Aa Bb').split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length;
+    const lines = [['stayUp', T.stayUp]];
+    t.ok(/stay up/.test(T.stayUp), 'staying up has its line');
+    ['FIRST_OFF', 'MORE_OFF'].forEach(g => t.ok(/ten hours/.test(T.steps.WORD.stages[g] || ''), 'WORD:' + g + ' says a day off has ten hours'));
     t.ok(/ten hours/.test(T.steps.WAIT.stages.PLAY_OFF || '') && /mail/.test(T.steps.WAIT.stages.PLAY) && /call it a night/.test(T.steps.WAIT.stages.PLAY), 'the wait: answer the mail, then call it a night; a day off has ten hours');
     t.eq(Object.keys(T.steps.SETTLE.tabs || {}), ['ROOM', 'SOUND', 'TOURING', 'LOCALS', 'YOU'], 'paying out has a line for each part of the envelope, in the order it is paid');
     Object.keys(T.steps.SETTLE.tabs || {}).forEach(k => lines.push(['SETTLE.tabs.' + k, T.steps.SETTLE.tabs[k]]));
-    const want = { ANSWER: ['REPLY'], HOLD: ['ASK', 'WAIT', 'HELD'], BILL: ['OFFER', 'LOCAL', 'KIDS', 'WAIT', 'ORDER'], SOUND: ['ASK', 'WAIT'],
-                   FLYER: ['NAME', 'MAKE'], PROMO: ['PLAN', 'PLAN_FLYER', 'WAIT'], WAIT: ['PLAY', 'EVE'], DOOR: ['PLAY', 'OPEN', 'DOOR'], SETTLE: ['SETTLE'], CLOSEOUT: ['READ'] };
+    const want = { TIME: ['B1', 'B2', 'B3', 'B4', 'B5'], REQUEST: ['READ'], VET: ['LISTEN', 'PAGE', 'AROUND', 'WAIT'], ROOM: ['ASK', 'WAIT'], TAKE: ['TAKE', 'TELL', 'HELD'],
+                   DRAFT: ['DRAFT', 'ORDER'], ASKS: ['LOCAL', 'KIDS', 'BAND', 'SOUND', 'WAIT'], FLYER: ['NAME', 'MAKE', 'PRINT', 'WAIT'], WORD: ['FIRST', 'MORE', 'FOR_YOU', 'WAIT'],
+                   WAIT: ['JOBS', 'PLAY', 'EVE'], DOOR: ['PLAY', 'OPEN', 'DOOR'], SETTLE: ['SETTLE'], RATINGS: ['READ'], FEED: ['TAP'], FILES: ['OPEN'] };
     t.eq(Object.keys(want), sb.Tutorial.STEPS, 'every step of the walkthrough is checked');
     Object.keys(want).forEach(k => {
       const st = T.steps[k] || {};
-      t.ok(st.text && st.nudge && T.where && T.where[k], k + ' has its why, its nudge and its place on the map');
+      t.ok(st.text && T.where && T.where[k], k + ' has its why and its place on the map');
+      t.ok(k === 'TIME' || k === 'RATINGS' || k === 'FILES' || st.nudge, k + ' has its nudge');
       want[k].forEach(g => t.ok(st.stages && st.stages[g], k + ':' + g + ' has its one line'));
-      ['nudge', 'wrong'].forEach(f => { if (st[f]) lines.push([k + '.' + f, st[f]]); });
+      ['text', 'nudge', 'wrong', 'wrongSHORT', 'wrongNONE'].forEach(f => { if (st[f]) lines.push([k + '.' + f, st[f]]); });
       Object.keys(st.stages || {}).forEach(g => lines.push([k + ':' + g, st.stages[g]]));
     });
+    /* what the spec says each part has to teach */
+    t.ok(/every band, every time/.test(T.steps.VET.text), 'VET says everybody gets looked into, every time');
+    t.ok(['bands', 'from', 'room', 'date', 'doors', 'music', 'price'].every(w => T.steps.FLYER.text.indexOf(w) >= 0), 'FLYER names the facts that have to be on it');
+    t.ok(/early/.test(T.steps.WORD.stages.FIRST) && /earlier/.test(T.steps.WORD.text), 'WORD talks about getting it up early');
+    t.ok(/calendar/.test(T.steps.ROOM.text) && /text the person/.test(T.steps.ROOM.text), 'ROOM: some rooms have a calendar, some you text a person');
+    Object.keys(T.undone).forEach(k => lines.push(['undone.' + k, T.undone[k]]));
+    Object.keys(T.deskWhy).forEach(k => lines.push(['deskWhy.' + k, T.deskWhy[k]]));
+    sb.Tutorial.STEPS.forEach(k => { const o = sb.Tutorial.OPENS[k]; if (o) t.ok(!!N[o], o + ' has its note for when it opens'); });
+    /* the desk has six things: a note for each, a few words on what it is for (the tour does the explaining) */
+    t.eq(Object.keys(N).sort(), ['drawer', 'notebook', 'paper', 'phone', 'tonight', 'wall'], 'a desk note for each of the six things and nothing else');
+    Object.keys(N).forEach(k => t.ok(words(N[k]) <= 12, 'deskNew.' + k + ' is a few words (' + words(N[k]) + ')'));
+    t.ok(Object.keys(T.deskWhy).every(k => ['phone', 'notebook', 'paper', 'tonight', 'drawer', 'later'].indexOf(k) >= 0), 'the greyed lines are for the six things only');
+    t.ok(!T.recap, 'the recap card is retired: the rating screens tell the night');
+    /* the map of the show is its six parts (user 2026-11-28); looking into the band is part of the touring band */
+    t.ok(/TOURING BAND > venue > locals > flyer > word out > show/.test(T.where.VET) && /TOURING BAND > venue > locals > flyer > word out > show/.test(C.TUT_REQUEST_READ.frames[0].caption), 'the map of the show is touring band > venue > locals > flyer > word out > show, and looking into them is the touring band');
+    t.ok(!/\bcard\b/i.test(JSON.stringify(T.steps) + JSON.stringify(N)), 'no line calls the show page a card');
+    t.ok(!/calendar/i.test(T.steps.WAIT.text) && /DATES/.test(T.steps.WAIT.text), 'the wait points at the notebook\'s DATES page, not a calendar');
     Object.keys(C).forEach(k => C[k].frames.forEach(f => f.lines.forEach(l => lines.push([k, l.say]))));
     lines.forEach(([k, v]) => t.ok(words(v) <= 25, k + ' is 25 words or fewer (' + words(v) + ')'));
-    t.eq(Object.keys(C).sort(), ['TUT_ANSWER_REPLY', 'TUT_DOOR'], 'only the first message and the door are calls; every other step is its one line');
+    t.eq(Object.keys(C).sort(), ['TUT_DOOR', 'TUT_REQUEST_READ'], 'only the first message and the door are calls; every other step is its one line');
   });
 
   /* ---------------- the setup asked after the first show (spec 14) ---------------- */
@@ -363,6 +455,26 @@ module.exports = function (t) {
     t.ok(op.length === 8 && opWords < 150, 'the opening is 8 frames and under 150 words (' + op.length + ', ' + opWords + ')');
     t.eq(op.slice(0, 5).map(f => f.art), ['CARPORT_NIGHT', 'STAGE_BAND', 'STAGE_BAND', 'CROWD_FRONT', 'CARPORT_EMPTY'], 'the five going-away show frames first');
     t.ok(op.some(f => f.art === 'KITCHEN_FLOOR') && op.some(f => f.art === 'HANDS_TIN' && f.lines.some(l => /yours if you want it/.test(l.say))), 'then the kitchen floor and the cash tin');
+    /* the other ways in (story.openings): each hits the same beats as the carport one, and none repeats another's words */
+    const ways = sb.Content.story.openings || {}, ids = Object.keys(ways);
+    t.ok(ids.length >= 4 && ids.indexOf('CARPORT') < 0, 'there are other ways in besides the carport (' + ids.length + ')');
+    const seenLines = {};
+    ids.forEach(id => {
+      const w = ways[id], fr = w.frames, text = JSON.stringify(w);
+      const n = fr.map(f => [f.caption].concat(f.lines.map(l => l.say)).join(' ')).join(' ').split(/\s+/).filter(x => /[A-Za-z0-9]/.test(x)).length;
+      t.eq(asks(w), [], id + ' asks nothing');
+      t.ok(fr.length >= 6 && fr.length <= 9 && n < 150, id + ' is 6-9 frames and under 150 words (' + fr.length + ', ' + n + ')');
+      t.ok(['band1', 'band2', 'band3'].every(b => fr.some(f => f.art !== 'POLICE_LIGHTS' && f.lines.some(l => l.who === b))), id + ': all three bands get a line on stage');
+      t.ok(/\{band2Home\}/.test(text) && /\{town\}/.test(text) && /\{room\}/.test(text) && /\{bigCity\}/.test(text), id + ' names the town, the room, where the touring band is from and where {outgoing} is going');
+      t.ok(fr.some(f => f.art === 'KITCHEN_FLOOR' && /\{sound\}/.test(f.caption)), id + ' splits the door on a kitchen floor');
+      t.ok(fr.some(f => f.art === 'HANDS_TIN' && /dent in the lid/.test(f.caption) && f.lines.some(l => /yours if you want it/.test(l.say))), id + ' hands over the dented tin');
+      const last = fr[fr.length - 1];
+      t.ok(last.lines.some(l => l.who === 'outgoing' && /phone/.test(l.say)), id + ' ends on the goodbye that sends you to your phone');
+      t.ok(!/\{bookingName\}/.test(text) && !/four songs/.test(text), id + ' never says a name nobody gave, or the carport\'s four songs');
+      fr.forEach(f => f.lines.filter(l => l.say.split(/\s+/).length > 6).forEach(l => { t.ok(!seenLines[l.say], id + ': a line of its own (' + l.say.slice(0, 30) + ')'); seenLines[l.say] = 1; }));
+    });
+    const g = sb.Game.newGame({ seed: 'story-way', citySlug: 'pensacola', bookingName: '', tutorial: true, setupLater: true, goingAway: { band1: 'A', band2: 'B', band2Home: 'C', band3: 'D', opening: ids[0] } });
+    t.eq(g.story.chapters.GOING_AWAY.refs.opening, ids[0], 'the game keeps which way in it was started with');
     t.eq(asks(cs.GOING_AWAY_name), ['name'], 'the booking name has its own frame, for somebody who has booked before');
     t.ok(!/\{bookingName\}/.test(JSON.stringify(cs.GOING_AWAY_open)), 'and the opening never says a name nobody has given yet');
     t.eq(asks(cs.GOING_AWAY_setup), ['how', 'band'], 'the setup scene asks how to play and your band');

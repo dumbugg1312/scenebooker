@@ -1,17 +1,14 @@
-/* Scene Booker — ui/screens/shows.js (UI-A2, redrawn for the desk; the card rebuilt on the booking pipeline)
- * The clipboards. shows: the clipboards of the shows on the way, a blank one to start a show, a shoebox of past ones.
- * show: one clipboard, and the whole show is booked on it (the card, design/spec/11-booking-pipeline.md). Left: NEXT
- * (the one thing to do now, with its button), then the seven steps in the order a booker works: DATE, ROOM, THE DEAL,
- * BILL, CREW, ANNOUNCE, SHOW NIGHT. Each has one stamp (DONE / TO DO / WAITING ON a name / LOCKED / !!); the step in
- * hand is unfolded to its rows, the rest fold to one line. Right: the picker for the row that is picked: the hold
- * form, the offer slip, the sticker sheet of local bands, the crew, the flyer, the jobs with DO IT TONIGHT, the door,
- * the deal; HOW IT LOOKS (the forecast) sits behind a strip. Tonight's clock and CALL IT A NIGHT are the pinned clock's
- * (js/ui/nightclock.js, the one place a night is called): a button here that takes time hatches its hours on it, and
- * a night called while the card is up brings the card back at the next evening.
- * Everything that takes time says what it takes, and is crossed out with the reason when tonight cannot take it.
- * A played or cancelled show is the night's record instead. bill: the old route; it opens the same card on the bill.
- * Also defines SB.UI.cuDraw, the small drawing helpers the clipboard, sticker sheet and key hooks share.
- * Reads Shows, Jobs, Forecast, Bands, Harm, People, Money, Rooms and Week views; changes state only through SB.UI.act
+/* Scene Booker — ui/screens/shows.js (UI-A2, redrawn for the desk; the show page rebuilt for spec 15)
+ * shows: the clipboards of the shows on the way, a blank one to start a local show (a night or two, then the phone's
+ * room list), a shoebox of past ones. show: one show's page, held open in the notebook (design/spec/15-show-flow.md
+ * sections 4 and 5): where it stands (a stamp per stage) and NEXT across the top; THE ROSTER on the left page; THE
+ * BILL, THE MATH, THE ASKS, where the room, flyer and word stand, and THE DETAILS (deal, door, crew) on the right.
+ * Drafting the bill is free (SB.Card.setDraft); everything that takes time says what it takes and is crossed out with
+ * the reason when tonight cannot take it. Tonight's clock and CALL IT A NIGHT are the pinned clock's (js/ui/nightclock.js).
+ * A played or cancelled show is the night's record instead. bill: the old route; it opens the same page.
+ * Also defines SB.UI.cuDraw (the drawing helpers the clipboard, sticker sheet and key hooks share), SB.UI.bandRead
+ * and SB.UI.offerLines. Reads Shows, Card, Vet, Jobs, Forecast, Bands, Rooms, Money and Week views; changes state
+ * only through SB.UI.act.
  */
 (function (SB) {
   'use strict';
@@ -24,8 +21,12 @@
     create: 'START IT',
     earlier: 'An earlier night',
     later: 'A later night',
-    quick: 'Pick a weekend night',
+    quick: 'Pick a night, or two',
     q: { thisFri: 'this Fri', thisSat: 'this Sat', nextFri: 'next Fri', nextSat: 'next Sat' },
+    startShow: 'START A SHOW',
+    startShowL: 'Start a show for {d}, then open the phone to ask rooms about it',
+    or: ' or ',
+    alsoAsk: 'You\'ll ask the rooms about {d} as well.',
     past: 'Past shows',
     pastBox: 'PLAYED',
     hidePast: 'Put the box away',
@@ -401,6 +402,109 @@
       needMEAL: 'needs a meal', needON_TIME: 'hates a late night', needALL_AGES: 'all-ages rooms only', needBILL: 'picky about the bill', needNAME_RIGHT: 'spell their name right'
     }
   };
+  /* the show page in the notebook (design/spec/15-show-flow.md sections 4 and 5) */
+  SB.Content.ui.spread = {
+    stages: 'Where the show stands',
+    stage: { BAND: 'TOURING BAND', VENUE: 'VENUE', LOCALS: 'LOCALS', FLYER: 'FLYER', WORD: 'WORD OUT', SHOW: 'SHOW' },
+    st: { DONE: 'DONE', TODO: 'TO DO', WAIT: 'WAITING ON {name}', WAIT0: 'WAITING', NOT: 'NOT YET' },
+    stageL: 'Step {n}, {stage}: {stamp}.',
+    whoWord: 'word',
+    noTour: 'There\'s no touring band on this one.',
+    nx: {
+      vet: 'Look into {band} before you book anything. Listen to them, look at their page, and ask around.',
+      vetWait: 'You asked around about {band}. The answer comes in the morning.',
+      room: 'Ask a room or two about a date. You do that on the phone.',
+      roomOffer: '{room} has nights open for you. Take one on the phone.',
+      told: 'The room is booked. Tell {band} the show is on.',
+      trouble: '{band} sent you a message about the show. You can answer it right here.',
+      gone: '{band} {what}. Take them off the bill and put another band in their slot.',
+      goneWhat: { NO: 'said no', GONE: 'pulled out' },
+      goWith: '{n} bands said yes and the night is {d} days out. Go with them: the flyer needs making now.',
+      draft: 'Put the bill together. Drag local bands from the roster onto it. Drafting is free, and asking costs time.',
+      vetLocal: 'Look into {band} before you ask them to play.',
+      ask: 'Ask {band} to play.',
+      counter: '{band} came back with their own number. Take it, or take back the ask.',
+      sound: 'Ask someone to run sound.',
+      door: 'Say who works the door. At most house shows that\'s you.',
+      flyer: 'Make the flyer on the craft mat.',
+      word: 'Get the word out. The jobs for it are on tonight\'s to-do list.',
+      waiting: 'Waiting on {names}. You hear back overnight.'
+    },
+    go: { phone: 'OPEN THE PHONE', mat: 'OPEN THE CRAFT MAT', todo: 'OPEN THE TO-DO LIST', word: 'PICK THE WAYS', roster: 'GO TO THE ROSTER', crew: 'GO TO THE CREW', see: 'GO TO WHAT HAPPENED', fill: 'FILL THE SLOT', doorMe: 'I WILL', goWith: 'GO WITH THEM' },
+    goL: { word: 'Pick how you get the word out', goWith: 'Take the bands who said no off the bill and open the craft mat', phone: 'Open the phone', mat: 'Open the craft mat to make the flyer', todo: 'Open tonight\'s to-do list', roster: 'Go to the roster and pick a band',
+           crew: 'Open the details at the sound and door crew', see: 'Go to what happened on the bill', fill: 'Take {band} off the bill and pick another band from the roster' },
+    roster: 'THE ROSTER',
+    rosterL: 'The roster: every local band you know',
+    rosterHint: 'Drag a band onto the bill, or press them to put them in the next open slot.',
+    rosterNone: 'You don\'t know any local bands yet. Answer bands on the phone, or go see a show.',
+    rosterNoFit: 'No band you know fits that.',
+    genres: 'What they play', allGenres: 'EVERY KIND', genreL: 'Only {g} bands',
+    crowds: 'Who comes', allCrowds: 'EVERY CROWD', crowdL: 'Only bands with a lot of {g} in their crowd',
+    crowdChip: { KIDS: 'YOUNG', MIDDLE: 'MID', OLD: 'OLDHEADS' },
+    crowdWord: { KIDS: 'young kids', MIDDLE: 'people in their twenties and thirties', OLD: 'oldheads' },
+    crowdSay: 'Their crowd: {who}.', crowdGuess: 'Their crowd, as far as you can tell: {who}.', crowdMixed: 'a bit of everybody',
+    sort: 'Sort', sortBy: { pull: 'BY PULL', name: 'BY NAME' }, sortL: 'Sort the roster {by}',
+    acoustic: 'ACOUSTIC', acousticL: 'They play acoustic.',
+    pulls: 'PULLS {n}', pullsL: 'They bring about {n} people.', pullsNone: 'PULL ?', pullsNoneL: 'You don\'t know yet how many they bring.',
+    asks: 'ASKS {pay}', asksL: 'They ask {pay}.', upfront: 'wants {n} up front', upfrontL: 'They want {n} of it up front when they say yes.',
+    withYou: 'With you: {stage}.',
+    promised: 'YOU SAID YOU\'D BOOK THEM', promisedL: 'You told them you\'d get them on a show. {n} days left to keep your word.',
+    notVetted: 'NOT VETTED', notVettedL: 'You haven\'t looked into them yet.',
+    vetGo: { LISTEN: 'LISTEN TO THEM', PAGE: 'LOOK AT THEIR PAGE', AROUND: 'ASK AROUND' },
+    vetGoL: { LISTEN: 'Listen to {band} and hear what they sound like', PAGE: 'Look at {band}\'s page and old flyers', AROUND: 'Ask around about {band}' },
+    vetWait: 'You asked around about them. The answer comes in the morning.',
+    vetFlag: 'BAD NEWS',
+    playing: 'PLAYING THAT WEEK', playingL: 'They already have something that night.',
+    playingLots: 'PLAYING A LOT', playingLotsL: 'They\'re free that night, but they\'ve been playing a lot.',
+    freeThen: 'FREE THAT NIGHT', freeThenL: 'They\'re free that night.',
+    beefWith: 'BAD BLOOD WITH {name}', beefWithL: 'They don\'t get along with {name}, who\'s on the bill.',
+    onBill: 'ON THE BILL', onBillL: 'They\'re on the bill already.', putL: 'Press to put them in the next open slot.',
+    bill: 'THE BILL', billL: 'The bill, in running order',
+    free: 'Drafting is free. Asking costs time.',
+    slot: 'SLOT {n}', slotName: { OPEN: 'OPENS', MIDDLE: 'MIDDLE', CLOSE: 'CLOSES' },
+    slotEmpty: 'Drag a band here', slotEmptyL: 'Slot {n} is empty. Go to the roster and pick a band for it.',
+    slotL: 'Slot {n}: {band}, {state}{time}. Opens their page.',
+    touring: 'TOURING',
+    state: { PENCIL: 'NOT ASKED YET', WAIT: 'WAITING ON {name}', YES: 'SAID YES', COUNTER: 'CAME BACK WITH A NUMBER', NO: 'SAID NO', GONE: 'PULLED OUT', TOLD0: 'NOT TOLD YET' },
+    solo: 'SOLO SET',
+    onAt: 'ON AT {t}',
+    up: 'Move {band} earlier', down: 'Move {band} later',
+    takeOff: 'TAKE OFF', takeOffL: 'Take {band} off the bill',
+    offSure: '{band} said yes. Taking them off now costs you trust with them. Go ahead?', offYes: 'Take them off', offNo: 'Keep them',
+    full: 'The bill is full at four bands. Take one off first.',
+    math: 'THE MATH', mathL: 'What this bill does to the night',
+    mathNone: 'Put a band on the bill and the notebook works out what it does.',
+    order: { UP: 'USUAL', DOWN: 'NOT USUAL', FLAT: '-' }, kept: 'KEPT', none: '-',
+    dir: { UP: 'helps', DOWN: 'hurts', FLAT: 'about even', Q: 'you don\'t know yet' },
+    together: 'All together, this bill moves the crowd by x{m}.',
+    night: 'THE NIGHT AS IT LOOKS',
+    heads: 'About {lo} to {hi} people.',
+    door: 'At {price} a head, that\'s about {lo} to {hi} at the door.',
+    doorDonation: 'It\'s a donation at the door, so the money is anybody\'s guess.',
+    owed: 'You owe {n} at the end of the night even if nobody comes.',
+    upfrontTotal: '{n} of that goes out up front, when the bands say yes.',
+    noRoomYet: 'Once a room has given you the night, the notebook can guess the crowd.',
+    asksHead: 'THE ASKS',
+    asksNone: 'There\'s nobody to ask yet. Put local bands on the bill first.',
+    asksEarly: 'Most bookers wait until the room is booked before they ask the bands.',
+    check: 'CHECK THEIR SCHEDULE', checkL: 'Check whether {band} are free that night',
+    ask: 'ASK THEM', askL: 'Ask {band} to play',
+    askAgain: 'ASK AGAIN', askAgainL: 'Ask {band} again',
+    sched: { FREE: 'Free that night.', LOTS: 'Free that night, but they\'ve been playing a lot.', BUSY: 'They already have something that night.' },
+    badBlood: 'ASK ABOUT BAD BLOOD', badBloodL: 'Ask around whether anybody on this bill has a problem with anybody else on it',
+    beefKnown: '{a} and {b} don\'t get along. {why}',
+    hole: 'A HOLE IN THE BILL',
+    troubleWhat: { BILL_BEEF: '{band} pulled out. They won\'t play with {other}.', SOLO_INSTEAD: 'The rest of {band} got called in to work. They offered to play a solo acoustic set.' },
+    droppedWhat: '{band} pulled out: {why}.',
+    room: 'THE ROOM', flyer: 'THE FLYER', word: 'THE WORD',
+    roomNone: 'No room yet.', roomBooked: 'Booked at {room} for {d}.', roomHeld: '{room} is keeping {d} for you until they have this: {need}.',
+    roomYours: '{room} has what it asked for, so {d} is yours in the morning.',
+    roomOffer: '{room} has offered {nights}.', roomWait: 'You asked {rooms} about a date. Answers come in the morning.',
+    flyerMade: 'The flyer is made.', flyerPasted: 'The flyer is pasted up but not made yet.', flyerNone: 'No flyer yet.',
+    flyerWait: 'It gets made once every band on the bill has said yes.',
+    wordLine: '{n} of {of} ways of getting the word out are done.', wordNone: 'There\'s nothing to do about it until the flyer is made.',
+    details: 'THE DETAILS', detailsL: 'The deal, the door price, and who runs sound and the door'
+  };
 
   /* ================================================================ */
   /* SB.UI.cuDraw: the paste-up pieces the clipboard, the sticker      */
@@ -496,6 +600,10 @@
       var el = SB.UI.parts.flyerThumb(flyer, Math.max(wP, Math.round(wP * res()))), bl;
       if (!el) return el;
       el.style.width = pu(wP);
+      /* drawn finer than it shows: the drawing fills the wP-wide thumbnail (left at its drawn width it came out twice as
+         wide and lay over the clipboard's notes) */
+      var cv = el.querySelector ? el.querySelector('canvas') : null;
+      if (cv) cv.style.width = '100%';
       if (flat) el.style.transform = 'none';
       bl = el.querySelector ? el.querySelector('.sb-flyer-blank') : null;
       if (bl) bl.style.height = pu(wP * 1.3);
@@ -1076,10 +1184,23 @@
     return h(o.tag || 'section', { class: 'cb-piece cb-stock-' + (stock || 'white') + (cls ? ' ' + cls : ''), role: o.role || null, aria: o.aria || (o.label ? { label: o.label } : null), data: o.data || null }, kids);
   }
 
+  /* the scrolled things a redraw rebuilds: their scroll is put back after it, so a press never makes the page jump */
+  var SCROLLERS = ['.fs-left', '.fs-right', '.fs-after', '.fs-pages', '.nb-hub-body'];
+  function scrollsOf(root) {
+    var out = [], hold = root && root.closest ? root.closest('.cu-in') : null;
+    if (hold) out.push({ el: hold, top: hold.scrollTop });
+    SCROLLERS.forEach(function (sel) { var el = root && root.querySelector ? root.querySelector(sel) : null; if (el && el.scrollTop) out.push({ sel: sel, top: el.scrollTop }); });
+    return out;
+  }
+  function putScrolls(root, list) {
+    list.forEach(function (x) { var el = x.el || (root.querySelector ? root.querySelector(x.sel) : null); if (el) safe(function () { el.scrollTop = x.top; }, null); });
+  }
   function keepFocus(root, fn) {
-    var a = (typeof document !== 'undefined') ? document.activeElement : null, key = a && a.getAttribute ? a.getAttribute('data-fk') : null, el, lab = a && a.getAttribute ? a.getAttribute('aria-label') : null, had = !!(a && a !== document.body && root && root.contains && root.contains(a));
+    var a = (typeof document !== 'undefined') ? document.activeElement : null, key = a && a.getAttribute ? a.getAttribute('data-fk') : null, el, lab = a && a.getAttribute ? a.getAttribute('aria-label') : null, had = !!(a && a !== document.body && root && root.contains && root.contains(a)),
+        scr = safe(function () { return scrollsOf(root); }, []) || [];
     fn();
-    if (key) { el = safe(function () { return root.querySelector('[data-fk="' + key + '"]'); }, null); if (el && el.focus) { try { el.focus(); } catch (e) { /* fine */ } } }
+    putScrolls(root, scr);
+    if (key) { el = safe(function () { return root.querySelector('[data-fk="' + key + '"]'); }, null); if (el && el.focus) { try { el.focus({ preventScroll: true }); } catch (e) { /* fine */ } } }
     /* the control it was on is gone (the press used it up): land on the page's main button, not on the page (fix list 0.9) */
     if (had && (!document.activeElement || document.activeElement === document.body) && lab) {   // a word or a control with no key: the same label
       safe(function () { var l = root.querySelectorAll('[aria-label]'), i; for (i = 0; i < l.length; i++) if (l[i].getAttribute('aria-label') === lab) { l[i].focus({ preventScroll: true }); return; } }, null);
@@ -1153,113 +1274,15 @@
     return out;
   }
   function f(n) { return D.f(n); }
-  /* a key on a manila tag: the key a xeroxed cut-out, the tag with the room's glyph and its name on a label strip */
-  function keyTag(room, w, o) {
-    o = o || {};
-    var out = '', gl = '', id = room ? room.id : 'x', kx = w * 0.17;
-    out += K().cutout([[kx - 11, 6], [kx + 11, 6], [kx + 13, 26], [kx + 4, 30], [kx + 4, 40], [kx + 11, 42], [kx + 11, 48], [kx + 4, 50], [kx + 4, 56], [kx + 9, 58], [kx + 4, 64], [kx - 4, 64], [kx - 4, 30], [kx - 13, 26]],
-      '<rect x="' + f(kx - 4) + '" y="13" width="8" height="7" fill="' + D.PAPER + '"/>' + K().dotsRect(kx - 10, 8, 10, 22, 2, { white: true }), { seed: 'k' + id, edge: 3 });
-    out += K().line(kx + 2, 14, w * 0.36, 34, { seed: 'kst' + id, sw: 1.4, stroke: D.PAPER, over: 0 });
-    out += K().paper(w * 0.3, 8, w * 0.68, 56, { seed: 'kg' + id, stock: o.stock || 'manila', sx: 3, sy: 4, burn: 0.5,
-      inner: '<circle cx="' + f(w * 0.36) + '" cy="34" r="3.5" fill="#141413"/>' });
-    if (room) {
-      try { gl = SB.Identity.roomGlyph(room.kind, 22); } catch (e) { gl = ''; }
-      if (gl) out += '<g style="color:#141413">' + D.place(gl, w * 0.41, 12) + '</g>';
-      out += D.type(word('room.' + room.kind + '.name', lower(room.kind)).toUpperCase(), w * 0.41 + 27, 28, 12, { bold: true, maxWidth: w * 0.5 });
-      /* the name strip slides left over the tag when it is long, so it is never cut off at the picture's edge */
-      var nm = String(room.name || '').toUpperCase().slice(0, 18);
-      out += D.strip(nm, Math.max(w * 0.2, Math.min(w * 0.38, w - 4 - D.stripW(nm, 12))), 38, 12);
-    } else out += D.marker('?', w * 0.62, 52, 28, { seed: 'kq' });
-    return out;
-  }
-
-  /* ================================================================ */
-  /* the clipboard in your hands (the close-up's frame, dressed)      */
-  /* ================================================================ */
-  /* The close-up (js/desk/closeup.js) holds shows, show and bill in its 'clipboard' frame; its flat board is hidden by
-   * css/r-clip.css and the screens dress the frame here. One show: a masonite board with a band sticker or two, older
-   * sheets under the top sheet, the top sheet itself (flat copy paper the screen is typed on, its corner curled) and a
-   * xeroxed steel clip over it. The list: a patch of the black table the clipboards lie on.
-   * SHEET must match the .cu-in insets for .cb-held--show in css/r-clip.css. */
-  var SHEET = { t: 80, r: 60, b: 54, l: 48 }, TOPSTOCK = '#ECD668', TOPBACK = '#c4ae4a';
-  function holder(root) {
-    var el = root;
-    while (el && el.classList) { if (el.classList.contains('cu-obj')) return el.classList.contains('cu--clipboard') ? el : null; el = el.parentNode; }
-    return null;
-  }
-  function boardBands(s) {
-    var ids = s && s.bands ? Object.keys(s.bands).sort() : [], r = K().rng('boardbands'), out = [], i, b;
-    for (i = 0; i < 6 && out.length < 2 && ids.length; i++) {
-      b = s.bands[ids.splice(r.int(0, ids.length - 1), 1)[0]];
-      if (b && b.name) out.push({ id: b.id, name: b.name, genre: b.genre });
-    }
-    return out;
-  }
-  /* the board behind one show: masonite, stickers on its margin, the older sheets under the top sheet (photocopied) */
-  function heldBoard(w, ht, bands) {
-    var P = SHEET, X = P.l, Y = P.t, W = w - P.l - P.r, H = ht - P.t - P.b, out = '';
-    out += D.masonite(6, 24, w - 14, ht - 30, 'held', { s: 1.6 });
-    /* a band sticker or two stuck on the board's top margin, a torn one's leavings down the side */
-    if (bands[0]) out += '<g transform="translate(26 18) rotate(-6 85 36)">' + D.bandSticker(bands[0], 172) + '</g>';
-    if (bands[1] && w > 760) out += '<g transform="translate(' + f(w / 2 + 166) + ' 22) rotate(5 75 32)">' + D.bandSticker(bands[1], 150) + '</g>';
-    out += K().paper(12, ht * 0.5, 18, 22, { seed: 'resid', stock: 'white', torn: 'rb', rot: -8, shadow: false, burn: 0.2 }) + K().paper(16, ht * 0.5 + 34, 13, 10, { seed: 'resid2', stock: 'white', torn: 'tr', shadow: false, burn: 0.2 });
-    out += K().sticker({ circle: [30, ht - 34, 21] }, K().skull(30, ht - 35, 26, { seed: 'bst' }), { seed: 'bstk', edge: 3, fill: '#F0B2C0' });
-    /* the older sheets: blue and pink peeking out at the sides and foot, typed to the edge; a white one right under */
-    out += K().paper(X - 11, Y + 16, W, H - 6, { seed: 'u-blue', stock: '#B4CDE4', rot: -0.8, sx: 3, sy: 4, sop: 0.55, burn: 0.55, cut: 1.2, inner: typedLines(X - 11, Y + 16, W, H - 6, 'ub', 1.4) });
-    out += K().paper(X + 13, Y + 8, W, H, { seed: 'u-pink', stock: '#F0B2C0', rot: 0.9, sx: 3, sy: 4, sop: 0.55, burn: 0.55, cut: 1.2, inner: typedLines(X + 13, Y + 8, W, H, 'up', 1.4) });
-    out += K().paper(X + 5, Y + 4, W, H, { seed: 'u-white', stock: 'white', rot: 0.3, sx: 2, sy: 3, sop: 0.5, burn: 0.4, cut: 1, inner: typedLines(X + 5, Y + 4, W, H, 'uw', 1.4) });
-    return out;
-  }
-  function typedLines(x, y, w, ht, seed, s) { return D.typedLines(x, y, w, ht, seed, s); }
-  /* the list: a patch of the black table under the lamp, registration marks at its corners */
-  function heldTable(w, ht) {
-    var inner = K().regmark(26, 26, 9, { stroke: '#3a3a37' }) + K().regmark(w - 26, 26, 9, { stroke: '#3a3a37' }) + K().regmark(26, ht - 26, 9, { stroke: '#3a3a37' }) + K().regmark(w - 26, ht - 26, 9, { stroke: '#3a3a37' });
-    return K().paper(4, 4, w - 8, ht - 8, { seed: 'cbtable', stock: '#101010', inner: inner, burn: 0, cut: 1.2, sop: 0.8 });
-  }
-  /** dress(root, mode, s): put the clipboard round the screen ('show') or lay the table under the list ('list').
-   *  Returns the undress function (stops watching the size). */
-  function dress(root, mode, s) {
-    var obj = safe(function () { return holder(root); }, null), inner, layers = {}, last = '', ro = null, bands;
-    var wide = mode === 'card';
-    if (wide) mode = 'show';
-    if (!obj || typeof document === 'undefined' || !obj.querySelector) return function () {};
-    inner = obj.querySelector('.cu-in');
-    if (wide) obj.classList.add('cb-held--card');
-    obj.classList.add('cb-held');
-    obj.classList.add('cb-held--' + mode);
-    bands = mode === 'show' ? boardBands(s) : [];
-    ['board', 'sheet', 'clip'].forEach(function (k) {
-      if (mode !== 'show' && k !== 'board') return;
-      layers[k] = h('div', { class: 'cb-hold cb-hold--' + k, aria: { hidden: 'true' } });
-      if (k === 'clip' || !inner) obj.appendChild(layers[k]); else obj.insertBefore(layers[k], inner);
-    });
-    function draw() {
-      var k = D.pxPerP(), w = Math.round((obj.offsetWidth || 0) / k), ht = Math.round((obj.offsetHeight || 0) / k), cw;
-      if (!w || !ht || last === w + 'x' + ht + '@' + D.res()) return;
-      last = w + 'x' + ht + '@' + D.res();
-      ['board', 'sheet'].forEach(function (n) { if (layers[n]) { layers[n].style.width = D.pu(w); layers[n].style.height = D.pu(ht); } });
-      SB.UI.clear(layers.board);
-      if (mode !== 'show') { layers.board.appendChild(D.art(heldTable(w, ht), w, ht)); return; }
-      layers.board.appendChild(D.art(heldBoard(w, ht, bands), w, ht));
-      layers.sheet.innerHTML = D.svg(topSheet(SHEET.l, SHEET.t, w - SHEET.l - SHEET.r, ht - SHEET.t - SHEET.b, 'held', { stock: TOPSTOCK, back: TOPBACK, curl: 30, burn: 0.35, sx: 4, sy: 6 }), w, ht);
-      cw = Math.min(300, Math.max(200, w * 0.32));
-      SB.UI.clear(layers.clip);
-      layers.clip.style.left = D.pu(w / 2 - cw / 2 - 4);
-      layers.clip.style.top = D.pu(SHEET.t + 12 - cw * 0.34);
-      layers.clip.appendChild(D.art(D.steelClip(4, 2, cw, 'held'), cw + 14, cw * 0.34 + 14));
-    }
-    function topSheet(x, y, w, ht, seed, o) { return D.topSheet(x, y, w, ht, seed, o); }
-    safe(draw);
-    if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(function () { safe(draw); }); safe(function () { ro.observe(obj); }); }
-    return function () { if (ro) safe(function () { ro.disconnect(); }); };
-  }
+  /* the notebook's one tab strip across the top of the page (js/ui/screens/notebook.js; guarded: it may be absent) */
+  function hubTabs() { return typeof SB.UI.notebookTabs === 'function' ? safe(function () { return SB.UI.notebookTabs('shows'); }, null) : null; }
 
   /* ================================================================ */
   /* shows: the clipboards                                            */
   /* ================================================================ */
 
   function mountShows(root) {
-    var showPast = false, ownDay = null, lastSig = null, firstDraw = true;
+    var showPast = false, ownDay = null, ownDay2 = null, ownPicked = false, lastSig = null, firstDraw = true;
     if (root && root.removeAttribute) root.removeAttribute('data-mv-sig');
     function render() { keepFocus(root, function () { draw(); settle(); }); }   /* a press that redraws keeps the keyboard on its control (fix list 0.9) */
     /* the clipboards slap down when the table is new or its list really changes; the next show's is stamped on, hardest */
@@ -1279,12 +1302,13 @@
       past = safe(function () { return SB.Shows.list(s, { status: ['PLAYED', 'CANCELLED'] }); }, []).reverse();
       tomorrow = s.clock.day + 1;
       /* the own-show date opens on the first Friday with two weeks of lead (fix-list 4.3: the scene books Thursday to Saturday) */
-      if (ownDay == null || ownDay < tomorrow) ownDay = friOnOrAfter(tomorrow + 13);
+      if (ownDay == null || ownDay < tomorrow) { ownDay = friOnOrAfter(tomorrow + 13); ownPicked = false; }
+      if (ownDay2 != null && ownDay2 < tomorrow) ownDay2 = null;
       live.forEach(function (x, i) { kids.push(clip(s, x, i)); });
       kids.push(blank(s, tomorrow));
       /* the clipboards fill the table: bigger when there are fewer of them; the shoebox and the last few played
          flyers lie along the foot (every played one with the box open) */
-      root.appendChild(h('div', { class: 'cb-shows', style: { '--cb-zoom': kids.length <= 2 ? '1.15' : kids.length === 3 ? '1.05' : '.95', '--cb-zoom-next': kids.length <= 2 ? '1.9' : '1.6' } }, [
+      root.appendChild(h('div', { class: 'nb-hub is-shows' }, [hubTabs(), h('div', { class: 'nb-hub-body' }, h('div', { class: 'cb-shows', style: { '--cb-zoom': kids.length <= 2 ? '1.15' : kids.length === 3 ? '1.05' : '.95', '--cb-zoom-next': kids.length <= 2 ? '1.9' : '1.6' } }, [
         h('h1', { class: 'cb-sr', text: T('shows', 'title') }),
         !live.length ? piece('cb-hintslip', 'white', [h('p', { class: 'cb-typed', text: T('shows', 'none') })]) : null,
         h('div', { class: 'cb-clips' }, kids),
@@ -1295,7 +1319,7 @@
           return D.thing({ cls: 'cb-pastflyer', label: SB.time.fmt(x.day, 'short') + ', ' + (x.roomId && roomName(s, x.roomId) ? roomName(s, x.roomId) + ', ' : '') + (x.result && x.result.verdictLine ? x.result.verdictLine : T('shows', 'status.' + x.status)),
             svg: out, w: 100, h: 84, onClick: function () { SB.UI.go('show', { showId: x.id }); } });
         }))]) : null
-      ]));
+      ]))]));
     }
     function clip(s, x, i) {
       var a = asksFor(s, x.id).filter(function (q) { return q.kind === 'BAND_PLAY'; }), yes = 0, wait = 0, no = 0, counter = 0, out, thumb = null, nj, fc = null, rs, w = 230, ht = 300, k, late;
@@ -1341,7 +1365,16 @@
       var w = 230, ht = 380, out = D.clipboard(w, ht, 'blank', { paper: 'bone' });   // taller since 4.3 put the weekend-night tabs on it
       out += D.marker(T('shows', 'blank'), w / 2, 70, 22, { anchor: 'middle', seed: 'blank' });
       out += '<g transform="translate(68 88)">' + datePage(ownDay, 96) + '</g>';
-      function move(d) { ownDay = Math.max(tomorrow, Math.min(tomorrow + 83, ownDay + d)); render(); }
+      function move(d) { ownPicked = true; ownDay = Math.max(tomorrow, Math.min(tomorrow + 83, ownDay + d)); if (ownDay2 === ownDay) ownDay2 = null; render(); }
+      /* a local show starts here (spec 15 section 0): a night or two, then the phone's room list to ask about them */
+      function quick(day) {
+        if (!ownPicked) { ownPicked = true; ownDay = day; ownDay2 = null; }
+        else if (day === ownDay) { if (ownDay2 != null) { ownDay = ownDay2; ownDay2 = null; } }
+        else if (day === ownDay2) ownDay2 = null;
+        else ownDay2 = day;
+        render();
+      }
+      var days = [ownDay].concat(ownDay2 != null ? [ownDay2] : []).sort(function (a, b) { return a - b; });
       return h('div', { class: 'cb-clipwrap cb-blank' }, [
         D.art(out, w, ht),
         h('div', { class: 'cb-blank-ctl' }, [
@@ -1349,16 +1382,17 @@
             { text: '<', label: T('shows', 'earlier'), fk: 'own-prev', onClick: function () { move(-1); } },
             { text: '>', label: T('shows', 'later'), fk: 'own-next', onClick: function () { move(1); } }] }),
           D.tabs({ label: T('shows', 'quick'), items: quickDays(tomorrow).map(function (q) {
-            return { text: T('shows', 'q.' + q.k), label: T('shows', 'q.' + q.k) + ': ' + SB.time.fmt(q.day, 'short'), fk: 'own-' + q.k, on: ownDay === q.day,
-                     onClick: function () { ownDay = q.day; render(); } };
+            return { text: T('shows', 'q.' + q.k), label: T('shows', 'q.' + q.k) + ': ' + SB.time.fmt(q.day, 'short'), fk: 'own-' + q.k, on: ownDay === q.day || ownDay2 === q.day,
+                     onClick: function () { quick(q.day); } };
           }) }),
-          D.act(T('shows', 'create'), T('shows', 'newOwn') + ': ' + SB.time.fmt(ownDay, 'short'), 'own-go', function () {
-            var day = ownDay, dup = null, k, o, r;
-            for (k in (st().shows || {})) { o = st().shows[k]; if (!o.requestId && !o.roomId && o.day === day && (o.status === 'DRAFT' || o.status === 'CONFIRMED')) { dup = o; break; } }
-            if (dup) { SB.UI.go('show', { showId: dup.id }); return; }
+          ownDay2 != null ? h('p', { class: 'cb-typed cb-small', text: T('shows', 'alsoAsk', { d: SB.time.fmt(ownDay2, 'short') }) }) : null,
+          D.act(T('shows', 'startShow'), T('shows', 'startShowL', { d: days.map(function (d) { return SB.time.fmt(d, 'short'); }).join(T('shows', 'or')) }), 'own-go', function () {
+            var day = days[0], dup = null, k, o, r;
+            for (k in (st().shows || {})) { o = st().shows[k]; if (!o.requestId && !o.roomId && o.day === day && o.status === 'DRAFT') { dup = o; break; } }
+            if (dup) { SB.UI.go('inbox', { rooms: dup.id, days: days }); return; }
             r = act(function (x) { return SB.Shows.create(x, { own: true, day: day, tags: [], benefitFor: null }); });
-            if (r && r.ok !== false && r.showId) SB.UI.go('show', { showId: r.showId });
-          }, { size: 14 })
+            if (r && r.ok !== false && r.showId) SB.UI.go('inbox', { rooms: r.showId, days: days });
+          }, { size: 14, tut: 'start-show' })
         ])
       ]);
     }
@@ -1375,9 +1409,8 @@
       return h('div', { class: 'cb-clipwrap cb-box' }, D.thing({ cls: 'cb-shoebox', label: showPast ? T('shows', 'hidePast') : T('shows', 'past') + ' (' + past.length + ')', pressed: showPast, fk: 'box', svg: out, w: w, h: ht,
         onClick: function () { showPast = !showPast; render(); } }));
     }
-    var undress = dress(root, 'list', st());
     render();
-    return { update: function () { keepFocus(root, render); }, unmount: function () { undress(); } };
+    return { update: function () { keepFocus(root, render); }, unmount: function () {} };
   }
 
   function nextJob(s, x) {
@@ -1449,105 +1482,739 @@
   }
 
   /* ================================================================ */
-  /* show: one clipboard                                              */
+  /* show: the show page in the notebook (spec 15 sections 4 and 5)   */
   /* ================================================================ */
-  function mountShow(root, params) {
-    var showId = params && params.showId, ui = { roomId: null, day: params && num(params.day) ? params.day : null, editPrice: false, deal: null, effort: null, noTime: null }, lastStat = null, firstDraw = true,
-        sel = params && params.row ? String(params.row) : null,       // the row whose picker shows on the right
-        auto = !sel,                                                   // nobody picked a row: the card picks the one NEXT is about
-        look = false,                                                  // HOW IT LOOKS: the forecast, on the right, in place of the picker
-        selDay = null, tutJob = null, tonightV = null, curStep = null, canMsg = null,
-        fl = { freeOnly: true, genre: '', all: false }, confirmedLock = false, whatCache = {}, lastSel = null, lastGenre = '', mode = 'show', keyHandler;
-    if (root && root.removeAttribute) root.removeAttribute('data-mv-sig');
-    function pick(k) { if (k) { sel = k; auto = false; } else auto = true; look = false; keepFocus(root, render); }
+  /* The route show is a notebook spread (js/desk/closeup.js holds it in the notebook). Across the top: where the show
+   * stands, one stamp per stage (VETTED, ROOM, BAND TOLD, BILL, ASKS, FLYER, WORD OUT, SHOW NIGHT), then NEXT with its one
+   * button; when the next thing happens elsewhere the button goes there and says so. Left page: THE ROSTER (SB.Card.roster),
+   * one sticker per local band, dragged onto the bill or pressed into the next open slot. Right page: THE BILL (the draft,
+   * SB.Card.setDraft, which costs no time), THE MATH (SB.Card.factors for the bill as drafted, then the night as it looks),
+   * THE ASKS (check their schedule, ask them, bad blood, and the holes trouble leaves), where the room, the flyer and the
+   * word stand (each with its go-there button), and THE DETAILS folded: the deal, the door price, sound and door crew, the
+   * rows and pickers the clipboard card had. Every call into a module another lane owns is guarded, and a render never
+   * throws. A played or cancelled show is the night's record instead. */
+  var STAGES = ['VET', 'ROOM', 'TOLD', 'BILL', 'ASKS', 'FLYER', 'WORD', 'NIGHT'], MAX_BILL = 4, GK = ['KIDS', 'MIDDLE', 'OLD'];
+  function FS(key, ctx) { return T('spread', key, ctx); }
+  function short(t, max) { t = String(t || ''); return t.length > max ? t.slice(0, max - 2).replace(/\s+$/, '') + '..' : t; }
 
-    function render() { keepFocus(root, function () { draw(); settle(); }); }   /* a press that redraws keeps the keyboard on its control (fix list 0.9) */
-    /* the papers slap down when the page first shows; the status is stamped on whenever it changes (and sounds like it) */
+  function mountShow(root, params) {
+    var showId = params && params.showId, row0 = params && params.row && params.row !== 'bill' ? String(params.row) : null,
+        ui = { noTime: null, editPrice: false, deal: null, effort: null, genre: '', crowd: '', sort: 'pull', details: !!row0, focus: null },
+        sel = row0,                                                    // the detail row whose picker is open (THE DETAILS)
+        cur = [],                                                      // the bill as last drawn: what a drop or an arrow works on
+        selDay = null, tonightV = null, canMsg = null, confirmedLock = false, firstDraw = true, lastStat = null, mode = 'show';
+    if (root && root.removeAttribute) root.removeAttribute('data-mv-sig');
+    function pick(k) { sel = sel === k ? null : k; ui.details = true; keepFocus(root, render); }
+    function render() {
+      keepFocus(root, function () { draw(); settle(); });   /* a press that redraws keeps the keyboard on its control (fix list 0.9) */
+      if (ui.focus) { var f0 = ui.focus; ui.focus = null; land(f0); }
+    }
+    function focusOn(where) { ui.focus = where; if (where === 'details') ui.details = true; render(); }
+    /* a button that only goes somewhere on this page: the keyboard and the page's scroll land there */
+    function land(where) {
+      var el = safe(function () {
+        if (where === 'roster') return root.querySelector('.fs-left .fs-stk:not([disabled])') || root.querySelector('.fs-left button');
+        if (where === 'asks') return root.querySelector('.fs-asks .fs-hole button') || root.querySelector('.fs-asks button');
+        return root.querySelector('.fs-details .cb-cardrow.is-on') || root.querySelector('.fs-details summary');
+      }, null);
+      if (!el) return;
+      safe(function () { if (el.scrollIntoView) el.scrollIntoView({ block: 'center' }); if (el.focus) el.focus({ preventScroll: true }); }, null);
+    }
+    /* the pages slap down when the page first shows; the status is stamped on whenever it changes (and sounds like it) */
     function settle() {
-      var F = SB.Finish, el = root.querySelector('.cb-statstamp'), s = st(), sh = s && s.shows ? s.shows[showId] : null;
-      var pk = root.querySelector('.cb-pick'), sheetEl = root.querySelector('.cb-sheet');
-      slap(root, '.cb-show .cb-piece, .rc-sheet .rc-piece:not(.rc-polaroid):not(.rc-tape)', 'show:' + showId, 2);
-      /* the picker's papers slap down when another row is picked; a different pile tears across the sheet */
-      if (F && pk && !firstDraw && lastSel !== sel) { F.stagger(Array.prototype.slice.call(pk.querySelectorAll('.cb-piece')), 2); Array.prototype.forEach.call(pk.querySelectorAll('.cb-piece'), function (e) { e.classList.add('mv-slap'); }); }
-      if (F && pk && F.scrollbar) F.scrollbar(pk);
-      if (F && sheetEl && !firstDraw && lastSel === sel && lastGenre !== fl.genre) F.move(sheetEl, 'wipe');
-      lastSel = sel; lastGenre = fl.genre;
+      var Fn = SB.Finish, el = root.querySelector('.cb-statstamp'), s = st(), sh = s && s.shows ? s.shows[showId] : null, ph;
+      slap(root, '.fs-top, .fs-page > .cb-piece, .rc-sheet .rc-piece:not(.rc-polaroid):not(.rc-tape)', 'show:' + showId, 2);
+      if (Fn && Fn.scrollbar) Array.prototype.forEach.call(root.querySelectorAll('.fs-page, .fs-after'), function (p) { safe(function () { Fn.scrollbar(p); }, null); });
       /* a played show: the night's photo is stamped on, and the ledger's figures count up */
-      var ph = root.querySelector('.rc-polaroid');
-      if (F && ph && firstDraw) {
-        F.move(ph, 'stamp', { delay: 260, cue: 'stamp', cueAt: 83, cueOpts: { gain: -5, el: ph } });
+      ph = root.querySelector('.rc-polaroid');
+      if (Fn && ph && firstDraw) {
+        Fn.move(ph, 'stamp', { delay: 260, cue: 'stamp', cueAt: 83, cueOpts: { gain: -5, el: ph } });
         Array.prototype.forEach.call(root.querySelectorAll('.rc-lg-d'), function (d) {
-          var t = d.textContent, m = /^([+\u2212-]?)(\d+)$/.exec(t), sg;
+          var t = d.textContent, m = /^([+−-]?)(\d+)$/.exec(t), sg;
           if (!m) return;
           sg = m[1];
-          F.countUp(d, parseInt(m[2], 10), { from: 0, delay: 420, fmt: function (n) { return sg + n; } });
+          Fn.countUp(d, parseInt(m[2], 10), { from: 0, delay: 420, fmt: function (n) { return sg + n; } });
         });
       }
-      if (F && el && sh && lastStat !== sh.status) { F.move(el, 'stamp', { delay: firstDraw ? 220 : 0, cue: 'stamp', cueAt: 83, cueOpts: { gain: -5, el: el } }); }
+      if (Fn && el && sh && lastStat !== sh.status) { Fn.move(el, 'stamp', { delay: firstDraw ? 220 : 0, cue: 'stamp', cueAt: 83, cueOpts: { gain: -5, el: el } }); }
       if (sh) lastStat = sh.status;
       firstDraw = false;
     }
-    function tutCur(s) {
-      var tc = safe(function () { return SB.Tutorial && SB.Tutorial.current ? SB.Tutorial.current(s) : null; }, null);
-      return tc && tc.showId === showId ? tc : null;
+    function draw() {
+      var s = st(), v, show, bill, stages, nx, ink;
+      SB.UI.clear(root);
+      if (!s || !showId || !s.shows || !s.shows[showId]) { root.appendChild(h('div', { class: 'nb-hub is-show' }, [hubTabs(), gone()])); return; }
+      v = safe(function () { return SB.Shows.view(s, showId); }, null);
+      if (!v) { root.appendChild(h('div', { class: 'nb-hub is-show' }, [hubTabs(), gone()])); return; }
+      show = v.show;
+      if (!LIVE[show.status]) { root.appendChild(h('div', { class: 'nb-hub is-show' }, [hubTabs(), h('div', { class: 'fs-after' }, [safe(function () { return after(s, v); }, null)])])); return; }
+      /* a new evening: last night's "no time" is gone */
+      if (selDay !== s.clock.day) { ui.noTime = null; selDay = s.clock.day; }
+      tonightV = safe(function () { return SB.Week.tonight(s); }, null);
+      canMsg = fitsNow(s, mailH());
+      bill = safe(function () { return billNow(s, v); }, []) || [];
+      cur = bill;
+      stages = safe(function () { return stagesOf(s, v, bill); }, []) || [];
+      nx = safe(function () { return nextOf(s, v, bill, stages); }, null) || { text: '', night: true };
+      ink = hotInk(s);
+      function part(f) { return safe(f, null); }
+      root.appendChild(h('div', { class: 'nb-hub is-show' }, [hubTabs(), h('div', { class: 'fs-spread cb-show', data: { show: showId }, style: ink ? { '--hot': ink, '--ck-hot': ink } : null }, [
+        h('header', { class: 'fs-top' }, [
+          showHead(s, show, v.room, T('show', 'back'), function () { SB.UI.go('shows'); }, SB.time.fmt(show.day, 'dow3') + ' ' + md(show.day), 13),
+          h('div', { class: 'fs-topright' }, [stageStrip(stages), nextLine(s, nx)])
+        ]),
+        h('div', { class: 'fs-pages' }, [
+          h('section', { class: 'fs-page fs-left', data: { drop: 'roster' }, aria: { label: FS('rosterL') } }, part(function () { return rosterPage(s, v, bill); })),
+          h('div', { class: 'fs-gutter', aria: { hidden: 'true' } }),
+          h('section', { class: 'fs-page fs-right', aria: { label: FS('billL') } }, [
+            part(function () { return billPiece(s, v, bill); }),
+            part(function () { return mathPiece(s, v, bill); }),
+            part(function () { return asksPiece(s, v, bill); }),
+            part(function () { return standsPiece(s, v); }),
+            part(function () { return detailsPiece(s, v); }),
+            part(function () { return foot(s, v, queuedN(s)); })
+          ])
+        ])
+      ])]));
+    }
+
+    /* ---------------- the bill as it stands: the draft, the bands that said yes, the asks still out ---------------- */
+    function reqOf(s, show) { return show.requestId && s.requests ? s.requests[show.requestId] || null : null; }
+    function tourIdOf(s, show) {
+      var q = reqOf(s, show), id = null;
+      ((show.bill && show.bill.slots) || []).forEach(function (sl) { if (!id && sl.role === 'TOURING') id = sl.bandId; });
+      if (!id && q && q.bandId && s.bands && s.bands[q.bandId]) id = q.bandId;
+      return id;
+    }
+    /* -> [{ id, band, slot, confirmed, touring, state, ask, start, solo, dropped }] in running order. state: PENCIL (drafted,
+     *    not asked), WAIT, COUNTER, YES, NO, GONE (said yes, then pulled out), TOLD0 (the touring band, not told yet) */
+    function billNow(s, v) {
+      var show = v.show, slots = (show.bill && show.bill.slots) || [], ids = safe(function () { return SB.Card.draft(s, showId); }, null),
+          asks = asksFor(s, showId), tour = tourIdOf(s, show), bySlot = {}, times = {}, gone = {}, out = [];
+      if (!Array.isArray(ids)) ids = slots.map(function (x) { return x.bandId; });
+      ids = ids.filter(function (id, i) { return s.bands && s.bands[id] && ids.indexOf(id) === i; });
+      slots.forEach(function (sl) { bySlot[sl.bandId] = sl; if (ids.indexOf(sl.bandId) < 0 && s.bands[sl.bandId]) ids.push(sl.bandId); });
+      (v.bands || []).forEach(function (b) { if (b && b.band) times[b.band.id] = b; });
+      asks.forEach(function (a) { if (a.kind === 'BAND_PLAY' && OPEN_ASK[a.status] && ids.indexOf(a.toId) < 0 && s.bands[a.toId]) ids.push(a.toId); });
+      if (tour && ids.indexOf(tour) < 0) ids.splice(Math.max(0, ids.length - 1), 0, tour);
+      ((show.bill && show.bill.dropped) || []).forEach(function (d) { if (d && d.bandId && !bySlot[d.bandId]) gone[d.bandId] = d; });
+      ids.forEach(function (id) {
+        var sl = bySlot[id] || null, a = askOf(asks, function (x) { return x.kind === 'BAND_PLAY' && x.toId === id; }),
+            terms = id === tour ? askOf(asks, function (x) { return x.kind === 'TERMS'; }) : null, state;
+        if (sl) state = 'YES';
+        else if (id === tour) state = terms && OPEN_ASK[terms.status] ? (terms.status === 'COUNTER' ? 'COUNTER' : 'WAIT') : 'TOLD0';
+        else if (a && a.status === 'COUNTER') state = 'COUNTER';
+        else if (a && OPEN_ASK[a.status]) state = 'WAIT';
+        else if (gone[id] && (!a || a.status === 'YES')) state = 'GONE';
+        else if (a && (a.status === 'NO' || a.status === 'SILENT')) state = 'NO';
+        else state = 'PENCIL';
+        out.push({ id: id, band: s.bands[id], slot: sl, confirmed: !!sl, touring: id === tour || !!(sl && sl.role === 'TOURING'), state: state, ask: id === tour ? terms : a,
+                   start: times[id] && num(times[id].start) ? times[id].start : null, solo: !!(sl && sl.solo), dropped: gone[id] || null });
+      });
+      return out;
+    }
+    function idsOf(bill) { return bill.map(function (e) { return e.id; }); }
+    function liveIds(bill) { return bill.filter(function (e) { return e.state !== 'GONE' && e.state !== 'NO'; }).map(function (e) { return e.id; }); }
+    /* the slot an ask is for, from where the band sits in the running order */
+    function slotKey(bill, e) { var i = bill.indexOf(e), n = bill.length; return n < 2 ? 'CLOSE' : (i === 0 ? 'OPEN' : (i === n - 1 ? 'CLOSE' : 'MIDDLE')); }
+    function slotKeyAt(i, n) { return n < 2 ? 'CLOSE' : (i === 0 ? 'OPEN' : (i === n - 1 ? 'CLOSE' : 'MIDDLE')); }
+
+    /* drafting costs no time: SB.Card.setDraft writes show.bill.draft; bands that said yes keep the same running order */
+    function writeDraft(ids, o) {
+      var s = st(), show = s && s.shows ? s.shows[showId] : null, conf, want, moved;
+      if (!show || !SB.Card || !SB.Card.setDraft) return;
+      conf = ((show.bill && show.bill.slots) || []).map(function (x) { return x.bandId; });
+      want = ids.filter(function (id) { return conf.indexOf(id) >= 0; });
+      conf.forEach(function (id) { if (want.indexOf(id) < 0) want.push(id); });
+      moved = want.join('|') !== conf.join('|');
+      function go() {
+        var r = act(function (x) {
+          var r1 = SB.Card.setDraft(x, showId, { order: ids }), r2;
+          if (r1 && r1.ok === false) return r1;
+          if (moved && SB.Shows.setBill) { r2 = SB.Shows.setBill(x, showId, { order: want }); if (r2 && r2.ok === false) return r2; }
+          return r1;
+        });
+        if (o && o.focus && r && r.ok !== false) focusOn(o.focus);
+      }
+      guard(!!(show.bill && show.bill.locked) && moved, go);
+    }
+    /* pressed (not dragged) while the walkthrough names this band and its slot: it goes in that slot, the opener first
+       and the headliner last (SB.Tutorial stage DRAFT), so doing what the line says builds the bill in order */
+    function guidedAt(s, id) {
+      var c = SB.Tutorial && SB.Tutorial.current ? safe(function () { return SB.Tutorial.current(s); }, null) : null;
+      if (!c || c.step !== 'DRAFT' || c.bandId !== id || c.showId !== showId) return undefined;
+      if (c.slot === 'OPEN') return 0;
+      if (c.slot === 'CLOSE') return idsOf(cur).length;
+      return undefined;
+    }
+    /* pressed (not dragged) onto the bill: in the walkthrough, the slot its line names; otherwise the usual order by
+       itself: the local bands in the order pressed, the touring band second to last once there are three or more acts
+       and last with two */
+    function pressOn(s, id) {
+      var g = guidedAt(s, id), ids, tour, locals, at;
+      if (g !== undefined) { addAt(id, g); return; }
+      if (liveIds(cur).length >= MAX_BILL && idsOf(cur).indexOf(id) < 0) { SB.UI.toast(FS('full'), 'no'); return; }
+      tour = (cur.filter(function (e) { return e.touring; })[0] || {}).id || null;
+      locals = idsOf(cur).filter(function (x) { return x !== tour && x !== id; });
+      locals.push(id);
+      ids = locals.slice();
+      if (tour) { at = ids.length + 1 >= 3 ? ids.length - 1 : ids.length; ids.splice(at, 0, tour); }
+      writeDraft(ids);
+    }
+    function addAt(id, i) {
+      var ids = idsOf(cur), at = ids.indexOf(id);
+      if (at < 0 && liveIds(cur).length >= MAX_BILL) { SB.UI.toast(FS('full'), 'no'); return; }
+      if (at >= 0) ids.splice(at, 1);
+      i = num(i) ? Math.max(0, Math.min(ids.length, i)) : ids.length;
+      ids.splice(i, 0, id);
+      writeDraft(ids);
+    }
+    function takeOff(e, o) {
+      var ids = idsOf(cur).filter(function (x) { return x !== e.id; }), a = e.ask;
+      if (!e || e.touring) return;
+      if (e.confirmed) {
+        confirmCard(FS('offSure', { band: e.band.name }), FS('offYes'), FS('offNo'), function () {
+          act(function (x) { var r = SB.Shows.dropBand(x, showId, e.id, 'PLAYER'); if (r && r.ok === false) return r; SB.Card.setDraft(x, showId, { order: ids }); return r; });
+        });
+        return;
+      }
+      if (a && OPEN_ASK[a.status] && SB.Mail && SB.Mail.withdraw) {
+        act(function (x) { var r = SB.Mail.withdraw(x, a.id); if (r && r.ok === false) return r; return SB.Card.setDraft(x, showId, { order: ids }); });
+        if (o && o.focus) focusOn(o.focus);
+        return;
+      }
+      writeDraft(ids, o);
+    }
+    function fillSlot(e) { takeOff(e, { focus: 'roster' }); }
+    /* where a sticker was dropped: a slot of the bill (put them there), or back on the roster (take a pencilled one off) */
+    function dropOn(t, p) {
+      var e;
+      if (!t || !p) return;
+      if (t.indexOf('slot:') === 0) { addAt(p.id, parseInt(t.slice(5), 10)); return; }
+      if (t === 'roster' && p.from === 'bill') { e = cur.filter(function (x) { return x.id === p.id; })[0]; if (e && !e.confirmed && !e.touring) takeOff(e); }
+    }
+
+    /* ---------------- vetting and the half-hour checks, run in place ---------------- */
+    function vetOf(s, id) { return SB.Vet && SB.Vet.status ? safe(function () { return SB.Vet.status(s, id); }, null) : null; }
+    function vetH() { return SB.Config.VETTING && num(SB.Config.VETTING.hours) ? SB.Config.VETTING.hours : 0.5; }
+    function checkH() { return SB.Config.CARD && SB.Config.CARD.CHECK && num(SB.Config.CARD.CHECK.hours) ? SB.Config.CARD.CHECK.hours : 0.5; }
+    function runVet(id, c) {
+      var r = doAct(function (x) { return SB.Vet.run(x, id, c, {}); });
+      if (r && r.ok !== false && r.text) SB.UI.toast(r.text, r.flag ? 'no' : 'info');
+    }
+    function vetBtn(band, vs) {
+      var c = vs && vs.left && vs.left[0];
+      if (!c) return null;
+      return { text: FS('vetGo.' + c), label: FS('vetGoL.' + c, { band: band.name }), hours: vetH(), fn: function () { runVet(band.id, c); } };
+    }
+    /* NOT VETTED, with the next check as a button (½ hr, tonight), or the wait for the answer from asking around */
+    function vetEl(band, vs, fk) {
+      var b;
+      if (!vs || vs.vetted) return vs && vs.flag ? h('p', { class: 'cb-typed cb-small fs-flag' }, [h('span', { class: 'fs-mark is-hot', text: FS('vetFlag') }), ' ' + (vs.flag.text || '')]) : null;
+      b = vetBtn(band, vs);
+      return h('div', { class: 'fs-vet' }, [
+        h('span', { class: 'fs-mark is-hot', text: FS('notVetted') }),
+        b ? costAct({ text: b.text, label: b.label, fk: (fk || 'vet-') + band.id, hours: b.hours, fn: b.fn, size: 11 }) : null,
+        vs.waiting ? h('span', { class: 'cb-typed cb-small', text: FS('vetWait') }) : null
+      ]);
+    }
+    function runCheck(id) {
+      var r = doAct(function (x) { return SB.Card.checkSchedule(x, id, showId); });
+      if (r && r.ok !== false && r.text) SB.UI.toast(r.text, r.free === false ? 'no' : 'info');
+    }
+    function runBeef() {
+      var r = doAct(function (x) { return SB.Card.askBadBlood(x, showId); });
+      if (r && r.ok !== false && r.text) SB.UI.toast(r.text, r.found && r.found.length ? 'no' : 'info');
+    }
+    function schedOf(s, id) { return SB.Notebook && SB.Notebook.sched ? safe(function () { return SB.Notebook.sched(s, id, showId); }, null) : null; }
+    function troublesOf(s) { return SB.Card && SB.Card.troubles ? (safe(function () { return SB.Card.troubles(s, showId); }, []) || []) : []; }
+    function nameOf(s, id) { return id && s.bands && s.bands[id] ? s.bands[id].name : ''; }
+    function payWords(fee) {
+      var k = fee && fee.pay && ['FREE', 'GAS', 'FLAT', 'SHARE', 'DOOR'].indexOf(fee.pay) >= 0 ? fee.pay : (fee && fee.amount > 0 ? 'FLAT' : 'FREE');
+      return { k: k, short: T('bill', 'payShort.' + k, { n: fee && fee.amount ? money(fee.amount) : '' }), long: T('bill', 'pay.' + k, { n: fee && fee.amount ? money(fee.amount) : '' }) };
+    }
+    function openTodo() {
+      if (SB.UI.evening && typeof SB.UI.evening.open === 'function') { safe(function () { SB.UI.evening.open(); }, null); return; }
+      SB.UI.go('desk');
+    }
+
+    /* ---------------- where it stands: one stamp per stage ---------------- */
+    function roomInfo(s, v) {
+      var show = v.show, offers = SB.Rooms && SB.Rooms.offers ? (safe(function () { return SB.Rooms.offers(s, showId); }, []) || []) : [],
+          list = SB.Rooms && SB.Rooms.askable ? (safe(function () { return SB.Rooms.askable(s, showId); }, []) || []) : [],
+          old = askOf(asksFor(s, showId), function (a) { return a.kind === 'ROOM_HOLD' || a.kind === 'ROOM_CONFIRM'; }),
+          open = offers.filter(function (o) { return o.status === 'OPEN'; }), waiting = list.filter(function (r) { return r.asked === 'WAITING'; }).map(function (r) { return r.name; }),
+          unmet = (v.needsToConfirm || []).filter(function (x) { return !x.met; });
+      if (old && OPEN_ASK[old.status] && s.rooms && s.rooms[old.toId] && waiting.indexOf(s.rooms[old.toId].name) < 0) waiting.push(s.rooms[old.toId].name);
+      if (show.status === 'CONFIRMED') return { st: 'DONE', k: 'booked', room: v.room };
+      if (show.roomId) return { st: 'WAIT', k: 'held', room: v.room, need: unmet.map(function (x) { return x.text; }).join('; ') };
+      if (open.length) return { st: 'TODO', k: 'offer', offer: open[0] };
+      if (waiting.length) return { st: 'WAIT', k: 'wait', names: waiting };
+      return { st: 'TODO', k: 'none' };
+    }
+    function bare(n) { return String(n || '').replace(/^the\s+/i, ''); }
+    function stagesOf(s, v, bill) {
+      var show = v.show, tour = tourIdOf(s, show), tb = tour ? s.bands[tour] : null, out = {}, ri = roomInfo(s, v), vs, booked = show.status === 'CONFIRMED' || !!show.roomId,
+          te = bill.filter(function (e) { return e.id === tour; })[0], locals = bill.filter(function (e) { return e.id !== tour; }), waits = [], days = daysTo(s, show.day),
+          flyer = show.promo && show.promo.flyer ? 'MADE' : (show.flyer && show.flyer.recipe ? 'PASTED' : ''), done = safe(function () { return SB.Jobs.billDone(s, show); }, false), pj, js;
+      function put(k, stt, who, line) { out[k] = { key: k, st: stt, who: who || '', line: line || '' }; }
+      if (!tb) put('VET', 'DONE', '', FS('noTour'));
+      else { vs = vetOf(s, tour); put('VET', !vs || vs.vetted ? 'DONE' : (vs.waiting && !vs.left.length ? 'WAIT' : 'TODO'), vs && vs.waiting ? FS('whoWord') : '', tb.name); }
+      put('ROOM', ri.st, ri.k === 'held' ? bare(ri.room && ri.room.name) : (ri.k === 'wait' ? bare(ri.names[0]) : ''), ri.room ? ri.room.name : '');
+      if (!tb) put('TOLD', 'DONE', '', FS('noTour'));
+      else if (te && te.confirmed) put('TOLD', 'DONE', '', tb.name);
+      else if (te && te.state === 'WAIT') put('TOLD', 'WAIT', tb.name);
+      else if (!booked) put('TOLD', 'NOT');
+      else put('TOLD', 'TODO', '', tb.name);
+      put('BILL', liveIds(bill).length >= 2 ? 'DONE' : 'TODO');
+      locals.forEach(function (e) { if (e.state === 'WAIT') waits.push(e.band.name); });
+      if (!locals.length) put('ASKS', 'NOT');
+      else if (troublesOf(s).length || locals.some(function (e) { return e.state === 'GONE' || e.state === 'NO' || e.state === 'COUNTER'; })) put('ASKS', 'TODO');
+      else if (locals.every(function (e) { return e.state === 'YES'; })) put('ASKS', 'DONE');
+      else if (waits.length && !locals.some(function (e) { return e.state === 'PENCIL'; })) put('ASKS', 'WAIT', waits[0]);
+      else put('ASKS', booked ? 'TODO' : 'NOT');
+      if (flyer === 'MADE') put('FLYER', 'DONE'); else if (flyer || done) put('FLYER', 'TODO'); else put('FLYER', 'NOT');
+      pj = promoJobs(v); js = jobsState(pj);
+      if (flyer !== 'MADE' || !pj.length) put('WORD', pj.length && flyer === 'MADE' && jobsDone(pj) ? 'DONE' : 'NOT');
+      else put('WORD', js.state === 'DONE' ? 'DONE' : (js.state === 'WAIT' ? 'WAIT' : 'TODO'), js.who);
+      put('NIGHT', days <= 0 ? 'TODO' : 'NOT', '', days > 0 ? T('card', days === 1 ? 'inDay' : 'inDays', { n: days }) : T('card', 'tonight'));
+      return STAGES.map(function (k) { return out[k]; });
+    }
+    function stampText(sg) { return sg.st === 'WAIT' ? (sg.who ? FS('st.WAIT', { name: short(sg.who, 16).toUpperCase() }) : FS('st.WAIT0')) : FS('st.' + sg.st); }
+    /* the strip shows the six parts of a show (user 2026-11-28: touring band > venue > locals > flyer > word out > show);
+     * each part stamps from the steps inside it: looking into the band and telling them it's on are the touring band,
+     * the bill and the asks are the locals */
+    var GROUPS = [['BAND', ['VET', 'TOLD']], ['VENUE', ['ROOM']], ['LOCALS', ['BILL', 'ASKS']], ['FLYER', ['FLYER']], ['WORD', ['WORD']], ['SHOW', ['NIGHT']]];
+    function grouped(stages) {
+      var by = {};
+      stages.forEach(function (sg) { by[sg.key] = sg; });
+      return GROUPS.map(function (g) {
+        var parts = g[1].map(function (k) { return by[k]; }).filter(Boolean), st, who = '', i;
+        function any(x) { return parts.some(function (p) { return p.st === x; }); }
+        if (parts.every(function (p) { return p.st === 'DONE'; })) st = 'DONE';
+        else if (any('TODO')) st = 'TODO';
+        else if (any('WAIT') || any('DONE')) st = 'WAIT';
+        else st = 'NOT';
+        for (i = 0; i < parts.length; i++) if (parts[i].st === st && parts[i].who) { who = parts[i].who; break; }
+        return { key: g[0], st: st, who: st === 'WAIT' ? who : '', line: parts.map(function (p) { return p.line; }).filter(Boolean)[0] || '' };
+      });
+    }
+    function stageStrip(stages) {
+      stages = grouped(stages);
+      return h('ol', { class: 'fs-stages', aria: { label: FS('stages') } }, stages.map(function (sg, i) {
+        var t = stampText(sg);
+        return h('li', { class: 'fs-stage is-' + sg.st.toLowerCase(), data: { tut: 'stage', 'tut-ref': sg.key },
+                         aria: { label: FS('stageL', { n: i + 1, stage: FS('stage.' + sg.key).toLowerCase(), stamp: t.toLowerCase() }) + (sg.line ? ' ' + sg.line : '') } }, [
+          h('span', { class: 'fs-stagename', aria: { hidden: 'true' }, text: (i + 1) + ' ' + FS('stage.' + sg.key) }),
+          h('span', { class: 'fs-stamp', aria: { hidden: 'true' }, text: t })
+        ]);
+      }));
+    }
+
+    /* ---------------- NEXT: the one thing to do now, with its one button ---------------- */
+    function nextOf(s, v, bill, stages) {
+      var by = {}, show = v.show, tour = tourIdOf(s, show), tb = tour ? s.bands[tour] : null, q = reqOf(s, show), names = [], ri, e, tr, vs, sa, i,
+          N = function (k, c) { return FS('nx.' + k, c); }, booked = show.status === 'CONFIRMED' || !!show.roomId, asks = asksFor(s, showId);
+      stages.forEach(function (sg) { by[sg.key] = sg; });
+      function night(t) { return { text: t, night: true }; }
+      function phone(t, p) { return { text: t, btn: { text: FS('go.phone'), label: FS('goL.phone'), fn: function () { SB.UI.go('inbox', p || {}); } } }; }
+      function thread() { return q && q.messageId ? { messageId: q.messageId } : {}; }
+      if (tonightV && !tonightV.open) return night(T('card', tonightV.called ? 'nx.nothing' : 'nx.notOpen'));
+      if (daysTo(s, show.day) <= 0) return night(T('card', 'nx.showNight'));
+      if (by.VET && by.VET.st === 'TODO' && tb) return phone(N('vet', { band: bandWord(tb.name) }), thread());
+      if (by.ROOM && by.ROOM.st === 'TODO' && (!by.VET || by.VET.st === 'DONE')) {
+        ri = roomInfo(s, v);
+        return phone(ri.k === 'offer' ? N('roomOffer', { room: ri.offer.room }) : N('room'), { rooms: showId });
+      }
+      if (by.TOLD && by.TOLD.st === 'TODO' && tb) return phone(N('told', { band: bandWord(tb.name) }), thread());
+      tr = troublesOf(s)[0];
+      if (tr) return { text: N('trouble', { band: bandWord(nameOf(s, tr.bandId)) }), btn: { text: FS('go.see'), label: FS('goL.see'), fn: function () { focusOn('asks'); } } };
+      e = bill.filter(function (x) { return x.state === 'GONE' || x.state === 'NO'; })[0];
+      /* close to the night, a bill with two bands who said yes goes ahead with them (user 2026-11-28): the empty slots come
+       * off and the flyer gets made, instead of chasing one more band until it is too late for the flyer */
+      var yesN = bill.filter(function (x) { return x.state === 'YES'; }).length, late = (SB.Config.JOBS.MAKE_FLYER.ideal || 10) + 2;
+      if (e && booked && yesN >= 2 && daysTo(s, show.day) <= late && by.FLYER && by.FLYER.st !== 'DONE' &&
+          !bill.some(function (x) { return x.state === 'WAIT' || x.state === 'COUNTER'; }))
+        return { text: N('goWith', { n: yesN, d: daysTo(s, show.day) }), btn: { text: FS('go.goWith'), label: FS('goL.goWith'), fn: function () {
+          writeDraft(idsOf(cur).filter(function (id) { return !bill.some(function (x) { return x.id === id && (x.state === 'GONE' || x.state === 'NO' || x.state === 'PENCIL'); }); }));
+          SB.UI.go('flyerdesk', { showId: showId });
+        } } };
+      if (e) return { text: N('gone', { band: bandWord(e.band.name), what: FS('nx.goneWhat.' + e.state) }), btn: { text: FS('go.fill'), label: FS('goL.fill', { band: e.band.name }), fn: function () { fillSlot(e); } } };
+      if (liveIds(bill).length < 2) return { text: N('draft'), btn: { text: FS('go.roster'), label: FS('goL.roster'), fn: function () { focusOn('roster'); } } };
+      e = bill.filter(function (x) { return x.state === 'COUNTER'; })[0];
+      if (e) return { text: N('counter', { band: bandWord(e.band.name) }), btn: { text: FS('go.see'), label: FS('goL.see'), fn: function () { focusOn('asks'); } } };
+      if (booked) {
+        e = bill.filter(function (x) { return x.state === 'PENCIL' && !x.touring; })[0];
+        if (e) {
+          vs = vetOf(s, e.id);
+          if (vs && !vs.vetted) {
+            if (vetBtn(e.band, vs)) return { text: N('vetLocal', { band: bandWord(e.band.name) }), btn: vetBtn(e.band, vs) };
+          } else if (canMsg && canMsg.ok === false) return night(T('card', 'nx.noMsg', { why: whyT(canMsg) }));
+          else return { text: N('ask', { band: bandWord(e.band.name) }), btn: { text: FS('ask'), label: FS('askL', { band: e.band.name }), hours: mailH(), fn: function () { askBand(st(), e.id, slotKey(cur, e)); } } };
+        }
+      }
+      if (show.status === 'CONFIRMED' && show.crew && !show.crew.sound) {
+        sa = askOf(asks, function (a) { return a.kind === 'CREW' && a.payload && a.payload.role === 'sound'; });
+        if (sa && OPEN_ASK[sa.status]) names.push(first(s, sa.toId));
+        else return { text: N('sound'), btn: { text: FS('go.crew'), label: FS('goL.crew'), fn: function () { sel = 'sound'; focusOn('details'); } } };
+      }
+      if (show.status === 'CONFIRMED' && show.crew && !show.crew.floor) return { text: N('door'), btn: { text: FS('go.doorMe'), label: T('show', 'youWork'), fn: function () { act(function (x) { return SB.Shows.setCrew(x, showId, 'floor', 'player'); }); } } };
+      if (by.FLYER && by.FLYER.st === 'TODO') return { text: N('flyer'), btn: { text: FS('go.mat'), label: FS('goL.mat'), fn: function () { SB.UI.go('flyerdesk', { showId: showId }); } } };
+      if (by.WORD && by.WORD.st === 'TODO') return { text: N('word'), btn: { text: FS('go.todo'), label: FS('goL.todo'), fn: openTodo } };
+      if (by.VET && by.VET.st === 'WAIT' && tb) return night(N('vetWait', { band: bandWord(tb.name) }));
+      stages.forEach(function (sg) { if (sg.st === 'WAIT' && sg.who && sg.key !== 'VET' && names.indexOf(sg.who) < 0) names.push(sg.who); });
+      bill.forEach(function (x) { if (x.state === 'WAIT' && names.indexOf(x.band.name) < 0) names.push(x.band.name); });
+      names = names.filter(Boolean);
+      if (names.length) return night(N('waiting', { names: names.slice(0, 3).join(', ') }));
+      i = safe(function () { return SB.Mail.needsYou(s).length; }, 0);
+      return night(i ? T('card', 'nx.nothingPhone', { n: i }) : T('card', 'nx.nothing'));
+    }
+    function nextLine(s, nx) {
+      var b = nx.btn, btn = null, w = D.mw(T('card', 'next'), 20);
+      /* waiting is calling it a night, and that is the pinned clock's button: the line points at it */
+      if (nx.night) btn = tonightV && tonightV.open ? h('span', { class: 'cb-typed cb-small cb-nexthint', text: T('card', /call it a night|go to the show/i.test(nx.text || '') ? 'toClockShort' : 'toClock') }) : null;
+      else if (b && b.hours > 0) btn = costAct({ text: b.text, label: b.label, fk: 'next', hours: b.hours, fn: b.fn, refusal: b.refusal, size: 12, tut: 'next-go', tutRef: showId });
+      else if (b) btn = D.act(b.text, b.label || b.text, 'next', b.fn, { size: 12, tut: 'next-go', tutRef: showId });
+      return h('div', { class: 'cb-next fs-next' + (nx.night ? ' is-night' : ''), role: 'group', aria: { label: T('card', 'nextL') } }, [
+        h('span', { class: 'cb-nextword', aria: { hidden: 'true' } }, D.art(D.swipe(2, 17, w + 8, 20) + D.marker(T('card', 'next'), 5, 24, 20, { seed: 'nx' }), w + 14, 32)),
+        h('p', { class: 'cb-typed cb-nexttext', role: 'status', text: nx.text || '' }),
+        btn
+      ]);
+    }
+
+    /* ---------------- left page: THE ROSTER ---------------- */
+    function rosterPage(s, v, bill) {
+      var all = SB.Card && SB.Card.roster ? (safe(function () { return SB.Card.roster(s, showId, { sort: ui.sort }); }, []) || []) : [], rows, genres = [], onIds = liveIds(bill),
+          beefs = SB.Card && SB.Card.knownBeefs ? (safe(function () { return SB.Card.knownBeefs(s, showId); }, []) || []) : [];
+      all.forEach(function (r) { if (genres.indexOf(r.genre) < 0) genres.push(r.genre); });
+      if (ui.genre && genres.indexOf(ui.genre) < 0) ui.genre = '';
+      rows = all.filter(function (r) {
+        if (ui.genre && r.genre !== ui.genre && r.genre2 !== ui.genre) return false;
+        if (ui.crowd && GK.indexOf(ui.crowd) >= 0 && !((r.crowd || [])[GK.indexOf(ui.crowd)] >= 0.6)) return false;
+        return true;
+      });
+      return [
+        h('h2', { class: 'fs-head', aria: { label: FS('roster') } }, D.word(FS('roster'), 22)),
+        h('p', { class: 'cb-typed cb-small fs-note', text: FS('rosterHint') }),
+        all.length ? h('div', { class: 'fs-filters' }, [
+          genres.length > 1 ? D.tabs({ label: FS('genres'), size: 11, items: [{ text: FS('allGenres'), label: FS('allGenres'), on: !ui.genre, fk: 'g-all', onClick: function () { ui.genre = ''; render(); } }].concat(genres.sort().map(function (g) {
+            var nm = word('genre.' + g + '.name', g);
+            return { text: String(nm).toUpperCase(), label: FS('genreL', { g: nm }), on: ui.genre === g, fk: 'g-' + g, onClick: function () { ui.genre = ui.genre === g ? '' : g; render(); } };
+          })) }) : null,
+          D.tabs({ label: FS('crowds'), size: 11, items: [{ text: FS('allCrowds'), label: FS('allCrowds'), on: !ui.crowd, fk: 'c-all', onClick: function () { ui.crowd = ''; render(); } }].concat(GK.map(function (g) {
+            return { text: FS('crowdChip.' + g), label: FS('crowdL', { g: FS('crowdWord.' + g) }), on: ui.crowd === g, fk: 'c-' + g, onClick: function () { ui.crowd = ui.crowd === g ? '' : g; render(); } };
+          })) }),
+          D.tabs({ label: FS('sort'), size: 11, items: ['pull', 'name'].map(function (k) {
+            return { text: FS('sortBy.' + k), label: FS('sortL', { by: FS('sortBy.' + k).toLowerCase() }), on: ui.sort === k, fk: 'sort-' + k, onClick: function () { ui.sort = k; render(); } };
+          }) })
+        ]) : null,
+        !all.length ? h('p', { class: 'cb-typed fs-empty', text: FS('rosterNone') }) : (!rows.length ? h('p', { class: 'cb-typed fs-empty', text: FS('rosterNoFit') }) : null),
+        rows.length ? h('ul', { class: 'fs-roster' }, rows.map(function (r, i) { return safe(function () { return sticker(s, r, i, onIds, beefs); }, null); })) : null
+      ];
+    }
+    function crowdBars(r) {
+      return h('span', { class: 'fs-crowd' + (r.crowdKnown ? '' : ' is-guess'), aria: { hidden: 'true' } }, GK.map(function (g, k) {
+        var x = Math.max(0, Math.min(1, (r.crowd || [])[k] || 0));
+        return h('span', { class: 'fs-bar' }, [h('span', { class: 'fs-bar-l', text: FS('crowdChip.' + g) }), h('span', { class: 'fs-bar-t' }, h('span', { class: 'fs-bar-f', style: { width: Math.round(x * 100) + '%' } }))]);
+      }));
+    }
+    function crowdSay(r) {
+      var who = GK.filter(function (g, k) { return ((r.crowd || [])[k] || 0) >= 0.6; }).map(function (g) { return FS('crowdWord.' + g); });
+      return FS(r.crowdKnown ? 'crowdSay' : 'crowdGuess', { who: who.length ? who.join(', ') : FS('crowdMixed') });
+    }
+    /* one band on the roster: a sticker that drags onto the bill (or is pressed into the next open slot), then the
+       half-hour check that vetting still wants, under it */
+    function sticker(s, r, i, onIds, beefs) {
+      var on = onIds.indexOf(r.id) >= 0, vs = r.vetted ? null : vetOf(s, r.id), pay = r.own ? payWords({ pay: 'FREE' }) : payWords(r.ask), stage = r.trust && r.trust.stage ? word('stage.' + r.trust.stage, lower(r.trust.stage)) : '',
+          bf = beefs.filter(function (b) { return (b.a === r.id && onIds.indexOf(b.b) >= 0) || (b.b === r.id && onIds.indexOf(b.a) >= 0); })[0], other = bf ? nameOf(s, bf.a === r.id ? bf.b : bf.a) : '',
+          g = word('genre.' + r.genre + '.name', r.genre) + (r.genre2 ? ' / ' + word('genre.' + r.genre2 + '.name', r.genre2) : ''), marks = [], says = [], el, flag = vetOf(s, r.id);
+      if (r.acoustic) { marks.push(FS('acoustic')); says.push(FS('acousticL')); }
+      if (r.promised) { marks.push(FS('promised')); says.push(FS('promisedL', { n: Math.max(0, (r.promiseBy || 0) - s.clock.day) })); }
+      if (!r.vetted) { marks.push(FS('notVetted')); says.push(FS('notVettedL')); }
+      if (r.checked && r.playingThatWeek) { marks.push(FS('playing')); says.push(FS('playingL')); }
+      else if (r.checked && r.playingLots) { marks.push(FS('playingLots')); says.push(FS('playingLotsL')); }
+      else if (r.checked) { marks.push(FS('freeThen')); says.push(FS('freeThenL')); }
+      if (bf) { marks.push(FS('beefWith', { name: String(other).toUpperCase() })); says.push(FS('beefWithL', { name: other })); }
+      if (flag && flag.flag) marks.push(FS('vetFlag'));
+      el = h('button', { type: 'button', class: 'fs-stk pz-hl' + (on ? ' is-on' : '') + (i % 3 === 1 ? ' is-tilt1' : (i % 3 === 2 ? ' is-tilt2' : '')), disabled: on,
+                         aria: { label: [r.name, g, crowdSay(r), r.pull ? FS('pullsL', { n: r.pull.text }) : FS('pullsNoneL'), FS('asksL', { pay: pay.long }),
+                                         r.upfront > 0 ? FS('upfrontL', { n: money(r.upfront) }) : '', stage ? FS('withYou', { stage: stage }) : ''].concat(says).concat([on ? FS('onBillL') : FS('putL')]).filter(Boolean).join(' ').replace(/\.\s*\./g, '.') },
+                         data: { fk: 'stk-' + r.id, tut: 'roster-band', 'tut-ref': r.id }, on: { click: function () { if (!on) pressOn(s, r.id); } } }, [
+        h('span', { class: 'fs-stk-name', text: r.name }),
+        h('span', { class: 'fs-stk-genre', text: String(g).toUpperCase() }),
+        crowdBars(r),
+        h('span', { class: 'fs-stk-facts' }, [
+          h('span', { class: 'fs-stk-pull', text: r.pull ? FS('pulls', { n: r.pull.text }) : FS('pullsNone') }),
+          h('span', { class: 'fs-stk-ask', text: FS('asks', { pay: pay.short }) + (r.upfront > 0 ? ', ' + FS('upfront', { n: money(r.upfront) }) : '') }),
+          stage ? h('span', { class: 'fs-stk-with', text: stage }) : null
+        ]),
+        marks.length ? h('span', { class: 'fs-stk-marks' }, marks.map(function (m) { return h('span', { class: 'fs-mark' + (m === FS('notVetted') || m === FS('vetFlag') || m === FS('playing') || (bf && m.indexOf(String(other).toUpperCase()) >= 0) ? ' is-hot' : ''), text: m }); })) : null,
+        on ? h('span', { class: 'fs-stk-on', text: FS('onBill') }) : null
+      ]);
+      if (!on) D.draggable(el, { id: r.id, from: 'roster' }, dropOn);
+      return h('li', { class: 'fs-rosterrow' }, [el, !r.vetted && !r.own ? vetEl(s.bands[r.id], vs, 'rvet-') : null]);
+    }
+
+    /* ---------------- right page: THE BILL ---------------- */
+    function arrowSvg(up) { return '<path d="' + (up ? 'M11 3L19 15H3Z' : 'M11 15L19 3H3Z') + '" fill="' + D.TONER + '" stroke="' + D.TONER + '" stroke-width="1.6" stroke-linejoin="round"/>'; }
+    function stateWord(e) { return FS('state.' + e.state, { name: short(String(e.band.name || '').toUpperCase(), 18) }); }
+    function billPiece(s, v, bill) {
+      var n = bill.length >= 3 ? Math.max(MAX_BILL, bill.length) : 3, locked = !!(v.show.bill && v.show.bill.locked), slots = [], i, bands = liveIds(bill).map(function (id) { return s.bands[id]; }).filter(Boolean);
+      for (i = 0; i < n; i++) slots.push(slotEl(s, v, bill, i, locked));
+      return piece('fs-billpiece', 'white', [
+        h('div', { class: 'fs-headrow' }, [h('h2', { class: 'fs-head', aria: { label: FS('bill') } }, D.word(FS('bill'), 22)),
+          bands.length ? D.listen({ bill: bands, text: T('bill', 'hearBill'), stopText: T('bill', 'listenStop'), label: T('bill', 'hearBillL'), fk: 'hear-bill' }) : null]),
+        /* "drafting is free" only while it is: once the bill is locked the locked line says what a change costs */
+        locked ? null : h('p', { class: 'cb-typed cb-small fs-note', text: FS('free') }),
+        locked ? h('p', { class: 'cb-typed cb-small cb-locked', text: T('show', 'locked') }) : null,
+        h('ol', { class: 'fs-slots', aria: { label: FS('billL') } }, slots)
+      ], { label: FS('bill') });
+    }
+    function slotEl(s, v, bill, i, locked) {
+      var e = bill[i] || null, n = bill.length, key = slotKeyAt(i, Math.max(n, i + 1)), head = FS('slot', { n: i + 1 }) + (e ? ' · ' + FS('slotName.' + slotKeyAt(i, n)) : ''), card, time = '', st0, ink;
+      if (!e) {
+        return h('li', { class: 'fs-slot is-empty', data: { drop: 'slot:' + i, tut: 'bill-slot', 'tut-ref': String(i) } }, [
+          h('span', { class: 'fs-slothead', aria: { hidden: 'true' }, text: FS('slot', { n: i + 1 }) }),
+          h('button', { type: 'button', class: 'fs-slotempty pz-hl', data: { fk: 'slot-' + i }, aria: { label: FS('slotEmptyL', { n: i + 1 }) }, text: FS('slotEmpty'), on: { click: function () { focusOn('roster'); } } })
+        ]);
+      }
+      if (num(e.start)) time = FS('onAt', { t: SB.time.clock(e.start) });
+      st0 = stateWord(e);
+      ink = e.state === 'YES' ? 'is-ink' : (e.state === 'PENCIL' || e.state === 'TOLD0' ? 'is-pencil' : (e.state === 'NO' || e.state === 'GONE' ? 'is-struck' : 'is-wait'));
+      card = h('div', { class: 'fs-slotband ' + ink, role: 'group', data: { fk: 'band-' + e.id },
+                        aria: { label: FS('slotL', { n: i + 1, band: e.band.name, state: st0.toLowerCase(), time: time ? ', ' + time.toLowerCase() : '' }) + (e.touring ? ' ' + FS('touring').toLowerCase() + '.' : '') } }, [
+        h('span', { class: 'fs-slotname', text: e.band.name }),
+        h('span', { class: 'fs-slotstate', text: st0 }),
+        e.solo ? h('span', { class: 'fs-mark', text: FS('solo') }) : null,
+        e.touring ? h('span', { class: 'fs-mark', text: FS('touring') }) : null,
+        time ? h('span', { class: 'fs-slottime', text: time }) : null
+      ]);
+      if (n > 1 && e.state !== 'GONE') D.draggable(card, { id: e.id, from: 'bill' }, dropOn);
+      return h('li', { class: 'fs-slot is-' + e.state.toLowerCase(), data: { drop: 'slot:' + i, tut: 'bill-slot', 'tut-ref': String(i) } }, [
+        h('span', { class: 'fs-slothead', aria: { hidden: 'true' }, text: head }),
+        card,
+        h('span', { class: 'fs-slotctl', role: 'group', aria: { label: T('card', 'order') + ': ' + e.band.name } }, [
+          n > 1 ? D.thing({ cls: 'cb-mvbtn', label: FS('up', { band: e.band.name }), fk: 'up-' + e.id, tut: 'bill-up', tutRef: e.id, svg: arrowSvg(true), w: 22, h: 18, disabled: i <= 0, onClick: function () { addAt(e.id, i - 1); } }) : null,
+          n > 1 ? D.thing({ cls: 'cb-mvbtn', label: FS('down', { band: e.band.name }), fk: 'dn-' + e.id, tut: 'bill-down', tutRef: e.id, svg: arrowSvg(false), w: 22, h: 18, disabled: i >= n - 1, onClick: function () { addAt(e.id, i + 1); } }) : null,
+          !e.touring ? D.act(FS('takeOff'), FS('takeOffL', { band: e.band.name }), 'off-' + e.id, function () { takeOff(e); }, { size: 10 }) : null
+        ])
+      ]);
+    }
+
+    /* ---------------- THE MATH: the multipliers of the bill as drafted, then the night as it looks ---------------- */
+    function quietText(s, fn) {
+      var sts = s.rng && s.rng.streams, key = SB.Enums.STREAM && SB.Enums.STREAM.TEXT, was = sts && key && Array.isArray(sts[key]) ? sts[key].slice() : null, had = !!(sts && key && sts[key]);
+      try { return fn(); } finally { if (sts && key) { if (was) sts[key] = was; else if (!had) delete sts[key]; } }
+    }
+    function mathOf(s, v, ids) {
+      var sh = v.show, key = JSON.stringify([ids, s.clock.day, sh.door, sh.roomId, sh.status, ((sh.bill && sh.bill.slots) || []).map(function (x) { return x.bandId + (x.solo ? '*' : ''); }),
+                                             sh.promo && sh.promo.flyer ? 1 : 0, sh.flyer && sh.flyer.info ? sh.flyer.info : null, s.notebook && s.notebook.beefs ? s.notebook.beefs.length : 0]);
+      if (ui.mathKey !== key) {
+        ui.mathKey = key;
+        ui.fx = ids.length && SB.Card && SB.Card.factors ? safe(function () { return quietText(s, function () { return SB.Card.factors(s, showId, { bill: ids }); }); }, null) : null;
+        ui.night = ids.length && sh.roomId && SB.Forecast && SB.Forecast.what ? safe(function () {
+          return quietText(s, function () { var w = SB.Forecast.what(s, showId, { bill: ids }), c = w && w.call; return c && num(c.lo) && num(c.hi) ? { lo: c.lo, hi: c.hi } : null; });
+        }, null) : null;
+      }
+      return { fx: ui.fx, night: ui.night };
+    }
+    function bigOf(f) {
+      if (f.id === 'ORDER') return FS('order.' + (f.dir || 'FLAT'));
+      if (f.id === 'UPFRONT') return f.amount > 0 ? money(f.amount) : FS('none');
+      if (f.id === 'PROMISE') return f.bandId ? FS('kept') : FS('none');
+      return 'x' + (num(f.mul) ? f.mul.toFixed(2) : '1.00');
+    }
+    function dirSvg(d) {
+      if (d === 'UP') return '<path d="M8 2L15 13H1Z" fill="' + D.TONER + '"/>';
+      if (d === 'DOWN') return '<path d="M8 14L15 3H1Z" fill="' + D.TONER + '"/>';
+      return '<path d="M2 8H14" stroke="' + D.TONER + '" stroke-width="2.4"/>';
+    }
+    function mathPiece(s, v, bill) {
+      var ids = liveIds(bill), m = mathOf(s, v, ids), fx = m.fx, night = m.night, show = v.show, ex = safe(function () { return SB.Money.exposure(s, showId); }, null), owed = ex && num(ex.total) ? ex.total : 0,
+          price = show.door && !show.door.donation ? (show.door.price || 0) : 0, lines = [];
+      bill.forEach(function (e) {
+        var fee;
+        if (e.confirmed || e.touring || e.state === 'GONE' || e.state === 'NO') return;
+        fee = safe(function () { return SB.Bands.fee(s, e.id, showId); }, null);
+        if (fee && (fee.pay === 'FLAT' || fee.pay === 'GAS') && fee.amount > 0) owed += fee.amount;
+      });
+      if (!show.roomId) lines.push(FS('noRoomYet'));
+      else if (night) {
+        lines.push(FS('heads', { lo: Math.round(night.lo), hi: Math.round(night.hi) }));
+        if (show.door && show.door.donation) lines.push(FS('doorDonation'));
+        else if (price > 0) lines.push(FS('door', { price: money(price), lo: money(Math.round(night.lo * price)), hi: money(Math.round(night.hi * price)) }));
+      }
+      if (owed > 0) lines.push(FS('owed', { n: money(owed) }));
+      if (fx && fx.upfront && fx.upfront.total > 0) lines.push(FS('upfrontTotal', { n: money(fx.upfront.total) }));
+      if (s.money && num(s.money.bank)) lines.push(T('card', 'moneyHave', { have: money(s.money.bank) }));
+      return piece('fs-math', 'bone', [
+        h('h2', { class: 'fs-head', aria: { label: FS('math') } }, D.word(FS('math'), 20)),
+        !fx || !fx.list || !fx.list.length ? h('p', { class: 'cb-typed cb-small', text: FS('mathNone') }) : h('ul', { class: 'fs-fx', aria: { label: FS('mathL') } }, fx.list.map(function (f) {
+          var known = f.known !== false, d = known ? (f.dir || 'FLAT') : 'Q';
+          return h('li', { class: 'fs-fxrow is-' + d.toLowerCase() }, [
+            h('span', { class: 'fs-fxmul', text: known ? bigOf(f) : '?' }),
+            h('span', { class: 'fs-fxdir', aria: { hidden: 'true' } }, known ? D.art(dirSvg(d), 16, 16) : null),
+            h('span', { class: 'fs-fxlabel', text: f.label }),
+            h('span', { class: 'cb-sr', text: ', ' + FS('dir.' + d) + '. ' }),
+            h('p', { class: 'cb-typed cb-small fs-fxwhy', text: f.why || '' })
+          ]);
+        })),
+        fx && fx.shown && num(fx.shown.headsMul) && ids.length ? h('p', { class: 'cb-typed cb-small fs-together', text: FS('together', { m: fx.shown.headsMul.toFixed(2) }) }) : null,
+        h('h3', { class: 'fs-subhead', text: FS('night') }),
+        h('p', { class: 'cb-typed fs-nightline', role: 'status', text: lines.join(' ') })
+      ], { label: FS('math') });
+    }
+
+    /* ---------------- THE ASKS ---------------- */
+    function asksPiece(s, v, bill) {
+      var show = v.show, booked = show.status === 'CONFIRMED' || !!show.roomId, trs = troublesOf(s), rows = [], known = SB.Card && SB.Card.knownBeefs ? (safe(function () { return SB.Card.knownBeefs(s, showId); }, []) || []) : [];
+      bill.forEach(function (e) { if (!e.touring) rows.push(safe(function () { return askRow(s, v, e); }, null)); });
+      return piece('fs-asks', 'white', [
+        h('h2', { class: 'fs-head', aria: { label: FS('asksHead') } }, D.word(FS('asksHead'), 20)),
+        !booked && rows.length ? h('p', { class: 'cb-typed cb-small fs-note', text: FS('asksEarly') }) : null,
+        h('p', { class: 'cb-typed cb-small cb-msgcost' + (canMsg && canMsg.ok === false ? ' cb-whynot' : ''), text: canMsg && canMsg.ok === false ? whyT(canMsg) : T('card', 'msgCost', { cost: costT(mailH()).toLowerCase() }) }),
+        trs.map(function (t) { return safe(function () { return holeEl(s, t); }, null); }),
+        rows.length ? h('ul', { class: 'fs-asklist' }, rows) : h('p', { class: 'cb-typed cb-small', text: FS('asksNone') }),
+        liveIds(bill).length >= 2 ? h('div', { class: 'cb-row fs-beefrow' }, [
+          costAct({ text: FS('badBlood'), label: FS('badBloodL'), fk: 'bad-blood', hours: checkH(), size: 11, tut: 'bad-blood', tutRef: showId, fn: runBeef })
+        ]) : null,
+        known.length ? h('ul', { class: 'fs-beefs' }, known.map(function (b) {
+          return h('li', { class: 'cb-typed cb-small' + (b.both ? ' is-hot' : ''), text: FS('beefKnown', { a: nameOf(s, b.a), b: nameOf(s, b.b), why: b.why || '' }) });
+        })) : null,
+        ui.noTime ? h('p', { class: 'cb-typed cb-small cb-whynot', role: 'alert', text: ui.noTime }) : null
+      ], { label: FS('asksHead') });
+    }
+    /* a piece of trouble after a yes: a hole in the bill, what happened, and its answers right here */
+    function holeEl(s, t) {
+      return piece('fs-hole', 'newsprint', [
+        h('p', { class: 'fs-holehead', text: FS('hole') }),
+        h('p', { class: 'cb-typed', text: FS('troubleWhat.' + t.kind, { band: nameOf(s, t.bandId), other: nameOf(s, t.otherId) }) }),
+        h('div', { class: 'fs-choices' }, (t.choices || []).map(function (c) {
+          return h('div', { class: 'fs-choice' }, [
+            D.act(String(c.label).toUpperCase(), c.label + (c.likely ? '. ' + c.likely : ''), 'tr-' + t.messageId + '-' + c.id, function () {
+              act(function (x) { return SB.Card.answerTrouble(x, t.messageId, c.id); }, { say: function (r) { return r && r.text ? r.text : ''; } });
+            }, { size: 11 }),
+            c.likely ? h('p', { class: 'cb-typed cb-small', text: c.likely }) : null
+          ]);
+        }))
+      ], { label: FS('hole') });
+    }
+    function askRow(s, v, e) {
+      var b = e.band, name = b.name, vs = e.state === 'PENCIL' ? vetOf(s, e.id) : null, kids = [], sc, fee, pw, a = e.ask, acts = [];
+      kids.push(h('span', { class: 'fs-askname', text: name }));
+      kids.push(h('span', { class: 'fs-askstate is-' + e.state.toLowerCase(), text: stateWord(e) }));
+      if (e.state === 'WAIT' || e.state === 'COUNTER') { if (a) { kids.push(askStatus(s, a, name)); kids.push(askActs(a, null)); } }
+      else if (e.state === 'NO') {
+        if (a && a.answer && a.answer.text) kids.push(h('p', { class: 'cb-typed cb-small', text: '“' + a.answer.text + '”' }));
+        acts.push(costAct({ text: FS('askAgain'), label: FS('askAgainL', { band: name }), fk: 'again-' + e.id, hours: mailH(), size: 11, fn: function () { askBand(st(), e.id, slotKey(cur, e)); } }));
+        acts.push(D.act(FS('go.fill'), FS('goL.fill', { band: name }), 'fill-' + e.id, function () { fillSlot(e); }, { size: 11 }));
+      } else if (e.state === 'GONE') {
+        kids.push(h('p', { class: 'cb-typed cb-small', text: FS('droppedWhat', { band: name, why: (e.dropped && e.dropped.why) || '' }).replace(/:\s*\./, '.') }));
+        if (e.dropped && e.dropped.willing && SB.Shows.putBack) acts.push(D.act(T('card', 'putBack'), T('card', 'putBackL', { band: name }), 'putback-' + e.id, function () { act(function (x) { return SB.Shows.putBack(x, showId, e.id); }); }, { size: 11 }));
+        acts.push(D.act(FS('go.fill'), FS('goL.fill', { band: name }), 'fill-' + e.id, function () { fillSlot(e); }, { size: 11 }));
+      } else if (e.state === 'PENCIL') {
+        if (vs && !vs.vetted) kids.push(vetEl(b, vs, 'avet-'));
+        else {
+          sc = schedOf(s, e.id);
+          if (sc) kids.push(h('p', { class: 'cb-typed cb-small fs-sched' + (sc.free === false ? ' is-hot' : ''), text: FS('sched.' + (sc.free === false ? 'BUSY' : (sc.lots ? 'LOTS' : 'FREE'))) }));
+          fee = safe(function () { return SB.Bands.fee(s, e.id, showId); }, null); pw = payWords(fee);
+          if (!b.isPlayer) kids.push(h('p', { class: 'cb-typed cb-small cb-paywords', text: name + ' ' + pw.long + (pw.k !== 'FREE' && SB.text.has('ui.bill.payWhen.' + pw.k) ? '. ' + T('bill', 'payWhen.' + pw.k) : '.') }));
+          if (!sc) acts.push(costAct({ text: FS('check'), label: FS('checkL', { band: name }), fk: 'sched-' + e.id, hours: checkH(), size: 11, tut: 'check-sched', tutRef: e.id, fn: function () { runCheck(e.id); } }));
+          acts.push(costAct({ text: FS('ask'), label: FS('askL', { band: name }), fk: 'ask-' + e.id, hours: mailH(), size: 11, tut: 'ask-band', tutRef: e.id, fn: function () { askBand(st(), e.id, slotKey(cur, e)); } }));
+        }
+      }
+      if (acts.length) kids.push(h('div', { class: 'cb-row fs-askacts' }, acts));
+      return h('li', { class: 'fs-ask is-' + e.state.toLowerCase(), data: { band: e.id } }, kids);
+    }
+
+    /* ---------------- the room, the flyer and the word: where they stand, and the button that goes there ---------------- */
+    function standsPiece(s, v) {
+      var show = v.show, ri = roomInfo(s, v), d = SB.time.fmt(show.day, 'short'), pj = promoJobs(v), np = pj.filter(function (j) { return j.status === 'DONE'; }).length,
+          flyer = show.promo && show.promo.flyer ? 'Made' : (show.flyer && show.flyer.recipe ? 'Pasted' : 'None'), done = safe(function () { return SB.Jobs.billDone(s, show); }, false), rt, ft, wt;
+      if (ri.k === 'booked') rt = FS('roomBooked', { room: ri.room ? ri.room.name : '', d: d });
+      else if (ri.k === 'held') rt = ri.need ? FS('roomHeld', { room: ri.room ? ri.room.name : '', d: d, need: ri.need }) : FS('roomYours', { room: ri.room ? ri.room.name : '', d: d });
+      else if (ri.k === 'offer') rt = FS('roomOffer', { room: ri.offer.room, nights: ri.offer.nights || '' });
+      else if (ri.k === 'wait') rt = FS('roomWait', { rooms: ri.names.join(', ') });
+      else rt = FS('roomNone');
+      ft = FS('flyer' + flyer) + (flyer !== 'Made' && !done ? ' ' + FS('flyerWait') : '');
+      wt = flyer !== 'Made' || !pj.length ? FS('wordNone') : FS('wordLine', { n: np, of: pj.length });
+      function line(head, text, btn) {
+        return h('div', { class: 'fs-stand' }, [h('span', { class: 'fs-standhead', text: head }), h('p', { class: 'cb-typed cb-small', text: text }), btn]);
+      }
+      return piece('fs-stands', 'white', [
+        line(FS('room'), rt, D.act(FS('go.phone'), FS('goL.phone'), 'go-phone', function () { SB.UI.go('inbox', { rooms: showId }); }, { size: 11 })),
+        line(FS('flyer'), ft, D.act(FS('go.mat'), FS('goL.mat'), 'go-mat', function () { SB.UI.go('flyerdesk', { showId: showId }); }, { size: 11 })),
+        line(FS('word'), wt, flyer === 'Made' && SB.UI.wordOut
+          ? h('span', { class: 'fs-btns' }, [D.act(FS('go.word'), FS('goL.word'), 'go-word', function () { SB.UI.wordOut.open(showId); }, { size: 11 }),
+                                             D.act(FS('go.todo'), FS('goL.todo'), 'go-todo', openTodo, { size: 11 })])
+          : D.act(FS('go.todo'), FS('goL.todo'), 'go-todo', openTodo, { size: 11 }))
+      ]);
+    }
+
+    /* ---------------- THE DETAILS (folded): the deal and door price, sound and door crew ---------------- */
+    function detailRows(s, v) {
+      var show = v.show, rows = [], asks = asksFor(s, showId), q = reqOf(s, show), tourId = q && q.bandId && s.bands && s.bands[q.bandId] ? q.bandId : null,
+          terms = askOf(asks, function (a) { return a.kind === 'TERMS'; }), d = v.deal || {}, sec = v.security, onBill = {}, c, st0, paid, ex;
+      function waitState(k) { return k === 'TONIGHT' || k === 'WAITING' ? 'WAIT' : (k === 'NO' || k === 'COUNTER' ? 'BAD' : null); }
+      function asked(a) { return a.status === 'QUEUED' ? null : T('card', 'asked', { day: sinceOf(s, a) }); }
+      function crew(role, key, need) {
+        var cr = show.crew[role], a = askOf(asks, function (x) { return x.kind === 'CREW' && x.payload && x.payload.role === role; }), stc = cr ? 'YES' : (a && a.status !== 'YES' ? askState(a) : 'EMPTY'),
+            who = a ? first(s, a.toId) : '', wt = waitState(stc);
+        if (stc === 'EMPTY' && !need) stc = 'OPT';
+        rows.push({ key: key, label: T('card', key), value: cr ? (cr === 'player' ? T('show', 'you') : first(s, cr)) : (a && a.status !== 'YES' ? who : ''), struck: !cr && stc === 'NO',
+                    st: stc, stText: wt === 'WAIT' ? asked(a) : null, hot: stc === 'NO' || (need && stc === 'EMPTY' && show.status === 'CONFIRMED') });
+      }
+      ((show.bill && show.bill.slots) || []).forEach(function (x) { onBill[x.bandId] = true; });
+      /* a request's touring band: the offer (change the deal and send it) until they take it */
+      if (tourId && !onBill[tourId] && ((terms && OPEN_ASK[terms.status]) || q.status === 'NEW' || q.status === 'REPLIED' || q.status === 'NEGOTIATING')) {
+        c = bandCard(s, tourId);
+        st0 = terms && terms.status !== 'YES' ? askState(terms) : 'OFFER';
+        if (c) rows.push({ key: 'offer', kind: 'offer', label: T('card', 'offerRow'), band: c, ask: terms, req: q, value: c.name, st: st0, stText: terms && terms.status === 'SENT' ? asked(terms) : null,
+                           hot: !!terms && (terms.status === 'COUNTER' || terms.status === 'NO' || terms.status === 'SILENT') });
+      }
+      paid = ((show.bill && show.bill.slots) || []).some(function (x) { return (x.fee || 0) > 0; });
+      if (tourId || paid || (d.guarantee || 0) > 0) {
+        ex = safe(function () { return SB.Money.exposure(s, showId); }, null);
+        rows.push({ key: 'deal', label: T('card', 'deal'), value: tourId || (d.guarantee || 0) > 0 ? word('deal.' + (d.shape || 'DOOR') + '.name', lower(d.shape || 'DOOR')) + ((d.guarantee || 0) > 0 ? ' ' + money(d.guarantee) : '') : T('card', 'owe', { amount: money(ex && num(ex.total) ? ex.total : 0) }),
+                    st: d.agreedDay != null ? 'YES' : null });
+      }
+      rows.push({ key: 'price', label: T('card', 'price'), value: (show.door.donation ? T('show', 'donation') : '$' + (show.door.price || 0)) + ' · ' + word('ages.' + show.door.ages, show.door.ages) });
+      crew('sound', 'sound', true);
+      rows.push({ key: 'door', label: T('card', 'door'), value: show.crew.floor ? (show.crew.floor === 'player' ? T('show', 'you') : first(s, show.crew.floor)) : '', st: show.crew.floor ? 'YES' : 'EMPTY' });
+      if (sec && (sec.required || sec.recommended || show.crew.security || asks.some(function (a) { return a.kind === 'CREW' && a.payload && a.payload.role === 'security' && OPEN_ASK[a.status]; }))) crew('security', 'security', !!sec.required);
+      return rows;
+    }
+    function detailPicker(s, v, r, rows) {
+      switch (r.kind || r.key) {
+        case 'offer': return offerPicker(s, v, r);
+        case 'deal': return [dealSection(s, v), rows.some(function (x) { return x.key === 'offer'; }) ? h('div', { class: 'cb-under' }, [D.act(T('card', 'toOffer'), T('card', 'toOfferL'), 'to-offer', function () { pick('offer'); }, { size: 12 })]) : null];
+        case 'price': return doorSection(s, v);
+        case 'sound': return piece('cb-crew', 'white', [crewRow(s, v, 'sound', 'sound')], { label: T('show', 'sound') });
+        case 'security': return piece('cb-crew', 'white', [crewRow(s, v, 'security', 'security'), securityNote(s, v)], { label: T('show', 'security') });
+        case 'door': return floorPicker(s, v, rows);
+      }
+      return null;
+    }
+    function detailsPiece(s, v) {
+      var rows = detailRows(s, v), r, det, adv = [], nightR = [];
+      if (sel && !rows.some(function (x) { return x.key === sel; })) sel = null;
+      r = sel ? rows.filter(function (x) { return x.key === sel; })[0] : null;
+      (v.jobs || []).forEach(function (j) { if (j.covered || j.hidden) return; (j.riders || []).forEach(function (x) { (j.type === 'ADVANCE' ? adv : nightR).push(x); }); });
+      det = h('details', { class: 'fs-details', open: !!ui.details }, [
+        h('summary', { class: 'pz-hl', data: { fk: 'details' } }, [D.stripArt(FS('details'), 12), h('span', { class: 'cb-typed cb-small', text: ' ' + FS('detailsL') })]),
+        h('ol', { class: 'cb-cardrows fs-detailrows', aria: { label: FS('details') } }, rows.map(function (x, j) { return h('li', null, rowThing(x, j, 30, { W: 420 })); })),
+        r ? h('div', { class: 'fs-detailpick', role: 'region', aria: { label: r.label, live: 'polite' } }, [pickHead(r.label + (r.value ? ': ' + r.value : '')), safe(function () { return detailPicker(s, v, r, rows); }, null)]) : null,
+        v.room ? safe(function () { return houseRulesEl(s, v, v.room); }, null) : null,
+        safe(function () { return insuranceRow(s, v); }, null),
+        adv.length ? riders(adv, 'advance', false) : null,
+        nightR.length ? riders(nightR, 'night', false) : null
+      ]);
+      if (det.addEventListener) det.addEventListener('toggle', function () { ui.details = !!det.open; });
+      return h('div', { class: 'cb-piece cb-stock-bone fs-detailspiece' }, det);
     }
     function gone() {
       return h('div', { class: 'cb-gone' }, [C().Empty({ text: T('shows', 'gone') }),
         D.act(T('show', 'back'), T('show', 'back'), 'gone-back', function () { SB.UI.go('shows'); }, { size: 14 })]);
-    }
-    function draw() {
-      var s = st(), v, show, rows, steps, nx, n, tc, tgt, pk, r, i, ink;
-      SB.UI.clear(root);
-      if (!s || !showId || !s.shows || !s.shows[showId]) { root.appendChild(gone()); return; }
-      v = safe(function () { return SB.Shows.view(s, showId); }, null);
-      if (!v) { root.appendChild(gone()); return; }
-      show = v.show;
-      if (!LIVE[show.status]) { root.appendChild(after(s, v)); return; }
-      whatCache = {};
-      /* a new evening: the card opens on what is next again, and last night's "no time" is gone */
-      if (selDay !== s.clock.day) { if (selDay !== null) { auto = true; look = false; } ui.noTime = null; selDay = s.clock.day; }
-      tonightV = safe(function () { return SB.Week.tonight(s); }, null);
-      canMsg = fitsNow(s, mailH());
-      tc = tutCur(s);
-      tutJob = tc && tc.step === 'PROMO' ? tc.jobId : null;
-      /* the guided first show: the card stands on the row the guide is talking about */
-      tgt = tc ? tutRow(s, v, tc) : null;
-      if (auto && tgt) sel = tgt;
-      rows = rowsOf(s, v);
-      if (sel === 'bill') sel = (rows.filter(function (x) { return x.kind === 'slot'; })[0] || rows.filter(function (x) { return x.band; })[0] || { key: null }).key;
-      if (sel && !rows.some(function (x) { return x.key === sel; })) sel = fallbackSel(rows, sel);
-      steps = stepsOf(s, v, rows, tc, auto ? null : sel);
-      nx = nextOf(s, v, rows, steps, tc);
-      /* nothing picked: the row NEXT is about, else the first open row of the first step that is not done */
-      if (auto || !sel) {
-        r = nx.row && rows.some(function (x) { return x.key === nx.row; }) ? nx.row : null;
-        if (!r) for (i = 0; i < steps.length && !r; i++) if (steps[i].state !== 'DONE' && steps[i].state !== 'LOCKED') r = (firstOpen(steps[i]) || {}).key;
-        sel = r || (rows[0] && rows[0].key) || null;
-      }
-      r = rows.filter(function (x) { return x.key === sel; })[0];
-      curStep = r ? stepOfRow(r) : null;
-      n = queuedN(s);
-      pk = picker(s, v, rows);                                    // first: the hold form and the offer slip set what NEXT's button sends
-      nx = nextOf(s, v, rows, steps, tc);                         // again: its button depends on which row is open and what the picker holds
-      ink = hotInk(s);                                           // the city's hot ink: late work, the stay-up hour, what will not fit
-      root.appendChild(h('div', { class: 'cb-show cb-card', data: { sel: sel || '', step: curStep || '' }, style: ink ? { '--hot': ink, '--ck-hot': ink } : null }, [
-        h('div', { class: 'cb-cardleft' }, [
-          showHead(s, show, null, T('show', 'back'), function () { SB.UI.go('shows'); }, SB.time.fmt(show.day, 'dow3') + ' ' + md(show.day), 13),   // the room has its own step; the stamp sits beside the date
-          nextLine(s, nx),
-          h('ol', { class: 'cb-steps', aria: { label: T('card', 'steps') } }, steps.map(function (sp, k) {
-            var open = sp.key === curStep, m = sp.rows.length + (sp.key === 'BILL' ? 1.5 : 0), ht = Math.max(24, Math.min(34, Math.floor(196 / Math.max(1, m))));
-            return h('li', { class: 'cb-step is-' + sp.state.toLowerCase() + (open ? ' is-open' : '') }, [
-              stepThing(sp, k, open),
-              whyButton(sp, k),
-              /* a step with one row is that row: the step's own line says it, so the row is not drawn again under it
-                 (user 2026-11-24: "isnt this the same info twice?") */
-              open && !(sp.key !== 'BILL' && sp.rows.length === 1) ? h('ol', { class: 'cb-cardrows', aria: { label: T('card', 'rows') } }, sp.key === 'BILL' ? billRows(v, sp.rows, ht) : sp.rows.map(function (x, j) { return h('li', null, rowThing(x, j, ht)); })) : null
-            ]);
-          })),
-          foot(s, v, n)
-        ]),
-        h('div', { class: 'cb-pick', role: 'region', aria: { label: T('card', look ? 'forecast' : 'picker'), live: 'polite' } }, pk)
-      ]));
     }
 
     /* ---- tonight's clock on the card (js/ui/clock.js draws it; SB.Week says what fits) ---- */
@@ -1656,180 +2323,6 @@
       return { state: 'WAIT', who: w ? (w.planned.byName || '') : '' };                                                              // somebody else has what is left
     }
 
-    /* Every row says how it stands for the step it is in (r.state): DONE, TODO (the player's move), WAIT (somebody
-     * else's: r.who, asked on r.since), BAD (a no or a counter, or work that is late), HOLD (the room wants something
-     * first), OPT (open, but nothing has to happen there). */
-    function rowsOf(s, v) {
-      var show = v.show, rows = [], asks = asksFor(s, showId), q = show.requestId && s.requests ? s.requests[show.requestId] : null,
-          tourId = q && q.bandId && s.bands && s.bands[q.bandId] ? q.bandId : null, onBill = {}, n = v.bands.length, days = daysTo(s, show.day),
-          hold = askOf(asks, function (a) { return a.kind === 'ROOM_HOLD'; }), conf = askOf(asks, function (a) { return a.kind === 'ROOM_CONFIRM'; }),
-          terms = askOf(asks, function (a) { return a.kind === 'TERMS'; }), slots = { OPEN: [], MIDDLE: [], CLOSE: [] }, noes = {}, st0, c, d = v.deal || {}, pj, np, ex, paid, sec = v.security,
-          offerRow = null, anyBand, rm, owner, unmet, ra, lj, fj, js;
-      function add(r) { rows.push(r); return r; }
-      function waitState(k) { return k === 'TONIGHT' || k === 'WAITING' ? 'WAIT' : (k === 'NO' || k === 'COUNTER' ? 'BAD' : null); }
-      function asked(a) { return a.status === 'QUEUED' ? null : T('card', 'asked', { day: sinceOf(s, a) }); }
-      function crew(role, key, need) {
-        var cur = show.crew[role], a = askOf(asks, function (x) { return x.kind === 'CREW' && x.payload && x.payload.role === role; }), stc = cur ? 'YES' : (a && a.status !== 'YES' ? askState(a) : 'EMPTY'),
-            who = a ? first(s, a.toId) : '', wt = waitState(stc);
-        if (stc === 'EMPTY' && !need) stc = 'OPT';
-        add({ key: key, label: T('card', key), value: cur ? (cur === 'player' ? T('show', 'you') : first(s, cur)) : (a && a.status !== 'YES' ? who : ''), struck: !cur && stc === 'NO',
-              st: stc, stText: wt === 'WAIT' ? asked(a) : null, hot: stc === 'NO' || (need && stc === 'EMPTY'),
-              state: cur ? 'DONE' : (wt || (need ? 'TODO' : 'OPT')), who: wt === 'WAIT' ? who : null, ask: a && a.status !== 'YES' ? a : null });
-      }
-      add({ key: 'night', label: T('card', 'night'), value: SB.time.fmt(show.day, 'short'), note: days > 0 ? T('card', days === 1 ? 'inDay' : 'inDays', { n: days }) : (days === 0 ? T('card', 'tonight') : ''), state: 'DONE' });
-      st0 = show.status === 'CONFIRMED' ? 'CONFIRMED' : (conf && conf.status !== 'YES' && (show.hold || show.roomId) ? askState(conf) : (show.hold || show.roomId ? 'HELD' : (hold && hold.status !== 'YES' ? askState(hold) : 'EMPTY')));
-      rm = v.room || (hold && hold.status !== 'YES' && s.rooms ? s.rooms[hold.toId] : null);
-      owner = rm && rm.ownerId ? first(s, rm.ownerId) : '';
-      unmet = (v.needsToConfirm || []).filter(function (x) { return !x.met; });
-      ra = st0 === 'HELD' ? null : (conf && conf.status !== 'YES' && (show.hold || show.roomId) ? conf : hold);
-      add({ key: 'room', label: T('card', 'room'), value: v.room ? v.room.name : (hold && hold.status !== 'YES' ? roomName(s, hold.toId) : ''), struck: !v.room && st0 === 'NO', st: st0,
-            stText: st0 === 'HELD' && show.hold && num(show.hold.rank) && show.hold.rank > 1 ? T('card', 'st.HELDN', { n: show.hold.rank }) : (waitState(st0) === 'WAIT' && ra ? asked(ra) : null),
-            hot: st0 === 'NO' || (st0 === 'HELD' && show.hold && show.hold.rank > 1),
-            state: st0 === 'CONFIRMED' ? 'DONE' : (st0 === 'EMPTY' ? 'TODO' : (st0 === 'HELD' ? (show.hold && show.hold.rank > 1 ? 'WAIT' : (unmet.length ? 'HOLD' : 'WAIT')) : (waitState(st0) || 'TODO'))),
-            who: owner || (rm ? String(rm.name || '').replace(/^the\s+/i, '') : ''), room: rm, unmet: unmet, rank: show.hold && num(show.hold.rank) ? show.hold.rank : null });
-      /* the bill, in running order: who is on it, who has been asked, and a blank line for any slot nobody is in */
-      v.bands.forEach(function (b, i) {
-        var raw = show.bill.slots[i] || {}, k = n >= 3 ? (i === 0 ? 'OPEN' : (i === n - 1 ? 'CLOSE' : 'MIDDLE')) : (n === 2 ? (i === 0 ? 'OPEN' : 'CLOSE') :
-                (raw.want === 'OPEN' ? 'OPEN' : (raw.want === 'CLOSE' || raw.role === 'TOURING' ? 'CLOSE' : 'MIDDLE'))),
-            ba = b.confirmed ? null : askOf(asks, function (a) { return a.kind === 'BAND_PLAY' && a.toId === b.band.id; });
-        onBill[b.band.id] = true;
-        slots[k].push({ key: 'band-' + b.band.id, kind: 'band', slot: k, band: b.band, b: b, idx: i, value: b.band.name, st: b.confirmed ? 'YES' : 'WAITING', stText: b.confirmed ? T('card', 'booked') : (ba && OPEN_ASK[ba.status] ? asked(ba) : null), hot: !!b.listed,
-                        state: b.confirmed ? 'DONE' : 'WAIT', who: b.confirmed ? null : b.band.name,
-                        why: raw.role === 'TOURING' ? (n >= 3 ? T('show', 'whySecondLast') : (n === 2 ? T('show', 'whyTop') : '')) : (n > 1 && i === 0 ? T('show', 'whyOpen') : (n > 2 && i === n - 1 ? T('show', 'whyClose') : '')) });
-      });
-      asks.forEach(function (a) {
-        var k = (a.payload && a.payload.wantSlot) || 'MIDDLE';
-        if (a.kind !== 'BAND_PLAY' || onBill[a.toId]) return;
-        if (!slots[k]) k = 'MIDDLE';
-        if (OPEN_ASK[a.status]) { c = bandCard(s, a.toId); if (c) slots[k].push({ key: 'ask-' + a.toId, kind: 'ask', slot: k, band: c, ask: a, value: c.name, st: askState(a), stText: a.status === 'SENT' ? asked(a) : null, hot: a.status === 'COUNTER',
-                                                                                 state: a.status === 'COUNTER' ? 'BAD' : 'WAIT', who: c.name }); }
-        else if (a.status === 'NO' || a.status === 'SILENT') noes[k] = a;
-      });
-      /* a request's touring band: its offer is THE DEAL's first row until they take it; then they sit in their slot */
-      if (tourId && !onBill[tourId] && ((terms && OPEN_ASK[terms.status]) || q.status === 'NEW' || q.status === 'REPLIED' || q.status === 'NEGOTIATING')) {
-        c = bandCard(s, tourId);
-        st0 = terms && terms.status !== 'YES' ? askState(terms) : 'OFFER';
-        /* pencilled into the slot they will play from the moment they are offered: second to last on three or more, top of two */
-        var tourPlanned = n + ['OPEN', 'MIDDLE', 'CLOSE'].reduce(function (t, k2) { return t + slots[k2].filter(function (x) { return x.kind === 'ask'; }).length; }, 0) + 1;
-        if (c) offerRow = add({ key: 'offer', kind: 'offer', slot: tourPlanned >= 3 ? 'MIDDLE' : 'CLOSE', label: T('card', 'offerRow'), band: c, ask: terms, req: q, value: c.name, st: st0, stText: terms && terms.status === 'SENT' ? asked(terms) : null,
-                                hot: !!terms && (terms.status === 'COUNTER' || terms.status === 'NO' || terms.status === 'SILENT'), state: st0 === 'OFFER' ? 'TODO' : (waitState(st0) || 'TODO'), who: c.name,
-                                why: tourPlanned >= 3 ? T('show', 'whySecondLast') : T('show', 'whyTop') });
-      }
-      anyBand = n > 0 || slots.OPEN.length + slots.MIDDLE.length + slots.CLOSE.length > 0;
-      ['OPEN', 'MIDDLE', 'CLOSE'].forEach(function (k) {
-        var no = noes[k], nc = null, held = !!offerRow && offerRow.slot === k;          // the touring band's place, while the offer is out
-        slots[k].forEach(function (r) { r.label = T('bill', 'gap.' + k); add(r); });
-        if ((slots[k].length || held) && sel !== 'slot-' + k) return;
-        if (no && !slots[k].length) nc = bandCard(s, no.toId);
-        add({ key: 'slot-' + k, kind: 'slot', slot: k, label: T('bill', 'gap.' + k), value: nc ? nc.name : '', struck: !!nc, st: nc ? 'NO' : (slots[k].length || held || show.bill.locked ? 'OPT' : 'EMPTY'),
-              state: nc ? 'BAD' : (slots[k].length || held || show.bill.locked ? 'OPT' : 'TODO'), band: nc || null });
-      });
-      lj = jobOf(v, 'LOCK_BILL');
-      if (lj || show.bill.locked) add({ key: 'lock', kind: 'lock', label: T('card', 'lock'), value: show.bill.locked ? T('card', 'lockV') : '', st: show.bill.locked ? 'DONE' : 'OPT', stText: show.bill.locked ? null : T('card', 'lockNo'), job: lj,
-                                        hot: !!lj && !show.bill.locked && late(s, lj), state: show.bill.locked ? 'DONE' : 'OPT' });
-      crew('sound', 'sound', true);
-      add({ key: 'door', label: T('card', 'door'), value: show.crew.floor ? (show.crew.floor === 'player' ? T('show', 'you') : first(s, show.crew.floor)) : '', st: show.crew.floor ? 'YES' : 'EMPTY', state: show.crew.floor ? 'DONE' : 'TODO' });
-      if (sec && (sec.required || sec.recommended || show.crew.security || asks.some(function (a) { return a.kind === 'CREW' && a.payload && a.payload.role === 'security' && OPEN_ASK[a.status]; }))) crew('security', 'security', !!sec.required);
-      st0 = show.promo && show.promo.flyer ? 'MADE' : (show.flyer && show.flyer.recipe ? 'PASTED' : 'EMPTY');
-      fj = jobOf(v, 'MAKE_FLYER');
-      add({ key: 'flyer', label: T('card', 'flyer'), value: st0 === 'EMPTY' ? '' : T('card', 'flyerV.' + st0), st: st0 === 'EMPTY' ? 'EMPTY' : (st0 === 'MADE' ? 'YES' : null), job: fj, pasted: st0 !== 'EMPTY',
-            hot: st0 !== 'MADE' && !!fj && late(s, fj), state: st0 === 'MADE' ? 'DONE' : 'TODO' });
-      pj = promoJobs(v); np = pj.filter(function (j) { return j.status === 'DONE'; }).length; js = jobsState(pj);
-      add({ key: 'promo', label: T('card', 'promo'), value: pj.length ? T('card', 'promoV', { n: np, of: pj.length }) : '', st: pj.length && js.state === 'DONE' ? 'DONE' : null, jobs: pj,
-            hot: pj.some(function (j) { return late(s, j); }), state: js.state, who: js.who || null });
-      pj = prepJobs(v); np = pj.filter(function (j) { return j.status === 'DONE'; }).length; js = jobsState(pj);
-      add({ key: 'prep', label: T('card', 'prep'), value: pj.length ? T('card', 'promoV', { n: np, of: pj.length }) : '', st: pj.length && js.state === 'DONE' ? 'DONE' : null, jobs: pj,
-            hot: pj.some(function (j) { return late(s, j); }), state: js.state, who: js.who || null });
-      add({ key: 'price', label: T('card', 'price'), value: (show.door.donation ? T('show', 'donation') : '$' + (show.door.price || 0)) + ' · ' + word('ages.' + show.door.ages, show.door.ages), state: 'DONE' });
-      paid = show.bill.slots.some(function (x) { return (x.fee || 0) > 0; });
-      if (tourId || paid || (d.guarantee || 0) > 0) {
-        ex = safe(function () { return SB.Money.exposure(s, showId); }, null);
-        add({ key: 'deal', label: T('card', 'deal'), value: tourId || (d.guarantee || 0) > 0 ? word('deal.' + (d.shape || 'DOOR') + '.name', lower(d.shape || 'DOOR')) + ((d.guarantee || 0) > 0 ? ' ' + money(d.guarantee) : '') : T('card', 'owe', { amount: money(ex && num(ex.total) ? ex.total : 0) }),
-              st: d.agreedDay != null ? 'YES' : null, state: 'DONE' });
-      }
-      return rows;
-    }
-
-    /* ---- the seven steps (design/spec/11-booking-pipeline.md) ---- */
-    var STEPS = ['DATE', 'ROOM', 'DEAL', 'BILL', 'CREW', 'ANNOUNCE', 'NIGHT'], DEAL_ORDER = { offer: 0, deal: 1, price: 2 }, SLOT_FIRST = { CLOSE: 0, OPEN: 1, MIDDLE: 2 },
-        RANK = { STAY: 3, NO_TIME: 2, BURNT_OUT: 2 };            // why NEXT says call it a night: staying up is the player's call, never NEXT's
-    function stepOfRow(r) {
-      var k = r.kind || r.key;
-      if (k === 'night') return 'DATE';
-      if (k === 'room') return 'ROOM';
-      if (k === 'offer' || k === 'deal' || k === 'price') return 'DEAL';
-      if (k === 'slot' || k === 'band' || k === 'ask' || k === 'lock') return 'BILL';
-      if (k === 'sound' || k === 'door' || k === 'security') return 'CREW';
-      if (k === 'flyer' || k === 'promo') return 'ANNOUNCE';
-      return 'NIGHT';
-    }
-    function firstOpen(sp) {
-      var order = ['BAD', 'TODO', 'WAIT', 'HOLD'], i, r;
-      for (i = 0; i < order.length; i++) { r = sp.rows.filter(function (x) { return x.state === order[i]; })[0]; if (r) return r; }
-      return sp.rows[0] || null;
-    }
-    function short(t, max) { t = String(t || ''); return t.length > max ? t.slice(0, max - 2).replace(/\s+$/, '') + '..' : t; }
-    /* stepsOf: each step's rows, how it stands (DONE / TODO / WAITING / LOCKED / BANG), who it waits on, and the one line
-     * it folds to. Locks are the card's own (the engine gates nothing here): the deal, the bill, the crew and the show
-     * night open when the room is confirmed (or holds the night and wants something from them first); announcing opens
-     * when the bill is done. A step the guide is on, one with an ask already out, or one picked by hand is never locked. */
-    function stepsOf(s, v, rows, tc, picked) {
-      var show = v.show, by = {}, room = rows.filter(function (r) { return r.key === 'room'; })[0], offer = rows.filter(function (r) { return r.key === 'offer'; })[0],
-          roomOk = show.status === 'CONFIRMED' || (room && room.state === 'HOLD'), tutStep = tc ? tutStepOf(tc) : null, pr = picked ? rows.filter(function (r) { return r.key === picked; })[0] : null,
-          billDone, out, days = daysTo(s, show.day);
-      STEPS.forEach(function (k) { by[k] = []; });
-      rows.forEach(function (r) { by[stepOfRow(r)].push(r); });
-      by.DEAL.sort(function (a, b) { return DEAL_ORDER[a.key] - DEAL_ORDER[b.key]; });
-      function some(k, stt) { return by[k].some(function (r) { return r.state === stt; }); }
-      function stateOf(k) { return some(k, 'BAD') ? 'BANG' : (some(k, 'TODO') ? 'TODO' : (some(k, 'WAIT') ? 'WAITING' : (some(k, 'HOLD') ? 'TODO' : 'DONE'))); }
-      billDone = !!show.bill.locked || (v.bands.length > 0 && !some('BILL', 'BAD') && !some('BILL', 'TODO') && !some('BILL', 'WAIT') && !offer);
-      out = STEPS.map(function (k) {
-        var stt = stateOf(k), need = (k === 'DATE' || k === 'ROOM' ? null : 'ROOM'), locked, w, line = '', f;
-        if (k === 'BILL') stt = billDone ? 'DONE' : (stt === 'DONE' ? 'WAITING' : stt);              // every band said yes, but the touring band has not taken the offer
-        locked = !!need && !(need === 'ROOM' ? roomOk : billDone) && !some(k, 'WAIT') && k !== tutStep && !(pr && stepOfRow(pr) === k) &&
-                 !(k === 'BILL' && (billDone || v.bands.length || some(k, 'BAD'))) && !(k === 'DEAL' && ((offer && offer.state !== 'TODO') || (v.deal && v.deal.agreedDay != null))) &&
-                 !(k === 'ANNOUNCE' && by[k].some(function (r) { return r.pasted; }));
-        if (locked) stt = 'LOCKED';
-        else if (k === 'NIGHT' && stt === 'DONE') stt = 'SOON';                                    // nothing to do for it yet: it is done when it is played
-        w = stt === 'WAITING' ? ((by[k].filter(function (r) { return r.state === 'WAIT' && r.who; })[0] || {}).who || (k === 'BILL' && offer ? offer.who : '')) : '';
-        /* the one line a folded step says */
-        if (stt === 'LOCKED') line = T('card', 'opens.' + need);
-        else if (k === 'DATE') line = T('card', 'sum.date', { d: SB.time.fmt(show.day, 'short'), when: days > 0 ? T('card', days === 1 ? 'inDay' : 'inDays', { n: days }) : T('card', 'tonight') });
-        else if (k === 'ROOM') line = room && room.value ? room.value + (room.state === 'HOLD' && room.unmet[0] ? ' · ' + T('card', 'sum.wants', { need: room.unmet[0].text }) : (room.st === 'HELD' && room.state === 'WAIT' && room.rank === 1 ? ' · ' + T('card', 'sum.yours') : '')) : T('show', 'noRoom');
-        else if (k === 'DEAL') line = by[k].map(function (r) { return r.key === 'offer' ? r.value + ': ' + (r.stText || T('card', 'st.' + r.st)) : r.value; }).join(' · ');
-        else if (k === 'BILL') {                                                          // who is booked, in running order; then how many are asked
-          f = by[k].filter(function (r) { return r.kind === 'ask'; }).length;
-          line = by[k].filter(function (r) { return r.kind === 'band'; }).sort(function (a, b) { return a.idx - b.idx; }).map(function (r) { return short(r.value, 16) + (r.state === 'DONE' ? '' : '?'); }).join(', ');
-          line = line || f ? (line || T('card', 'sum.booked0')) + (f ? ' · ' + T('card', 'sum.asked', { n: f }) : '') : T('card', 'sum.bill0');
-        }
-        else if (k === 'CREW') line = T('card', 'sum.crew', { sound: (by[k][0] && by[k][0].value) || '?', door: (by[k][1] && by[k][1].value) || '?' });
-        else if (k === 'ANNOUNCE') { f = by[k][0]; line = T('card', f && f.state === 'DONE' ? 'sum.flyer' : 'sum.flyerNo') + (by[k][1] && by[k][1].value ? ' · ' + by[k][1].value : ''); }
-        else line = stt === 'SOON' ? T('card', 'sum.soon') : (by[k][0] && by[k][0].value ? by[k][0].value : T('card', 'sum.ready'));
-        return { key: k, rows: by[k], state: stt, who: w, line: line, need: need, days: days };
-      });
-      return out;
-    }
-    function tutStepOf(tc) { return { HOLD: 'ROOM', BILL: tc.stage === 'OFFER' ? 'DEAL' : 'BILL', SOUND: 'CREW', FLYER: 'ANNOUNCE', PROMO: 'ANNOUNCE' }[tc.step] || null; }
-    /* the row the guide is talking about, or null when it is only waiting */
-    function tutRow(s, v, tc) {
-      var j;
-      switch (tc.step) {
-        case 'HOLD': return 'room';
-        case 'BILL':
-          if (tc.stage === 'OFFER') return 'offer';
-          if (tc.stage === 'KIDS' || tc.stage === 'LOCAL') return 'slot-' + (tc.slot || 'MIDDLE');
-          if (tc.stage === 'ORDER') return v.bands.length ? 'band-' + v.bands[v.bands.length - 1].band.id : null;
-          return null;
-        case 'SOUND': return 'sound';
-        case 'FLYER': return 'flyer';
-        case 'PROMO':
-          j = tc.jobId ? (v.jobs || []).filter(function (x) { return x.id === tc.jobId; })[0] : null;
-          return j ? (j.type === 'MAKE_FLYER' ? 'flyer' : (j.group === 'TELLING' ? 'promo' : 'prep')) : null;
-      }
-      return null;
-    }
-
-    /* ---- NEXT: the one thing to do now, in plain words, with its button ---- */
     function sortJobs(s, list) {
       function k(j) { var d = !mine(j) ? (byOther(j) ? 8.5e6 : 9e6) : (late(s, j) ? -1 : (num(j.due) ? j.due : (j.window && num(j.window.idealUntil) ? j.window.idealUntil : 8e6))); return d; }
       return list.map(function (j, i) { return { j: j, k: k(j), i: i }; }).sort(function (a, b) { return (a.k - b.k) || (a.i - b.i); }).map(function (x) { return x.j; });
@@ -1839,6 +2332,7 @@
     function pricedOpt(j) { return j.opt && j.opt.choices && (j.type === 'PRINT' || j.type === 'LOCAL_AD') ? j.opt : null; }
     function optOf(j) { var o = pricedOpt(j); return o ? ((ui.opts && ui.opts[j.id]) || o.chosen || (j.type === 'PRINT' ? 'USUAL' : 'PAPER')) : null; }
     function jobOpts(j) { return j.type === 'MAKE_FLYER' ? { effort: effortOf() } : (pricedOpt(j) ? { opt: optOf(j) } : {}); }
+
     /* the touring band who was offered the night and has not answered: locking the bill leaves them off it (fix list 1.9) */
     function openOfferName(s) {
       var show = s.shows && s.shows[showId], q = show && show.requestId && s.requests ? s.requests[show.requestId] : null, on = {}, nm = null;
@@ -1860,7 +2354,7 @@
       (r.records || []).forEach(function (x) { if (x && x.t === 'OVERTIME' && x.text) SB.UI.toast(x.text, 'info'); });
       return r;
     }
-    function doHold() { var rid = ui.roomId, day = ui.day; if (!rid || !num(day)) return null; return doAct(function (x) { return SB.Mail.ask(x, 'ROOM_HOLD', rid, { showId: showId, day: day }); }); }
+
     function sendOffer(q, show) {
       var d = ui.deal, withG, deal, day = show.day, res;
       if (!d || !q) return null;
@@ -1870,140 +2364,6 @@
       if (res && res.ok !== false) ui.deal = null;
       return res;
     }
-    /* what a row asks of the player: { text, row, btn: { text, label, hours, fn, refusal }, msg: it is a message, stop: { kind, why } when it cannot be done tonight } */
-    function todoFor(s, v, r, tc) {
-      var on = sel === r.key && !look, N = function (k, c) { return T('card', 'nx.' + k, c); }, go = function () { pick(r.key); }, band = r.band ? bandWord(r.band.name) : '', slot = r.slot ? T('bill', 'gap.' + r.slot).toLowerCase() : '', role, name, list, j, i, c, t = null;
-      function open(text) { return { text: text, label: text, fn: go }; }
-      switch (r.kind || r.key) {
-        case 'room':
-          if (r.state === 'HOLD') return null;
-          return { row: r.key, msg: true, text: r.st === 'NO' ? N('roomNo', { room: r.value }) : N('room', { d: SB.time.fmt(num(ui.day) ? ui.day : v.show.day, 'short') }),
-                   btn: on && ui.roomId ? { text: N('holdGo'), label: T('show', 'holdRoomL', { room: roomName(s, ui.roomId), d: SB.time.fmt(ui.day, 'short') }), hours: mailH(), fn: doHold } : open(N('pickRoom')) };
-        case 'offer':
-          if (r.st === 'COUNTER') return { row: r.key, text: N('counter', { band: band }), btn: on ? null : open(N('see')) };
-          return { row: r.key, msg: true, text: r.st === 'NO' ? N('offerNo', { band: band }) : N('offer', { band: band }),
-                   btn: on && ui.deal ? { text: N('offerGo'), label: SB.text.label('ui.inbox.sendOffer') + ': ' + band, hours: mailH(), fn: function () { sendOffer(r.req, v.show); } } : open(N('seeOffer')) };
-        case 'ask': return { row: r.key, text: N('counter', { band: band }), btn: on ? null : open(N('see')) };
-        case 'slot':
-          c = tc && tc.bandId && (tc.stage === 'KIDS' || tc.stage === 'LOCAL') && tc.slot === r.slot ? bandCard(s, tc.bandId) : null;
-          return { row: r.key, msg: true, text: c ? N('bandNamed', { band: bandWord(c.name), slot: slot, role: T('bill', 'role.' + r.slot) }) : (r.st === 'NO' ? N('bandNo', { band: band, slot: slot }) : N(v.bands.length >= 2 && v.bands.every(function (b) { return b.confirmed; }) ? 'bandOrLock' : 'band', { slot: slot, role: T('bill', 'role.' + r.slot) })),
-                   btn: on ? null : open(N('pickBand')) };
-        case 'band': return { row: r.key, text: N('order'), btn: on ? null : open(N('pickOrder')) };
-        case 'sound': case 'security':
-          role = T('show', (r.kind || r.key) === 'sound' ? 'sound' : 'security').toLowerCase();
-          name = tc && tc.step === 'SOUND' && tc.personId && r.key === 'sound' ? first(s, tc.personId) : '';
-          return { row: r.key, msg: true, text: r.st === 'NO' ? N('crewNo', { name: r.value || '?', role: role }) : (name ? N('crewNamed', { name: name, role: role }) : N('crew', { role: role })), btn: on ? null : open(N('pickCrew')) };
-        case 'door':
-          return { row: r.key, text: N('door'), btn: on ? { text: N('doorMe'), label: T('show', 'youWork'), fn: function () { act(function (x) { return SB.Shows.setCrew(x, showId, 'floor', 'player'); }); } } : open(N('pickCrew')) };
-        case 'flyer':
-          if (!r.pasted) return { row: r.key, text: N(tc && tc.step === 'FLYER' && tc.stage === 'NAME' ? 'flyerName' : 'flyer'), btn: { text: T('show', 'flyerDeskT'), label: T('show', 'flyerDesk'), fn: function () { SB.UI.go('flyerdesk', { showId: showId }); } } };
-          list = r.job ? [r.job] : [];
-          break;
-        case 'lock': list = r.job ? [r.job] : []; break;
-        case 'promo': case 'prep': list = sortJobs(s, r.jobs || []); break;
-        default: return null;
-      }
-      /* work that takes hours: the soonest due that can be done tonight; else why nothing here can */
-      for (i = 0; i < list.length; i++) {
-        j = list[i];
-        if (!mine(j)) continue;
-        if (tutJob && tc && tc.step === 'PROMO' && tc.stage === 'PLAN' && j.id !== tutJob && list.some(function (x) { return x.id === tutJob; })) continue;
-        c = canNow(s, j.id, jobOpts(j));
-        if (c.ok && c.overtime > 0) { if (!t || t.kind !== 'STAY') t = { kind: 'STAY', why: costT(c.overtime).toLowerCase(), job: j.label }; continue; }
-        if (c.ok) {
-          return (function (job, can) {
-            var due = CK() ? CK().due(job, { today: s.clock.day }) : null;
-            return { row: r.key, text: job.type === 'MAKE_FLYER' ? N('flyerMake') : N('job', { job: job.label, due: due ? N('jobDue', { due: due.text.toLowerCase() }) : '' }),
-                     btn: on ? { text: N('jobGo'), label: T('card', 'doNowL', { job: job.label }), hours: can.hours, refusal: can, fn: function () { doJob(job); } } : open(N('seeJobs')) };
-          })(j, c);
-        }
-        if (!t || (c.code === 'NO_TIME' && t.kind !== 'NO_TIME' && t.kind !== 'STAY')) t = { kind: c.code, why: whyT(c), job: j.label };
-      }
-      return t ? { row: r.key, stop: t } : null;
-    }
-    function nightNext(text, row) { return { text: text, row: row || null, night: true }; }
-    function nextOf(s, v, rows, steps, tc) {
-      var N = function (k, c) { return T('card', 'nx.' + k, c); }, i, k, sp, r, t, order = ['BAD', 'TODO'], stop = null, names = [], room = rows.filter(function (x) { return x.key === 'room'; })[0], tr, tk, later = [],
-          asked = rows.filter(function (x) { return x.kind === 'band' || x.kind === 'ask' || x.kind === 'offer'; }).length;
-      function rowBy(key) { return rows.filter(function (x) { return x.key === key; })[0] || null; }
-      function usable(t0) {
-        if (!t0) return null;
-        if (t0.stop) { if (!stop || (RANK[t0.stop.kind] || 0) > (RANK[stop.kind] || 0)) stop = t0.stop; return null; }
-        if (t0.msg && canMsg && canMsg.ok === false) { if (!stop || !RANK[stop.kind]) stop = { kind: 'NO_TIME', why: whyT(canMsg), job: '' }; return null; }
-        if (t0.msg && tonightV && tonightV.left < mailH()) { if (!stop || stop.kind !== 'STAY') stop = { kind: 'STAY', why: costT(mailH()).toLowerCase(), job: '', text: t0.text }; return null; }
-        return t0;
-      }
-      function stopText() {
-        if (stop.kind === 'STAY') return stop.job ? N('stayJob', { job: stop.job, n: stop.why }) : N('stayMsg', { n: stop.why });
-        return stop.kind === 'NO_TIME' || stop.kind === 'BURNT_OUT' ? (stop.job ? N('noTime', { job: stop.job, why: stop.why }) : N('noMsg', { why: stop.why })) : N('early', { job: stop.job, why: stop.why });
-      }
-      if (tonightV && !tonightV.open) return nightNext(tonightV.called ? N('nothing') : N('notOpen'));
-      /* the guided show's own night: the clock's button is GO TO THE SHOW, and the card says so, as the guide does */
-      if (tc && tc.step === 'DOOR' && tc.stage === 'OPEN') return nightNext(N('showNight'));
-      /* the guided first show: the card says what the guide says */
-      if (tc) {
-        tk = tutRow(s, v, tc); tr = tk ? rowBy(tk) : null;
-        if (tc.stage === 'WAIT') {
-          /* the guide says call it a night: so does the card, with who it is waiting on (WAIT:PLAY and DOOR:PLAY say
-             "do what fits, then call it a night": that is the card's own reading, below) */
-          if (tc.step === 'HOLD' && room) return nightNext(N('waiting', { names: room.who || room.value }), 'room');
-          if (tc.step === 'PROMO' && tc.jobId) { t = (v.jobs || []).filter(function (x) { return x.id === tc.jobId; })[0]; if (t) return nightNext(N('jobTomorrow', { job: t.label }), tk); }
-          rows.forEach(function (x) { if (x.state === 'WAIT' && x.who && names.indexOf(x.who) < 0) names.push(x.who); });
-          return nightNext(names.length ? N('waiting', { names: names.slice(0, 3).join(', ') }) : N('keepOn'));
-        } else if (tc.step === 'HOLD' && tc.stage === 'HELD' && room && room.state === 'WAIT') {
-          return nightNext(room.rank > 1 ? N('held2', { room: room.value, n: room.rank }) : N('heldYours', { room: room.value }), 'room');
-        } else if (tr && !(tc.step === 'HOLD' && tc.stage === 'HELD')) {
-          t = usable(todoFor(s, v, tr, tc));
-          if (t) return t;
-          if (stop) return nightNext(stopText(), tr.key);
-        }
-      }
-      for (i = 0; i < steps.length; i++) {
-        sp = steps[i];
-        if (sp.state === 'LOCKED' || sp.state === 'DONE') continue;
-        for (k = 0; k < order.length; k++) {
-          r = sp.rows.filter(function (x) { return x.state === order[k]; });
-          if (sp.key === 'BILL' && order[k] === 'TODO') {
-            /* the headliner first, then the opener; with two bands asked a third is the player's call (it, or locking
-               the bill as it stands), so it waits until everything else is asked for */
-            r.sort(function (a, b) { return (SLOT_FIRST[a.slot] === undefined ? 9 : SLOT_FIRST[a.slot]) - (SLOT_FIRST[b.slot] === undefined ? 9 : SLOT_FIRST[b.slot]); });
-            if (asked >= 2) { later = later.concat(r); r = []; }
-          }
-          for (t = 0; t < r.length; t++) { tr = usable(todoFor(s, v, r[t], tc)); if (tr) return tr; }
-        }
-        sp.rows.forEach(function (x) { if (x.state === 'WAIT' && x.who && names.indexOf(x.who) < 0) names.push(x.who); });
-      }
-      for (t = 0; t < later.length; t++) { tr = usable(todoFor(s, v, later[t], tc)); if (tr) return tr; }
-      if (stop && RANK[stop.kind]) return nightNext(stopText());
-      if (room && room.state === 'WAIT' && room.st === 'HELD') return nightNext(room.rank > 1 ? N('held2', { room: room.value, n: room.rank }) : N('heldYours', { room: room.value }), 'room');
-      if (names.length) return nightNext(N('waiting', { names: names.slice(0, 3).join(', ') }));
-      if (room && room.state === 'HOLD') return nightNext(N('roomWants', { room: room.value, need: room.unmet.map(function (x) { return x.text; }).join('; ') }), 'room');
-      if (stop) return nightNext(stopText());
-      i = safe(function () { return SB.Mail.needsYou(s).length; }, 0);
-      return nightNext(i ? N('nothingPhone', { n: i }) : N('nothing'));
-    }
-    function nextLine(s, nx) {
-      var b = nx.btn, btn = null, w = D.mw(T('card', 'next'), 20);
-      /* waiting is calling it a night, and that is the pinned clock's button: the line points at it */
-      if (nx.night) btn = tonightV && tonightV.open ? h('span', { class: 'cb-typed cb-small cb-nexthint', text: T('card', /call it a night|go to the show/i.test(nx.text || '') ? 'toClockShort' : 'toClock') }) : null;
-      else if (b && b.hours > 0) btn = costAct({ text: b.text, label: b.label, fk: 'next', hours: b.hours, fn: b.fn, refusal: b.refusal, size: 12, tut: 'card-next', tutRef: showId });
-      else if (b) btn = D.act(b.text, b.label || b.text, 'next', b.fn, { size: 12, tut: 'card-next', tutRef: showId });
-      return h('div', { class: 'cb-next' + (nx.night ? ' is-night' : ''), role: 'group', aria: { label: T('card', 'nextL') } }, [
-        h('span', { class: 'cb-nextword', aria: { hidden: 'true' } }, D.art(D.swipe(2, 17, w + 8, 20) + D.marker(T('card', 'next'), 5, 24, 20, { seed: 'nx' }), w + 14, 32)),
-        h('p', { class: 'cb-typed cb-nexttext', role: 'status', text: nx.text || '' }),
-        btn
-      ]);
-    }
-
-    /* where the selection goes when its row has turned into another (an empty slot that was asked, an ask that said yes) */
-    function fallbackSel(rows, was) {
-      var m = /^(slot|ask|band)-(.+)$/.exec(was), r = null;
-      if (was === 'offer') r = rows.filter(function (x) { return x.kind === 'band' && x.band && v0Tour(x); })[0];
-      else if (m && m[1] === 'ask') r = rows.filter(function (x) { return x.key === 'band-' + m[2]; })[0];
-      else if (m && m[1] === 'slot') r = rows.filter(function (x) { return x.slot === m[2]; })[0];
-      return r ? r.key : null;
-    }
-    function v0Tour(x) { var s = st(), sh = s && s.shows[showId], q = sh && sh.requestId && s.requests ? s.requests[sh.requestId] : null; return !!q && q.bandId === x.band.id; }
 
     /* a typed rubber stamp (o.dashed: a pencilled box, nothing inked yet), right-aligned at xr; returns { svg, w } */
     function stampBox(t, xr, cy, o) {
@@ -2020,50 +2380,6 @@
       return { svg: out, w: sw + 4 };
     }
     function fitType(t, s, max) { t = String(t || ''); if (D.tw(t, s) <= max) return t; while (t.length > 1 && D.tw(t.replace(/\s+$/, '') + '..', s) > max) t = t.slice(0, -1); return t.replace(/\s+$/, '') + '..'; }
-
-    /* a step's header: its number and name on a strip, the one line it folds to, and its one stamp. The open step is
-       boxed; a locked one is pencil grey and says what opens it. Pressing a folded step that is open to work unfolds it. */
-    function stepThing(sp, i, open) {
-      var W = 434, ht = 27, out = '', name = (i + 1) + ' ' + T('card', 'step.' + sp.key), locked = sp.state === 'LOCKED', x0 = 4, sx, stT, sb, line, first0 = firstOpen(sp),
-          who = String(sp.who || '').split(' ').slice(0, 2).join(' ').toUpperCase();
-      stT = sp.state === 'BANG' ? '' : (sp.state === 'WAITING' ? (who ? T('card', 'stepSt.WAITING', { name: short(who, 14) }) : T('card', 'stepSt.WAITING0')) :
-            (sp.state === 'SOON' ? T('card', sp.days > 1 ? 'soon' : (sp.days === 1 ? 'soon1' : 'soon0'), { n: sp.days }) : T('card', 'stepSt.' + sp.state)));
-      /* one row, its message not sent yet: the step says so (the row it would have repeated is not drawn) */
-      if (sp.key !== 'BILL' && sp.rows.length === 1 && sp.rows[0].st === 'TONIGHT') stT = T('card', 'st.TONIGHT');
-      if (open) out += '<path d="M2 2H' + (W - 3) + 'L' + (W - 2) + ' ' + (ht - 2) + 'H3Z" fill="' + D.PAPER + '" stroke="' + D.TONER + '" stroke-width="2.6"/>';
-      else out += '<path d="M4 ' + (ht - 1.5) + 'H' + (W - 6) + '" stroke="' + D.TONER + '" stroke-opacity="' + (locked ? '.25' : '.5') + '" stroke-width="1.2"/>';
-      out += D.strip(name, x0, 1, 12, locked ? { ground: D.GRAY } : null);
-      sx = x0 + D.stripW(name, 12) + 10;
-      /* the "?" (the press itself is a button laid over it, whyButton) */
-      out += '<circle cx="' + f(sx + 7) + '" cy="' + f(ht / 2) + '" r="8" fill="none" stroke="' + (locked ? D.GRAY : D.TONER) + '" stroke-width="1.5"/>' + D.type('?', sx + 7, ht / 2 + 4.5, 12, { anchor: 'middle', bold: true, fill: locked ? D.GRAY : D.TONER });
-      sx += 22;
-      if (sp.state === 'BANG') { out += D.bang(W - 30, ht / 2 + 9, 19); sb = { w: 30 }; }
-      else { sb = stampBox(stT, W - 8, ht / 2 + 0.5, { dashed: locked || sp.state === 'TODO' || sp.state === 'SOON', ink: sp.state === 'TODO' ? D.TONER : null, rot: i % 2 ? 1.2 : -1.2 }); out += sb.svg; }
-      if (sp.state === 'DONE') { out += '<g transform="translate(' + f(sx) + ' ' + f(ht / 2 - 8) + ')">' + D.mark('DONE', 15) + '</g>'; sx += 20; }
-      line = fitType(String(sp.line || '').toUpperCase(), 12, Math.max(30, W - 8 - sb.w - 8 - sx));
-      if (line) out += D.type(line, sx, ht / 2 + 4.5, 12, { bold: open || sp.state === 'DONE', fill: locked ? D.GRAY : D.TONER });
-      var headEl = D.thing({ cls: 'cb-stephead' + (open ? ' is-on' : '') + (locked ? ' is-locked' : ''), pressed: open, fk: 'step-' + sp.key, tut: 'card-step', tutRef: sp.key, svg: out, w: W, h: ht,
-        label: T('card', 'stepL', { n: i + 1, step: T('card', 'step.' + sp.key).toLowerCase(), stamp: (sp.state === 'BANG' ? T('card', 'stepSt.BANG') : stT).toLowerCase(), line: sp.line || '' }),
-        onClick: function () { if (locked) { SB.UI.toast(T('card', 'step.' + sp.key) + ': ' + sp.line + '.', 'info'); return; } if (first0) pick(first0.key); } });
-      /* a locked step says what opens it, but is not a Tab stop (keyboard play, 0.9) */
-      if (locked && headEl && headEl.setAttribute) { headEl.setAttribute('tabindex', '-1'); headEl.setAttribute('aria-disabled', 'true'); }
-      return headEl;
-    }
-
-    /* the press over a step header's "?": its two-line why opens under the header, and closes on the next press */
-    function pq(n) { return 'calc(var(--p) * ' + n + ')'; }
-    function whyButton(sp, i) {
-      var name = (i + 1) + ' ' + T('card', 'step.' + sp.key), x = 4 + D.stripW(name, 12) + 10 + 7, p = h('p', { class: 'cb-why', hidden: true, text: T('card', 'why.' + sp.key) }), b;
-      b = h('button', { type: 'button', class: 'cb-whybtn', data: { fk: 'why-' + sp.key }, style: { left: pq(x - 10), width: pq(20), height: pq(20), top: pq(3.5) },
-        aria: { label: T('card', 'whyL', { step: T('card', 'step.' + sp.key).toLowerCase() }), expanded: 'false' }, text: T('card', 'whyBtn'),
-        on: { click: function (ev) {
-          var on = p.hasAttribute('hidden');
-          if (ev && ev.stopPropagation) ev.stopPropagation();
-          if (on) p.removeAttribute('hidden'); else p.setAttribute('hidden', '');
-          b.setAttribute('aria-expanded', on ? 'true' : 'false');
-        } } });
-      return [b, p];
-    }
 
     /* one row: its name on a label-maker strip (it opens), what is written in by hand, how it stands as a stamp */
     function rowThing(r, i, ht, o) {
@@ -2093,110 +2409,9 @@
         label: r.label + ': ' + (r.value || T('card', 'blank')) + (stT ? ', ' + stT.toLowerCase() : '') + (o.time ? ', ' + T('bill', 'starts', { t: o.time }).toLowerCase() : '') + (r.note ? ', ' + r.note.toLowerCase() : '') + (r.hot ? ' (!!)' : ''),
         onClick: function () { pick(r.key); } });
     }
-    /* the bill step unfolded: who is playing, in running order, each with its set time and arrows (and drag one onto another
-     * to swap places); then who has been asked and not answered, in pencil; then the slots nobody is in; then the lock */
-    function billRows(v, rows, ht) {
-      var locked = !!v.show.bill.locked, order = v.show.bill.slots.map(function (x) { return x.bandId; }), many = order.length > 1, out = [], j = 0,
-          booked = rows.filter(function (r) { return r.kind === 'band'; }).sort(function (a, b) { return a.idx - b.idx; }),
-          asked = rows.filter(function (r) { return r.kind === 'ask'; }), gaps = rows.filter(function (r) { return r.kind === 'slot'; }),
-          rest = rows.filter(function (r) { return r.kind !== 'band' && r.kind !== 'ask' && r.kind !== 'slot'; });
-      function head(t) { return h('li', { class: 'cb-billhead', aria: { hidden: 'true' } }, h('span', { class: 'cb-typed', text: t })); }
-      function moveTo(id, to) {
-        var o2 = order.slice(), from = o2.indexOf(id);
-        if (from < 0 || to < 0 || to >= o2.length || from === to) return;
-        o2.splice(from, 1); o2.splice(to, 0, id);
-        guard(locked, function () { act(function (x) { return SB.Shows.setBill(x, showId, { order: o2 }); }); });
-      }
-      function arrow(up) {
-        var y0 = ht / 2 - 6, y1 = ht / 2 + 6;
-        return '<path d="' + (up ? 'M13 ' + f(y0) + 'L21 ' + f(y1) + 'L5 ' + f(y1) : 'M13 ' + f(y1) + 'L21 ' + f(y0) + 'L5 ' + f(y0)) + 'Z" fill="' + D.TONER + '" stroke="' + D.TONER + '" stroke-width="1.6" stroke-linejoin="round"/>';
-      }
-      if (booked.length) out.push(head(T('card', many ? 'billPlaying' : 'billPlaying1')));
-      booked.forEach(function (r) {
-        var id = r.band.id, i = order.indexOf(id), name = r.band.name,
-            el = rowThing(r, j++, ht, { W: many ? 366 : 420, drop: many ? 'bill:' + id : null, time: num(r.b.start) ? SB.time.clock(r.b.start) : '', tick: !!r.b.confirmed });
-        if (many) D.draggable(el, { id: id }, function (t, p) { if (t && t.indexOf('bill:') === 0) moveTo(p.id, order.indexOf(t.slice(5))); });
-        out.push(h('li', { class: 'cb-billrow' + (many ? ' is-movable' : '') }, [el, many ? h('span', { class: 'cb-billmv', role: 'group', aria: { label: T('card', 'order') + ': ' + name } }, [
-          D.thing({ cls: 'cb-mvbtn', label: T('card', 'earlierL', { name: name }), fk: 'up-' + id, tut: 'bill-move', tutRef: showId, svg: arrow(true), w: 26, h: ht, disabled: i <= 0, onClick: function () { moveTo(id, i - 1); } }),
-          D.thing({ cls: 'cb-mvbtn', label: T('card', 'laterL', { name: name }), fk: 'dn-' + id, svg: arrow(false), w: 26, h: ht, disabled: i >= order.length - 1, onClick: function () { moveTo(id, i + 1); } })
-        ]) : null, r.why ? h('p', { class: 'cb-typed cb-small cb-slotwhy', text: r.why }) : null]));
-      });
-      if (asked.length) out.push(head(T('card', 'billAsked')));
-      asked.forEach(function (r) { out.push(h('li', null, [rowThing(r, j++, ht, { pencil: true }), r.why ? h('p', { class: 'cb-typed cb-small cb-slotwhy', text: r.why }) : null])); });
-      if (gaps.length && (booked.length || asked.length)) out.push(head(T('card', 'billOpen')));
-      gaps.concat(rest).forEach(function (r) { out.push(h('li', null, [rowThing(r, j++, ht, r.kind === 'offer' ? { pencil: true } : undefined), r.why ? h('p', { class: 'cb-typed cb-small cb-slotwhy', text: r.why }) : null])); });
-      /* a band that left says so on the bill, and one still willing goes back with one press (fix-list 0.12) */
-      (v.show.bill.dropped || []).forEach(function (d) {
-        var bd = safe(function () { return st().bands[d.bandId]; }, null), nm = bd ? bd.name : '';
-        if (!nm || order.indexOf(d.bandId) >= 0) return;
-        out.push(h('li', { class: 'cb-billhint cb-dropped' }, [h('p', { class: 'cb-typed cb-small', text: T('card', 'droppedL', { band: nm, why: d.why }) }),
-          d.willing && !locked ? D.act(T('card', 'putBack'), T('card', 'putBackL', { band: nm }), 'putback-' + d.bandId, function () { act(function (x) { return SB.Shows.putBack(x, showId, d.bandId); }); }, { size: 11 }) : null]));
-      });
-      if (booked.length || asked.length || rest.length) {
-        /* what the bands on the bill, and the ones asked, will take: paid from the door at the end of the night */
-        var owed = v.show.bill.slots.reduce(function (t, x) { return t + (x.role === 'TOURING' ? 0 : (x.fee || 0)); }, 0) +
-          asked.reduce(function (t, r) { return t + ((r.ask && r.ask.payload && r.ask.payload.fee) || 0); }, 0);
-        out.push(h('li', { class: 'cb-billhint' }, h('p', { class: 'cb-typed cb-small', text: T('bill', 'normalBill') + (owed > 0 ? ' ' + T('bill', 'running', { n: money(owed) }) : '') })));
-      }
-      return out;
-    }
+
     function pickHead(t) { return h('h2', { class: 'cb-pickhead', aria: { label: t } }, D.word(String(t).slice(0, 34), 22)); }
 
-    function picker(s, v, rows) {
-      var r = rows.filter(function (x) { return x.key === sel; })[0], head, body, nm = r ? r.label : T('card', 'theShow');
-      function bar(hd, on) {
-        return h('div', { class: 'cb-pickbar' }, [hd, D.act(on ? T('card', 'lookBack', { row: nm }) : T('card', 'look'), on ? T('card', 'lookBackL', { row: nm.toLowerCase() }) : T('card', 'lookL'), 'look',
-          function () { look = !on; keepFocus(root, render); }, { size: 11, tut: 'card-look', tutRef: showId })]);
-      }
-      if (look || !r) { body = forecast(s, v); return [bar(body[0], !!r)].concat(body.slice(1)); }
-      head = bar(pickHead(r.label + (r.value && (r.kind || r.key === 'room') ? ': ' + r.value : '')), false);
-      switch (r.kind || r.key) {
-        case 'night': case 'room': return [head, roomSection(s, v)];
-        case 'slot': return [head, sheet(s, v, r.slot)];
-        case 'band': return [head, bandPicker(s, v, r)];
-        case 'ask': return [head, askPicker(s, v, r)];
-        case 'offer': return [head, offerPicker(s, v, r)];
-        case 'lock': return [head, jobList(s, v, r.job ? [r.job] : [], 'prep-jobs')];
-        case 'sound': return [head, piece('cb-crew', 'white', [crewRow(s, v, 'sound', 'sound')], { label: T('show', 'sound') })];
-        case 'security': return [head, piece('cb-crew', 'white', [crewRow(s, v, 'security', 'security'), securityNote(s, v)], { label: T('show', 'security') })];
-        case 'door': return [head, floorPicker(s, v, rows)];
-        case 'flyer': return [head, flyerSection(s, v, r)];
-        case 'promo': return [head, jobsSection(s, v, true)];
-        case 'prep': return [head, jobsSection(s, v, false)];
-        case 'price': return [head, doorSection(s, v)];
-        case 'deal': return [head, dealSection(s, v), rows.some(function (x) { return x.key === 'offer'; }) ? h('div', { class: 'cb-under' }, [D.act(T('card', 'toOffer'), T('card', 'toOfferL'), 'to-offer', function () { pick('offer'); }, { size: 12 })]) : null];
-      }
-      body = forecast(s, v);
-      return [bar(body[0], false)].concat(body.slice(1));
-    }
-
-    /* "How the night looks" says it in people first (fix list 1.6, 3.3): the head count and where you break even, then each number as a sentence */
-    function crowdHead(fc, be) {
-      var c = fc.call;
-      if (!c || !(c.hi > 0)) return null;
-      return h('p', { class: 'cb-typed cb-crowdhead', role: 'status', data: { fk: 'crowd-head' },
-        text: be && num(be.even) && be.even > 0 && !be.hat ? T('show', 'lookHead', { lo: Math.round(c.lo), hi: Math.round(c.hi), n: be.even }) : T('show', 'lookHeadNoEven', { lo: Math.round(c.lo), hi: Math.round(c.hi) }) });
-    }
-    function crowdSentences(fc, be) {
-      var out = [], c = fc.call, n = fc.nobody;
-      if (fc.par && num(fc.par.heads)) out.push(T('show', 'crowdPar', { n: Math.round(fc.par.heads) }));
-      if (c && c.hi > 0) out.push(T('show', 'crowdCall', { lo: Math.round(c.lo), hi: Math.round(c.hi) }));
-      if (fc.cap) out.push(T('show', 'crowdCap', { n: fc.cap }));
-      if (be && num(be.even) && be.even > 0 && !be.hat) out.push(T('show', 'crowdEven', { n: be.even }));
-      if (n && n.hi > 0 && c && (n.hi < c.hi || n.lo < c.lo)) out.push(T('show', 'crowdNobody', { lo: Math.round(n.lo), hi: Math.round(n.hi) }));
-      return out.length ? h('p', { class: 'cb-typed cb-small cb-crowdsay', text: out.join(' ') }) : null;
-    }
-    /* what each piece of telling people is worth, from the same guess: one line per job, so the range above is seen to move (fix list 2.7) */
-    function promoLines(s, v) {
-      var show = v.show, key = JSON.stringify([show.promo, s.week && s.week.plan, s.clock.day, show.bill && show.bill.slots.length]), list;
-      if (ui.effKey !== key) { ui.effKey = key; ui.effVal = safe(function () { return SB.Forecast.promoEffects(s, showId); }, []); }
-      list = ui.effVal || [];
-      if (!list.length) return null;
-      return h('ul', { class: 'cb-effects', aria: { label: T('card', 'forecast') } }, list.map(function (e) {
-        var who = T('show', 'who' + (e.gen === null || e.gen === undefined ? 'X' : e.gen)), t = T('show', 'effect.' + e.kind, { n: e.heads, who: who });
-        return h('li', { class: 'cb-typed cb-small' + (e.done ? '' : ' is-planned') }, [t + (e.done ? '' : ' (' + T('show', 'effectPlan') + ')')]);
-      }));
-    }
     /* sound and the host come off the top before the band is paid: when they eat over half the door at the guess, say so before the night (fix list 2.16) */
     function payOrderWarn(s, be) {
       var ex = safe(function () { return SB.Money.exposure(s, showId); }, null), off = 0, door;
@@ -2208,85 +2423,6 @@
       return h('p', { class: 'cb-typed cb-small cb-eats', role: 'note', data: { fk: 'sound-eats' }, text: T('show', 'soundEats', { off: money(off), door: money(door), n: be.guess.at }) });
     }
 
-    /* nothing picked: the night as it stands: your call against what the town expects, the room's size, what you do not know yet */
-    /* what you have and what this show has promised so far, one sentence (fix-list 1.17 step 2) */
-    function moneyLine(s, ex) {
-      var m = s.money || {}, have = num(m.bank) ? m.bank : (num(m.fund) ? m.fund : null), owe = ex && num(ex.total) ? ex.total : 0;
-      if (have === null) return null;
-      return h('p', { class: 'cb-typed cb-small cb-moneyline', data: { fk: 'money-line' },
-        text: T('card', num(m.bank) ? 'moneyHave' : 'moneyFund', { have: money(have) }) + ' ' + T('card', 'moneyOwe', { owe: money(owe) }) });
-    }
-    function forecast(s, v) {
-      var fc = v.forecast || {}, ex = safe(function () { return SB.Money.exposure(s, showId); }, null), be = safe(function () { return SB.Forecast.breakEven(s, showId); }, null), room = v.room, pace = v.show.deal && v.show.deal.guarantee > 0 && fc.guaranteePace ? T('bill', 'pace', { w: T('shows', 'pace.' + fc.guaranteePace) }) : '',
-          stop = room && num(room.curfew) ? T('bill', 'stop', { t: SB.time.clock(room.curfew) }) : '';
-      return [
-        pickHead(T('card', 'forecast')),
-        piece('cb-crowdsec', 'bone', [
-          crowdHead(fc, be),
-          moneyLine(s, ex),
-          D.crowd({ par: fc.par && fc.par.heads, lo: fc.call && fc.call.lo, hi: fc.call && fc.call.hi, cap: fc.cap || null, even: be && num(be.even) ? be.even : (ex && num(ex.breakEven) ? ex.breakEven : null), per: 22 }),
-          crowdSentences(fc, be),
-          promoLines(s, v),
-          payOrderWarn(s, be),
-          D.unknowns(fc.call && fc.call.unknowns ? fc.call.unknowns.slice(0, 2) : null)
-        ]),
-        pace || stop || (fc.flow && fc.flow.length) || (fc.unknownPairs && fc.unknownPairs.length) ? piece('cb-nightnotes', 'white', [
-          pace ? D.art(D.stamp(pace, 4, 4, 13, { rot: -3 }), D.stampW(pace, 13) + 14, 36) : null,
-          stop ? h('div', { class: 'cb-curfew', role: 'img', aria: { label: stop } }, D.art(D.marker(stop, 6, 22, 16, { seed: 'cf' }) + K().under3(6, 28, D.mw(stop, 16), { seed: 'cfu', sw: 2.2, gap: 3 }), D.mw(stop, 16) + 20, 42)) : null,
-          fc.flow && fc.flow.length ? h('ul', { class: 'cb-flow' }, fc.flow.map(function (x) {
-            var gl = safe(function () { return SB.Identity.genGlyph(x.gen, 18); }, '');
-            return h('li', null, [gl ? D.art('<g style="color:#141413">' + D.place(gl, 0, 0) + '</g>', 18, 18) : null, h('span', { class: 'cb-typed cb-small', text: word('gen.' + ['KIDS', 'MIDDLE', 'OLD'][x.gen] + '.name', '') + ': ' +
-              (num(x.arrive) ? T('bill', 'arrive', { t: SB.time.clock(x.arrive) }) : '') + (num(x.leave) ? ', ' + T('bill', 'leave', { t: SB.time.clock(x.leave) }) : '') })]);
-          })) : null,
-          fc.unknownPairs && fc.unknownPairs.length ? h('p', { class: 'cb-typed cb-small cb-pairs', text: T('bill', 'unknownPairs', {
-            list: fc.unknownPairs.map(function (p) { return word('genre.' + p.a + '.name', p.a) + ' + ' + word('genre.' + p.b + '.name', p.b); }).join('; ') }) }) : null,
-          hearBill(s, v.show)
-        ]) : hearBill(s, v.show),
-        h('p', { class: 'cb-typed cb-small cb-pickhint', text: T('card', 'hint') })
-      ];
-    }
-
-    /* a band on the bill: when they are on, how long, where in the order and on the flyer; peel them off */
-    function bandPicker(s, v, r) {
-      var b = r.b, show = v.show, locked = !!show.bill.locked, order = show.bill.slots.map(function (x) { return x.bandId; }), i = r.idx,
-          bill = (v.billing && v.billing.length ? v.billing : order).slice(), bi, name = b.band.name;
-      if (bill.length && typeof bill[0] === 'object') bill = bill.map(function (x) { return x.bandId || x.id; });
-      bi = bill.indexOf(b.band.id);
-      function move(d) {
-        var o = order.slice(), t = o[i];
-        if (i + d < 0 || i + d >= o.length) return;
-        o[i] = o[i + d]; o[i + d] = t;
-        guard(locked, function () { act(function (x) { return SB.Shows.setBill(x, showId, { order: o }); }); });
-      }
-      function flyerMove(d) { var o = bill.slice(), t = o[bi]; o[bi] = o[bi + d]; o[bi + d] = t; act(function (x) { return SB.Shows.setBilling(x, showId, o); }); }
-      function setMin(m) { var mm = {}; mm[b.band.id] = Math.max(15, Math.min(90, m)); act(function (x) { return SB.Shows.setBill(x, showId, { minutes: mm }); }); }
-      return piece('cb-bandpick', 'white', [
-        locked ? h('p', { class: 'cb-typed cb-locked' }, [D.art(lockSvg(), 26, 28), ' ', T('show', 'locked')]) : null,
-        h('div', { class: 'cb-row' }, [
-          D.thing({ cls: 'cb-bandstk', label: T('card', 'bandPage', { name: name }), fk: 'bandpage', svg: D.bandSticker(b.band, 200), w: 200, h: 84, strip: T('card', 'page'), stripSize: 11, onClick: function () { SB.UI.go('band', { bandId: b.band.id }); } }),
-          h('div', { class: 'cb-setctl' }, [
-            h('span', { class: 'cb-typed', text: (b.confirmed ? T('bill', 'yes') : T('bill', 'asked')) + (b.listed ? '. ' + T('bill', 'listed') : '') }),
-            num(b.start) ? D.typed(T('bill', 'starts', { t: SB.time.clock(b.start) }), 13, { bold: true }) : null,
-            D.listen({ band: b.band, text: T('bill', 'listen'), stopText: T('bill', 'listenStop'), label: T('bill', 'listenL', { name: name }), fk: 'hear-' + b.band.id })
-          ])
-        ]),
-        h('div', { class: 'cb-row cb-bandtabs' }, [
-          D.tabs({ label: T('bill', 'minutes', { n: b.minutes || 0 }) + ', ' + name, title: T('bill', 'minutes', { n: b.minutes || 0 }), items: [
-            { text: '-5', label: T('bill', 'shorter') + ': ' + name, fk: 'mn-' + b.band.id, onClick: function () { setMin((b.minutes || 30) - 5); } },
-            { text: '+5', label: T('bill', 'longer') + ': ' + name, fk: 'mx-' + b.band.id, onClick: function () { setMin((b.minutes || 30) + 5); } }] }),
-          order.length > 1 ? D.tabs({ label: T('card', 'order'), title: T('card', 'order'), items: [
-            { text: T('card', 'earlier'), label: T('card', 'earlierL', { name: name }), tut: 'bill-move', tutRef: showId, fk: 'mv-up', disabled: i === 0, onClick: function () { move(-1); } },
-            { text: T('card', 'later'), label: T('card', 'laterL', { name: name }), tut: 'bill-move', tutRef: showId, fk: 'mv-down', disabled: i === order.length - 1, onClick: function () { move(1); } }] }) : null,
-          bill.length > 1 && bi >= 0 ? D.tabs({ label: T('bill', 'billing'), title: T('bill', 'billing') + ' ' + (bi + 1) + '/' + bill.length, items: [
-            { text: T('card', 'bigger'), label: T('bill', 'billUp', { name: name }), fk: 'bu-' + b.band.id, disabled: bi === 0, onClick: function () { flyerMove(-1); } },
-            { text: T('card', 'smaller'), label: T('bill', 'billDown', { name: name }), fk: 'bd-' + b.band.id, disabled: bi === bill.length - 1, onClick: function () { flyerMove(1); } }] }) : null
-        ]),
-        h('div', { class: 'cb-row' }, [
-          D.act(T('card', 'another'), T('card', 'anotherL', { slot: r.label.toLowerCase() }), 'another', function () { pick('slot-' + r.slot); }, { size: 12 }),
-          D.act(T('card', 'peel'), T('bill', 'drop', { name: name }), 'dr-' + b.band.id, function () { guard(locked && b.confirmed, function () { act(function (x) { return SB.Shows.dropBand(x, showId, b.band.id, 'PLAYER'); }); }); }, { size: 11 })
-        ])
-      ], { label: name });
-    }
 
     /* an ask that is out (or about to go): how it stands; take what they came back with, or take the ask back */
     function askStatus(s, a, name) {
@@ -2306,13 +2442,12 @@
     }
     function bandTop(c) {
       return h('div', { class: 'cb-row' }, [
-        D.thing({ cls: 'cb-bandstk', label: T('card', 'bandPage', { name: c.name }), fk: 'bandpage', svg: D.bandSticker(c, 200), w: 200, h: 84, strip: T('card', 'page'), stripSize: 11, onClick: function () { SB.UI.go('band', { bandId: c.id }); } }),
+        h('span', { class: 'cb-bandstk', role: 'img', aria: { label: c.name } }, D.art(D.bandSticker(c, 200), 200, 84)),
         D.listen({ band: c, text: T('bill', 'listen'), stopText: T('bill', 'listenStop'), label: T('bill', 'listenL', { name: c.name }), fk: 'hear-' + c.id }),
         /* what it sounds like in words, beside the play button (fix-list 3.8) */
         SB.text.has('strings.genreSound.' + c.genre) ? h('span', { class: 'cb-typed cb-small', text: SB.text.label('genreSound.' + c.genre) }) : null
       ]);
     }
-    function askPicker(s, v, r) { return piece('cb-bandpick', 'white', [bandTop(r.band), askStatus(s, r.ask, r.band.name), askActs(r.ask, r)], { label: r.band.name }); }
 
     /* the touring band of a request: the offer slip (what they asked for, changed if you like), sent as the reply to their request */
     function offerPicker(s, v, r) {
@@ -2437,56 +2572,6 @@
       ]);
     }
 
-    /* the room: ask for a night: pick a key, pick a day, text the room to hold it */
-    function holdForm(s, v) {
-      var rooms = safe(function () { return SB.Rooms.list(s, { bookable: true }); }, []), lo, hi;
-      if (ui.roomId == null || rooms.indexOf(ui.roomId) < 0) ui.roomId = (v.show.roomId && rooms.indexOf(v.show.roomId) >= 0) ? v.show.roomId : (rooms[0] || null);
-      if (ui.day == null) ui.day = v.show.day;
-      lo = Math.max(s.clock.day + 1, v.show.day - 14); hi = lo + 28;
-      if (!rooms.length) return null;
-      function move(d) { ui.day = Math.max(lo, Math.min(hi, ui.day + d)); render(); }
-      var rv = v.show.requestId ? safe(function () { return SB.Requests.view(s, v.show.requestId); }, null) : null, asked = rv && rv.dates ? rv.dates.filter(function (d) { return d.day > s.clock.day; }) : [];
-      return h('div', { class: 'cb-holdform' }, [
-        asked.length > 1 ? D.tabs({ label: T('card', 'theirNights'), title: T('card', 'theirNights'), items: asked.map(function (d) {
-          return { text: SB.time.fmt(d.day, 'dow3') + ' ' + md(d.day), label: SB.time.fmt(d.day, 'long') + (d.clash && d.clash.length ? ', ' + d.clash.join(', ') : ''), on: ui.day === d.day, fk: 'rq-' + d.day, onClick: function () { ui.day = d.day; render(); } };
-        }) }) : null,
-        D.tabs({ label: T('show', 'room'), items: rooms.map(function (id) {
-          var r = s.rooms[id], gl = safe(function () { return SB.Identity.roomGlyph(r.kind, 22); }, '');
-          return { text: String(r.name).slice(0, 16), label: T('show', 'pickRoom', { room: String(r.name).replace(/^the\s+/i, '') }) + ', ' + word('room.' + r.kind + '.name', lower(r.kind)) + (num(r.cap) ? ', ' + r.cap : ''),
-                   on: ui.roomId === id, fk: 'kp-' + id, art: gl ? '<g style="color:' + (ui.roomId === id ? D.PAPER : D.TONER) + '">' + D.place(gl, 0, 0) + '</g>' : '', w: 22, ah: 24, onClick: function () { ui.roomId = id; render(); } };
-        }) }),
-        roomFactsEl(s, ui.roomId),
-        h('div', { class: 'cb-dayctl' }, [
-          D.tabs({ label: SB.time.fmt(ui.day, 'short'), items: [{ text: '<', label: T('shows', 'earlier'), fk: 'hd-prev', onClick: function () { move(-1); } }] }),
-          D.art(datePage(ui.day, 70), 70, 80),
-          D.tabs({ label: SB.time.fmt(ui.day, 'short'), items: [{ text: '>', label: T('shows', 'later'), fk: 'hd-next', onClick: function () { move(1); } }] }),
-          costAct({ text: T('show', 'holdRoom'), label: T('show', 'holdRoomL', { room: roomName(s, ui.roomId), d: SB.time.fmt(ui.day, 'short') }), fk: 'hold', hours: mailH(), fn: doHold, tut: 'card-hold', tutRef: showId })
-        ])
-      ]);
-    }
-
-    /* what a night at a room is like, in plain sentences: how many fit, the curfew, the host, parking, neighbors, PA, who can come (fix list 2.17) */
-    function roomFactsEl(s, roomId) {
-      var card = roomId ? safe(function () { return SB.Rooms.card(s, roomId); }, null) : null, lines = card && SB.UI.roomFacts ? SB.UI.roomFacts(card) : [];
-      if (!lines.length) return null;
-      return h('ul', { class: 'cb-needs cb-roomfacts', aria: { label: T('show', 'room') } }, lines.map(function (t) { return h('li', null, h('span', { class: 'cb-typed cb-small', text: t })); }));
-    }
-    /* the other rooms in town, each with what it would take to get a night there (fix list 4.2) */
-    function roomLadder(s) {
-      var ids = safe(function () { return SB.Rooms.list(s, { open: true }); }, []), ok = safe(function () { return SB.Rooms.list(s, { bookable: true }); }, []), rows = [];
-      ids.forEach(function (id) {
-        var card, how;
-        if (ok.indexOf(id) >= 0) return;
-        card = safe(function () { return SB.Rooms.card(s, id); }, null);
-        how = card && SB.UI.roomHow ? SB.UI.roomHow(card) : [];
-        if (how.length) rows.push({ name: card.name, how: how[0] });
-      });
-      if (!rows.length) return null;
-      return h('div', { class: 'cb-roomladder' }, [
-        h('p', { class: 'cb-typed cb-small', text: T('show', 'roomsLater') }),
-        h('ul', { class: 'cb-needs is-greyed' }, rows.slice(0, 7).map(function (r) { return h('li', null, h('span', { class: 'cb-typed cb-small', text: r.name + ': ' + r.how })); }))
-      ]);
-    }
     /* the house rules on the table (fix list 2.18): read on show one, picked from a short list from show two */
     var RULE_DEFAULT = ['ALL_AGES', 'NO_STREET_DRINKS', 'PARK_ON_STREET', 'MUSIC_OFF', 'GIVE_AT_DOOR'], RULE_ALL = RULE_DEFAULT.concat(['NO_GLASS', 'NO_SMOKING']);
     function houseRulesEl(s, v, room) {
@@ -2513,47 +2598,6 @@
           ]);
         }))
       ]);
-    }
-    function roomSection(s, v) {
-      var show = v.show, room = v.room, kids = [], asks = asksFor(s, showId), ha = askOf(asks, function (a) { return a.kind === 'ROOM_HOLD'; }), ar;
-      function takeBack(a) { return D.act(T('card', 'takeBack'), T('card', 'takeBackL'), 'take-back', function () { act(function (x) { return SB.Mail.withdraw(x, a.id); }); }, { size: 11 }); }
-      if (!room && ha && OPEN_ASK[ha.status] && s.rooms && s.rooms[ha.toId]) {
-        /* the hold is asked for: what was asked, how it stands, take it back; another night stays possible, folded away */
-        ar = s.rooms[ha.toId];
-        kids.push(D.art(keyTag(ar, 230), 230, 70));
-        kids.push(h('p', { class: 'cb-typed', text: T('card', 'holdAsked', { room: ar.name, d: SB.time.fmt(ha.payload && num(ha.payload.day) ? ha.payload.day : show.day, 'long') }) + ' ' + T('card', ha.status === 'QUEUED' ? 'holdQueued' : 'holdSent', { day: SB.time.fmt(num(ha.queuedDay) ? ha.queuedDay : ha.sentDay, 'dow') }) }));
-        kids.push(h('div', { class: 'cb-row' }, [takeBack(ha)]));
-        kids.push(h('details', { class: 'cb-fold' }, [h('summary', { class: 'pz-hl' }, [D.stripArt(T('show', 'holdOther'), 11)]), holdForm(s, v)]));
-      } else if (!room) {
-        kids.push(D.art(K().cutout([[14, 6], [26, 6], [26, 30], [36, 34], [36, 40], [14, 40]], '', { seed: 'hook', edge: 3 }) + D.marker(T('show', 'noRoom'), 48, 36, 20, { seed: 'nr' }), D.mw(T('show', 'noRoom'), 20) + 64, 48));
-        kids.push(holdForm(s, v));
-        kids.push(roomLadder(s));
-      } else {
-        kids.push(D.thing({ cls: 'cb-roomkey', label: room.name + ', ' + word('room.' + room.kind + '.name', lower(room.kind)) + (num(room.cap) ? ', ' + room.cap : '') + (show.hold && num(show.hold.rank) ? ', ' + T('show', 'rank', { n: show.hold.rank }).toLowerCase() : ''),
-          fk: 'roomkey', svg: keyTag(room, 230), w: 230, h: 70, onClick: function () { SB.UI.go('room', { roomId: room.id }); } }));
-        if (show.hold && num(show.hold.rank)) { ar = show.hold.rank > 1 ? T('card', 'st.HELDN', { n: show.hold.rank }) : T('card', 'st.HELD'); kids.push(D.art(D.marker(ar, 4, 24, 18, { seed: 'rk', fill: show.hold.rank > 1 ? D.hot() : D.TONER }), D.mw(ar, 18) + 12, 32)); }
-        if (show.status === 'DRAFT') {
-          if (v.needsToConfirm && v.needsToConfirm.some(function (n) { return !n.met; })) kids.push(h('p', { class: 'cb-typed cb-small', text: T('show', 'needs') + ':' }));
-          if (v.needsToConfirm && v.needsToConfirm.length) kids.push(h('ul', { class: 'cb-needs', aria: { label: T('show', 'needs') } }, v.needsToConfirm.map(function (n) {
-            return h('li', { class: n.met ? 'is-met' : '' }, [D.art(D.mark(n.met ? 'DONE' : 'TODO', 16), 18, 18), h('span', { class: 'cb-typed cb-small', text: n.text })]);
-          })));
-          /* no confirm ask: their yes books it the day they have what they asked for (Rooms.firmUp) */
-          if (show.hold && show.hold.rank === 1 && !(v.needsToConfirm || []).some(function (n) { return !n.met; })) kids.push(h('p', { class: 'cb-typed', text: T('show', 'needsMet') }));
-          kids.push(h('div', { class: 'cb-row' }, [
-            D.act(T('show', 'release'), T('show', 'releaseL'), 'release', function () { act(function (x) { return SB.Rooms.release(x, showId); }); }, { size: 11 })
-          ]));
-        }
-        kids.push(roomFactsEl(s, room.id));
-        /* the first house booking: one short text from the person who handed the scene over, not a lesson */
-        if (room.kind === 'HOUSE' && !((s.player && s.player.showsPlayed) > 0)) {
-          var mid = safe(function () { return SB.Rungs.mentor(s); }, null), mn = mid ? first(s, mid) : '';
-          kids.push(h('p', { class: 'cb-typed cb-small cb-mentortext', text: (mn ? mn + ': ' : '') + T('show', 'firstHouse') }));
-        }
-        kids.push(houseRulesEl(s, v, room));
-        kids.push(insuranceRow(s, v));
-        kids.push(h('details', { class: 'cb-fold' }, [h('summary', { class: 'pz-hl' }, [D.stripArt(T('show', 'holdOther'), 11)]), holdForm(s, v), roomLadder(s)]));
-      }
-      return piece('cb-roompiece', 'bone', kids, { label: T('show', 'room') });
     }
 
     function v0Room() { var sh = st().shows && st().shows[showId]; return sh && sh.roomId && st().rooms ? st().rooms[sh.roomId] : null; }
@@ -2634,95 +2678,6 @@
       ], { label: T('show', 'deal') });
     }
 
-    function flyerSection(s, v, r) {
-      var thumb = null, j = r && r.job;
-      if (SB.UI.parts.flyerThumb) thumb = safe(function () { return D.thumb({ recipe: (v.show.flyer && v.show.flyer.recipe) || null, spec: SB.Jobs.flyerSpec(s, showId) }, 200); }, null);
-      /* what to do about it first (the words, then making it: a job), the paste-up itself under that */
-      return h('div', { class: 'cb-flyerclip' }, [
-        h('p', { class: 'cb-typed cb-flyernote', text: T('card', v.show.promo && v.show.promo.flyer ? 'flyerMade' : (v.show.flyer && v.show.flyer.recipe ? 'flyerPasted' : 'flyerNone')) }),
-        j && j.status !== 'MOOT' && r.pasted ? h('ol', { class: 'cb-notes cb-flyerjob', data: { tut: 'promo-jobs', 'tut-ref': showId } }, [jobNote(s, j, 0)]) : null,
-        h('button', { type: 'button', class: 'cb-thing pz-hl has-strip cb-flyerbtn', aria: { label: T('show', 'flyerDesk') }, data: { fk: 'flyer', tut: 'show-flyer', 'tut-ref': showId }, on: { click: function () { SB.UI.go('flyerdesk', { showId: showId }); } } },
-          [D.stripArt(T('show', 'flyerDeskT') || 'FLYER', 11), D.art(K().cutout([[46, 2], [96, 2], [100, 18], [42, 18]], '', { seed: 'bc', edge: 3 }) + K().path([[52, 16], [71, 34], [90, 16]], { seed: 'bcw', sw: 2.4, stroke: '#f4f2ea' }), 140, 36, 'cb-binder'), thumb])
-      ]);
-    }
-
-    var PROMO_JOBS = { MAKE_FLYER: 1, FLYER_RUN: 1, ANNOUNCE: 1, BANDS_SHARE: 1, PRINT: 1, LISTINGS: 1, LOCAL_AD: 1, MAILING_LIST: 1, HAND_OUT: 1, INVITES: 1, WEEK_PUSH: 1, DAY_OF_POST: 1 };
-    /* one job, as the calendar's note says it (js/ui/screens/week.js): what it costs, when it is due (late in hot ink),
-       and DO IT TONIGHT; crossed out with the reason when tonight cannot take it. The flyer picks how sharp first. */
-    /* 13-real-booking part 3: what waiting until the next night costs this job, from the engine's own loss (heads, by generation) */
-    function laterLine(s, j) {
-      var sh = s.shows && s.shows[j.showId], today = s.clock.day, next = today + 1, a, b, d = [], tot = 0, g, top = 0, gen = '', m = '', price;
-      if (j.group !== 'TELLING' || !sh || next > sh.day) return null;
-      a = safe(function () { return SB.Forecast.jobLoss(s, j.id, today); }, null); b = safe(function () { return SB.Forecast.jobLoss(s, j.id, next); }, null);
-      if (!a || !b) return null;
-      for (g = 0; g < 3; g++) { d[g] = (b[g] || 0) - (a[g] || 0); tot += d[g]; if (d[g] > d[top]) top = g; }
-      if (Math.round(tot) < 1) return null;
-      if (d[top] >= tot * 0.5 && top !== 1) gen = T('card', top === 0 ? 'laterGenKids' : 'laterGenOld');
-      price = sh.door && !sh.door.donation ? sh.door.price : 0;
-      if (price > 0) m = T('card', 'laterMoney', { m: money(Math.round(tot) * price) });
-      return h('p', { class: 'cb-typed cb-small cb-later', text: T('card', 'laterLoss', { day: SB.time.fmt(next, 'dow'), n: Math.round(tot), gen: gen, money: m }) });
-    }
-    /* what rough, standard and sharp each buy, before the press (fix list 2.7): the guess's people, from the same Call the card shows */
-    function effortNote(s, effs) {
-      var show = s.shows[showId], key = JSON.stringify([show.promo && show.promo.flyer, s.week && s.week.plan, s.clock.day, show.bill && show.bill.locked]), e;
-      if (ui.effortKey !== key) { ui.effortKey = key; ui.effortVal = safe(function () { return SB.Forecast.flyerEfforts(s, showId); }, null); }
-      e = ui.effortVal;
-      if (!e) return null;
-      return h('ul', { class: 'cb-efforts' }, effs.map(function (k) {
-        var n = e[k] || 0, nm = T('card', 'effortWord.' + k), hrs = costT(SB.Config.FLYER.HOURS[k]).toLowerCase();
-        return h('li', { class: 'cb-typed cb-small' + (k === effortOf() ? ' is-on' : ''), text: T('show', n > 0 ? 'effortGain' : (n < 0 ? 'effortLoss' : 'effortSame'), { k: nm.charAt(0) + nm.slice(1).toLowerCase(), n: Math.abs(n), h: hrs }) });
-      }));
-    }
-    /* printing before any band has said yes says so on the button (fix-list 3.2 step 3) */
-    function printTba(s, j) {
-      var sh = j.type === 'PRINT' && s.shows ? s.shows[j.showId || showId] : null;
-      return !!(sh && sh.bill && !(sh.bill.slots || []).some(function (x) { return x.confirmed; }));
-    }
-    function jobNote(s, j, i) {
-      var status = j.waived ? 'WAIVED' : j.status, by = byOther(j), todo = j.mode === 'HOURS' && mine(j),
-          o = jobOpts(j), can = todo ? canNow(s, j.id, o) : null, hours = can && can.ok ? can.hours : (j.type === 'MAKE_FLYER' && SB.Config.FLYER && SB.Config.FLYER.HOURS ? SB.Config.FLYER.HOURS[effortOf()] : j.hours),
-          due = todo && CK() ? CK().due(j, { today: s.clock.day }) : null, effs = todo && j.type === 'MAKE_FLYER' && SB.Config.FLYER && SB.Config.FLYER.HOURS ? Object.keys(SB.Config.FLYER.HOURS) : null, kids;
-      kids = [
-        h('div', { class: 'cb-note-top' }, [D.art(D.mark(status, 18), 20, 20),
-          h('span', { class: 'cb-typed cb-jobl', text: j.label }),
-          todo && costT(hours) ? h('span', { class: 'cc-note-cost', text: costT(hours) }) : null,
-          todo && pricedOpt(j) ? h('span', { class: 'cc-note-cost', text: money((pricedOpt(j).choices.filter(function (c) { return c.key === optOf(j); })[0] || { cost: 0 }).cost) }) : null,
-          due ? h('span', { class: 'cc-note-due' + (due.late ? ' is-late' : ''), text: due.text }) : null,
-          h('span', { class: 'cb-sr', text: ' ' + word('jobStatus.' + j.status, lower(j.status)) + (j.window && j.window.label ? ', ' + j.window.label : '') })]),
-        todo && can && can.ok ? laterLine(s, j) : null,
-        /* 1.12: what it buys, what it waits on, and a job that will not fit tonight says so before the press */
-        j.reach && (status === 'TODO' || status === 'PLANNED') ? h('p', { class: 'cb-typed cb-small cb-reach', text: j.reach }) : null,
-        j.blocker && status !== 'DONE' ? h('p', { class: 'cb-typed cb-small cb-blocker', text: j.blocker }) : null,
-        j.window && j.window.lateCost && todo ? h('p', { class: 'cb-typed cb-small cb-latecost', text: j.window.lateCost }) : null,
-        todo && j.noFit ? h('p', { class: 'cb-typed cb-small cb-nofit-line', text: j.noFit }) : null,
-        j.waived ? h('p', { class: 'cb-typed cb-small', text: j.text || word('jobs.waived', T('show', 'waived')) }) : null,
-        by ? h('p', { class: 'cb-typed cb-small cb-hasit', text: T('card', 'hasIt', { name: j.planned.byName || first(s, by) || '' }) }) : null,
-        j.status === 'DONE' && j.text ? h('p', { class: 'cb-typed cb-small', text: j.text }) : null,
-        todo && pricedOpt(j) ? D.tabs({ label: T('card', 'priced'), title: T('card', 'priced'), size: 11, items: pricedOpt(j).choices.map(function (c) {
-          return { text: c.label, label: c.label + (c.why ? '. ' + c.why : ''), on: optOf(j) === c.key, disabled: !c.enabled, fk: 'opt-' + j.id + '-' + c.key,
-                   onClick: function () { ui.opts = ui.opts || {}; ui.opts[j.id] = c.key; render(); } };
-        }) }) : null,
-        effs ? D.tabs({ label: T('card', 'effort'), title: T('card', 'effort'), size: 11, items: effs.map(function (k) {
-          return { text: tag(T('card', 'effortWord.' + k), SB.Config.FLYER.HOURS[k]), label: T('card', 'effortWord.' + k).toLowerCase() + ', ' + costT(SB.Config.FLYER.HOURS[k]).toLowerCase(), on: effortOf() === k, fk: 'eff-' + k,
-                   onClick: function () { ui.effort = k; render(); } };
-        }) }) : null,
-        effs ? effortNote(s, effs) : null,
-        todo ? h('div', { class: 'cb-row cb-donow' }, [
-          costAct({ text: printTba(s, j) ? T('card', 'printTba') : T('card', 'doNow'), label: (printTba(s, j) ? T('card', 'printTba') + '. ' : '') + T('card', 'doNowL', { job: j.label }),
-                    fk: 'now-' + j.id, hours: hours, refusal: can, size: 12, tut: 'card-donow', tutRef: j.id, fn: function () { doJob(j); } }),
-          can && can.ok && can.overtime > 0 ? h('span', { class: 'cb-typed cb-small cb-stayup', text: T('card', 'stayUp', { n: costT(can.overtime).toLowerCase(), s: Math.round(((SB.Config.STRESS && SB.Config.STRESS.UP && SB.Config.STRESS.UP.OVERTIME) || 3) * can.overtime) }) }) : null
-        ]) : null
-      ];
-      return piece('cb-note is-' + String(status).toLowerCase() + (due && due.late ? ' is-late' : ''), status === 'DONE' || status === 'WAIVED' ? 'newsprint' : (i % 2 ? 'bone' : 'white'), kids,
-        { tag: 'li', data: j.type === 'LOCK_BILL' ? { tut: 'bill-lock', 'tut-ref': showId } : (PROMO_JOBS[j.type] ? { tut: 'promo-job', 'tut-ref': j.id } : null) });
-    }
-    function jobList(s, v, list, tut) {
-      return h('section', { class: 'cb-jobs' }, [
-        h('ol', { class: 'cb-notes', data: { tut: tut, 'tut-ref': showId } }, list.map(function (j, i) { return jobNote(s, j, i); })),
-        !list.length ? h('p', { class: 'cb-typed cb-pickhint', text: T('card', 'noJobs') }) : null
-      ]);
-    }
-
     function riders(list, labelKey, played) {
       if (!list || !list.length) return null;
       return piece('cb-riders', 'white', [D.word(T('show', labelKey), 13)].concat(list.map(function (r) {
@@ -2738,36 +2693,6 @@
           label: r.label + (r.cost ? ' (' + money(r.cost.lo) + (r.cost.hi !== r.cost.lo ? '-' + money(r.cost.hi) : '') + ')' : '') + (r.text && played ? '. ' + r.text : ''),     // how it went is told after the night, not while the promise still stands
           onClick: function () { SB.UI.act(function (x) { return SB.Jobs.promise(x, r.id, !on); }, { say: T('show', on ? 'riderOff' : 'riderOn', { what: r.label }) }); } });
       })), { role: 'group', label: T('show', labelKey) });
-    }
-
-    /* the friend's chores on a guided start (SB.Rungs): one note, ticked as they get done */
-    function coveredNote(cov) {
-      var name = cov[0].coveredName || '', seen = {}, labels = [];
-      cov.forEach(function (j) { if (!seen[j.label]) { seen[j.label] = true; labels.push(j.label + (j.status === 'DONE' ? ' \u2713' : '')); } });
-      return piece('cb-note cb-covered', 'newsprint', [
-        h('div', { class: 'cb-note-top' }, [h('span', { class: 'cb-typed cb-jobl', text: T('show', 'covered', { name: name }) })]),
-        h('p', { class: 'cb-typed cb-small', text: T('show', 'coveredL', { name: name, list: labels.join(', ') }) })
-      ], { tag: 'div' });
-    }
-
-    /* the PROMO row's picker (promo true): the jobs that get the word out. The PREP row's (promo false): the other work that
-       takes hours, and what you promise on the advance and on the night. Booking jobs (answer, hold, ask, confirm) are the
-       card's own rows, so they are in neither. The one the texts point at first, then what is to do, then what is done. */
-    function jobsSection(s, v, promo) {
-      var all = (v.jobs || []).filter(function (j) { return (j.group === 'TELLING') === promo && (promo || j.mode === 'HOURS') && j.type !== 'MAKE_FLYER' && j.type !== 'LOCK_BILL'; }), jobs = all.filter(function (j) { return !j.covered && !j.hidden; }),
-          cov = all.filter(function (j) { return j.covered && j.status !== 'MOOT'; }),
-          main = jobs.filter(function (j) { return !j.optional && !j.more && j.mode !== 'PROMISE'; }),
-          opt = jobs.filter(function (j) { return (j.optional || j.more) && j.mode !== 'PROMISE'; }), adv = [], night = [], played = !!(s.shows[showId] && s.shows[showId].status === 'PLAYED');
-      (v.jobs || []).forEach(function (j) { if (j.covered || j.hidden) return; (j.riders || []).forEach(function (r) { if ((r.group === 'TELLING') === promo) (j.type === 'ADVANCE' ? adv : night).push(r); }); });
-      main = sortJobs(s, main);                                   // what is due soonest first (late before all); what is done last
-      return h('section', { class: 'cb-jobs' }, [
-        h('ol', { class: 'cb-notes', data: { tut: promo ? 'promo-jobs' : 'prep-jobs', 'tut-ref': showId } }, main.map(function (j, i) { return jobNote(s, j, i); })),
-        cov.length ? coveredNote(cov) : null,
-        adv.length ? riders(adv, 'advance', played) : null,
-        night.length ? riders(night, 'night', played) : null,
-        opt.length ? h('details', { class: 'cb-fold' }, [h('summary', { class: 'pz-hl' }, [D.stripArt(promo ? T('card', 'moreWays', { n: opt.length }) : T('show', 'ifYouWant'), 11)]), h('ul', { class: 'cb-notes is-optional' }, sortJobs(s, opt).map(function (j, i) { return jobNote(s, j, i); }))]) : null,
-        !main.length && !cov.length && !adv.length && !night.length && !opt.length ? h('p', { class: 'cb-typed cb-pickhint', text: T('card', 'noJobs') }) : null
-      ]);
     }
 
     function crewRow(s, v, role, labelKey) {
@@ -2787,7 +2712,9 @@
         flag = h('span', { class: 'cb-noflag', role: 'img', aria: { label: flag } }, D.art(D.swipe(0, 16, D.mw(flag, 15) + 34, 20) + D.marker(flag + ' !!', 4, 22, 15, { fill: D.hot() }), D.mw(flag + ' !!', 15) + 14, 32));
       }
       return h('div', { class: 'cb-crewrow', role: 'group', aria: { label: T('show', labelKey) + ': ' + curName }, data: role === 'sound' ? { tut: 'crew-sound', 'tut-ref': showId } : null }, [
-        h('span', { class: 'cb-crewcur' }, [D.word(T('show', labelKey), 13), D.art(cur && cur !== 'player' ? D.face(cur, 40) : '<path d="M3 3h34v34h-34z" fill="none" stroke="#141413" stroke-width="1.6" stroke-dasharray="4 3"/>', 40, 40),
+        /* who is on it: their photo, the one the people book shows (SB.UI.portrait); nobody yet, a dashed empty frame */
+        h('span', { class: 'cb-crewcur' }, [D.word(T('show', labelKey), 13),
+          (cur && cur !== 'player' && SB.UI.portrait ? SB.UI.portrait(cur, 56, 44) : null) || D.art('<path d="M3 3h34v34h-34z" fill="none" stroke="#141413" stroke-width="1.6" stroke-dasharray="4 3"/>', 40, 40),
           h('span', { class: 'cb-typed cb-small', text: curName })]),
         flag || null,
         list.length || houseOpt ? D.tabs({ label: T('show', labelKey), items: list.map(function (p) {
@@ -2795,15 +2722,14 @@
           lab = isOn ? T('show', 'on', { name: p.name }) : (canPut ? T('show', 'put', { name: p.name }) : (waiting ? T('show', waiting === 'SENT' ? 'asked' : 'queued', { name: p.name }) :
                 (said[p.personId] ? T('show', 'saidNo', { name: p.name }) : (p.busy ? T('show', 'busy', { name: p.name }) : T('show', 'ask', { name: p.name, rate: money(p.rate || 0) })))));
           if (waiting) return { text: String(p.name || '').split(' ')[0] + ' · ' + T('show', waiting === 'SENT' ? 'askedShort' : 'queuedShort'), label: lab, on: false, disabled: true, fk: 'cr-' + role + p.personId,
-                                art: D.face(p.personId, 30), w: 30, ah: 32, onClick: function () {} };
+                                onClick: function () {} };
           asks = !isOn && !canPut && !p.busy;                    // pressing it writes a message: half an hour of tonight
           if (asks) anyAsk = true;
           /* a message goes out tonight and is answered the next day: for tonight's show it can never be answered in time (fix list 1.8) */
           tooLate = asks && v.show.day - s.clock.day < 1;
           return { text: (canPut && !isOn ? '+ ' : '') + String(p.name || '').split(' ')[0] + ' ' + money(p.rate || 0) + (asks && costT(mailH()) ? ' · ' + costT(mailH()) : ''),
                    label: lab + (asks && costT(mailH()) ? ', ' + costT(mailH()).toLowerCase() : '') + (asks && noMsg ? '. ' + whyT(canMsg) : '') + (tooLate ? '. ' + T('bill', 'answerNever') : ''), on: isOn, disabled: isOn || (!canPut && !!p.busy) || (asks && noMsg) || tooLate, no: (asks && noMsg) || tooLate,
-                   fk: 'cr-' + role + p.personId, tut: asks ? 'crew-ask' : null, tutRef: asks ? p.personId : null,
-                   art: D.face(p.personId, 30), w: 30, ah: 32,
+                   fk: 'cr-' + role + p.personId, tut: asks ? 'crew-ask' : null, tutRef: asks ? p.personId : null,   // words only, like HOUSE PA beside it
                    onClick: function () {
                      if (canPut) movedAct(function (x) { return SB.Shows.setCrew(x, showId, role, p.personId); });
                      else doAct(function (x) { return SB.Mail.ask(x, 'CREW', p.personId, { showId: showId, role: role, pay: { kind: 'CASH', amount: p.rate || 0 } }); });
@@ -2845,14 +2771,6 @@
         h('p', { class: 'cb-typed cb-small', text: lines.filter(Boolean).join(' ') })]);
     }
 
-    /* ---- the sticker sheet (was the bill screen): candidates for the slot that is picked ---- */
-
-    /* the bill as it would sound, in running order: each band's loop twice, one after another */
-    function hearBill(s, show) {
-      var bands = show.bill.slots.map(function (x) { return s.bands[x.bandId]; }).filter(Boolean);
-      return bands.length ? D.listen({ bill: bands, text: T('bill', 'hearBill'), stopText: T('bill', 'listenStop'), label: T('bill', 'hearBillL'), fk: 'hear-bill' }) : null;
-    }
-
     function askBand(s, bandId, slot, confirmList, call) {
       var fee = safe(function () { return SB.Bands.fee(s, bandId, showId); }, { pay: 'FREE', amount: 0 }) || { pay: 'FREE', amount: 0 }, r;
       var payload = { showId: showId, pay: fee.pay || 'FREE', fee: fee.amount || 0, wantSlot: slot || 'MIDDLE' };
@@ -2873,191 +2791,17 @@
       else {
         ui.noTime = null;
         if (call && r.askId) { var ca = safe(function () { return st().asks[r.askId]; }, null); if (ca && ca.answer && ca.answer.text) SB.UI.toast(ca.answer.text, ca.status === 'YES' ? 'info' : 'no'); }
-        if (sel === 'slot-' + slot) pick('ask-' + bandId);
       }
     }
 
-    function what(s, id) {
-      if (whatCache[id] === undefined) whatCache[id] = safe(function () { return SB.Forecast.what(s, showId, { addBandId: id }); }, null);
-      return whatCache[id];
-    }
-
-    /* Does a band's sound fit this bill? From public genre affinity only (Config.AFFINITY and the pack's tilt): how much a
-     * band of genre g goes for the touring band's sound. The same reading the band makes when asked (Bands judge, bill). */
-    function billGenreOf(s, show) {
-      var g = null, req;
-      show.bill.slots.forEach(function (x) { if (x.role === 'TOURING' && s.bands[x.bandId] && !g) g = s.bands[x.bandId].genre; });
-      req = !g && show.requestId && s.requests ? s.requests[show.requestId] : null;
-      if (req && req.bandId && s.bands[req.bandId]) g = s.bands[req.bandId].genre;
-      return g;
-    }
-    function fitOf(s, bandGenre, top) {
-      var E = SB.Enums, a, p;
-      if (!top || !bandGenre) return null;
-      if (bandGenre === top) return 'FIT';
-      a = SB.Config.AFFINITY[E.GENRE_INDEX[bandGenre]] ? SB.Config.AFFINITY[E.GENRE_INDEX[bandGenre]][E.GENRE_INDEX[top]] : null;
-      if (!num(a)) return null;
-      p = safe(function () { return SB.Cities.pack(s); }, null);
-      ((p && p.tilt) || []).forEach(function (t) { if (t.fan === bandGenre && t.band === top && (t.gen === undefined || t.gen === null)) a += t.d; });
-      return a >= 0.7 ? 'FIT' : (a >= 0.45 ? 'STRETCH' : 'WRONG');
-    }
-
-    var billTop = null;
-    function sheet(s, v, slot) {
-      var show = v.show, onBill = {}, asks = bandAsks(s, showId), ids, piles = {}, cards, keys, out = [], nAll, short = false;
-      billTop = billGenreOf(s, show);
-      show.bill.slots.forEach(function (x) { onBill[x.bandId] = true; });
-      ids = safe(function () { return SB.Bands.list(s, fl.freeOnly ? { local: true, active: true, freeOn: show.day, stack: true } : { local: true, active: true, stack: true }); }, []);
-      /* only your band stack is offered (user 2026-11-24); the band the walkthrough is pointing at is offered even before
-         you add it, so the guided first show never waits on it */
-      (function () {
-        var tc = safe(function () { return SB.Tutorial.current(s); }, null), tb = tc && tc.bandId;
-        if (tb && ids.indexOf(tb) < 0 && s.bands && s.bands[tb] && s.bands[tb].local) ids.push(tb);
-      })();
-      cards = ids.map(function (id) { return safe(function () { return SB.Bands.card(s, id); }, null); }).filter(Boolean);
-      nAll = cards.length;
-      /* show one: five bands worth asking for this slot, with a reason each; the rest of the town is one press away (fix list 1.7) */
-      short = !fl.all && !rungShows(s, 'bandListAll') && cards.length > 5;
-      if (short) cards = topPicks(s, cards, slot, show, onBill, asks);
-      cards.forEach(function (c) { (piles[short ? 'picks' : c.genre] = piles[short ? 'picks' : c.genre] || []).push(c); });
-      keys = Object.keys(piles).sort();
-      out.push(D.word(T('bill', 'cands'), 22, { cls: 'cb-head' }));
-      if (slot) out.push(h('p', { class: 'cb-typed cb-small cb-fillslot', role: 'note', text: T('bill', 'filling', { slot: T('bill', 'gap.' + slot).toLowerCase() }) }));
-      out.push(h('p', { class: 'cb-typed cb-small cb-msgcost' + (canMsg && canMsg.ok === false ? ' cb-whynot' : ''), text: canMsg && canMsg.ok === false ? whyT(canMsg) : T('card', 'msgCost', { cost: costT(mailH()).toLowerCase() }) }));
-      out.push(h('p', { class: 'cb-typed cb-small', text: T('bill', 'normalBill') }));
-      if (slot && slot !== 'CLOSE' && rungShows(s, 'askSeveral')) out.push(h('p', { class: 'cb-typed cb-small', text: T('bill', 'several', { slot: T('bill', 'gap.' + slot).toLowerCase() }) }));
-      else if (slot === 'CLOSE') out.push(h('p', { class: 'cb-typed cb-small', text: T('bill', 'oneAtATime') }));
-      if (!short) out.push(D.tickThing({ on: fl.freeOnly, text: T('bill', 'freeOnly'), label: T('bill', 'freeOnlyL'), fk: 'free', onClick: function () { fl.freeOnly = !fl.freeOnly; render(); } }));
-      if (!short && keys.length > 1) out.push(D.tabs({ label: T('bill', 'allPiles'), items: keys.map(function (g) {
-        var name = word('genre.' + g + '.name', g);
-        return { text: name, label: fl.genre === g ? T('bill', 'allPiles') : T('bill', 'pileL', { g: name }), on: fl.genre === g, fk: 'pile-' + g, onClick: function () { fl.genre = fl.genre === g ? '' : g; render(); } };
-      }), size: 12 }));
-      if (!short && fl.genre && SB.text.has('ui.bill.gloss.' + fl.genre)) out.push(h('p', { class: 'cb-typed cb-small', text: word('genre.' + fl.genre + '.name', fl.genre) + ': ' + T('bill', 'gloss.' + fl.genre) + '.' }));
-      if (!cards.length) out.push(h('p', { class: 'cb-typed cb-hint', text: T('bill', 'noCands') }));
-      keys.forEach(function (g) {
-        if (fl.genre && fl.genre !== g) return;
-        out.push(D.typed(short ? T('bill', 'picksHead') : word('genre.' + g + '.name', g).toUpperCase(), 12, { bold: true, cls: 'cb-pilename' }));
-        if (!short && !fl.genre && SB.text.has('ui.bill.gloss.' + g)) out.push(h('p', { class: 'cb-typed cb-small cb-gloss', text: T('bill', 'gloss.' + g) + '.' }));
-        out.push(h('div', { class: 'cb-pile' }, piles[g].map(function (c, i) {
-          var el = candidate(s, c, onBill[c.id], asks[c.id], i, slot, show),
-              ear = D.listen({ band: c, text: T('bill', 'listen'), stopText: T('bill', 'listenStop'), label: T('bill', 'listenL', { name: c.name }), fk: 'hear-' + c.id });
-          /* the listen button sits on the sticker's corner: one control per band, no second row */
-          return h('div', { class: 'cb-candbox', style: { position: 'relative' } }, [el.thing, h('div', { class: 'cb-hearcorner', style: { position: 'absolute', top: '2px', right: '2px' } }, ear), short ? pickReason(s, c, slot, show) : null, el.read, el.pay, el.ask2]);
-        })));
-      });
-      if (short) out.push(D.act(T('bill', 'seeAll', { n: nAll }), T('bill', 'seeAllL', { n: nAll }), 'see-all', function () { fl.all = true; render(); }, { size: 13 }));
-      else if (fl.all && !rungShows(s, 'bandListAll')) out.push(D.act(T('bill', 'fewer'), T('bill', 'fewer'), 'see-few', function () { fl.all = false; render(); }, { size: 12 }));
-      return piece('cb-sheet', 'blue', out, { label: T('bill', 'cands') });
-    }
-
-    /* the read under a sticker: what helps them (ballpoint), what holds them back (the hot ink), then the small print */
-    function readEl(rd, small) {
-      return h('div', { class: 'cb-read', aria: { hidden: 'true' } }, [
-        rd.plus.length ? h('ul', { class: 'cb-read-plus' }, rd.plus.slice(0, 3).map(function (t) { return h('li', { text: t }); })) : null,
-        rd.minus.length ? h('ul', { class: 'cb-read-minus' }, rd.minus.slice(0, 3).map(function (t) { return h('li', { text: t }); })) : null,
-        small ? h('p', { class: 'cb-read-small', text: small }) : null
-      ]);
-    }
-    function readLabel(rd) {
-      return (rd.pull ? '. ' + T('bill', rd.pull.sure ? 'pullL' : 'pullGuessL', { n: rd.pull.text }) : '') +
-             (rd.plus.length ? '. ' + T('bill', 'plusL', { list: rd.plus.slice(0, 3).join(', ') }) : '') +
-             (rd.minus.length ? '. ' + T('bill', 'minusL', { list: rd.minus.slice(0, 3).join(', ') }) : '') + (rd.crowd ? '. ' + T('bill', 'crowdL', { who: rd.crowd }) : '');
-    }
-
-    /* a band's sticker on the sheet: the lifted corner says peel me; under it, what they cost and how many they pull, then
-     * what helps them and what holds them back (SB.UI.bandRead), and the small print: the show with them, how soon they answer */
-    function candidate(s, c, on, ask, i, slot, show) {
-      var rw = safe(function () { return SB.Bands.replyWindow(s, c.id); }, null), fee = safe(function () { return SB.Bands.fee(s, c.id, showId); }, null), w = 200, ht = 118, out = '', peeled = on || (ask && ask.status !== 'NO' && ask.status !== 'SILENT'),
-          payK = fee && fee.pay && ['FREE', 'GAS', 'FLAT', 'SHARE', 'DOOR'].indexOf(fee.pay) >= 0 ? fee.pay : (fee && fee.amount > 0 ? 'FLAT' : 'FREE'), payN =fee && fee.amount ? money(fee.amount) : '',
-          feeT = c.own ? T('bill', 'payShort.FREE') : (fee ? T('bill', 'payShort.' + payK, { n: payN }) : '?'),
-          payLine = c.own ? T('bill', 'ownPay') : (fee ? T('bill', 'pay.' + payK, { n: payN }) : ''),
-          stg = c.trust && c.trust.stage, el, lab, sh = Math.round(w * 0.42), days = show ? daysTo(s, show.day) : 99,
-          yw = peeled || !show ? null : safe(function () { return SB.Bands.yesWords(s, c.id, showId, slot); }, null),
-          never = !c.own && !!rw && days < rw.lo, maybe = !c.own && !!rw && !never && days < rw.hi,
-          fit = fitOf(s, c.genre, billTop), noMsg = false, rd, small, pt, callAct = null, payEl = null;
-      var sty = c.style && c.style !== c.genre ? word('style.' + c.style + '.name', c.style) : '';
-      rd = peeled ? { pull: null, plus: [], minus: [], crowd: '' } : safe(function () {
-        return SB.UI.bandRead(s, c, { showId: showId, slot: slot, fit: fit, rw: rw, free: fl.freeOnly || !show ? true : SB.Bands.isFree(s, c.id, show.day) });
-      }, { pull: null, plus: [], minus: [], crowd: '' });
-      small = peeled ? '' : [rd.crowd ? T('bill', 'crowd', { who: rd.crowd }) : '', rw && !c.own ? T('bill', 'answers', { lo: rw.lo, hi: rw.hi }) : ''].filter(Boolean).join(' · ');
-      if (!peeled) payEl = h('p', { class: 'cb-typed cb-small cb-paywords' }, [
-        c.name + ' ' + payLine + (fee && !c.own && payK !== 'FREE' && T('bill', 'payWhen.' + payK) ? '. ' + T('bill', 'payWhen.' + payK) : '.'),
-        yw ? ' ' + T('bill', 'yesWord.' + yw.k) : '',
-        never ? ' ' + T('bill', 'answerNever') : (maybe ? ' ' + T('bill', 'answerLate') : '')
-      ]);
-      if (sty && !peeled) ht += 16;
-      if (peeled) {
-        /* a blank sticker space outlined in pencil, the unknown typed in pencil (not a web drop zone) */
-        out += '<path d="M10 10L' + (w - 11) + ' 9L' + (w - 9) + ' ' + (sh - 8) + 'L9 ' + (sh - 9) + 'Z" fill="none" stroke="#6b6a64" stroke-opacity=".8" stroke-width="1.3" stroke-linejoin="round"/>';
-        out += D.type(on ? T('bill', 'onBill').toUpperCase() : (ask.status === 'COUNTER' ? '$?' : T('show', 'nobody')), w / 2, sh / 2 + 5, on ? 12 : 14, { anchor: 'middle', bold: !!on || ask.status === 'COUNTER', rot: on ? 0 : -1, fill: on ? '#141413' : (ask && ask.status === 'COUNTER' ? D.hot() : '#5a5953') });
-        lab = T('bill', 'peeled', { name: c.name, state: on ? T('bill', 'onBill') : (ask.status === 'COUNTER' ? T('bill', 'counter') : T('bill', 'asked')) });
-      } else {
-        out += '<g transform="rotate(' + ((i % 3) - 1) * 2 + ' 88 37)">' + D.bandSticker(c, w, { peel: true }) + '</g>';
-        if (stg === 'TRUSTED' || stg === 'ALLY') out += K().heart(w - 30, 16, 16, { seed: 'th' + c.id, fill: '#141413' });
-        if (stg === 'ALLY') out += '<g transform="translate(' + (w - 56) + ' 6)">' + D.mark('DONE', 16) + '</g>';
-        else if (stg === 'SOUR') out += K().heart(w - 30, 16, 16, { seed: 'th' + c.id, fill: 'none' }) + K().line(w - 38, 8, w - 22, 24, { seed: 'thx', sw: 2 });
-        if (c.listedMembers) out += D.bang(8, 26, 18);
-        /* what they cost on a manila tag; what they pull in marker beside it (a question mark until you have seen them) */
-        out += K().paper(4, sh + 4, 86, 26, { seed: 'fe' + c.id, stock: 'manila', sx: 2, sy: 3, burn: 0.3, rot: -3, inner: D.type(feeT.toUpperCase(), 47, sh + 22, 12, { anchor: 'middle', bold: true, maxWidth: 78 }) });
-        if (rd.pull) {
-          pt = T('bill', rd.pull.sure ? 'pull' : 'pullGuess', { n: rd.pull.text });
-          out += D.head(104, sh + 31, 20, rd.pull.sure ? { mode: 'solid' } : { mode: 'open', dash: true });
-          out += D.marker(pt.replace(/^\S+\s+/, ''), 116, sh + 25, 17, { seed: 'pl' + c.id, maxWidth: w - 120 });
-          out += D.type(pt.split(' ')[0], 116, sh + 33, 8, { bold: true, fill: '#5a5953' });
-        }
-        if (sty) out += D.type(sty.toUpperCase(), 8, ht - 5, 12, { bold: true, maxWidth: w - 16 });
-        lab = (sty ? sty + '. ' : '') + (c.own ? T('bill', 'ownGoL', { name: c.name }) : T('bill', 'pick', { name: bandWord(c.name), role: T('bill', 'role.' + (slot || 'MIDDLE')), fee: payLine, lo: rw ? rw.lo : '?', hi: rw ? rw.hi : '?' })) +
-          (yw ? '. ' + T('bill', 'yesWord.' + yw.k) : '') + (never ? '. ' + T('bill', 'answerNever') : (maybe ? '. ' + T('bill', 'answerLate') : '')) +
-          readLabel(rd) + (stg ? '. ' + word('stage.' + stg, lower(stg)) : '');
-        lab = lab.replace(/\.(\s*\.)+/g, '.');   // a sentence that already ends in a period is not followed by another
-      }
-      /* peeling a sticker writes a message: when tonight has no half hour left the sticker is crossed out and stays put;
-         a band that cannot answer before the show cannot be messaged, only called (fix list 1.8) */
-      if (!peeled && canMsg && canMsg.ok === false) { noMsg = true; out += K().line(8, sh - 4, w - 10, 12, { seed: 'cn' + c.id, sw: 3 }); lab += '. ' + whyT(canMsg); }
-      else if (!peeled && never) { noMsg = true; out += K().line(8, sh - 4, w - 10, 12, { seed: 'cn' + c.id, sw: 3 }); }
-      else if (!peeled && !c.own && costT(mailH())) lab += ', ' + costT(mailH()).toLowerCase();
-      /* the same-night answer: a phone call, an hour of tonight (fix list 2.16) */
-      if (!peeled && !c.own && show) callAct = costAct({ text: T('bill', 'callIt'), label: T('bill', 'callItL', { name: c.name }), fk: 'call-' + c.id, hours: 1, size: 11, fn: function () { askBand(st(), c.id, slot, false, true); } });
-      el = D.thing({ cls: 'cb-cand' + (peeled ? ' is-peeled' : '') + (noMsg ? ' cb-nofit' : ''), label: lab, tut: 'bill-cand', tutRef: showId, fk: 'cand-' + c.id, svg: out, w: w, h: peeled ? sh + 4 : ht, disabled: noMsg,
-        strip: peeled || noMsg ? null : (c.own ? T('bill', 'ownGo') : T('bill', 'askStrip.' + (slot || 'MIDDLE'))), stripSize: 10,
-        onClick: peeled ? function () { SB.UI.go('band', { bandId: c.id }); } : (noMsg ? function () {} : (c.own ? function () { act(function (x) { return SB.Shows.addOwnBand(x, showId, slot || 'OPEN'); }); } : function () { askBand(st(), c.id, slot, false); })) });
-      return { thing: noMsg || c.own ? el : preview(el, peeled ? 0 : mailH()), read: peeled ? null : readEl(rd, small), pay: payEl, ask2: callAct };
-    }
-
-    function pickReason(s, c, slot, show) {
-      var rd = safe(function () { return SB.UI.bandRead(s, c, { showId: showId, slot: slot, rw: null, free: true }); }, null), yw = safe(function () { return SB.Bands.yesWords(s, c.id, showId, slot); }, null), t = '';
-      if (c.own) return h('p', { class: 'cb-typed cb-small cb-why', text: c.name + ': ' + T('bill', 'ownPay') + '.' });
-      if (yw && yw.k !== 'BOOKED') t += T('bill', 'why.free') + ' ';
-      if (rd && rd.pull) t += T('bill', 'why.pull', { n: rd.pull.text }) + ' ';
-      if (yw) t += T('bill', 'yesWord.' + yw.k);
-      return h('p', { class: 'cb-typed cb-small cb-why', text: t.replace(/\s+/g, ' ').trim() });
-    }
-    /* five bands worth asking first: free that night, likely to say yes, a fit for this slot, with your own band always among them */
-    function topPicks(s, cards, slot, show, onBill, asks) {
-      var tc = tutCur(s), want = { OPEN: 0, MIDDLE: 1, CLOSE: 2 };
-      var scored = cards.filter(function (c) { return !onBill[c.id] || c.own; }).map(function (c) {
-        var yw = safe(function () { return SB.Bands.yesWords(s, c.id, showId, slot); }, null), sc = ({ LIKELY: 3, GOOD: 2, EVEN: 1, LONG: 0, BOOKED: -3, OWN: 4 })[yw ? yw.k : 'EVEN'], tp = num(c.tierPublic) ? c.tierPublic : 0;
-        if (tc && tc.bandId === c.id) sc += 10;
-        if (fitOf(s, c.genre, billTop) === 'FIT') sc += 0.5; else if (fitOf(s, c.genre, billTop) === 'WRONG') sc -= 1;
-        if (want[slot || 'OPEN'] === Math.min(2, tp)) sc += 0.5;
-        if (asks[c.id]) sc -= 0.2;
-        return { c: c, sc: sc + (c.draw && num(c.draw.hi50) ? Math.min(0.4, c.draw.hi50 / 100) : 0) };
-      }).sort(function (a, b) { return b.sc - a.sc; });
-      return scored.slice(0, 5).map(function (x) { return x.c; });
-    }
-
-    /* Escape puts HOW IT LOOKS away (back to the picked row); otherwise it is the close-up's own */
-    keyHandler = function (e) { if (e.key === 'Escape' && look) { e.stopPropagation(); e.preventDefault(); look = false; keepFocus(root, render); } };
-    if (root && typeof root.addEventListener === 'function') root.addEventListener('keydown', keyHandler);
     mode = safe(function () { var x = st().shows[showId]; return x && LIVE[x.status] ? 'card' : 'show'; }, 'show');
     /* show one: you work the door, as the booker does at most house shows (fix list 1.14); it can be taken off in the crew picker */
     if (mode === 'card') safe(function () {
       var x = st().shows[showId];
       if (x && x.crew && !x.crew.floor && !DOOR_SET[showId] && LIVE[x.status] && !rungShows(st(), 'dealTypes')) { DOOR_SET[showId] = true; act(function (y) { return SB.Shows.setCrew(y, showId, 'floor', 'player'); }); }
     }, null);
-    var undress = dress(root, mode, st());
-    /* a night called on the pinned clock while this card is up: the card asks to be picked up again next evening
-       (and lets that go when the night was not called after all: the card is still up) */
+    /* a night called on the pinned clock while this page is up: the page asks to be picked up again next evening
+       (and lets that go when the night was not called after all: the page is still up) */
     var offNight = typeof document === 'undefined' ? null : SB.UI.on(document, 'sb-callnight', function (e) {
       var at = e && e.detail && e.detail.at, s = st();
       if (!s || mode !== 'card') return;
@@ -3065,7 +2809,8 @@
       else if (at === 'after' && safe(function () { return SB.UI.route(); }, null) === 'show') backDrop();
     });
     render();
-    return { update: function () { keepFocus(root, render); }, unmount: function () { undress(); if (offNight) offNight(); if (SB.NightClock) SB.NightClock.preview(0); if (SB.Audio) SB.Audio.stop(); if (root && root.removeEventListener) root.removeEventListener('keydown', keyHandler); } };
+    if (row0) focusOn('details');
+    return { update: function () { render(); }, unmount: function () { if (offNight) offNight(); if (SB.NightClock) SB.NightClock.preview(0); if (SB.Audio) SB.Audio.stop(); } };
   }
   /* the old bill route: the same card, opened on the bill (the first open slot, else the first band) */
   function mountBill(root, params) { return mountShow(root, { showId: params && params.showId, row: (params && params.row) || 'bill' }); }

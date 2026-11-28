@@ -63,26 +63,26 @@ SB.Content.irl = {
       story: null
     },
     PROMO_ANNOUNCE: {
-      line: 'Announce early: a house show can go up three weeks out, a hall wants four, a club six. Announce a week out and you get about four in ten of the people you would have.',
-      whatIf: 'Announced on time, with the flyer: about {n} more people(?gen:, mostly {gen}) (?money:(about {money:money})).',
+      line: 'Post it the day the flyer is done, a week or more before the night. Post it three days out and you get about half the people you would have.',
+      whatIf: 'Posted a week or more out, with the flyer: about {n} more people(?gen:, mostly {gen}) (?money:(about {money:money})).',
       unknown: 'You couldn\'t have known: how far your posts and word of mouth carry with this crowd. It came up about {n} people short.',
       story: null
     },
     PROMO_FLYER: {
-      line: 'Get the flyer done within a week of confirming the room. The posters, the bands sharing it and the announcement all wait on it.',
-      whatIf: 'The flyer done the week the room was confirmed: about {n} more people(?gen:, mostly {gen}) (?money:(about {money:money})).',
+      line: 'Make the flyer the day the last band says yes. Posting it, the flyers around town and the bands sharing it all wait on it.',
+      whatIf: 'The flyer done the day the bill was full: about {n} more people(?gen:, mostly {gen}) (?money:(about {money:money})).',
       unknown: 'You couldn\'t have known: how much this crowd goes by the flyer. It came up about {n} people short.',
       story: null
     },
     PROMO_POSTERS: {
-      line: 'Posters need two to three weeks on the wall, and the community calendars close about twelve days out. Old heads find shows on poles and in the weekly paper.',
-      whatIf: 'Posters up three weeks out and the listings in on time: about {n} more people(?gen:, mostly {gen}) (?money:(about {money:money})).',
+      line: 'Posters need a week to ten days on the wall, and the community calendars close about eight days out. Old heads find shows on poles and in the weekly paper.',
+      whatIf: 'Posters up ten days out and the listings in on time: about {n} more people(?gen:, mostly {gen}) (?money:(about {money:money})).',
       unknown: 'You couldn\'t have known: how many people here still read the poles and the paper. It came up about {n} people short.',
       story: null
     },
     PROMO_SHARES: {
-      line: 'Send every band the flyer the day you announce and ask them to post it, because most of their friends will hear about the show from them.',
-      whatIf: 'Every band sharing the flyer when you announced: about {n} more people(?gen:, mostly {gen}) (?money:(about {money:money})).',
+      line: 'Send every band the flyer the day you post it and ask them to share it, because most of their friends will hear about the show from them.',
+      whatIf: 'Every band sharing the flyer when you posted it: about {n} more people(?gen:, mostly {gen}) (?money:(about {money:money})).',
       unknown: 'You couldn\'t have known: whether these bands actually post their shows. They mostly didn\'t, and it cost about {n} people.',
       story: null
     },
@@ -99,7 +99,7 @@ SB.Content.irl = {
       story: null
     },
     PROMO_EXIT: {
-      line: 'Hand out flyers at the shows in the three weeks before yours, the ones with a crowd like yours, because those people already go out.',
+      line: 'Hand out flyers at the shows in the week or two before yours, the ones with a crowd like yours, because those people already go out.',
       whatIf: 'Flyers handed out at a show like this one: about {n} more people(?gen:, mostly {gen}) (?money:(about {money:money})).',
       unknown: 'You couldn\'t have known: how many of the people you handed flyers to would come. It came up about {n} short.',
       story: null
@@ -117,7 +117,7 @@ SB.Content.irl = {
       story: null
     },
     SOUND: {
-      line: 'Line up a good sound person two weeks out; they\'re the biggest thing you control about how the bands sound. The good ones get booked first.',
+      line: 'Line up a good sound person the day the night is set; they\'re the biggest thing you control about how the bands sound. The good ones get booked first.',
       whatIf: 'A good sound person and the shared gear sorted: about {n} more people(?gen:, mostly {gen}) (?money:(about {money:money})).',
       unknown: 'You couldn\'t have known how this band sounds live until you\'d stood in front of them. Tonight that was worth about {n} people.',
       story: null
@@ -183,8 +183,8 @@ SB.Content.irl = {
       story: null
     },
     ADVANCE: {
-      line: 'Two weeks out, send every band and the room the address, load-in, set times, pay and where the touring band sleeps. A band that has it shows up on time; one that doesn\'t calls you from a gas station.',
-      whatIf: 'The advance sent two weeks out: about {n} more people(?gen:, mostly {gen}) (?money:(about {money:money})).',
+      line: 'A week out, send every band and the room the address, load-in, set times, pay and where the touring band sleeps. A band that has it shows up on time; one that doesn\'t calls you from a gas station.',
+      whatIf: 'The advance sent a week out: about {n} more people(?gen:, mostly {gen}) (?money:(about {money:money})).',
       unknown: 'You couldn\'t have known: a band was going to be late whatever you sent them. It cost about {n} people.',
       story: null
     },
@@ -198,6 +198,12 @@ SB.Content.irl = {
       line: 'Pick someone to be on the floor, post the house rules, keep the exits clear and stop the door at the room\'s number. At a house, keep the address off the poster and give it to whoever asks.',
       whatIf: 'Someone on the floor, the rules up and the door capped: about {n} more people(?gen:, mostly {gen}) (?money:(about {money:money})).',
       unknown: 'You couldn\'t have known: trouble walked in tonight. It cost about {n} people.',
+      story: null
+    },
+    FLYER_INFO: {
+      line: 'Before a flyer goes out, check it for the bands, the place, the date, the door and music times, the price and the ages. Whatever you leave off, people have to ask about, and most of them won\'t ask.',
+      whatIf: 'A flyer that said everything: about {n} more people(?gen:, mostly {gen}) (?money:(about {money:money})).',
+      unknown: 'You couldn\'t have known: how many people skip a show when the flyer leaves them guessing. It cost about {n} people.',
       story: null
     }
   },
@@ -278,13 +284,14 @@ SB.Content.irl = {
     PROMO_ANNOUNCE: 'ANNOUNCE', PROMO_FLYER: 'ANNOUNCE', PROMO_POSTERS: 'ANNOUNCE', PROMO_SHARES: 'ANNOUNCE', PROMO_DMS: 'ANNOUNCE',
     PROMO_PUSH: 'ANNOUNCE', PROMO_EXIT: 'ANNOUNCE', DOOR_PRICE: 'DEAL', DOOR_COUNT: 'SETTLE', SOUND: 'CREW', COMPETITION: 'DATE',
     TOWN_EVENT: 'DATE', TREND: 'BILL', DRAW_AWAY: 'BILL', LOCAL_DRAW: 'BILL', OVERUSE: 'BILL', REPEAT: 'DATE', REGULARS: 'ANNOUNCE',
-    HOSPITALITY: 'NIGHT', PAY: 'SETTLE', ADVANCE: 'NIGHT', VENUE_REP: 'ROOM', SAFETY: 'CREW',
+    HOSPITALITY: 'NIGHT', PAY: 'SETTLE', ADVANCE: 'NIGHT', VENUE_REP: 'ROOM', SAFETY: 'CREW', FLYER_INFO: 'ANNOUNCE',
     /* jobs: getting the show */
     ANSWER_REQUEST: 'DATE', VET_LISTEN: 'DEAL', VET_CLIP: 'DEAL', VET_HISTORY: 'DEAL', VET_ASK_BOOKER: 'DEAL', VET_ASK_AROUND: 'DEAL',
     HOLD_ROOM: 'ROOM', AGREE_TERMS: 'DEAL', ASK_LOCALS: 'BILL', LOCK_BILL: 'BILL', CONFIRM_ROOM: 'ROOM',
     /* telling people */
     MAKE_FLYER: 'ANNOUNCE', ANNOUNCE: 'ANNOUNCE', BANDS_SHARE: 'ANNOUNCE', PRINT: 'ANNOUNCE', FLYER_RUN: 'ANNOUNCE', LISTINGS: 'ANNOUNCE',
     LOCAL_AD: 'ANNOUNCE', MAILING_LIST: 'ANNOUNCE', HAND_OUT: 'ANNOUNCE', INVITES: 'ANNOUNCE', WEEK_PUSH: 'ANNOUNCE', DAY_OF_POST: 'ANNOUNCE',
+    ZINE: 'ANNOUNCE', RADIO: 'ANNOUNCE', ADDRESS_RUN: 'ANNOUNCE',
     /* making it run (the ADVANCE job shares its key, and its step, with the ADVANCE cause above) */
     LINE_UP_CREW: 'CREW', SORT_GEAR: 'NIGHT', HOUSE_RULES: 'NIGHT', NEIGHBORS: 'NIGHT', LODGING: 'NIGHT',
     DAY_BEFORE: 'NIGHT', FOOD: 'NIGHT',

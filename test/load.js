@@ -8,7 +8,7 @@ const vm = require('vm'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 
 const CORE    = ['js/core/sb.js', 'js/core/enums.js', 'js/core/config.js'];
-const CONTENT = ['strings', 'names', 'requests', 'jobs', 'feedback', 'events', 'people', 'legacy', 'notebook', 'story', 'bandNames'].map(f => 'js/content/' + f + '.js');
+const CONTENT = ['strings', 'names', 'requests', 'jobs', 'feedback', 'events', 'people', 'legacy', 'notebook', 'story', 'bandNames', 'irl', 'vet', 'events-card', 'events-night', 'feed', 'flow-feedback', 'tours'].map(f => 'js/content/' + f + '.js');
 const CITIES  = ['js/cities/cities.js', 'js/cities/index.js'];
 const ENGINE  = [
   'show/model', 'show/notebook', 'show/forecast', 'show/night', 'show/feedback',
@@ -18,7 +18,7 @@ const ENGINE  = [
 ].map(f => 'js/engine/' + f + '.js');
 
 // Engine files outside the SB.API manifest (no stub, never swapped by opts.real): loaded after the engine whenever they exist.
-const EXTRA = ['js/engine/show/irl.js'];
+const EXTRA = ['js/engine/show/irl.js', 'js/engine/world/vet.js', 'js/engine/show/card.js', 'js/engine/show/feed.js', 'js/engine/show/ratings.js', 'js/engine/week/outreach.js', 'js/engine/week/gear.js'];
 
 function exists(rel) { return fs.existsSync(path.join(ROOT, rel)); }
 
@@ -115,6 +115,7 @@ function load(opts) {            // opts: { stubs: bool, packs: [slug], text: bo
   delete globalThis.SB;          // extension: a clean slate, so a process can load more than once
   CORE.forEach(run);
   CONTENT.concat(CITIES).forEach(f => { if (exists(f)) run(f); });
+  if (exists('js/engine/story/fold.js')) run('js/engine/story/fold.js');   // spec 15: folds the add-on content files in
   const real = Array.isArray(opts.real) ? opts.real.map(norm) : null;
   ENGINE.forEach(f => {
     const stub = 'test/stubs/' + path.basename(f);

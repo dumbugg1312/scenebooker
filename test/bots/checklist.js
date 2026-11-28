@@ -8,7 +8,9 @@
 //   * chooses the room whose capacity is nearest 1.3 x Par;
 //   * asks locals from public numbers only (followers x base affinity to the touring band), best first, three bands;
 //   * door price: the middle generation's comfort; touring band second to last, strongest local last;
-//   * always pays the guarantee and keeps the fair share (Night.auto settle FAIR); never scouts, never vets beyond LISTEN;
+//   * spec 15 order: vets the band (the three checks, then a day for the answer), asks the room about the night
+//     (Rooms.askDates), takes the night it offers, tells the band, drafts the bill, asks the vetted locals and sound;
+//   * always pays the guarantee and keeps the fair share (Night.auto settle FAIR); never scouts;
 //   * first option at every decision; full time in year one, part time once four weeks of bills are in the bank.
 // make(cfg) builds the bot so the Learner, Late and Gambler can be this bot plus a few hooks (06-harness section 4).
 const L = require('./lib.js');
@@ -60,18 +62,25 @@ function make(cfg) {
 
   function handleRequests(state, SB) {
     const live = L.liveShows(state, SB).length;
-    let slots = MAX_LIVE - live;
+    let slots = (module.exports.liveFor ? module.exports.liveFor(state, SB) : MAX_LIVE) - live;   // liveFor: a harness may let a bot run more at once (test/economy.js +pro)
     L.openRequests(state, SB).forEach(q => {
       if (M.decided[q.requestId]) return;
       let take = false, ev = null;
       // SPEC? a LOCAL_ASK is a local band asking for a date; there is no touring band to offer terms to, so the Checklist bot answers it with a polite pass
       const wanted = q.view.request && q.view.request.kind === 'LOCAL_ASK' ? false : (cfg.wants ? cfg.wants(state, SB, q, M) : true);
-      if (wanted && (slots > 0 || cfg.takeAll)) { ev = evaluate(state, SB, q); take = ev.take; }
+      /* spec 15 section 2: look into the band first (three checks tonight, the ask-around answer tomorrow morning); bad
+         news is a pass */
+      if (wanted && (slots > 0 || cfg.takeAll)) {
+        const vb = L.vetBand(state, SB, q.view.request && q.view.request.bandId, q.requestId);
+        if (vb === 'WAIT') return;                       // looked at again tomorrow, once the answer about them is back
+        if (vb === 'VETTED') { ev = evaluate(state, SB, q); take = ev.take; }
+      }
       if (take) {
-        const r = SB.Mail.ask(state, 'ROOM_HOLD', ev.pick.roomId, { showId: ev.showId, day: ev.pick.day, slot: 'EVENING', inPerson: false });
+        /* spec 15 section 3: ask the room about the night; its answer (the nights it has open) is taken in advanceShow */
+        const r = SB.Rooms.askDates(state, ev.pick.roomId, { showId: ev.showId, days: [ev.pick.day] });
         if (L.ok(r)) {
           M.decided[q.requestId] = 'taken'; slots--;
-          M.notes[ev.showId] = { roomId: ev.pick.roomId, requestId: q.requestId, holdAsked: true, day: ev.pick.day };
+          M.notes[ev.showId] = { roomId: ev.pick.roomId, requestId: q.requestId, datesAsked: true, day: ev.pick.day };
           if (cfg.onTaken) cfg.onTaken(state, SB, q, ev, M);
           return;
         }
@@ -101,10 +110,11 @@ function make(cfg) {
         try { req = SB.Requests.get(state, reqId); } catch (e) { req = null; }
         if (!req || !REQ_LIVE[req.status]) dead = true;
       }
-      if (!dead && note.holdAsked && !show.hold) {
-        // the hold was refused or has lapsed, and nothing is out asking for another
-        const out = L.arr(SB.Mail.waiting(state)).concat(L.arr(SB.Mail.outbox(state))).some(a => a.showId === show.id && (a.kind === 'ROOM_HOLD' || a.kind === 'ROOM_CONFIRM'));
-        if (!out) dead = true;
+      if (!dead && note.datesAsked && !show.roomId) {
+        // the room said no, or its offer lapsed, and nothing is out asking for another night
+        const out = L.arr(SB.Mail.waiting(state)).concat(L.arr(SB.Mail.outbox(state))).some(a => a.showId === show.id && (a.kind === 'ROOM_DATES' || a.kind === 'ROOM_HOLD'));
+        const offer = L.arr(SB.Rooms.offers(state, show.id)).some(o => o.status === 'OPEN');
+        if (!out && !offer) dead = true;
       }
       if (dead) { SB.Shows.cancel(state, show.id, 'PLAYER'); delete M.notes[show.id]; }
     });
@@ -153,6 +163,7 @@ function make(cfg) {
   }
 
   function dayJob(state, SB) {
+    if (module.exports.dayJobFor) { module.exports.dayJobFor(state, SB); return; }   // a harness's own day-job rule (test/economy.js +pro)
     if (cfg.noPartTime || !state.settings || state.settings.bills === false || !state.player) return;
     const month = L.monthlyBills(state, SB), bank = L.bankOf(state), year1 = state.clock && state.clock.week < 52;
     if (!year1 && bank >= 4 * month && state.player.dayJob === 'FULL') SB.Week.setDayJob(state, 'PART');

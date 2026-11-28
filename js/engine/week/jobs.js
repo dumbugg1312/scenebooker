@@ -8,6 +8,17 @@
  *                                                  Territory.startTour) or a second run of a route
  *   drop(state, jobId) -> Result                   undoes add (Week.removeJob): the job becomes MOOT
  *   modeOf(state, job) -> JOB_MODE                 HOUSE_RULES is HOURS the first time ever, a PROMISE after
+ * Spec 15 (lane C, 2026-11-27):
+ *   billDone(state, show) -> bool                  every band on the bill said yes and no band ask is still out, or
+ *                                                  the bill is locked. MAKE_FLYER waits on it (section 6).
+ *   todo(state) -> [{ showId, title, day, jobs: [view] }]   the desk's to-do list (section 7): each show's own jobs
+ *                                                  for tonight's hours, soonest show first; a view is Jobs.get's plus
+ *                                                  { due, dueLabel, windowState, tonight: { ok, code, why, hours } }
+ * Getting the word out (C.WORD_OUT, user 2026-11-28): the flyer, then the ways to spread it the player picked:
+ *   wordOut(state, showId) -> the sheet's view          pickWordOut(state, showId, keys) -> Result
+ *   picked(state, show) -> { jobType: true }             postCarries(state, show, day) -> what the post carries
+ *   (the old job-per-step list followed C.MARKET.SCALE); ZINE, RADIO and ADDRESS_RUN write
+ *   show.promo.direct[type] = SB.Outreach.expected(...) x the timing effect (heads; the model reads it).
  */
 SB.module('Jobs', function (SB) {
   'use strict';
@@ -21,7 +32,7 @@ SB.module('Jobs', function (SB) {
   var VET_ACTION = { VET_LISTEN: 'LISTEN', VET_CLIP: 'CLIP', VET_HISTORY: 'HISTORY', VET_ASK_AROUND: 'ASK_AROUND',
                      VET_ASK_BOOKER: 'ASK_BOOKER' };
   /* MESSAGE jobs and the ask kinds that move them (02-engine 5.2, last paragraph). */
-  var ASK_FOR = { HOLD_ROOM: ['ROOM_HOLD', 'HOLDER_RELEASE'], AGREE_TERMS: ['TERMS'], ASK_LOCALS: ['BAND_PLAY'],
+  var ASK_FOR = { HOLD_ROOM: ['ROOM_HOLD', 'HOLDER_RELEASE', 'ROOM_DATES'], AGREE_TERMS: ['TERMS'], ASK_LOCALS: ['BAND_PLAY'],
                   CONFIRM_ROOM: ['ROOM_CONFIRM'], LINE_UP_CREW: ['CREW'], LODGING: ['LODGING'], VET_ASK_BOOKER: ['CONTACT_VET'] };
 
   /* ------------------------------------------------------------------ */
@@ -94,6 +105,54 @@ SB.module('Jobs', function (SB) {
   }
   function confirmedSlots(show) {
     return (show.bill && show.bill.slots ? show.bill.slots : []).filter(function (s) { return s.confirmed; });
+  }
+  /* Spec 15 section 6: the bill is done when every band on it said yes and no ask to a band is still out, or it is
+   * locked. A bill with nobody on it is not done. */
+  function billDone(state, show) {
+    var slots;
+    if (!show) return false;
+    if (show.bill && show.bill.locked) return true;
+    slots = show.bill && show.bill.slots ? show.bill.slots : [];
+    if (!slots.length || slots.some(function (s) { return !s.confirmed; })) return false;
+    return !asksFor(state, show.id, ['BAND_PLAY']).some(function (a) { return a.status === 'QUEUED' || a.status === 'SENT'; });
+  }
+  /* the day the bill was done (kept on the MAKE_FLYER job by ensure); today when it is done and nobody noted it yet */
+  function billDay(state, show) {
+    var j = find(state, show, 'MAKE_FLYER');
+    if (j && typeof j.billDay === 'number') return j.billDay;
+    if (show.bill && show.bill.locked && typeof show.bill.lockedDay === 'number') return show.bill.lockedDay;
+    return today(state);
+  }
+
+  /* ---- getting the word out (C.WORD_OUT, user 2026-11-28) ---- */
+  function addressOk(state) { return !!(SB.Outreach && SB.Outreach.size && SB.Outreach.size(state) > 0); }
+  /* the ways picked for this show: the player's own picks once made, else what suits its size */
+  function picks(state, show) {
+    var W = C.WORD_OUT, list;
+    if (!W) return [];
+    list = show.promo && show.promo.picks ? show.promo.picks : (W.SUGGEST[show.label] || W.SUGGEST.NORMAL || []);
+    return list.filter(function (k) { return W.CHANNELS[k] && (k !== 'ADDRESS' || addressOk(state) || channelDone(state, show, k)); });
+  }
+  function pickedTypes(state, show) {
+    var out = {};
+    picks(state, show).forEach(function (k) { C.WORD_OUT.CHANNELS[k].forEach(function (t) { out[t] = true; }); });
+    return out;
+  }
+  function channelDone(state, show, key) {
+    return (C.WORD_OUT.CHANNELS[key] || []).some(function (t) { return t !== 'PRINT' && allOf(state, show, t).some(function (j) { return j.status === 'DONE'; }); });
+  }
+  function flyerDone(state, show) { var j = find(state, show, 'MAKE_FLYER'); return !!(j && j.status === 'DONE') || !!(show.promo && show.promo.flyer); }
+  /* what the post carries with it (C.WORD_OUT.CARRIES): each on its own usual day, not before the post */
+  function postCarries(state, show, day) {
+    var W = C.WORD_OUT, list = W ? (W.CARRIES[show.label] || W.CARRIES.NORMAL || []) : [], out = {};
+    function at(type) { var c = C.JOBS[type]; return Math.max(day, Math.min(show.day, show.day - (c && typeof c.ideal === 'number' ? c.ideal : 0))); }
+    list.forEach(function (t) {
+      if (t === 'LISTINGS') out.listings = day;
+      else if (t === 'INVITES') out.invites = [at('INVITES'), at('INVITES')];
+      else if (t === 'WEEK_PUSH') out.push = at('WEEK_PUSH');
+      else if (t === 'MAILING_LIST' && state.player && state.player.mailingList > 0) out.mail = at('MAILING_LIST');
+    });
+    return out;
   }
   function familiarRoom(state, show) {
     var r = roomOf(state, show);
@@ -192,6 +251,7 @@ SB.module('Jobs', function (SB) {
     var c = cfg(job.type), show = showOf(state, job), h = c.hours, fam = show && familiarRoom(state, show), r;
     if (job.type === 'MAKE_FLYER') h = C.FLYER.HOURS[job.effort || C.USUAL.effort] || c.hours;
     else if (job.type === 'FLYER_RUN') { r = routeById(state, routeKey(job.key)); h = r && r.hours ? r.hours : c.hours; }
+    else if (job.type === 'ADDRESS_RUN' && SB.Outreach && SB.Outreach.hours) h = SB.Outreach.hours(state);   // scales with the list
     else if (job.type === 'SORT_GEAR') h = fam ? 0 : c.hours;
     else if (job.type === 'HOUSE_RULES' && modeOf(state, job) === 'PROMISE') h = c.thenPromise.hours;
     else if (job.type === 'ADVANCE' && fam) h = c.hours / 2;          // a room you know: half the calls (half hours are legal)
@@ -257,6 +317,10 @@ SB.module('Jobs', function (SB) {
 
   function overrides(state, job) {
     var c = cfg(job.type), show = showOf(state, job), room = roomOf(state, show), o = c.opens, i = c.ideal, m = c.missed, b;
+    /* the zine and the station: in by their own lead (C.MARKET), or not in at all */
+    if ((job.type === 'ZINE' || job.type === 'RADIO') && C.MARKET && C.MARKET[job.type] && typeof C.MARKET[job.type].lead === 'number') {
+      i = C.MARKET[job.type].lead; m = i - 1;
+    }
     if (room && c.by && c.by[room.kind]) {
       b = c.by[room.kind];
       if (b.opens !== undefined) o = b.opens;
@@ -290,8 +354,23 @@ SB.module('Jobs', function (SB) {
       if (!done) { out.met = false; out.missing.push(type); }
     });
     if (job.type === 'LOCK_BILL' && confirmedSlots(show).length < 2) { out.met = false; out.missing.push('BANDS'); }
-    /* the flyer is for a bill with a yes on it (spec 11) */
-    if ((job.type === 'MAKE_FLYER' || job.type === 'ANNOUNCE' || job.type === 'LISTINGS' || job.type === 'LOCAL_AD') && !confirmedSlots(show).length && !(show.bill && show.bill.locked) && !guidedShow(state, show)) { out.met = false; out.missing.push('BANDS'); }
+    /* spec 15 section 6: the flyer waits until every band on the bill said yes (or the bill is locked). Its clock runs
+     * from the day the bill was done. */
+    if (job.type === 'MAKE_FLYER') {
+      /* ...or, once the night is as close as the flyer's own due day (ten days out, a club twelve), with whoever has said
+       * yes and the rest as TBA (2026-11-28: a band still deciding must not leave a show with no flyer and no word at all;
+       * a TBA flyer counts for less, C.FLYER.TBA) */
+      var fi = overrides(state, job).i;
+      if (!billDone(state, show)) {
+        if (confirmedSlots(show).length && typeof fi === 'number' && show.day - today(state) <= fi) { if (out.day === null || show.day - fi > out.day) out.day = show.day - fi; }
+        else { out.met = false; out.missing.push('BILL'); }
+      }
+      else if (out.met) { var bd = billDay(state, show); if (out.day === null || bd > out.day) out.day = bd; }
+    }
+    /* the debrief asks about a night that happened: a show whose day went by unplayed has nothing to ask about (fuzz seed 27) */
+    if (job.type === 'DEBRIEF' && !show.result) { out.met = false; out.missing.push('PLAYED'); }
+    /* the post is for a bill with a yes on it (spec 11) */
+    if ((job.type === 'ANNOUNCE' || job.type === 'LISTINGS' || job.type === 'LOCAL_AD') && !confirmedSlots(show).length && !(show.bill && show.bill.locked) && !guidedShow(state, show)) { out.met = false; out.missing.push('BANDS'); }
     return out;
   }
 
@@ -340,11 +419,13 @@ SB.module('Jobs', function (SB) {
         /* not confirmed yet: nothing is late, the grace runs from tonight (user 2026-11-22: "it says 2 is late even
            though i just started the game"). A show without a room is a rumor; its clock starts at the confirm. */
         exp = nd.day != null ? nd.day : (show.confirmedDay != null ? show.confirmedDay : onDay);
-        graced = idealUntil != null && exp != null && idealUntil < exp + JOB_GRACE;
+        /* ZINE and RADIO (`hard`): the zine goes to print and the station's week fills when they do, whatever the
+         * player could do; a show booked inside their deadline never had them (refreshAll moots them, not skips) */
+        graced = !c.hard && idealUntil != null && exp != null && idealUntil < exp + JOB_GRACE;
         if (graced) idealUntil = Math.max(idealUntil, Math.min(exp + JOB_GRACE, show.day - 1));
         /* 1.11 (D4): a show booked inside the job's ideal gets the staggered plan across its days left, so nothing is
          * called late (or due tomorrow) for days it never had. Fixed from the booking day, so the label moves once. */
-        stg = SB.Config.JOB_STAGGER && SB.Config.JOB_STAGGER[job.type];
+        stg = !c.hard && SB.Config.JOB_STAGGER && SB.Config.JOB_STAGGER[job.type];
         if (stg && idealUntil != null && show.confirmedDay != null) {
           if (stg.by != null) k = Math.min(show.confirmedDay + stg.by, show.day - 1);
           else k = show.day - 1;
@@ -497,24 +578,30 @@ SB.module('Jobs', function (SB) {
     if (j && LIVE[j.status] && show.bill && show.bill.locked) finishDone(state, j, show.bill.lockedDay != null ? show.bill.lockedDay : today(state), 'ON_TIME', null);   // locked by someone else (an event)
     want(state, show, 'CONFIRM_ROOM', null, true);
 
-    /* telling people */
-    want(state, show, 'MAKE_FLYER', null, true);
-    want(state, show, 'ANNOUNCE', null, true);
-    want(state, show, 'BANDS_SHARE', null, true);
-    want(state, show, 'PRINT', null, true);
+    /* telling people (user 2026-11-28, C.WORD_OUT): the flyer, then only the ways to spread it that are picked. The
+       jobs are there from the start, so the Call counts them, but the to-do keeps them back until the flyer is made */
+    var on = pickedTypes(state, show);
+    j = want(state, show, 'MAKE_FLYER', null, true);
+    if (j && LIVE[j.status]) {
+      if (billDone(state, show)) { if (typeof j.billDay !== 'number') j.billDay = show.bill && show.bill.locked && typeof show.bill.lockedDay === 'number' ? show.bill.lockedDay : today(state); }
+      else if (j.billDay != null) j.billDay = null;                    // a band dropped out: the bill is open again
+    }
+    want(state, show, 'ANNOUNCE', null, !!on.ANNOUNCE);
+    want(state, show, 'BANDS_SHARE', null, !!on.ANNOUNCE);
+    want(state, show, 'PRINT', null, !!on.PRINT);
     covered = coveredRoutes(state, show);
-    routes(state).forEach(function (r) { want(state, show, 'FLYER_RUN', r.id, covered.indexOf(r.id) >= 0); });
+    if (show.label === 'LOWKEY') covered = covered.slice(0, 1);        // one flyer run
+    routes(state).forEach(function (r) { want(state, show, 'FLYER_RUN', r.id, !!on.FLYER_RUN && covered.indexOf(r.id) >= 0); });
     allOf(state, show, 'FLYER_RUN').forEach(function (fj) {
-      if (isAgain(fj.key) && covered.indexOf(routeKey(fj.key)) < 0) moot(fj, 'NA');
+      if (isAgain(fj.key) && (!on.FLYER_RUN || covered.indexOf(routeKey(fj.key)) < 0)) moot(fj, 'NA');
     });
-    want(state, show, 'LISTINGS', null, true);
-    want(state, show, 'LOCAL_AD', null, true);
-    want(state, show, 'MAILING_LIST', null, true);
-    want(state, show, 'HAND_OUT', null, true);
-    want(state, show, 'INVITES', 1, true);
-    want(state, show, 'INVITES', 2, true);
-    want(state, show, 'WEEK_PUSH', null, true);
-    want(state, show, 'DAY_OF_POST', null, true, 'PROMISED');
+    want(state, show, 'ZINE', null, !!on.ZINE);
+    want(state, show, 'RADIO', null, !!on.RADIO);
+    want(state, show, 'ADDRESS_RUN', null, !!on.ADDRESS_RUN);
+    /* carried by the post now, or gone (C.WORD_OUT): an old save's live ones are set aside */
+    ['LISTINGS', 'LOCAL_AD', 'MAILING_LIST', 'HAND_OUT', 'WEEK_PUSH'].forEach(function (t) { want(state, show, t, null, false); });
+    want(state, show, 'INVITES', 1, false); want(state, show, 'INVITES', 2, false);
+    want(state, show, 'DAY_OF_POST', null, !!on.ANNOUNCE, 'PROMISED');
 
     /* making it run */
     want(state, show, 'LINE_UP_CREW', null, true);
@@ -539,6 +626,17 @@ SB.module('Jobs', function (SB) {
     syncMessageJobs(state, show);
     syncPlanned(state, show);
     scheduleShares(state, show, today(state));
+    setAsideNever(state, show);
+  }
+
+  /* a show booked inside a job's deadline never had that job (the zine needs 12 days, the listings 8): it is set aside
+   * the day the show is booked, never shown on the list and never counted as left undone */
+  function setAsideNever(state, show) {
+    if (show.status !== 'CONFIRMED' && show.status !== 'PLAYED') return;
+    (show.jobs || []).forEach(function (id) {
+      var job = state.jobs[id];
+      if (job && (job.status === 'TODO' || job.status === 'WAITING') && job.doneDay == null && bookedInside(state, job, show)) moot(job, 'NEVER');
+    });
   }
 
   /* findLoose for the request's own job types at once: one pass over the jobs, the first match of each type (the same
@@ -569,7 +667,7 @@ SB.module('Jobs', function (SB) {
       p = b && b.hid && typeof b.hid.promo === 'number' ? b.hid.promo : 0.5;
       if (b && b.local && bandTrust(state, s.bandId) >= C.FAMILIAR.bandTrust) d = base + 1;
       else if (p < 0.2) d = null;
-      else d = base + Math.round(2 + 10 * (1 - p));
+      else d = base + Math.round(1 + 4 * (1 - p));   // spec 15: shows are 6 to 30 days out, so bands post within days, not weeks
       job.due[s.bandId] = d;
     });
   }
@@ -648,8 +746,46 @@ SB.module('Jobs', function (SB) {
       w = computeWindow(state, job, day);
       if (w.state !== 'MISSED') return;
       if (c.optional) { moot(job, 'MISSED'); return; }
+      /* press-does-it: never a skipped line for a job that was never possible. Its own reason (not 'NA'), so the next sync
+       * does not bring it back as TODO after a job that needed it went ahead on it being moot (fuzz: ADDRESS_RUN and PRINT) */
+      if (neverHad(state, job, show)) { moot(job, 'NEVER'); return; }
       skip(state, job, day);
     });
+  }
+
+  /* Spec 15 section 7: a show booked inside a job's deadline (the listings, the zine) never had it. A hard job (ZINE,
+   * RADIO) whose needs were not met before its deadline never had it either. */
+  function neverHad(state, job, show) {
+    var c = cfg(job.type), ov, missedDay, first, nd, t;
+    if (c.clock !== 'SHOW' || !show) return false;
+    if (bookedInside(state, job, show)) return true;
+    ov = overrides(state, job);
+    missedDay = show.day - ov.m;
+    first = firstDay(state, show, ov);
+    nd = needsOf(state, job);
+    if (c.hard && !nd.met) return true;
+    /* what it waited on came in on or after its deadline: it never had a day it could be done */
+    if (nd.met && nd.day != null && Math.max(first == null ? nd.day : first, nd.day) >= missedDay) return true;
+    /* the guided first show: a telling job whose deadline passed before the walkthrough reached getting the word out
+     * was never offered to the player */
+    t = state.story && state.story.tutorial;
+    if (t && c.group === 'TELLING' && job.type !== 'MAKE_FLYER' && (t.showId === show.id || guidedShow(state, show)) &&
+        !((state.player && state.player.showsPlayed) > 1) && (typeof t.wordAt !== 'number' || t.wordAt >= missedDay)) return true;
+    return false;
+  }
+  function firstDay(state, show, ov) {
+    var first = show.confirmedDay != null ? show.confirmedDay : (show.status === 'DRAFT' ? today(state) : null);
+    if (ov.o != null) first = first == null ? show.day - ov.o : Math.max(first, show.day - ov.o);
+    return first;
+  }
+  /* booked on or after the job's last day: it was never possible, from the start */
+  function bookedInside(state, job, show) {
+    var c = cfg(job.type), ov, first;
+    if (!c || c.clock !== 'SHOW' || !show || show.confirmedDay == null) return false;
+    ov = overrides(state, job);
+    if (ov.m == null) return false;
+    first = firstDay(state, show, ov);
+    return first != null && first >= show.day - ov.m;
   }
 
   function skip(state, job, day) {
@@ -721,7 +857,10 @@ SB.module('Jobs', function (SB) {
       weeksOut: show.day - today(state) >= 14, lead: leadPhrase(show.day - today(state)),
       /* 3.2: never "no bands" or "one bands" */
       billLine: billLine(slotsList.length), tbaNote: slotsList.length ? '' : ' The bands get written in when they say yes.',
-      allBands: allBands(slotsList.length), bandCount: slotsList.length ? billLine(slotsList.length) : 'no bands yet'
+      allBands: allBands(slotsList.length), bandCount: slotsList.length ? billLine(slotsList.length) : 'no bands yet',
+      /* spec 15: the zine's and the station's deadline in days, the names on the address list */
+      n: job && (job.type === 'ZINE' || job.type === 'RADIO') ? overrides(state, job).i :
+         (job && job.type === 'ADDRESS_RUN' && SB.Outreach && SB.Outreach.size ? SB.Outreach.size(state) : null)
     };
     /* read only by the lines that say "the first time"; the scan of every job is paid when one of them asks */
     Object.defineProperty(slots, 'firstTime', { enumerable: true, configurable: true, get: function () {
@@ -880,6 +1019,53 @@ SB.module('Jobs', function (SB) {
     return out;
   }
 
+  /* Spec 15 section 7: the desk's to-do list. Each live show's own jobs the player can spend hours on (not promises,
+   * messages or what runs by itself, not what the guide hides, not what is gone), soonest show first, each show's
+   * jobs by the day they are due. `tonight` is Week.canDoNow's answer: can it be done with tonight's hours. */
+  function todo(state) {
+    var day = today(state), out = [], k, show;
+    jobsOf(state);
+    if (state.shows) for (k in state.shows) {
+      show = state.shows[k];
+      if (!SHOW_LIVE[show.status] || show.day < day) continue;
+      var jobs = [];
+      (show.jobs || []).forEach(function (id) {
+        var job = state.jobs[id], v, w, r;
+        if (!job || !(job.status === 'TODO' || job.status === 'PLANNED')) return;
+        if (modeOf(state, job) !== 'HOURS' || job.type === 'RUN_SHOW') return;
+        if (SB.Rungs && SB.Rungs.hides(state, job.type)) return;
+        /* the flyer first: the ways to spread it wait off the list until it is made (C.WORD_OUT) */
+        if (cfg(job.type).group === 'TELLING' && job.type !== 'MAKE_FLYER' && !flyerDone(state, show)) return;
+        v = jobView(state, job, day); w = v.window;
+        if (w.state === 'MISSED' || w.state === 'NONE' || w.state === 'DONE') return;
+        r = null;
+        if (SB.Week && SB.Week.canDoNow && state.week && state.clock) {
+          try { r = SB.Week.canDoNow(state, id, {}); } catch (e) { r = null; }
+        }
+        v.windowState = w.state;
+        v.dueLabel = v.due == null ? '' : SB.time.fmt(v.due, Math.abs(v.due - day) <= 6 ? 'dow' : 'md');
+        v.tonight = r ? { ok: !!r.ok, code: r.ok ? null : r.code, why: r.ok ? '' : (r.why || ''), hours: typeof r.hours === 'number' ? r.hours : v.hours,
+                          overtime: r.ok && typeof r.overtime === 'number' ? r.overtime : 0 }
+                      : { ok: false, code: 'PHASE', why: '', hours: v.hours, overtime: 0 };
+        jobs.push(v);
+      });
+      if (!jobs.length) continue;
+      jobs.sort(function (a, b) {
+        var da = a.due == null ? 1e9 : a.due, db = b.due == null ? 1e9 : b.due;
+        return (a.windowState === 'EARLY') - (b.windowState === 'EARLY') || da - db || ORDER.indexOf(a.type) - ORDER.indexOf(b.type) || (a.id < b.id ? -1 : 1);
+      });
+      out.push({ showId: show.id, title: showTitle(state, show), day: show.day, jobs: jobs });
+    }
+    out.sort(function (a, b) { return a.day - b.day || (a.showId < b.showId ? -1 : 1); });
+    return out;
+  }
+  function showTitle(state, show) {
+    var room = roomOf(state, show), band = topBandName(state, show), slots = { band: band || '', room: room ? room.name : '',
+        date: SB.time.fmt(show.day, 'dow3') + ' ' + SB.time.fmt(show.day, 'md') };
+    return label('jobs.todo.' + (band ? (room ? 'title' : 'titleNoRoom') : (room ? 'titleNoBand' : 'titleBare')), slots,
+                 (band || 'Your show') + (room ? ' at ' + room.name : '') + ', ' + slots.date);
+  }
+
   function otherShow(state, id) {
     var list = state.otherShows || [], i;
     for (i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
@@ -951,9 +1137,10 @@ SB.module('Jobs', function (SB) {
     if (!nd.met) {
       /* names the missing job: `missing` is its type ('BANDS' when LOCK_BILL lacks two confirmed bands), `missingLabel` its name */
       missing = nd.missing[0];
-      var no = U.no('NEEDS', missing === 'BANDS' && job.type !== 'LOCK_BILL' ? label('jobs.notice.needBands', {}, SB.text.label('refuse.NEEDS')) : (blockerLine(nd) || SB.text.label('refuse.NEEDS')));
+      var no = U.no('NEEDS', missing === 'BANDS' && job.type !== 'LOCK_BILL' ? label('jobs.notice.needBands', {}, SB.text.label('refuse.NEEDS')) :
+                             missing === 'BILL' ? label('jobs.notice.needBill', {}, SB.text.label('refuse.NEEDS')) : (blockerLine(nd) || SB.text.label('refuse.NEEDS')));
       no.missing = missing;
-      no.missingLabel = missing === 'BANDS' ? null : label('jobs.' + missing + '.label', {}, missing);
+      no.missingLabel = missing === 'BANDS' || missing === 'BILL' ? null : label('jobs.' + missing + '.label', {}, missing);
       return no;
     }
     w = computeWindow(state, job, day);
@@ -1065,6 +1252,43 @@ SB.module('Jobs', function (SB) {
     if (!job.added) return U.no('INVALID', SB.text.label('refuse.INVALID'));
     if (!LIVE[job.status]) return U.no('ALREADY', SB.text.label('refuse.ALREADY'));
     moot(job, 'NA');
+    return U.yes();
+  }
+
+  /* wordOut(state, showId) -> { showId, ready, set, daysOut, items: [{ key, picked, suggested, ok, code, done, hours, cost }] }
+   * The "get the word out" sheet: each way to spread the flyer, whether it is picked, what it takes. ready: the flyer
+   * is made. A way already started (a job of it done) stays picked. ok false: too late (the zine, the station: their
+   * own leads) or nobody on the address list yet. */
+  function wordOut(state, showId) {
+    var show = getShow(state, showId, 'Jobs.wordOut'), W = C.WORD_OUT, on = {}, sug = {}, d = show.day - today(state), items;
+    picks(state, show).forEach(function (k) { on[k] = true; });
+    (W.SUGGEST[show.label] || W.SUGGEST.NORMAL || []).forEach(function (k) { sug[k] = true; });
+    items = W.ORDER.map(function (k) {
+      var done = channelDone(state, show, k), code = null, hours = 0, cost = 0, lead;
+      if ((k === 'ZINE' || k === 'RADIO') && C.MARKET && C.MARKET[k]) { lead = C.MARKET[k].lead; if (d < lead && !done) code = 'LATE'; }
+      if (k === 'ADDRESS' && !addressOk(state) && !done) code = 'NOLIST';
+      W.CHANNELS[k].forEach(function (t) {
+        var c = C.JOBS[t];
+        if (t === 'PRINT') { if (k === 'FLYERS' || !on.FLYERS) { hours += c.hours; cost += dollars(state, (C.FLYER.PRINT[C.USUAL.print] || {}).cost || 0); } }
+        else if (t === 'FLYER_RUN') { var cv = coveredRoutes(state, show); if (show.label === 'LOWKEY') cv = cv.slice(0, 1); cv.forEach(function (rid) { var r = routeById(state, rid); hours += r && r.hours ? r.hours : c.hours; }); }
+        else if (t === 'ADDRESS_RUN' && SB.Outreach && SB.Outreach.hours) hours += SB.Outreach.hours(state);
+        else hours += c.hours;
+      });
+      return { key: k, picked: !!on[k], suggested: !!sug[k], ok: !code, code: code, done: done, hours: hours, cost: cost,
+               lead: (k === 'ZINE' || k === 'RADIO') && C.MARKET && C.MARKET[k] ? C.MARKET[k].lead : null };
+    });
+    return { showId: show.id, ready: flyerDone(state, show), set: !!(show.promo && show.promo.picks), daysOut: d, best: W.best, items: items };
+  }
+  /* pickWordOut(state, showId, keys) -> Result: the ways picked; the show's jobs follow (a way already started stays) */
+  function pickWordOut(state, showId, keys) {
+    var show = getShow(state, showId, 'Jobs.pickWordOut'), W = C.WORD_OUT, list;
+    if (!show || (show.status !== 'DRAFT' && show.status !== 'CONFIRMED')) return U.no('INVALID', SB.text.label('refuse.INVALID'));
+    list = (keys || []).filter(function (k) { return !!W.CHANNELS[k]; });
+    W.ORDER.forEach(function (k) { if (channelDone(state, show, k) && list.indexOf(k) < 0) list.push(k); });
+    list = W.ORDER.filter(function (k) { return list.indexOf(k) >= 0; });
+    if (!show.promo) show.promo = {};
+    show.promo.picks = list;
+    ensure(state, show.id);
     return U.yes();
   }
 
@@ -1270,16 +1494,27 @@ SB.module('Jobs', function (SB) {
         q = ctx.by === 'player' ? C.FLYER.QUALITY[job.effort] : C.FLYER.HELPER.base + C.FLYER.HELPER.perSkill * skillOf(state, ctx.by, 'ARTIST');
         q *= effect;
         if (zoneFried(state)) q += C.FLYER.FRIED;
-        if (!(show.bill && show.bill.locked)) q *= C.FLYER.TBA;
+        /* spec 15: the flyer is made once every band said yes, so nobody on it is TBA (the walkthrough's old early
+         * flyer, made while the bands answered, still is) */
+        var tba = !billDone(state, show);
+        if (tba) q *= C.FLYER.TBA;
         q = U.clamp(q, C.FLYER.MIN, C.FLYER.MAX);
-        promo.flyer = { day: day, quality: U.round(q, 3), by: ctx.by, tba: !(show.bill && show.bill.locked) };
-        show.flyer = { recipe: show.flyer && show.flyer.recipe ? show.flyer.recipe : null, spec: null };
+        promo.flyer = { day: day, quality: U.round(q, 3), by: ctx.by, tba: tba };
+        show.flyer = { recipe: show.flyer && show.flyer.recipe ? show.flyer.recipe : null, spec: null,
+                       paste: show.flyer && show.flyer.paste ? show.flyer.paste : null, info: show.flyer && show.flyer.info ? show.flyer.info : null };   // spec 15: the pasted sheet and its facts survive printing
         show.flyer.spec = flyerSpec(state, show.id);
         scheduleShares(state, show, day);
         return out;
       case 'ANNOUNCE':
         promo.announce = day;
         promo.announceHadFlyer = !!promo.flyer;
+        /* the post carries the listings, the invites and the week-of reminder (C.WORD_OUT.CARRIES) */
+        (function (c) {
+          if (c.listings != null && promo.listings == null) promo.listings = c.listings;
+          if (c.invites && !(promo.invites && promo.invites.length)) promo.invites = c.invites.slice();
+          if (c.push != null && promo.push == null) promo.push = c.push;
+          if (c.mail != null && promo.mail == null) promo.mail = c.mail;
+        })(postCarries(state, show, day));
         if (opt && E.PUSH[opt]) promo.paid = { level: opt, day: day };
         if (show.door && show.door.address == null) {
           room = roomOf(state, show);
@@ -1301,6 +1536,16 @@ SB.module('Jobs', function (SB) {
       case 'LISTINGS': promo.listings = day; return out;
       case 'LOCAL_AD': promo.ad = { kind: opt || 'PAPER', day: day }; return out;
       case 'MAILING_LIST': promo.mail = day; return out;
+      /* spec 15 section 7: the heads these bring, on time; late is worth C.MARKET.late of it (the model reads direct) */
+      case 'ZINE': case 'RADIO': case 'ADDRESS_RUN':
+        if (!promo.direct) promo.direct = {};
+        eff = (SB.Outreach && SB.Outreach.expected ? SB.Outreach.expected(state, show, job.type) : 0) * effect *
+              (timing === 'LATE' ? (C.MARKET && typeof C.MARKET.late === 'number' ? C.MARKET.late : 0.6) : 1);
+        promo.direct[job.type] = U.round(eff, 2);
+        if (job.type === 'ADDRESS_RUN' && SB.Outreach && SB.Outreach.list) {
+          promo.addressRun = { day: day, ids: SB.Outreach.list(state).map(function (e) { return e.id; }) };
+        }
+        return out;
       case 'HAND_OUT':
         ho = handoutShow(state, show, day);
         os = ho.show;
@@ -1489,7 +1734,9 @@ SB.module('Jobs', function (SB) {
       houseStyle: state.player && state.player.houseStyle ? U.copy(state.player.houseStyle) : {},
       maker: maker,
       finish: (mj && mj.effort) || C.USUAL.effort,
-      plain: false
+      plain: false,
+      /* spec 15 section 6: the sheet the player pasted up (SB.Pasteup); SB.Flyer.render draws it instead of the recipe */
+      paste: show.flyer && show.flyer.paste ? U.copy(show.flyer.paste) : null
     };
   }
 
@@ -1498,14 +1745,31 @@ SB.module('Jobs', function (SB) {
     return z && z.name ? z.name : '';
   }
 
-  function setFlyer(state, showId, recipe, houseStyle) {
-    var show = getShow(state, showId, 'Jobs.setFlyer'), pj = find(state, show, 'PRINT');
+  /* extra (spec 15 section 6, optional): { paste, info, quiet }. paste: the pasted-up sheet (null takes it off: a rolled
+   * flyer); info: which facts it carries (show.flyer.info, read by SB.Card.info); quiet: no walkthrough notice (the desk
+   * putting the sheet back after MAKE_FLYER). A flyer already made keeps its stored spec's sheet in step. */
+  function setFlyer(state, showId, recipe, houseStyle, extra) {
+    var show = getShow(state, showId, 'Jobs.setFlyer'), pj = find(state, show, 'PRINT'), inf;
     if ((pj && pj.status === 'DONE') || (show.promo && show.promo.printed != null)) return U.no('LOCKED', SB.text.label('refuse.LOCKED'));
     if (show.status === 'CANCELLED' || show.status === 'PLAYED') return U.no('LOCKED', SB.text.label('refuse.LOCKED'));
     if (!show.flyer) show.flyer = { recipe: null, spec: null };
     show.flyer.recipe = recipe == null ? null : U.copy(recipe);
     if (houseStyle && state.player) state.player.houseStyle = U.copy(houseStyle);
-    if (SB.Tutorial && SB.Tutorial.notify) SB.Tutorial.notify(state, 'FLYER', { showId: show.id });
+    if (extra && typeof extra === 'object') {
+      if (Object.prototype.hasOwnProperty.call(extra, 'paste')) {
+        if (extra.paste && typeof extra.paste === 'object' && Array.isArray(extra.paste.pieces)) { show.flyer.paste = U.copy(extra.paste); show.flyer.paste.pieces = show.flyer.paste.pieces.slice(0, 120); }
+        else delete show.flyer.paste;
+      }
+      if (Object.prototype.hasOwnProperty.call(extra, 'info')) {
+        if (extra.info && typeof extra.info === 'object') {
+          inf = {};
+          ['bands', 'from', 'venue', 'date', 'doors', 'music', 'price', 'ages', 'rules'].forEach(function (k) { inf[k] = extra.info[k] !== false; });
+          show.flyer.info = inf;
+        } else delete show.flyer.info;
+      }
+      if (show.flyer.spec) show.flyer.spec.paste = show.flyer.paste ? U.copy(show.flyer.paste) : null;
+    }
+    if (SB.Tutorial && SB.Tutorial.notify && !(extra && extra.quiet)) SB.Tutorial.notify(state, 'FLYER', { showId: show.id });
     return U.yes();
   }
 
@@ -1540,6 +1804,10 @@ SB.module('Jobs', function (SB) {
   return {
     reprint: reprint, catalog: catalog, ensure: ensure, refreshAll: refreshAll, get: get, forShow: forShow, tray: tray, freeJobs: freeJobs,
     window: windowView, canDo: canDo, promise: promise, resolve: resolve, flyerSpec: flyerSpec, setFlyer: setFlyer,
+    billDone: function (state, show) { return billDone(state, typeof show === 'string' ? getShow(state, show, 'Jobs.billDone') : show); },
+    todo: todo, wordOut: wordOut, pickWordOut: pickWordOut,
+    picked: function (state, show) { return pickedTypes(state, typeof show === 'string' ? getShow(state, show, 'Jobs.picked') : show); },
+    postCarries: function (state, show, day) { return postCarries(state, typeof show === 'string' ? getShow(state, show, 'Jobs.postCarries') : show, day); },
     /* internals outside the manifest (see the header) */
     skip: function (state, jobId, day) { var j = state.jobs && state.jobs[jobId]; if (j && LIVE[j.status]) skip(state, j, day); return j ? j.text || '' : ''; },
     add: add, drop: drop, modeOf: function (state, job) { return modeOf(state, typeof job === 'string' ? getJob(state, job) : job); }

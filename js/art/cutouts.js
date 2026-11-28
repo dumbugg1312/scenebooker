@@ -855,7 +855,11 @@
     { id: 'storefront-11', file: 'assets/cutouts/storefront-11.webp', role: 'storefront', facing: 'front', frame: 'photo', w: 699, h: 900, tone: 0.29 },
     { id: 'storefront-12', file: 'assets/cutouts/storefront-12.webp', role: 'storefront', facing: 'front', frame: 'photo', w: 688, h: 900, tone: 0.35 },
     { id: 'storefront-13', file: 'assets/cutouts/storefront-13.webp', role: 'storefront', facing: 'front', frame: 'photo', w: 900, h: 689, tone: 0.29 },
-    { id: 'storefront-14', file: 'assets/cutouts/storefront-14.webp', role: 'storefront', facing: 'front', frame: 'photo', w: 607, h: 900, tone: 0.47 }
+    { id: 'storefront-14', file: 'assets/cutouts/storefront-14.webp', role: 'storefront', facing: 'front', frame: 'photo', w: 607, h: 900, tone: 0.47 },
+    /* backdrops for one picture each (FLYER_POLE), bigger than 900 because they fill the frame; in no pool */
+    { id: 'place-01', file: 'assets/cutouts/place-01.webp', role: 'place', facing: 'front', frame: 'photo', w: 1800, h: 835, tone: 0.42 },
+    { id: 'pole-01', file: 'assets/cutouts/pole-01.webp', role: 'pole', facing: 'front', frame: 'photo', w: 1050, h: 1200, tone: 0.23 },
+    { id: 'pole-02', file: 'assets/cutouts/pole-02.webp', role: 'pole', facing: 'front', frame: 'photo', w: 1200, h: 1200, tone: 0.43 }
   ];
   var base = '';
   try {

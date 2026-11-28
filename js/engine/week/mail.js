@@ -27,8 +27,8 @@ SB.module('Mail', function (SB) {
   var ANSWERED = { YES: true, NO: true, COUNTER: true };
   var MSG_FOR = { TERMS: 'BAND', BAND_PLAY: 'BAND', ROOM_HOLD: 'ROOM', ROOM_CONFIRM: 'ROOM', HOLDER_RELEASE: 'BOOKER',
                   CREW: 'CREW', HELPER_JOB: 'HELPER', LODGING: 'HELPER', BORROW: 'HELPER', CONTACT_VET: 'CONTACT',
-                  CONTACT_SHARE: 'CONTACT', TOUR_DATE: 'CONTACT', QUIET_WORD: 'BAND' };
-  var SHOW_KINDS = { BAND_PLAY: true, ROOM_HOLD: true, ROOM_CONFIRM: true, CREW: true, LODGING: true, CONTACT_SHARE: true };
+                  CONTACT_SHARE: 'CONTACT', TOUR_DATE: 'CONTACT', QUIET_WORD: 'BAND', ROOM_DATES: 'ROOM' };
+  var SHOW_KINDS = { BAND_PLAY: true, ROOM_HOLD: true, ROOM_CONFIRM: true, CREW: true, LODGING: true, CONTACT_SHARE: true, ROOM_DATES: true };
 
   /* ------------------------------------------------------------------ */
   /* helpers                                                             */
@@ -113,7 +113,7 @@ SB.module('Mail', function (SB) {
     switch (kind) {
       case 'TERMS': return SB.Requests;
       case 'BAND_PLAY': return SB.Bands;
-      case 'ROOM_HOLD': case 'ROOM_CONFIRM': case 'HOLDER_RELEASE': return SB.Rooms;
+      case 'ROOM_HOLD': case 'ROOM_CONFIRM': case 'HOLDER_RELEASE': case 'ROOM_DATES': return SB.Rooms;
       case 'CREW': case 'HELPER_JOB': case 'LODGING': case 'BORROW': return SB.People;
       case 'CONTACT_VET': case 'CONTACT_SHARE': case 'TOUR_DATE': return SB.Territory;
       case 'QUIET_WORD': return SB.Harm;
@@ -141,7 +141,7 @@ SB.module('Mail', function (SB) {
     var r;
     switch (ask.kind) {
       case 'TERMS': return 'TOURING';
-      case 'ROOM_HOLD': case 'ROOM_CONFIRM':
+      case 'ROOM_HOLD': case 'ROOM_CONFIRM': case 'ROOM_DATES':
         r = roomOf(state, ask.toId);
         if (!r) return 'HALL';
         if (r.kind === 'HOUSE') return 'HOST';
@@ -173,7 +173,7 @@ SB.module('Mail', function (SB) {
   /* The player's own words for an ask (requests.compose), for the outbox and the waiting list. */
   function composeSlots(state, ask) {
     var p = ask.payload || {}, show = showOf(state, ask.showId), day = p.date != null ? p.date : (p.day != null ? p.day : (show ? show.day : null)),
-        room = roomOf(state, (show && show.roomId) || p.roomId || (ask.kind === 'ROOM_HOLD' ? ask.toId : null)), t, deal = p.deal || {}, touring = null, b;
+        room = roomOf(state, (ask.kind === 'ROOM_DATES' ? ask.toId : null) || (show && show.roomId) || p.roomId || (ask.kind === 'ROOM_HOLD' ? ask.toId : null)), t, deal = p.deal || {}, touring = null, b;
     if (show && show.bill) show.bill.slots.forEach(function (s) { if (s.role === 'TOURING' && !touring) touring = bandOf(state, s.bandId); });
     if (!touring && show && show.requestId && state.requests && state.requests[show.requestId]) touring = bandOf(state, state.requests[show.requestId].bandId);
     b = bandOf(state, ask.toId) || bandOf(state, p.bandId);
@@ -191,7 +191,8 @@ SB.module('Mail', function (SB) {
       price: show && show.door ? show.door.price : null, ages: show && show.door ? SB.text.label('ages.' + (show.door.ages || 'ALL')) : null,
       host: room ? personName(state, room.ownerId) : null, city: null,
       stay: room && personName(state, room.ownerId) ? personName(state, room.ownerId) + '\'s' : 'my place',
-      costs: show && ask.kind === 'TERMS' && SB.Money && SB.Money.showAccounts ? costsOf(state, show) : null
+      costs: show && ask.kind === 'TERMS' && SB.Money && SB.Money.showAccounts ? costsOf(state, show) : null,
+      nights: Array.isArray(p.days) ? nightsText(p.days, 'or') : null
     };
   }
   /* what comes off the top before the door deal (room, host, sound: expected until somebody is hired), as the offer says it */
@@ -200,7 +201,15 @@ SB.module('Mail', function (SB) {
     try { acc = SB.Money.showAccounts(state, show.id); } catch (e) { acc = null; }
     return acc && acc.offTop ? acc.offTop.reduce(function (t, x) { return t + (x.amount || 0); }, 0) : null;
   }
-  function what(state, ask) { return line(state, 'requests.compose.' + ask.kind, composeSlots(state, ask), false); }
+  /* "Friday the 14th or Saturday the 15th" (SB.Rooms.nights when there) */
+  function nightsText(days, joiner) {
+    if (SB.Rooms && SB.Rooms.nights) return SB.Rooms.nights(days, joiner);
+    return (days || []).map(function (d) { return SB.time.fmt(d, 'dow') + ' the ' + SB.text.ordinal(SB.time.date(d).d); }).join(', ');
+  }
+  function what(state, ask) {
+    if (ask.kind === 'ROOM_DATES') return line(state, 'vet.rooms.compose', composeSlots(state, ask), false);
+    return line(state, 'requests.compose.' + ask.kind, composeSlots(state, ask), false);
+  }
 
   function askView(state, ask) {
     var v = {}, k;
@@ -215,7 +224,7 @@ SB.module('Mail', function (SB) {
 
   function jobFor(state, ask) {
     var show = showOf(state, ask.showId), ids, i, j;
-    var type = { BAND_PLAY: 'ASK_LOCALS', ROOM_HOLD: 'HOLD_ROOM', HOLDER_RELEASE: 'HOLD_ROOM', TERMS: 'AGREE_TERMS',
+    var type = { BAND_PLAY: 'ASK_LOCALS', ROOM_HOLD: 'HOLD_ROOM', ROOM_DATES: 'HOLD_ROOM', HOLDER_RELEASE: 'HOLD_ROOM', TERMS: 'AGREE_TERMS',
                  ROOM_CONFIRM: 'CONFIRM_ROOM', CREW: 'LINE_UP_CREW', LODGING: 'LODGING' }[ask.kind];
     if (!show || !type) return null;
     ids = show.jobs || [];
@@ -312,7 +321,7 @@ SB.module('Mail', function (SB) {
     if ((kind === 'TERMS' || kind === 'CONTACT_VET') && !req) SB.fail('Mail.ask', kind + ' needs payload.requestId');
     if (kind === 'TERMS' && !show) SB.fail('Mail.ask', 'TERMS needs payload.showId');
     if ((kind === 'BAND_PLAY' || kind === 'TERMS' || kind === 'QUIET_WORD') && !bandOf(state, toId) && !(SB.Bands && SB.Bands.get(state, toId))) SB.fail('Mail.ask', 'unknown band "' + toId + '"');
-    if ((kind === 'ROOM_HOLD' || kind === 'ROOM_CONFIRM') && !roomOf(state, toId) && !(SB.Rooms && SB.Rooms.get(state, toId))) SB.fail('Mail.ask', 'unknown room "' + toId + '"');
+    if ((kind === 'ROOM_HOLD' || kind === 'ROOM_CONFIRM' || kind === 'ROOM_DATES') && !roomOf(state, toId) && !(SB.Rooms && SB.Rooms.get(state, toId))) SB.fail('Mail.ask', 'unknown room "' + toId + '"');
     if (show && (show.status === 'PLAYED' || show.status === 'CANCELLED')) return no('LOCKED');
     /* SPEC?: 2.5 lists no refusal for asking a band onto a bill already locked. Such an ask would open a new
      * ASK_LOCALS while LOCK_BILL, which needs every ASK_LOCALS DONE or MOOT (2.4 canDo), is already DONE. The bill
@@ -320,6 +329,9 @@ SB.module('Mail', function (SB) {
     if (kind === 'BAND_PLAY' && show && show.bill && show.bill.locked) return no('LOCKED');
     if (kind === 'ROOM_HOLD' && payload.day == null) payload.day = show.day;
     if (kind === 'ROOM_HOLD' && payload.slot == null) payload.slot = show.slot || 'EVENING';
+    /* spec 15 section 2: nothing goes to a band, and no room is asked for its show, until it is vetted */
+    o = vetGate(state, kind, toId, show, payload);
+    if (o && o.ok === false) return o;
     if (kind === 'BAND_PLAY' && SB.Harm && SB.Harm.flags) {
       flags = SB.Harm.flags(state, toId);
       if (flags && flags.listed && flags.listed.length && !payload.confirmList) return no('CONFIRM_LIST');
@@ -386,6 +398,50 @@ SB.module('Mail', function (SB) {
     return U.yes({ askId: id, records: records });
   }
 
+  /* The vetting gate (spec 15 section 2): TERMS and BAND_PLAY to a band, and ROOM_DATES for the show of a request,
+   * wait until SB.Vet says the band is vetted. A flagged band goes forward only with payload.anyway. */
+  function vetGate(state, kind, toId, show, payload) {
+    var req;
+    if (!SB.Vet || !SB.Vet.gate) return null;
+    if (kind === 'TERMS' || kind === 'BAND_PLAY') return SB.Vet.gate(state, toId, payload);
+    if (kind === 'ROOM_DATES' && show && show.requestId) {
+      req = state.requests ? state.requests[show.requestId] : null;
+      if (req && req.bandId) return SB.Vet.gate(state, req.bandId, payload);
+    }
+    return null;
+  }
+
+  /* A request is answered without a reply of its own (spec 15 section 3: asking a room about its dates tells the band
+   * you're on it): NEW becomes REPLIED and the reply-by date moves 7 days, once, as INTERESTED does. Free. */
+  function markAnswered(state, requestId) {
+    var m = mail(state), req = state.requests ? state.requests[requestId] : null;
+    if (!req) return false;
+    if (m.replied[req.id] == null) m.replied[req.id] = today(state);
+    if (!m.extended[req.id] && (req.status === 'NEW' || req.status === 'REPLIED')) { m.extended[req.id] = true; if (typeof req.replyBy === 'number') req.replyBy += 7; }
+    if (req.status === 'NEW') req.status = 'REPLIED';
+    m.messages.forEach(function (x) { if (x.refs && x.refs.requestId === req.id && x.kind === 'REQUEST') x.needs = false; });
+    if (SB.Jobs && SB.Jobs.refreshAll) syncAnswerJob(state, req.id);
+    story(state, 'REPLY', { requestId: req.id, action: 'INTERESTED' });
+    return true;
+  }
+
+  /* TELL THEM IT'S ON (spec 15 section 3): once the night is booked, the band's own ask goes to them as the deal, with
+   * the date and the room, through the OFFER path. args: { deal } to change the deal, { anyway } for a flagged band. */
+  function tellBand(state, requestId, args) {
+    var req = state.requests ? state.requests[requestId] : null, k, s, show = null, room;
+    if (!req) SB.fail('Mail.tellBand', 'unknown request "' + requestId + '"');
+    args = args || {};
+    for (k in (state.shows || {})) {
+      s = state.shows[k];
+      if (s.requestId === requestId && (s.status === 'DRAFT' || s.status === 'CONFIRMED')) show = s;
+    }
+    room = show && show.roomId ? roomOf(state, show.roomId) : null;
+    if (!show || !room || !(show.status === 'CONFIRMED' || holdOf(state, show.roomId, show.day, show.id))) {
+      return U.no('NEEDS', line(state, 'vet.rooms.refuse.NO_ROOM', {}, false) || SB.text.label('refuse.NEEDS'));
+    }
+    return reply(state, requestId, 'OFFER', { showId: show.id, date: show.day, deal: args.deal || U.copy(show.deal), anyway: !!args.anyway });
+  }
+
   function withdraw(state, askId, quiet) {
     var a = getAsk(state, askId, 'Mail.withdraw'), records = [], wasSent;
     if (over(state)) return no('OVER');
@@ -434,7 +490,7 @@ SB.module('Mail', function (SB) {
   function guidedElse(state, req) {
     var cur = null;
     try { cur = SB.Tutorial && SB.Tutorial.current ? SB.Tutorial.current(state) : null; } catch (e) { cur = null; }
-    return !!cur && cur.step === 'ANSWER' && !!cur.requestId && cur.requestId !== req.id;
+    return !!cur && { ANSWER: 1, REQUEST: 1, VET: 1, ROOM: 1, TAKE: 1 }[cur.step] === 1 && !!cur.requestId && cur.requestId !== req.id;
   }
 
   function reply(state, requestId, action, args) {
@@ -446,12 +502,13 @@ SB.module('Mail', function (SB) {
     args = args || {};
     /* the walkthrough builds the one show it names: a yes to any other band waits until that show is played (fix-list 0.6) */
     if ((action === 'INTERESTED' || action === 'OFFER') && guidedElse(state, req)) return no('FIRST_SHOW');
+    if (action === 'INTERESTED' && req.bandId && SB.Vet && SB.Vet.gate) { r = SB.Vet.gate(state, req.bandId, args); if (r && r.ok === false) return r; }
     if (m.out.some(function (o) { return o.kind === 'REPLY' && o.requestId === requestId && o.action === action; })) return no('ALREADY');
     if (action === 'OFFER') {
       if (!args.showId || !showOf(state, args.showId)) SB.fail('Mail.reply', 'OFFER needs args.showId');
       if (!req.bandId) return no('INVALID');
       r = ask(state, 'TERMS', req.bandId, { requestId: requestId, showId: args.showId, date: args.date == null ? showOf(state, args.showId).day : args.date,
-                                             deal: args.deal || U.copy(showOf(state, args.showId).deal) });
+                                             deal: args.deal || U.copy(showOf(state, args.showId).deal), anyway: !!args.anyway });
       if (r && r.ok !== false) story(state, 'REPLY', { requestId: requestId, action: action });
       return r;
     }
@@ -614,7 +671,7 @@ SB.module('Mail', function (SB) {
     if (status === 'SILENT') { ensureShow(state, a.showId); return { records: records, stop: null }; }
     subject = what(state, a);
     msgId = post(state, { kind: MSG_FOR[a.kind] || 'GAME', fromId: from.id, fromName: from.name, subject: subject, body: res.text || '',
-                          day: day, needs: status === 'COUNTER',
+                          day: day, needs: status === 'COUNTER' || (a.kind === 'ROOM_DATES' && status === 'YES'),
                           refs: { askId: a.id, showId: a.showId, requestId: a.requestId, bandId: bandOf(state, a.toId) ? a.toId : (p.bandId || null) } });
     records.push(rec('MESSAGE', day, half, a.showId, '', { messageId: msgId, kind: MSG_FOR[a.kind] || 'GAME', fromName: from.name, needs: status === 'COUNTER' }));
     records.push(rec('ASK_ANSWERED', day, half, a.showId, res.text || '', { askId: a.id, kind: a.kind, status: status, toName: toName(state, a) }));
@@ -644,6 +701,7 @@ SB.module('Mail', function (SB) {
             SB.Shows.addBand(state, show.id, a.toId, { role: 'LOCAL', pay: p.pay || 'FREE', fee: p.fee || 0, askId: a.id, minutes: p.minutes, want: p.wantSlot });
             /* asked several for one slot (fix list 2.19): the first yes takes it, the others get a kind "we filled it" text */
             if (p.several) records = records.concat(fillOthers(state, show, a, day, half));
+            if (SB.Card && SB.Card.applyDraft) SB.Card.applyDraft(state, show);   // spec 15: the bill keeps the running order drafted in the notebook
           }
           break;
         case 'ROOM_HOLD':
@@ -810,15 +868,20 @@ SB.module('Mail', function (SB) {
       if (req.status !== 'NEW' || m.replied[req.id] != null) continue;
       if (m.out.some(function (o) { return o.requestId === req.id; })) continue;
       msg = req.messageId ? m.messages.filter(function (x) { return x.id === req.messageId; })[0] : null;
-      out.push({ k: 'REQUEST', id: req.id, text: msg ? msg.subject : (bandOf(state, req.bandId) ? bandOf(state, req.bandId).name : ''), by: req.replyBy == null ? null : req.replyBy });
+      out.push({ k: 'REQUEST', id: req.id, msgId: msg ? msg.id : null, text: msg ? msg.subject : (bandOf(state, req.bandId) ? bandOf(state, req.bandId).name : ''), by: req.replyBy == null ? null : req.replyBy });
     }
     for (k in asks(state)) {
       a = state.asks[k];
       if (a.status === 'COUNTER' && !(a.answer && a.answer.followed)) {
         msg = m.messages.filter(function (x) { return x.refs && x.refs.askId === a.id; })[0];
-        out.push({ k: 'COUNTER', id: a.id, text: msg ? (msg.body || msg.subject) : toName(state, a), by: a.requestId && state.requests && state.requests[a.requestId] ? state.requests[a.requestId].replyBy : null });
+        out.push({ k: 'COUNTER', id: a.id, msgId: msg ? msg.id : null, text: msg ? (msg.body || msg.subject) : toName(state, a), by: a.requestId && state.requests && state.requests[a.requestId] ? state.requests[a.requestId].replyBy : null });
       }
       if (a.status === 'SENT' && a.needBy != null && day > a.needBy) out.push({ k: 'NEED_BY', id: a.id, text: what(state, a) || toName(state, a), by: a.needBy });
+      /* a room's open date offer waits on the player until it is taken, passed or lapses */
+      if (a.kind === 'ROOM_DATES' && a.offer && a.offer.status === 'OPEN' && (a.offer.until == null || a.offer.until >= day) && showOf(state, a.showId) && (showOf(state, a.showId).status === 'DRAFT' || showOf(state, a.showId).status === 'CONFIRMED')) {
+        msg = m.messages.filter(function (x) { return x.refs && x.refs.askId === a.id; })[0];
+        out.push({ k: 'DATES', id: a.id, msgId: msg ? msg.id : null, text: msg ? msg.subject : toName(state, a), by: a.offer.until == null ? null : a.offer.until });
+      }
     }
     if (state.rooms) for (k in state.rooms) {
       var room = state.rooms[k], days = room.calendar ? Object.keys(room.calendar).map(Number).sort(function (x, y) { return x - y; }) : [];
@@ -831,11 +894,11 @@ SB.module('Mail', function (SB) {
     if (state.legacy && state.legacy.offers) state.legacy.offers.forEach(function (o) {
       if (o.status !== 'OPEN') return;
       msg = m.messages.filter(function (x) { return x.refs && x.refs.offerId === o.id; })[0];
-      out.push({ k: 'OFFER', id: o.id, text: msg ? msg.subject : '', by: null });
+      out.push({ k: 'OFFER', id: o.id, msgId: msg ? msg.id : null, text: msg ? msg.subject : '', by: null });
     });
     if (state.harm && state.harm.open) {
       msg = m.messages.filter(function (x) { return x.kind === 'HARM' && x.needs; }).slice(-1)[0];
-      out.push({ k: 'HARM', id: state.harm.open.id, text: msg ? msg.subject : '', by: state.harm.open.closesWeek == null ? null : state.harm.open.closesWeek * 7 });
+      out.push({ k: 'HARM', id: state.harm.open.id, msgId: msg ? msg.id : null, text: msg ? msg.subject : '', by: state.harm.open.closesWeek == null ? null : state.harm.open.closesWeek * 7 });
     }
     return out.sort(function (x, y) { return (x.by == null ? 1e9 : x.by) - (y.by == null ? 1e9 : y.by); });
   }
@@ -857,7 +920,7 @@ SB.module('Mail', function (SB) {
     setNeedBy: setNeedBy, waiting: waiting, needsYou: needsYou, outbox: outbox, post: post, flush: flush, deliver: deliver,
     unqueue: unqueue,
     /* internal outside the manifest (see the header) */
-    passSlots: passSlots,
+    passSlots: passSlots, markAnswered: markAnswered, tellBand: tellBand,
     answerInPerson: answerInPerson
   };
 });

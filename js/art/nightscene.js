@@ -311,17 +311,20 @@ SB.module('NightScene', function (SB) {
   function at(x, y, rot, extra) { var s = { left: P(x), top: P(y), '--rot': (rot || 0) + 'deg' }; for (var k in (extra || {})) s[k] = extra[k]; return s; }
 
   /* where everything sits on the 1280 x 800 board: [left, top, turn]; the settle moves a few things to clear the
-   * middle of the table for the cash */
+   * middle of the table for the cash. The big OPEN THE DOORS sign stands right of the tally card, so the guess and the
+   * usual draw written on it stay readable before the doors */
   var LAY = {
     title: [26, 8, -0.6], photo: [30, 34, -0.5], lineLbl: [48, 342, -1.4], onLbl: [690, 70, 1.6],
-    setlist: [34, 404, -1.6], tally: [296, 414, 1.6], watch: [250, 616, 9], stamp: [396, 628, -6], marker: [560, 690, -24],
+    setlist: [34, 404, -1.6], tally: [296, 414, 1.6], watch: [278, 616, 9], stamp: [396, 628, -6], marker: [560, 690, -24],
     stampChip: [470, 618, -3], clicker: [938, 412, -4], doorChip: [972, 398, -2], gens: [962, 588, 1.2], rings: [1112, 404, 0],
-    can: [1146, 406, 12], card: [1100, 524, 4], tin: [936, 618, -2], cashChip: [1020, 640, 2], stop: [664, 762, -2.4],
-    now: [34, 768, -0.8], sign: [508, 392, -6], note: [566, 412, 1.2], skip: [1100, 762, -2], payout: [572, 400, -0.8],
+    can: [1146, 406, 12], card: [1112, 510, 4], tin: [936, 618, -2], cashChip: [1020, 640, 2], stop: [664, 762, -2.4],
+    now: [34, 768, -0.8], sign: [556, 392, -6], note: [566, 412, 1.2], skip: [1100, 762, -2], payout: [572, 400, -0.8],
     result: [30, 398, 0.6], leave: [1004, 232, 3], posts: [1142, 200, -4]
   };
-  var LAY_SETTLE = { tally: [44, 150, -3], lineLbl: [330, 342, -1.4], watch: [226, 612, 9], stamp: [1150, 650, 84], marker: [1104, 748, -8] };
-  var PILES = [[338, 410], [450, 418], [338, 514], [450, 520], [338, 618], [450, 624]];
+  /* at the settle the watch goes up beside the tally: by the set list it lay on a pile's label */
+  var LAY_SETTLE = { tally: [44, 150, -3], lineLbl: [306, 356, -1.4], watch: [322, 168, 9], stamp: [1150, 650, 84], marker: [1104, 748, -8] };
+  /* two columns between the set list (ends 274) and the pay sheet (starts 500): every pile and its label in sight */
+  var PILES = [[280, 410], [392, 418], [280, 514], [392, 520], [280, 618], [392, 624]];
   function pos(name, settle) { return (settle && LAY_SETTLE[name]) || LAY[name] || [0, 0, 0]; }
   function placed(name, settle, extra) { var p = pos(name, settle); return at(p[0], p[1], p[2], extra); }
   function paperStyle(stock, seed, edges, extra) {

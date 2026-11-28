@@ -62,7 +62,14 @@
     dayJobNow: 'Now: {now}',
     dayJobNext: 'From next month: {next}',
     wages: 'this month {amount}',
-    change: 'Change from next month'
+    change: 'Change from next month',
+    gear: 'Gear',
+    gearSay: 'Bought once and kept.',
+    gearBuy: 'Buy, {amount}',
+    gearYours: 'yours',
+    bookingPaid: 'Over the last three months, booking paid you about {amount} a month. Your bills are {bills} a month.',
+    bookingCovers: 'That would cover them.',
+    bookingShort: 'That would not cover them yet.'
   };
 
   function h(t, a, k) { return SB.UI.h(t, a, k); }
@@ -171,7 +178,7 @@
         h('p', { class: 'p2m-plain', style: { margin: '0 0 calc(var(--p) * 10)', padding: '0 calc(var(--p) * 16)', color: '#f4f2ea', fontSize: 'calc(var(--p) * 18)', position: 'relative', zIndex: '2' },
                  text: plainLine(s, bills) }),
         h('div', { class: 'p2-cols p2-cols--money' }, [
-          h('div', { class: 'p2-col' }, [envelope(s), bills ? slider(s) : null, bills ? statement(s) : null]),
+          h('div', { class: 'p2-col' }, [envelope(s), bills ? slider(s) : null, bills ? statement(s) : null, gear(s)]),
           h('div', { class: 'p2-col' }, [spike(s), tape(s)]),
           h('div', { class: 'p2-col' }, [owed(s, bv), shortNotes(s, bv), bills ? dayJob(s, bv) : null, spark(s)])
         ]),
@@ -374,7 +381,8 @@
 
     /* ---------------- the day job: a time card ---------------- */
     function dayJob(s, bv) {
-      var P = s.player || {}, now = P.dayJob, next = P.dayJobNext || P.dayJob, hrs = now === 'FULL' ? 10 : (now === 'PART' ? 5 : 0), boxes = [], i;
+      var inc = safe(function () { return SB.Money.showIncome(s, 3); }, null),
+          P = s.player || {}, now = P.dayJob, next = P.dayJobNext || P.dayJob, hrs = now === 'FULL' ? 10 : (now === 'PART' ? 5 : 0), boxes = [], i;
       for (i = 0; i < 10; i++) boxes.push(h('i', { class: i < hrs ? 'is-on' : '' }));
       return h('section', { class: 'p2-dayjob', aria: { label: L('dayJob') } }, [
         h('div', { role: 'img', aria: { label: L('dayJobNow', { now: word('dayJob.' + now, lower(now)) }) + (P.dayJobNext ? '. ' + L('dayJobNext', { next: word('dayJob.' + P.dayJobNext, lower(P.dayJobNext)) }) : '') } },
@@ -384,8 +392,37 @@
             h('div', { class: 'p2m-boxes' }, boxes),
             bv && num(bv.wages) ? type(L('wages', { amount: money(bv.wages) })) : null
           ], ['tl'], 'tcard')),
+        inc && inc.bills > 0 ? type(L('bookingPaid', { amount: money(inc.perMonth), bills: money(inc.bills) }), 'p2m-help kt-strip kt-pencil') : null,
+        inc && inc.bills > 0 ? type(L(inc.covers ? 'bookingCovers' : 'bookingShort'), 'p2m-help kt-strip kt-pencil') : null,
         KT().tabs({ list: Object.keys(SB.Enums.DAY_JOB).map(function (key) { return { id: key, label: word('dayJob.' + key, lower(key)) }; }), value: next, label: L('change'), idPrefix: 'p2d-', cls: 'p2m-djtabs',
                     on: function (key) { if (next !== key) act(function (x) { return SB.Week.setDayJob(x, key); }); } })
+      ]);
+    }
+
+    /* ---------------- gear: things bought once and kept ---------------- */
+    function gear(s) {
+      var list = safe(function () { return SB.Gear && SB.Gear.list ? SB.Gear.list(s) : null; }, null);
+      if (!list || !list.length) return null;
+      return h('section', { class: 'p2-gear', aria: { label: L('gear') } }, [
+        card('white', 'p2m-gearcard', [
+          tag(L('gear'), 'p2m-head'),
+          type(L('gearSay'), 'p2m-help kt-strip kt-pencil'),
+          h('ul', { class: 'p2m-gearlist' }, list.map(function (v) {
+            return h('li', { class: 'p2m-gearrow' + (v.owned ? ' is-owned' : '') }, [
+              h('div', { class: 'p2m-geartext' }, [
+                type(String(v.label || ''), 'p2m-gearname'),
+                v.blurb ? type(String(v.blurb), 'p2m-gearblurb') : null,
+                !v.owned && !v.ok && v.why ? type(String(v.why), 'p2m-gearwhy') : null
+              ]),
+              v.owned ? h('span', { class: 'p2m-gearyours', text: L('gearYours').toUpperCase() })
+                : KT().button({ label: L('gearBuy', { amount: money(v.cost) }), fk: 'gear-' + v.id, disabled: !v.ok, cls: 'p2m-gearbtn',
+                                on: function () {
+                                  var r = act(function (x) { return SB.Gear.buy(x, v.id); });
+                                  if (r && r.ok !== false && r.text) safe(function () { SB.UI.toast(r.text, 'info'); });
+                                } })
+            ]);
+          }))
+        ], ['tr'], 'gear')
       ]);
     }
 

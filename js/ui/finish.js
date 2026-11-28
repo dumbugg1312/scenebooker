@@ -88,7 +88,8 @@
     function place() {
       var sh = el.scrollHeight, ch = el.clientHeight, top = el.offsetTop, th, max, y;
       if (!bar.isConnected) { if (ro) ro.disconnect(); return; }
-      bar.hidden = !(sh > ch + 2);
+      /* only a box that really scrolls gets a bar: a card set to overflow: visible can run a few px long without one */
+      bar.hidden = !(sh > ch + 2) || !/(auto|scroll)/.test(getComputedStyle(el).overflowY);
       if (bar.hidden) return;
       bar.style.top = top + 'px'; bar.style.height = ch + 'px';
       bar.style.left = (el.offsetLeft + el.offsetWidth - bar.offsetWidth) + 'px';

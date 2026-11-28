@@ -1,5 +1,10 @@
 /* Scene Booker: art/flyerdesk.js (ART-A)
  * The flyer desk (route `flyerdesk { showId }`, 05-interface 4.14, art.md 4.9). It designs; it does not do the job.
+ * Two modes (spec 15 section 6). The main one is the PASTE-UP: the player pastes ready-worded scraps, pictures, tape
+ * and marks onto a sheet (SB.Pasteup draws it), with a checklist of the facts this show needs and the print buttons
+ * (rough / standard / sharp) that save show.flyer.paste and show.flyer.info and make it tonight. The ROLL desk below
+ * is the old quick start (ROLL ME ONE); a rolled flyer saves its facts from its switches. data-tut: layout-auto (LAY IT
+ * OUT FOR ME), checklist, print (the time choice), flyer-make (the usual effort's button), paste-tray, paste-sheet.
  * Regions: the rolls stack (last six), the flyer large, the knobs with their locks, the check bar, and the two
  * actions. The only state change is SB.Jobs.setFlyer through SB.UI.act.
  *
@@ -44,7 +49,7 @@
     saved: 'Flyer saved. It goes out when you make it.', made: 'Flyer\'s made.',
     effortTitle: 'How much work', effortRough: 'Rough, {hrs}: quick and plain, fewer people stop', effortStd: 'Standard, {hrs}: a flyer people read', effortSharp: 'Sharp, {hrs}: people stop and read it',
     effortWord: { ROUGH: 'Rough', STANDARD: 'Standard', SHARP: 'Sharp' },
-    noTime: 'Saved. It does not fit tonight: {why}',
+    noTime: 'Saved. It does not fit tonight: {why}', notYet: 'Saved, not printed. {why}',
     blank: 'no flyer yet', asText: 'Read it as text', back: 'Back',
     shuffle: 'shuffle the pile', pileEmpty: 'old rolls land here', copyOf: 'copy of a copy', taped: 'taped',
     gen: ['1st', '2nd', '3rd', '4th', '5th'],
@@ -66,10 +71,43 @@
                    basement: 'A basement show: low ceiling, bare bulb', rowhouses: 'Row houses on a city block',
                    grainElevator: 'Grain elevator: a tall farm silo, black and white', mesa: 'A mesa out in the desert',
                    pines: 'Pines: a stand of tall trees' },
-    variant: '{tpl} · {v}'
+    variant: '{tpl} · {v}',
+    /* the paste-up (spec 15 section 6): the craft mat's main mode, drawn by SB.Pasteup */
+    pu: {
+      tabWords: 'THE WORDS', tabPics: 'PICTURES', tabPaper: 'PAPER AND INK', tray: 'Scraps to paste on',
+      own: 'Write your own', ownHint: 'Anything you want on it', ownAdd: 'PASTE IT ON',
+      scrapsHead: 'Drag a scrap onto the sheet, or press it to paste it on.', pasteOn: 'Paste on: {what}', onAlready: 'on the sheet',
+      auto: 'LAY IT OUT FOR ME', autoSay: 'Lay everything out for me. Press it again for another way.', undo: 'UNDO', redo: 'REDO',
+      undoSay: 'Undo the last change', redoSay: 'Put the change back',
+      roll: 'ROLL ME ONE', rollSay: 'Roll a flyer instead, the quick way', backPaste: 'BACK TO THE PASTE-UP', backPasteSay: 'Go back to pasting it up by hand',
+      sheet: 'The flyer sheet',
+      sheetHelp: 'Press a scrap on the sheet to pick it and drag it to move it. Pull the corner dot to size it, the top dot to turn it. Arrow keys nudge it, Delete takes it off, Enter picks the next one.',
+      hint: 'Drag the words on from the left, or press LAY IT OUT FOR ME.',
+      pickNone: 'Nothing picked', pickHelp: 'Press something on the sheet to pick it. Then you can size it, turn it, and change its lettering and look here.',
+      face: 'Lettering', faceDrawn: 'Drawn by hand', faceFonts: 'Display letters', faceGame: 'Plain letters',
+      look: 'The look', looks: { typed: 'Typed strip', cut: 'Cut-out strip', ransom: 'Ransom letters', marker: 'Marker', stamp: 'Stamp', label: 'Label tape' },
+      size: 'Size', smaller: 'Smaller', bigger: 'Bigger', turn: 'Turn', turnL: 'Turn it left', turnR: 'Turn it right', straight: 'STRAIGHTEN',
+      front: 'TO THE FRONT', back: 'TO THE BACK', dup: 'COPY IT', del: 'TAKE IT OFF', words: 'The words',
+      edge: 'The edge', edges: { cut: 'Cut out', print: 'Photo print', bare: 'No edge' }, flip: 'FLIP IT', another: 'ANOTHER LIKE IT',
+      shape: 'Mark', picGroups: { play: 'Bands playing', crowd: 'The crowd', gear: 'Gear and stuff', places: 'Places', bits: 'Tape and marks' },
+      more: 'SHOW MORE', picSay: 'Paste on a picture: {what}',
+      bits: { tape: 'Masking tape', burst: 'Star burst', block: 'Black block', ring: 'Marker circle', arrow: 'Marker arrow' },
+      paper: 'Paper', ink: 'Ink', inkBad: 'Hard to read on this paper', paperSay: 'Print it on {what}', inkSay: 'Print it in {what}',
+      checkHead: 'What has to be on it', putOn: '{what}: PUT IT ON', fixIt: '{what} is on it but can\'t be read. PICK IT',
+      printHead: 'PRINT IT', printAnyway: 'PRINT IT ANYWAY', allOn: 'Everything people need is on it.', missingN: 'Not on it yet: {list}.',
+      emptySheet: 'Put something on the sheet first.', saveLater: 'SAVE IT FOR LATER', saveLaterSay: 'Save this sheet and make the flyer later',
+      printSay: '{print}, {effort}, {cost}. {says}', howLong: 'How long you spend on it',
+      cutName: 'A picture', tapeName: 'Masking tape', readOnly: 'This is the flyer that went out.'
+    }
   };
 
   function L(k, ctx) { return SB.text.label('ui.flyerdesk.' + k, ctx); }
+  /* the paste-up's own words (SB.Content.ui.flyerdesk.pu) */
+  function PL(k, ctx) {
+    var v = SB.Content.ui.flyerdesk.pu, parts = String(k).split('.'), i;
+    for (i = 0; i < parts.length && v != null; i++) v = v[parts[i]];
+    return String(v == null ? k : v).replace(/\{(\w+)\}/g, function (m, x) { return ctx && ctx[x] != null ? String(ctx[x]) : ''; });
+  }
   function word(group, id) {
     var g = SB.Content.ui.flyerdesk[group];
     return g && g[id] ? g[id] : String(id);
@@ -261,7 +299,7 @@
     head: [14, 6, -0.6], win: [690, 8, 1], rolls: [16, 46, 0], roll: [22, 246, -2.2], rollPic: [228, 246, 2], rollType: [230, 294, -1.5],
     layout: [14, 372, -1.2], type: [186, 376, 1.4], sheet: [378, 36, -3.2], note: [14, 548, -1], text: [250, 566, 1.2],
     paper: [852, 56, -1], ink: [1012, 62, 1.4], picture: [850, 270, 1.2], copies: [1008, 274, -1], extras: [852, 478, -0.8],
-    check: [14, 604, -0.4], actions: [858, 576, 0]
+    check: [14, 604, -0.4], actions: [858, 576, 0], backPaste: [470, 2, 1]
   };
   function at(name, extra) {
     var p = AT[name] || [0, 0, 0], s = { left: pu(p[0]), top: pu(p[1]), '--rot': p[2] + 'deg' }, k;
@@ -274,6 +312,9 @@
     var h = SB.UI.h, C = SB.UI.C || {}, stage = null, pending = { first: true, flyer: true }, lastRes = 0;
     /* naming: the game has no booking name yet (a first-timer's first flyer), so the name sheet comes before the board */
     var naming = false, nameDraft = null;
+    /* the paste-up: which mode the mat is in, the sheet being made, its undo and redo, what is picked */
+    var mode = null, paste = null, savedPaste = null, undoS = [], redoS = [], sel = null, tab = 'words', picGroup = 'play', picMore = 0, layoutN = 0,
+        ed = {}, drag = null, rafT = 0, settleT = 0, suppressClick = false, fontsAsked = false;
 
     function state() { return SB.UI.game(); }
 
@@ -293,9 +334,20 @@
       else if (printedOn && !reprinting) note = L('printed');
       else if (spec.finish === 'ROUGH') note = L('rough');
       /* 3.7: the first visit says what Lock and Last rolls are for, in the note's own place on the board */
+      /* the pasted-up sheet rides in the spec (SB.Jobs.flyerSpec): kept apart here, so the roll desk draws its recipe */
+      savedPaste = spec.paste || (show.flyer && show.flyer.paste) || null;
+      spec = Object.assign({}, spec); delete spec.paste;
       if (!note && !(show.flyer && show.flyer.recipe) && !(show.promo && show.promo.flyer)) note = L('lockFirst');
       if (banner) note = banner;
       if (!rec) rec = show.flyer && show.flyer.recipe ? show.flyer.recipe : SB.Flyer.recipe(spec);
+      if (!SB.Pasteup) mode = 'roll';
+      /* a flyer that went out with no pasted-up sheet behind it (made straight from the to-do list) shows as printed, the
+         way the desk and the board show it, never as a blank sheet with every fact marked missing */
+      if (mode == null) mode = savedPaste ? 'paste' : (show.flyer && show.flyer.recipe ? 'roll' : (spec.plain || readOnly ? 'roll' : 'paste'));
+      if (SB.Pasteup && (!paste || (readOnly && savedPaste))) {
+        var g0 = rec && rec.got ? rec.got : {}, ink0 = g0.inks && g0.inks[0];
+        paste = savedPaste ? SB.Pasteup.clean(savedPaste) : SB.Pasteup.empty(g0.paper, ink0 && SB.Pasteup.inkOk(ink0, g0.paper || 'copyWhite') ? ink0 : 'toner');
+      }
       naming = !readOnly && !!s.player && s.player.bookingName === '' && !!(SB.UI.setupWidgets && SB.UI.setupWidgets.name) && !!SB.Game.setBookingName;
     }
 
@@ -355,8 +407,13 @@
       edit(function (r) { var i = r.lock.indexOf(a); if (i >= 0) r.lock.splice(i, 1); else r.lock.push(a); });
     }
 
+    /* spec 15 section 6: a rolled flyer carries everything its switches leave on */
+    function rolledInfo() {
+      var shw = (rec && rec.over && rec.over.show) || {};
+      return { bands: true, from: true, venue: true, date: true, doors: shw.doors !== false, music: shw.setTimes !== false, price: true, ages: true, rules: shw.rules !== false };
+    }
     function save(thenBack) {
-      var r = SB.UI.act(function (s) { return SB.Jobs.setFlyer(s, showId, rec, SB.Flyer.learn(s.player ? s.player.houseStyle : {}, rec)); });
+      var r = SB.UI.act(function (s) { return SB.Jobs.setFlyer(s, showId, rec, SB.Flyer.learn(s.player ? s.player.houseStyle : {}, rec), { paste: null, info: rolledInfo() }); });
       if (r && r.ok !== false) {
         if (SB.UI.toast) SB.UI.toast(L('saved'), 'info');
         if (thenBack && SB.UI.back) SB.UI.back();
@@ -373,7 +430,8 @@
     function useNow(effort) {
       var r, mj, r2, can;
       if (closed || readOnly || naming) return;
-      r = SB.UI.act(function (s) { return SB.Jobs.setFlyer(s, showId, rec, SB.Flyer.learn(s.player ? s.player.houseStyle : {}, rec)); });
+      var extra = { paste: null, info: rolledInfo() };
+      r = SB.UI.act(function (s) { return SB.Jobs.setFlyer(s, showId, rec, SB.Flyer.learn(s.player ? s.player.houseStyle : {}, rec), extra); });
       if (!r || r.ok === false) return;
       mj = makerJob();
       if (!mj || (mj.status !== 'TODO' && mj.status !== 'PLANNED') || mj.covered || (mj.planned && mj.planned.by && mj.planned.by !== 'player')) {
@@ -383,13 +441,20 @@
       }
       r2 = SB.UI.act(function (s) { return SB.Week.doNow(s, mj.id, { effort: effort || usualEffort() }); });
       if (r2 && r2.ok !== false) {
+        restoreFacts(extra);
         if (SB.UI.toast) SB.UI.toast(L('made'), 'info');
         if (SB.UI.go) SB.UI.go('show', { showId: showId, row: 'promo' });      // made: the card moves on to getting the word out
+        if (SB.UI.wordOut) SB.UI.wordOut.afterFlyer(showId);                          // and the sheet of ways to spread it opens on top (C.WORD_OUT)
         return;
       }
       /* saved, but it does not fit tonight (or is refused): stay on the desk and say why on the note */
-      banner = L('noTime', { why: (r2 && r2.why) || '' });
+      banner = L(r2 && r2.code === 'NEEDS' ? 'notYet' : 'noTime', { why: (r2 && r2.why) || '' });   // a refusal that is not about the hours says only why
       load(); draw();
+    }
+
+    /* MAKE_FLYER starts show.flyer over (js/engine/week/jobs.js), so the sheet and its facts are put back once it is made */
+    function restoreFacts(extra) {
+      safe(function () { SB.UI.act(function (s) { return SB.Jobs.setFlyer(s, showId, rec, null, Object.assign({ quiet: true }, extra)); }); });
     }
 
     /* 3.2 step 2: a printed flyer can be made again and reprinted: the price and hours are on the button */
@@ -565,6 +630,7 @@
           return;
       }
       if (naming) { drawName(); return; }
+      if (mode === 'paste' && paste) { drawPaste(); return; }
       got = rec.got || {}; colors = SB.Flyer.colors(); paperHex = colors.papers[got.paper] || '#F7F6F1';
       mj = makerJob();
       sub = [spec.billing && spec.billing[0] ? spec.billing[0].name : '', spec.date ? spec.date.dow + ' ' + spec.date.mon + ' ' + spec.date.d : '', spec.room ? spec.room.name : ''].filter(Boolean).join(' · ');
@@ -589,7 +655,9 @@
           h('span', { class: 'sb-fd-roll-sub', aria: { hidden: 'true' }, text: L('shuffle') }),
           h('kbd', { text: 'R' })]),
         h('button', { type: 'button', class: 'sb-fd-reroll pz-paper pz-hl', disabled: readOnly || spec.finish === 'ROUGH', style: at('rollPic'), on: { click: function () { doRoll(['picture']); } } }, [L('rollPicture'), h('kbd', { text: '⇧R' })]),
-        h('button', { type: 'button', class: 'sb-fd-reroll pz-paper pz-hl', data: { for: 'type' }, disabled: readOnly || spec.finish === 'ROUGH', style: at('rollType'), on: { click: function () { doRoll(['type']); } } }, [L('rollType'), h('kbd', { text: 'T' })])
+        h('button', { type: 'button', class: 'sb-fd-reroll pz-paper pz-hl', data: { for: 'type' }, disabled: readOnly || spec.finish === 'ROUGH', style: at('rollType'), on: { click: function () { doRoll(['type']); } } }, [L('rollType'), h('kbd', { text: 'T' })]),
+        SB.Pasteup && !readOnly ? h('button', { type: 'button', class: 'sb-fd-reroll pu-backpaste pz-paper pz-hl', style: at('backPaste'), aria: { label: PL('backPasteSay') },
+                                               on: { click: function () { mode = 'paste'; pending.first = true; draw(); } } }, PL('backPaste')) : null
       ]);
       big = document.createElement('canvas');
       big.className = 'sb-fd-canvas';
@@ -634,7 +702,507 @@
       pending.first = false; pending.flyer = false;
     }
 
-    function redraw() { if (big && !closed && !naming) draw(); }
+    /* ================================================================== */
+    /* the paste-up (spec 15 section 6): the mat's main mode               */
+    /* The sheet in the middle (SB.Pasteup draws it: quick tint while a    */
+    /* piece moves, one toner pass once it settles), the tray of scraps    */
+    /* on the left, the picked piece's tools, the checklist and the print  */
+    /* buttons on the right. Edits stay on the desk until it is printed or */
+    /* saved; the only state change is SB.Jobs.setFlyer (and MAKE_FLYER).  */
+    /* ================================================================== */
+
+    var PU = SB.Pasteup, SHEET_W = 494;
+    var PIC_GROUPS = { play: ['singer', 'guitar', 'bass', 'drums', 'singguitar', 'band', 'diver'],
+                       crowd: ['crowd', 'standing', 'back', 'backs', 'kids', 'line', 'sitting', 'adult', 'older', 'carrying', 'asleep', 'odd'],
+                       gear: ['amp', 'speaker', 'pa', 'pahead', 'mixer', 'mic', 'micstand', 'kit', 'drumkit', 'case', 'cassette', 'tape', 'marker', 'rubberstamp',
+                              'clicker', 'merch', 'cooler', 'fan', 'chair', 'sofa', 'armchair', 'stool', 'table', 'bedding', 'machine', 'handset', 'deskphone', 'envelope', 'cash'],
+                       places: ['van', 'car', 'road', 'house', 'storefront', 'room', 'postcard'] };
+    var LAYOUT_FONTS = ['f:bebas-neue', 'f:oswald', 'f:permanent-marker', 'f:archivo-black', 'f:black-ops-one', 'f:abril-fatface', 'f:alfa-slab-one', 'f:ultra'];
+
+    function PW() { return (SB.Content.ui && SB.Content.ui.pasteup) || { fact: {}, miss: {} }; }
+    function n0(v) { return typeof v === 'number' && isFinite(v) ? v : 0; }
+    function clampN(v, a, b) { return v < a ? a : v > b ? b : v; }
+    function up(x) { return String(x == null ? '' : x).toUpperCase(); }
+    function showObj() { var s = state(); return s && s.shows ? s.shows[showId] : null; }
+    function pieceOf(id) { var P = paste ? paste.pieces : [], i; for (i = 0; i < P.length; i++) if (P[i].id === id) return P[i]; return null; }
+    function indexOf(id) { var P = paste ? paste.pieces : [], i; for (i = 0; i < P.length; i++) if (P[i].id === id) return i; return -1; }
+    function snap() { return JSON.stringify(paste); }
+    function infoNow() { return safe(function () { return PU.info(paste, showObj(), spec); }, {}); }
+    function needNow() { return safe(function () { return PU.needs(spec); }, []); }
+    function clearEl(el) { if (SB.UI.clear) SB.UI.clear(el); else el.innerHTML = ''; }
+    /* rebuild a box, keeping the keyboard on the control it was on (data-fk) */
+    function rebuild(box, kids) {
+      var a = typeof document !== 'undefined' ? document.activeElement : null, fk = a && box.contains(a) && a.getAttribute ? a.getAttribute('data-fk') : null, el, st = box.scrollTop;
+      clearEl(box);
+      kids.forEach(function (k) { if (k) box.appendChild(k); });
+      box.scrollTop = st;
+      if (fk) { el = box.querySelector('[data-fk="' + fk + '"]'); if (el && !el.disabled) { try { el.focus({ preventScroll: true }); } catch (e) { /* gone */ } } }
+    }
+    function costText(hrs) { return SB.Clock && SB.Clock.cost ? SB.Clock.cost(hrs) : up(hrsText(hrs)); }
+    function effortSays(k) { return (L(k === 'ROUGH' ? 'effortRough' : k === 'SHARP' ? 'effortSharp' : 'effortStd', { hrs: '' }).split(': ')[1]) || ''; }
+    function pieceName(p) {
+      if (p.type === 'text') { var t = String(p.text || '').split('\n')[0]; return t.length > 28 ? t.slice(0, 27) + '…' : t; }
+      if (p.type === 'cut') return PL('cutName');
+      if (p.type === 'tape') return PL('tapeName');
+      return PL('bits.' + p.style);
+    }
+
+    /* ---- undo, redo, and every change going through one place ---- */
+    function commit(before) { if (before === snap()) return; undoS.push(before); if (undoS.length > 80) undoS.shift(); redoS = []; }
+    function pedit(fn) {
+      if (readOnly || !paste) return;
+      var before = snap(), r = fn();
+      if (r && r.pieces) paste = r;
+      commit(before);
+      changed();
+    }
+    function changed() {
+      if (sel && !pieceOf(sel)) sel = null;
+      quick(); settle();
+      renderSel(); renderTools(); renderCheck(); renderPrint(); renderBar(); renderTrayTicks();
+    }
+    function undo() { if (readOnly || !undoS.length) return; redoS.push(snap()); paste = JSON.parse(undoS.pop()); changed(); }
+    function redo() { if (readOnly || !redoS.length) return; undoS.push(snap()); paste = JSON.parse(redoS.pop()); changed(); }
+
+    /* ---- painting the sheet: fast while it moves, the copier once it settles ---- */
+    function sheetWidth() { return Math.round(SHEET_W * pxPerP()); }
+    function dprNow() { return Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1); }
+    function paint(toner) {
+      if (!ed.cv || !paste) return;
+      safe(function () { PU.draw(ed.cv, paste, spec, { width: sheetWidth(), dpr: dprNow(), style: false, toner: toner, onRedraw: function () { renderSel(); if (!drag) settle(); } }); });
+    }
+    function quick() {
+      if (rafT) return;
+      var raf = typeof window !== 'undefined' && window.requestAnimationFrame ? function (f) { return window.requestAnimationFrame(f); } : function (f) { return setTimeout(f, 16); };
+      rafT = raf(function () { rafT = 0; paint(false); renderSel(); });
+    }
+    function settle() { clearTimeout(settleT); settleT = setTimeout(function () { settleT = 0; if (!drag) paint(true); }, 320); }
+    function askFonts() {
+      if (fontsAsked || !SB.Lettering || !SB.Lettering.ensure) return;
+      fontsAsked = true;
+      LAYOUT_FONTS.concat([PU.headFace(spec)], PU.fontsOf(paste)).forEach(function (f) { safe(function () { SB.Lettering.ensure(f, function () {}); }); });
+    }
+
+    /* ---- the selection box and its two handles ---- */
+    function renderSel() {
+      var el = ed.selEl, p = pieceOf(sel), b;
+      if (ed.hint) ed.hint.hidden = !!(paste && paste.pieces.length) || readOnly;
+      if (!el) return;
+      if (!p || readOnly) { el.hidden = true; return; }
+      b = PU.box(p);
+      el.hidden = false;
+      el.style.left = (p.x / PU.W * 100) + '%'; el.style.top = (p.y / PU.H * 100) + '%';
+      el.style.width = (b.w / PU.W * 100) + '%'; el.style.height = (b.h / PU.H * 100) + '%';
+      el.style.transform = 'translate(-50%, -50%) rotate(' + n0(p.rot) + 'deg)';
+    }
+
+    /* ---- pointer and touch on the sheet ---- */
+    function toSheet(e) { var r = ed.sheet.getBoundingClientRect(); return { x: (e.clientX - r.left) / (r.width || 1) * PU.W, y: (e.clientY - r.top) / (r.height || 1) * PU.H }; }
+    function resizeTo(p, d, k) {
+      if (p.type === 'text') p.size = Math.round(clampN(n0(d.size0) * k, 8, 400) * 10) / 10;
+      else if (p.type === 'cut') p.w = Math.round(clampN(n0(d.w0) * k, 40, 1500));
+      else if (p.type === 'tape') p.w = Math.round(clampN(n0(d.w0) * k, 30, 1200));
+      else p.size = Math.round(clampN(n0(d.size0) * k, 20, 1200));
+    }
+    function onDown(e) {
+      if (readOnly || !paste || (e.button != null && e.button > 0)) return;
+      var t = e.target, kind = t && t.getAttribute ? t.getAttribute('data-h') : null, pt = toSheet(e), p = null, id;
+      if (kind && sel) p = pieceOf(sel);
+      if (!p) { kind = 'move'; id = PU.hitTest(paste, pt.x, pt.y, 6); sel = id; p = pieceOf(id); }
+      renderSel(); renderTools();
+      try { ed.sheet.focus({ preventScroll: true }); } catch (x) { /* no focus */ }
+      if (!p) return;
+      e.preventDefault();
+      drag = { kind: kind, id: p.id, sx: pt.x, sy: pt.y, x0: p.x, y0: p.y, size0: p.size, w0: p.w, rot0: n0(p.rot), before: snap(), moved: false,
+               d0: Math.max(8, Math.sqrt((pt.x - p.x) * (pt.x - p.x) + (pt.y - p.y) * (pt.y - p.y))), a0: Math.atan2(pt.y - p.y, pt.x - p.x) };
+      try { ed.sheet.setPointerCapture(e.pointerId); } catch (x2) { /* the window still hears it */ }
+    }
+    function onMove(e) {
+      if (!drag) return;
+      var pt = toSheet(e), p = pieceOf(drag.id), a, rot;
+      if (!p) { drag = null; return; }
+      if (!drag.moved && Math.abs(pt.x - drag.sx) + Math.abs(pt.y - drag.sy) < 3) return;
+      drag.moved = true;
+      if (drag.kind === 'size') resizeTo(p, drag, Math.max(0.05, Math.sqrt((pt.x - p.x) * (pt.x - p.x) + (pt.y - p.y) * (pt.y - p.y)) / drag.d0));
+      else if (drag.kind === 'turn') {
+        a = Math.atan2(pt.y - p.y, pt.x - p.x);
+        rot = drag.rot0 + (a - drag.a0) * 180 / Math.PI;
+        rot = ((rot % 360) + 540) % 360 - 180;
+        if (Math.abs(rot) < 3) rot = 0;
+        p.rot = Math.round(rot * 10) / 10;
+      } else { p.x = Math.round(clampN(drag.x0 + pt.x - drag.sx, 0, PU.W)); p.y = Math.round(clampN(drag.y0 + pt.y - drag.sy, 0, PU.H)); }
+      quick();
+    }
+    function onUp() {
+      if (!drag) return;
+      var d = drag;
+      drag = null;
+      if (d.moved) { commit(d.before); changed(); }
+    }
+
+    /* ---- what the tool strip and the keys do to the picked piece ---- */
+    function withSel(fn) { var p = pieceOf(sel); if (p) pedit(function () { return fn(p); }); }
+    function nudge(dx, dy) { withSel(function (p) { p.x = clampN(p.x + dx, 0, PU.W); p.y = clampN(p.y + dy, 0, PU.H); }); }
+    function grow(k) { withSel(function (p) { resizeTo(p, { size0: p.size, w0: p.w }, k); }); }
+    function turnBy(d) { withSel(function (p) { p.rot = Math.round((((n0(p.rot) + d) % 360 + 540) % 360 - 180) * 10) / 10; }); }
+    function order(dir) { withSel(function (p) { var P = paste.pieces, i = indexOf(p.id); P.splice(i, 1); if (dir > 0) P.push(p); else P.unshift(p); }); }
+    function setProp(k, v) { withSel(function (p) { p[k] = v; }); }
+    function dup() {
+      withSel(function (p) {
+        var q = JSON.parse(JSON.stringify(p)), at = { x: clampN(p.x + 26, 0, PU.W), y: clampN(p.y + 26, 0, PU.H) };
+        q = PU.add(paste, q, at);
+        if (q) sel = q.id;
+      });
+    }
+    function takeOff() { withSel(function (p) { paste.pieces.splice(indexOf(p.id), 1); sel = null; }); }
+    function anotherLike() {
+      withSel(function (p) {
+        var k = (SB.Cutouts || []).filter(function (c) { return c.id === p.cut; })[0], L0 = k ? SB.Cutouts.filter(function (c) { return c.role === k.role; }) : [], i;
+        if (L0.length < 2) return;
+        for (i = 0; i < L0.length; i++) if (L0[i].id === p.cut) break;
+        p.cut = L0[(i + 1) % L0.length].id;
+      });
+    }
+    function addPiece(p, at) {
+      if (readOnly || !p) return;
+      pedit(function () { var q = PU.add(paste, p, at); if (q) sel = q.id; });
+      if (tab === 'words' || tab === 'pics') renderTrayTicks();
+    }
+    function onKey(e) {
+      if (readOnly || !paste || e.ctrlKey || e.metaKey || e.altKey) return;
+      var p = pieceOf(sel), k = e.key, step = e.shiftKey ? 24 : 4, P = paste.pieces, i, dx, dy;
+      if (k === 'Enter') { e.preventDefault(); if (!P.length) return; i = p ? (indexOf(sel) + 1) % P.length : P.length - 1; sel = P[i].id; renderSel(); renderTools(); return; }
+      if (!p) return;
+      if (k === 'Escape') { e.preventDefault(); sel = null; renderSel(); renderTools(); return; }
+      if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); takeOff(); return; }
+      dx = k === 'ArrowLeft' ? -step : k === 'ArrowRight' ? step : 0; dy = k === 'ArrowUp' ? -step : k === 'ArrowDown' ? step : 0;
+      if (dx || dy) { e.preventDefault(); nudge(dx, dy); return; }
+      if (k === '+' || k === '=') { e.preventDefault(); grow(1.1); }
+      else if (k === '-' || k === '_') { e.preventDefault(); grow(1 / 1.1); }
+      else if (k === ']') { e.preventDefault(); order(1); }
+      else if (k === '[') { e.preventDefault(); order(-1); }
+      else if (k === '.') { e.preventDefault(); turnBy(5); }
+      else if (k === ',') { e.preventDefault(); turnBy(-5); }
+    }
+    function focusSheet() { if (ed.sheet) { try { ed.sheet.focus({ preventScroll: true }); } catch (e) { /* no focus */ } } }
+
+    /* ---- the tray: press a scrap to paste it on, or drag it onto the sheet ---- */
+    function trayDrag(e, make) {
+      if (readOnly || (e.button != null && e.button > 0) || typeof window === 'undefined') return;
+      var sx = e.clientX, sy = e.clientY, src = e.currentTarget, ghost = null;
+      function at(ev) {
+        var sr = stage.getBoundingClientRect(), k = stage.offsetWidth ? sr.width / stage.offsetWidth : 1;
+        ghost.style.left = ((ev.clientX - sr.left) / k) + 'px'; ghost.style.top = ((ev.clientY - sr.top) / k) + 'px';
+      }
+      function mv(ev) {
+        if (!ghost) {
+          if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 7) return;
+          ghost = src.cloneNode(true);
+          ghost.classList.add('pu-ghost'); ghost.removeAttribute('data-tut'); ghost.removeAttribute('data-fk'); ghost.setAttribute('aria-hidden', 'true');
+          ghost.style.width = src.offsetWidth + 'px';
+          stage.appendChild(ghost);
+          if (ed.sheet) ed.sheet.classList.add('is-drop');
+        }
+        if (ev.cancelable) ev.preventDefault();
+        at(ev);
+      }
+      function upf(ev) {
+        off();
+        if (!ghost) return;
+        if (ghost.parentNode) ghost.parentNode.removeChild(ghost);
+        if (ed.sheet) ed.sheet.classList.remove('is-drop');
+        suppressClick = true; setTimeout(function () { suppressClick = false; }, 0);
+        var r = ed.sheet ? ed.sheet.getBoundingClientRect() : null;
+        if (ev.type !== 'pointercancel' && r && ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) addPiece(make(), toSheet(ev));
+      }
+      function off() { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', upf); window.removeEventListener('pointercancel', upf); }
+      window.addEventListener('pointermove', mv); window.addEventListener('pointerup', upf); window.addEventListener('pointercancel', upf);
+      offs.push(off);
+    }
+    function trayButton(cls, kids, label, make, extra) {
+      return h('button', Object.assign({ type: 'button', class: cls + ' pz-hl', disabled: readOnly, aria: { label: label },
+        on: { pointerdown: function (e) { trayDrag(e, make); }, click: function () { if (suppressClick) return; addPiece(make(), null); } } }, extra || {}), kids);
+    }
+    function wordsPanel() {
+      var list = safe(function () { return PU.scraps(spec, showObj()); }, []), kids = [], inp;
+      function addOwn() { var v = String(inp.value || '').trim(); if (!v || readOnly) return; addPiece(PU.piece({ role: 'free', text: v }, spec), null); inp.value = ''; }
+      inp = h('input', { type: 'text', class: 'pu-own-in', maxlength: '120', placeholder: PL('ownHint'), disabled: readOnly, data: { fk: 'pu-own' },
+                         on: { keydown: function (e) { if (e.key === 'Enter') { e.preventDefault(); addOwn(); } } } });
+      kids.push(h('div', { class: 'pu-own' }, [h('label', { class: 'pu-k' }, [h('span', { text: PL('own') }), inp]),
+        h('button', { type: 'button', class: 'pu-btn pz-hl', disabled: readOnly, data: { fk: 'pu-own-add' }, on: { click: addOwn } }, PL('ownAdd'))]));
+      kids.push(h('p', { class: 'pu-note', text: PL('scrapsHead') }));
+      list.forEach(function (sc) {
+        kids.push(trayButton('pu-scrap pz-paper' + (sc.needed ? ' is-needed' : ''), [h('span', { class: 'pu-scrap-t', text: sc.text }), h('span', { class: 'pu-scrap-on', aria: { hidden: 'true' } })],
+          PL('pasteOn', { what: sc.text.replace(/\n/g, ', ') }), function () { return PU.piece(sc, spec, {}); }, { data: { key: sc.key, fk: 'pu-s-' + sc.key } }));
+      });
+      return kids;
+    }
+    function picsPanel() {
+      var kids = [], groups = ['play', 'crowd', 'gear', 'places', 'bits'], base = (SB.Cutouts && SB.Cutouts.base) || '';
+      kids.push(h('div', { class: 'pu-chips', role: 'group', aria: { label: PL('tabPics') } }, groups.map(function (g) {
+        return h('button', { type: 'button', class: 'pu-chip pz-hl' + (picGroup === g ? ' is-on' : ''), data: { fk: 'pu-g-' + g }, aria: { pressed: picGroup === g ? 'true' : 'false' },
+                             on: { click: function () { picGroup = g; picMore = 0; renderTray(); } } }, PL('picGroups.' + g));
+      })));
+      if (picGroup === 'bits') {
+        kids.push(h('div', { class: 'pu-bits' }, ['tape', 'burst', 'block', 'ring', 'arrow'].map(function (b) {
+          return trayButton('pu-bit pu-bit--' + b, [h('span', { class: 'pu-bit-art', aria: { hidden: 'true' } }), h('span', { class: 'pu-bit-n', text: PL('bits.' + b) })], PL('bits.' + b), function () {
+            return b === 'tape' ? { type: 'tape', w: 190, size: 40, rot: -14, x: PU.W / 2, y: PU.H / 2 } : { type: 'shape', style: b, size: b === 'arrow' ? 240 : 220, rot: 0, x: PU.W / 2, y: PU.H / 2 };
+          }, { data: { fk: 'pu-b-' + b } });
+        })));
+        return kids;
+      }
+      var roles = PIC_GROUPS[picGroup] || [], L0 = (SB.Cutouts || []).filter(function (c) { return roles.indexOf(c.role) >= 0; }), n = 12 * (picMore + 1);
+      kids.push(h('div', { class: 'pu-pics' }, L0.slice(0, n).map(function (c, i) {
+        return trayButton('pu-pic', [h('img', { src: base + c.file, alt: '', loading: 'lazy', draggable: 'false' })], PL('picSay', { what: PL('picGroups.' + picGroup) + ' ' + (i + 1) }), function () {
+          return { type: 'cut', cut: c.id, w: c.w > c.h ? 380 : 300, style: c.frame === 'photo' ? 'print' : 'cut', rot: ((SB.rng.hash ? SB.rng.hash(c.id) : i) % 9) - 4, x: PU.W / 2, y: PU.H / 2 };
+        }, { data: { fk: 'pu-p-' + c.id } });
+      })));
+      if (L0.length > n) kids.push(h('button', { type: 'button', class: 'pu-btn pu-more pz-hl', data: { fk: 'pu-more' }, on: { click: function () { picMore++; renderTray(); } } }, PL('more')));
+      return kids;
+    }
+    function paperPanel() {
+      var C0 = SB.Flyer.colors(), kids = [];
+      kids.push(h('p', { class: 'pu-k', text: PL('paper') }));
+      kids.push(h('div', { class: 'pu-swatches', role: 'group', aria: { label: PL('paper') } }, Object.keys(C0.papers).map(function (k) {
+        var on = paste.paper === k;
+        return h('button', { type: 'button', class: 'pu-sw pz-hl' + (on ? ' is-on' : ''), disabled: readOnly, data: { fk: 'pu-pp-' + k }, aria: { pressed: on ? 'true' : 'false', label: PL('paperSay', { what: word('paperName', k) }) },
+                             on: { click: function () { pedit(function () { paste.paper = k; if (!PU.inkOk(paste.ink, k)) paste.ink = 'toner'; }); renderTray(); } } },
+          [h('span', { class: 'pu-sw-c', aria: { hidden: 'true' }, style: { background: C0.papers[k] } }), h('span', { class: 'pu-sw-n', text: word('paperName', k) })]);
+      })));
+      kids.push(h('p', { class: 'pu-k', text: PL('ink') }));
+      kids.push(h('div', { class: 'pu-swatches', role: 'group', aria: { label: PL('ink') } }, Object.keys(C0.inks).map(function (k) {
+        var on = paste.ink === k, ok = PU.inkOk(k, paste.paper);
+        return h('button', { type: 'button', class: 'pu-sw pz-hl' + (on ? ' is-on' : ''), disabled: readOnly || !ok, title: ok ? null : PL('inkBad'), data: { fk: 'pu-ik-' + k },
+                             aria: { pressed: on ? 'true' : 'false', label: PL('inkSay', { what: word('inkName', k) }) + (ok ? '' : '. ' + PL('inkBad')) },
+                             on: { click: function () { pedit(function () { paste.ink = k; }); renderTray(); } } },
+          [h('span', { class: 'pu-sw-c pu-sw-c--ink', aria: { hidden: 'true' }, style: { background: C0.inks[k] } }), h('span', { class: 'pu-sw-n', text: word('inkName', k) })]);
+      })));
+      return kids;
+    }
+    function renderTray() {
+      if (!ed.tray) return;
+      var tabs = h('div', { class: 'pu-tabs', role: 'tablist', aria: { label: PL('tray') } }, [['words', PL('tabWords')], ['pics', PL('tabPics')], ['paper', PL('tabPaper')]].map(function (t) {
+        return h('button', { type: 'button', role: 'tab', id: 'pu-tab-' + t[0], class: 'pu-tab pz-hl' + (tab === t[0] ? ' is-on' : ''), data: { fk: 'pu-tab-' + t[0] },
+                             aria: { selected: tab === t[0] ? 'true' : 'false', controls: 'pu-panel' }, on: { click: function () { tab = t[0]; picMore = 0; renderTray(); } } }, t[1]);
+      }));
+      var kids = safe(function () { return tab === 'pics' ? picsPanel() : tab === 'paper' ? paperPanel() : wordsPanel(); }, []);
+      var panel = h('div', { class: 'pu-panel pu-panel--' + tab, id: 'pu-panel', role: 'tabpanel', aria: { labelledby: 'pu-tab-' + tab } }, kids);
+      rebuild(ed.tray, [tabs, panel]);
+      ed.panel = panel;
+      renderTrayTicks();
+    }
+    function renderTrayTicks() {
+      if (!ed.panel || !paste) return;
+      Array.prototype.forEach.call(ed.panel.querySelectorAll('.pu-scrap'), function (b) {
+        var t = b.querySelector('.pu-scrap-t'), mark = b.querySelector('.pu-scrap-on'), txt = t ? t.textContent : '',
+            on = paste.pieces.some(function (p) { return p.type === 'text' && p.text === txt; });
+        b.classList.toggle('is-on', on);
+        if (mark) mark.textContent = on ? PL('onAlready') : '';
+      });
+    }
+
+    /* ---- the top strip: lay it out, undo, redo, roll one instead ---- */
+    function renderBar() {
+      if (!ed.bar) return;
+      rebuild(ed.bar, [
+        h('button', { type: 'button', class: 'pu-auto pz-paper pz-hl', disabled: readOnly, data: { tut: 'layout-auto', fk: 'pu-auto' }, aria: { label: PL('autoSay') },
+                      on: { click: function () { pedit(function () { sel = null; return PU.autoLayout(paste, spec, layoutN++); }); } } }, PL('auto')),
+        h('button', { type: 'button', class: 'pu-btn pz-hl', disabled: readOnly || !undoS.length, data: { fk: 'pu-undo' }, aria: { label: PL('undoSay') }, on: { click: undo } }, PL('undo')),
+        h('button', { type: 'button', class: 'pu-btn pz-hl', disabled: readOnly || !redoS.length, data: { fk: 'pu-redo' }, aria: { label: PL('redoSay') }, on: { click: redo } }, PL('redo')),
+        readOnly ? null : h('button', { type: 'button', class: 'pu-btn pu-roll pz-hl', data: { fk: 'pu-roll' }, aria: { label: PL('rollSay') },
+                                        on: { click: function () { mode = 'roll'; pending.first = true; pending.flyer = true; draw(); } } }, PL('roll'))
+      ]);
+    }
+
+    /* ---- the picked piece's tools ---- */
+    function tbtn(text, fk, fn, o) {
+      o = o || {};
+      return h('button', { type: 'button', class: 'pu-btn pz-hl' + (o.cls ? ' ' + o.cls : ''), data: { fk: fk }, aria: { label: o.say || null, pressed: o.pressed == null ? null : (o.pressed ? 'true' : 'false') },
+                           disabled: !!o.disabled, on: { click: fn } }, text);
+    }
+    function trow(label, kids, cls) { return h('div', { class: 'pu-row' + (cls ? ' ' + cls : ''), role: 'group', aria: { label: label } }, [h('span', { class: 'pu-k', text: label })].concat(kids)); }
+    function faceSelect(p) {
+      var groups = { drawn: [], font: [], ui: [] };
+      PU.faces().forEach(function (f) { (f.kind === 'font' ? groups.font : f.kind === 'ui' ? groups.ui : groups.drawn).push(f); });
+      return h('select', { class: 'pu-select', data: { fk: 'pu-face' }, aria: { label: PL('face') }, on: { change: function (e) { setProp('font', e.target.value); } } },
+        [['drawn', PL('faceDrawn')], ['font', PL('faceFonts')], ['ui', PL('faceGame')]].map(function (g) {
+          return h('optgroup', { label: g[1] }, groups[g[0]].map(function (f) { return h('option', { value: f.id, selected: f.id === p.font }, f.name); }));
+        }));
+    }
+    function renderTools() {
+      if (!ed.tools) return;
+      var p = pieceOf(sel), kids = [], words;
+      if (readOnly) { rebuild(ed.tools, [h('p', { class: 'pu-note', text: PL('readOnly') })]); return; }
+      if (!p) { rebuild(ed.tools, [h('h2', { class: 'pu-h', text: PL('pickNone') }), h('p', { class: 'pu-note', text: PL('pickHelp') })]); return; }
+      kids.push(h('h2', { class: 'pu-h pu-h--pick', text: pieceName(p) }));
+      if (p.type === 'text') {
+        if (p.role === 'free') {
+          var before = null;
+          words = h('input', { type: 'text', class: 'pu-own-in', maxlength: '120', value: p.text, data: { fk: 'pu-words' }, aria: { label: PL('words') },
+            on: { focus: function () { before = snap(); },
+                  input: function (e) { var q = pieceOf(sel); if (!q) return; if (before == null) before = snap(); q.text = String(e.target.value || '').slice(0, 120) || ' '; quick(); },
+                  change: function () { if (before != null) { commit(before); before = null; changed(); } } } });
+          kids.push(trow(PL('words'), [words]));
+        }
+        kids.push(trow(PL('face'), [faceSelect(p)]));
+        kids.push(trow(PL('look'), PU.STYLES.map(function (st) { return tbtn(PL('looks.' + st), 'pu-look-' + st, function () { setProp('style', st); }, { pressed: p.style === st, cls: 'pu-slip' }); }), 'pu-row--wrap'));
+      } else if (p.type === 'cut') {
+        kids.push(trow(PL('edge'), PU.CUT_LOOKS.map(function (st) { return tbtn(PL('edges.' + st), 'pu-edge-' + st, function () { setProp('style', st); }, { pressed: p.style === st, cls: 'pu-slip' }); }), 'pu-row--wrap'));
+        kids.push(h('div', { class: 'pu-row' }, [tbtn(PL('flip'), 'pu-flip', function () { setProp('flip', !p.flip); }), tbtn(PL('another'), 'pu-another', anotherLike)]));
+      } else if (p.type === 'shape') {
+        kids.push(trow(PL('shape'), PU.SHAPES.map(function (st) { return tbtn(PL('bits.' + st), 'pu-shape-' + st, function () { setProp('style', st); }, { pressed: p.style === st, cls: 'pu-slip' }); }), 'pu-row--wrap'));
+      }
+      kids.push(h('div', { class: 'pu-row' }, [
+        h('span', { class: 'pu-k', text: PL('size') }), tbtn('−', 'pu-smaller', function () { grow(1 / 1.12); }, { say: PL('smaller') }), tbtn('+', 'pu-bigger', function () { grow(1.12); }, { say: PL('bigger') }),
+        h('span', { class: 'pu-k', text: PL('turn') }), tbtn('↺', 'pu-turnl', function () { turnBy(-5); }, { say: PL('turnL') }), tbtn('↻', 'pu-turnr', function () { turnBy(5); }, { say: PL('turnR') }),
+        tbtn(PL('straight'), 'pu-straight', function () { setProp('rot', 0); }, { disabled: !n0(p.rot) })]));
+      kids.push(h('div', { class: 'pu-row pu-row--wrap' }, [tbtn(PL('front'), 'pu-front', function () { order(1); }), tbtn(PL('back'), 'pu-backz', function () { order(-1); }),
+        tbtn(PL('dup'), 'pu-dup', dup), tbtn(PL('del'), 'pu-del', takeOff, { cls: 'pu-del' })]));
+      rebuild(ed.tools, kids);
+    }
+
+    /* ---- the checklist: one line per fact this show needs ---- */
+    function putFact(f) {
+      var sc = safe(function () { return PU.scraps(spec, showObj()); }, []), have, key, s0;
+      if (f === 'bands') {
+        have = paste.pieces.filter(function (p) { return p.type === 'text' && p.role === 'bands' && p.band != null; }).map(function (p) { return p.band; });
+        if (have.length) {
+          pedit(function () { sc.filter(function (x) { return x.role === 'bands' && x.band != null && have.indexOf(x.band) < 0; }).forEach(function (x) { var q = PU.add(paste, PU.piece(x, spec, {}), null); if (q) sel = q.id; }); });
+          return;
+        }
+      }
+      key = { bands: 'bands', from: 'from0', rules: 'rules0' }[f] || f;
+      s0 = sc.filter(function (x) { return x.key === key; })[0] || sc.filter(function (x) { return x.role === f; })[0];
+      if (s0) addPiece(PU.piece(s0, spec, {}), null);
+    }
+    function renderCheck() {
+      if (!ed.check) return;
+      var inf = infoNow(), W0 = PW();
+      rebuild(ed.check, [h('h2', { class: 'pu-h', text: PL('checkHead') }), h('ul', { class: 'pu-list' }, needNow().map(function (f) {
+        var name = (W0.fact && W0.fact[f]) || f, onIt = paste.pieces.filter(function (p) { return p.type === 'text' && p.role === f; })[0];
+        if (inf[f]) return h('li', { class: 'pu-li is-ok' }, [h('span', { class: 'pu-tick', aria: { hidden: 'true' }, text: '✓' }), h('span', { text: name })]);
+        return h('li', { class: 'pu-li is-miss' }, [
+          readOnly ? h('span', { class: 'pu-put', text: name }) :
+            h('button', { type: 'button', class: 'pu-put pz-hl', data: { fk: 'pu-put-' + f },
+                          on: { click: function () { if (onIt) { sel = onIt.id; renderSel(); renderTools(); focusSheet(); } else putFact(f); } } },
+              onIt ? PL('fixIt', { what: name }) : PL('putOn', { what: up(name) })),
+          h('span', { class: 'pu-miss', text: (W0.miss && W0.miss[f]) || '' })]);
+      }))]);
+    }
+
+    /* ---- printing: the old time choice, saving the sheet and its facts first ---- */
+    function pasteExtra() { return { paste: PU.clean(paste), info: infoNow() }; }
+    function printPaste(effort) {
+      var extra, r, mj, r2;
+      if (closed || readOnly || naming || !paste || !paste.pieces.length) return;
+      extra = pasteExtra();
+      r = SB.UI.act(function (s) { return SB.Jobs.setFlyer(s, showId, rec, null, extra); });
+      if (!r || r.ok === false) return;
+      mj = makerJob();
+      if (!mj || (mj.status !== 'TODO' && mj.status !== 'PLANNED') || mj.covered || (mj.planned && mj.planned.by && mj.planned.by !== 'player')) {
+        if (SB.UI.toast) SB.UI.toast(L('saved'), 'info');
+        if (SB.UI.go) SB.UI.go('show', { showId: showId, row: 'flyer' });
+        return;
+      }
+      r2 = SB.UI.act(function (s) { return SB.Week.doNow(s, mj.id, { effort: effort || usualEffort() }); });
+      if (r2 && r2.ok !== false) {
+        restoreFacts(extra);
+        if (SB.UI.toast) SB.UI.toast(L('made'), 'info');
+        if (SB.UI.go) SB.UI.go('show', { showId: showId, row: 'promo' });
+        if (SB.UI.wordOut) SB.UI.wordOut.afterFlyer(showId);                          // the sheet of ways to spread it (C.WORD_OUT)
+        return;
+      }
+      banner = L(r2 && r2.code === 'NEEDS' ? 'notYet' : 'noTime', { why: (r2 && r2.why) || '' });   // a refusal that is not about the hours says only why
+      load(); draw();
+    }
+    function saveLater() {
+      if (closed || readOnly || !paste) return;
+      var extra = pasteExtra(), r = SB.UI.act(function (s) { return SB.Jobs.setFlyer(s, showId, rec, null, extra); });
+      if (r && r.ok !== false) { if (SB.UI.toast) SB.UI.toast(L('saved'), 'info'); if (SB.UI.back) SB.UI.back(); }
+    }
+    function renderPrint() {
+      if (!ed.print) return;
+      if (readOnly) {
+        rebuild(ed.print, [h('button', { type: 'button', class: 'pu-later pz-hl', data: { fk: 'pu-back' }, on: { click: function () { if (SB.UI.back) SB.UI.back(); } } }, L('back'))]);
+        return;
+      }
+      var inf = infoNow(), miss = needNow().filter(function (f) { return !inf[f]; }), emptyS = !paste.pieces.length, W0 = PW(),
+          efforts = pickable() ? ['ROUGH', 'STANDARD', 'SHARP'] : [usualEffort()], head = miss.length ? PL('printAnyway') : PL('printHead'),
+          mk = markerSvg(head, 24, { seed: 'pu-print' + miss.length, maxWidth: 330 });
+      rebuild(ed.print, [
+        h('h2', { class: 'pu-printhead' }, mk ? [h('span', { class: 'sb-fd-mk', aria: { hidden: 'true' }, html: mk }), h('span', { class: 'sb-fd-sr', text: head })] : [h('span', { text: head })]),
+        banner ? h('p', { class: 'pu-banner', role: 'status', text: banner }) : null,
+        h('p', { class: 'pu-note', text: emptyS ? PL('emptySheet') : miss.length ? PL('missingN', { list: miss.map(function (f) { return String((W0.fact && W0.fact[f]) || f).toLowerCase(); }).join(', ') }) : PL('allOn') }),
+        h('div', { class: 'pu-efforts', role: 'group', data: { tut: 'print' }, aria: { label: PL('howLong') } }, efforts.map(function (k) {
+          var hrs = effortHours(k), cost = costText(hrs), says = effortSays(k), main = efforts.length === 1 || k === usualEffort();
+          return h('button', { type: 'button', class: 'pu-eff pz-paper pz-hl' + (main ? ' is-main' : ''), disabled: emptyS, title: emptyS ? PL('emptySheet') : null,
+                               data: main ? { tut: 'flyer-make', 'tut-ref': showId, fk: 'pu-eff-' + k } : { fk: 'pu-eff-' + k },
+                               aria: { label: PL('printSay', { print: head, effort: word('effortWord', k), cost: cost, says: says }) }, on: { click: function () { printPaste(k); } } },
+            [h('span', { class: 'pu-eff-n', text: up(word('effortWord', k)) + ' · ' + cost }), says ? h('span', { class: 'pu-eff-s', text: says }) : null]);
+        })),
+        h('button', { type: 'button', class: 'pu-later pz-hl', disabled: emptyS, data: { fk: 'pu-later' }, aria: { label: PL('saveLaterSay') }, on: { click: saveLater } }, PL('saveLater'))
+      ]);
+    }
+
+    /* ---- the whole mat in paste-up mode ---- */
+    function drawPaste() {
+      var sub, helpId = 'pu-help-' + showId;
+      root.className = 'sb-fd pu';
+      stage.className = 'sb-fd-stage pu-stage';
+      ed = {};
+      sub = [spec.billing && spec.billing[0] ? spec.billing[0].name : '', spec.date ? spec.date.dow + ' ' + spec.date.mon + ' ' + spec.date.d : '', spec.room ? spec.room.name : ''].filter(Boolean).join(' · ');
+      stage.appendChild(h('header', { class: 'sb-fd-head pu-head' }, [h('h1', { class: 'sb-fd-title' }, [h('span', { class: 'sb-fd-sr', text: L('title') + ': ' }), h('span', { class: 'sb-fd-sub pz-paper', text: sub })])]));
+      ed.bar = h('div', { class: 'pu-bar' });
+      ed.tray = h('section', { class: 'pu-tray pz-paper', data: { tut: 'paste-tray' }, aria: { label: PL('tray') } });
+      ed.cv = document.createElement('canvas');
+      ed.cv.className = 'pu-cv';
+      ed.cv.setAttribute('aria-hidden', 'true');
+      ed.selEl = h('div', { class: 'pu-sel', aria: { hidden: 'true' } }, [h('span', { class: 'pu-ht', data: { h: 'turn' } }), h('span', { class: 'pu-hz', data: { h: 'size' } })]);
+      ed.selEl.hidden = true;
+      ed.hint = h('p', { class: 'pu-hint', text: PL('hint') });
+      ed.sheet = h('div', { class: 'pu-sheet' + (readOnly ? ' is-read' : ''), tabindex: readOnly ? null : '0', role: 'group', data: { tut: 'paste-sheet' },
+                            aria: { label: PL('sheet') + '. ' + safe(function () { return SB.Flyer.text(spec); }, ''), describedby: readOnly ? null : helpId },
+                            on: { pointerdown: onDown, pointermove: onMove, pointerup: onUp, pointercancel: onUp, keydown: onKey } },
+        [ed.cv, ed.selEl, ed.hint, h('span', { class: 'sb-fd-sr', id: helpId, text: PL('sheetHelp') })]);
+      ed.tools = h('div', { class: 'pu-tools pz-paper' });
+      ed.check = h('div', { class: 'pu-check pz-paper', data: { tut: 'checklist' }, role: 'status', aria: { live: 'polite' } });
+      ed.print = h('div', { class: 'pu-print' });
+      stage.appendChild(ed.bar);
+      stage.appendChild(ed.tray);
+      stage.appendChild(h('div', { class: 'pu-paper' }, [ed.sheet,
+        h('span', { class: 'sb-fd-tape sb-fd-tape--l', aria: { hidden: 'true' } }), h('span', { class: 'sb-fd-tape sb-fd-tape--r', aria: { hidden: 'true' } })]));
+      stage.appendChild(h('aside', { class: 'pu-side' }, [ed.print, ed.check, ed.tools]));
+      renderTray(); renderBar(); renderTools(); renderCheck(); renderPrint(); renderSel();
+      if (ed.cv.style) { ed.cv.style.width = '100%'; ed.cv.style.height = '100%'; }
+      paint(true);
+      askFonts();
+      lastRes = res();
+      pasteMoves();
+    }
+    function pasteMoves() {
+      var F = SB.Finish, things, paper = stage.querySelector('.pu-paper');
+      if (F && pending.first) {
+        things = Array.prototype.slice.call(stage.querySelectorAll('.pu-head, .pu-bar, .pu-tray, .pu-tools, .pu-check, .pu-print'));
+        safe(function () { F.stagger(things, 4); });
+        things.forEach(function (el) { el.classList.add('mv-slap'); });
+        if (paper) safe(function () { F.move(paper, 'stamp', { delay: 120, cue: 'stamp', cueAt: 83, cueOpts: { gain: -5, el: paper } }); });
+      }
+      pending.first = false; pending.flyer = false;
+    }
+    /* undo and redo from anywhere on the mat that is not a text field */
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      var onUndo = function (e) {
+        var t = e.target, tag = t && t.tagName;
+        if (mode !== 'paste' || readOnly || closed || naming || !(e.ctrlKey || e.metaKey) || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (SB.UI.route && SB.UI.route() !== 'flyerdesk') return;
+        if (e.key === 'z' || e.key === 'Z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+        else if (e.key === 'y' || e.key === 'Y') { e.preventDefault(); redo(); }
+      };
+      document.addEventListener('keydown', onUndo);
+      offs.push(function () { document.removeEventListener('keydown', onUndo); clearTimeout(settleT); });
+    }
+
+    function redraw() { if ((big || mode === 'paste') && !closed && !naming) draw(); }
 
     load();
     draw();
@@ -642,7 +1210,7 @@
     if (typeof document !== 'undefined' && document.addEventListener) {
       var onUse = function (e) {
         var t = e.target, tag = t && t.tagName;
-        if (closed || readOnly || naming || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+        if (mode !== 'roll' || closed || readOnly || naming || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
         if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'SUMMARY' || tag === 'A') return;
         if (SB.UI.route && SB.UI.route() !== 'flyerdesk') return;
         if (document.querySelector('[role="dialog"]:not([hidden])')) return;
@@ -653,9 +1221,9 @@
     }
     if (SB.UI.keys) {
       offs.push(SB.UI.keys({
-        r: function () { doRoll(null); },
-        R: function () { doRoll(['picture']); },
-        t: function () { if (spec && spec.finish !== 'ROUGH') doRoll(['type']); }   // SPEC? art.md says Alt+R; the shell's key map skips Alt
+        r: function () { if (mode === 'roll') doRoll(null); },
+        R: function () { if (mode === 'roll') doRoll(['picture']); },
+        t: function () { if (mode === 'roll' && spec && spec.finish !== 'ROUGH') doRoll(['type']); }   // SPEC? art.md says Alt+R; the shell's key map skips Alt
       }));
     }
     if (typeof document !== 'undefined' && document.addEventListener) {

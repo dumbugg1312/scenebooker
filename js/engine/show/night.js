@@ -16,6 +16,18 @@ SB.module('Night', function (SB) {
   var E = SB.Enums, C = SB.Config, CH = C.CHANNELS, EMPTY = [];
   var ORDER = ['SHOW_RESULT', 'LEDGER', 'LUCK', 'COMMENT', 'LEARNED', 'DRAW', 'TRUST', 'REGULARS', 'NAME', 'WORD', 'MEMORY', 'STAGE', 'FIRST'];
   var LEARNED_MAX = 6;
+  /* spec 15 section 9, kept here (not in config): an ask answered with no money in it lowers what a local expects to this share;
+   * a band whose trust is at KNOWN_TRUST or more is one you know well enough to read; up to GAS_MAX is "gas money". */
+  var SAID_FREE = 0.5, KNOWN_TRUST = 25, GAS_MAX = 20;
+  var SETTLE_WORDS = {
+    AGREED: 'They think they\'re getting ${amount}, because that\'s what you agreed.',
+    SHARE: 'They\'re expecting their cut of the door.',
+    NOTHING: 'They didn\'t ask for anything.',
+    GAS: 'They\'d take gas money.',
+    AMOUNT: 'They think they\'re getting about ${amount}.',
+    UNKNOWN: '?',
+    UPFRONT: 'Paid up front'
+  };
   var SETTLE_ORDER = ['ROOM', 'DEPOSIT', 'SOUND', 'SECURITY', 'HOST', 'GUARANTEE', 'LOCAL', 'SHARE', 'INSURANCE', 'DAMAGES', 'COSTS', 'YOU'];
 
   function num(v, d) { return (typeof v === 'number' && v === v && v !== Infinity && v !== -Infinity) ? v : d; }
@@ -76,25 +88,44 @@ SB.module('Night', function (SB) {
   function timeline(state, show, out) {
     var items = [], sets = out.sets, n = sets.length, night = show.night, doors = num(show.bill && show.bill.doors, n ? sets[0].start - C.SET.doorsLead : 1140);
     var ts = touringSlot(show), first = ts ? ts.bandId : (n ? sets[0].bandId : null), i, s, arr = [0, 0, 0], g, last = n ? sets[n - 1].end : doors, cut = n;
+    var thru = [], gone = [], here, k;
     if (typeof night.endAt === 'number' && n) cut = Math.max(1, Math.min(n, night.endAt));
-    items.push({ id: 'loadIn', at: doors - 60, t: 'TICK', path: 'feedback.ticker.loadIn', slots: { band: bandName(state, first) } });
-    items.push({ id: 'doors', at: doors + num(night.mods && night.mods.set1Presence ? 15 : 0, 0), t: 'TICK', path: 'feedback.ticker.doors', slots: {} });
+    /* spec 15 section 8: the clicker (THROUGH THE DOOR) and IN THE ROOM NOW at every record. The stay maths of the model gives each set's
+     * room; whoever came through the door and is not in the room for a set has gone home, and nobody comes back. */
+    for (i = 0; i < cut; i++) {
+      s = sets[i];
+      for (g = 0; g < 3; g++) arr[g] = Math.min(out.byGen[g], Math.max(arr[g], s.byGen[g]));
+      thru[i] = arr[0] + arr[1] + arr[2];
+      here = Math.min(num(s.present, thru[i]), thru[i]);
+      gone[i] = Math.max(i ? gone[i - 1] : 0, thru[i] - here);
+    }
+    function at(i2) { return i2 < 0 ? { door: 0, room: 0 } : { door: thru[i2], room: Math.max(0, thru[i2] - gone[i2]) }; }
+    function with2(payload, c) { payload = payload || {}; payload.door = c.door; payload.room = c.room; return payload; }
+    arr = [0, 0, 0];
+    items.push({ id: 'loadIn', at: doors - 60, t: 'TICK', path: 'feedback.ticker.loadIn', payload: with2(null, at(-1)), slots: { band: bandName(state, first) } });
+    items.push({ id: 'doors', at: doors + num(night.mods && night.mods.set1Presence ? 15 : 0, 0), t: 'TICK', path: 'feedback.ticker.doors', payload: with2(null, at(-1)), slots: {} });
     for (i = 0; i < cut; i++) {
       s = sets[i];
       for (g = 0; g < 3; g++) arr[g] = Math.min(out.byGen[g], Math.max(arr[g], s.byGen[g]));
       items.push({ id: 'arr:' + s.bandId, at: s.start - 1, t: 'ARRIVALS', path: 'feedback.ticker.arrivals',
-                   payload: { heads: arr[0] + arr[1] + arr[2], byGen: arr.slice() }, slots: { heads: arr[0] + arr[1] + arr[2] } });
+                   payload: with2({ heads: arr[0] + arr[1] + arr[2], byGen: arr.slice() }, at(i)), slots: { heads: arr[0] + arr[1] + arr[2] } });
       /* SPEC?: 02-engine 6.2 gives SET_START and SET_END a payload field `n` (the set's number), but `n` is also the
        * stamp Week.log puts on every record, and a record that already has `n` is skipped (2.2), so a set record
        * carrying `n` never reached the log. The log's stamp keeps `n`; the set's number is carried as `set`. */
       items.push({ id: 'start:' + s.bandId, at: s.start, t: 'SET_START', path: 'feedback.ticker.setStart',
-                   payload: { set: i + 1, bandId: s.bandId, name: bandName(state, s.bandId) }, slots: { band: bandName(state, s.bandId), present: s.present }, set: i });
+                   payload: with2({ set: i + 1, bandId: s.bandId, name: bandName(state, s.bandId) }, at(i)), slots: { band: bandName(state, s.bandId), present: s.present }, set: i });
       items.push({ id: 'end:' + s.bandId, at: s.end, t: 'SET_END', path: s.peak ? 'feedback.ticker.full' : null,
-                   payload: { set: i + 1, bandId: s.bandId, present: s.present, byGen: s.byGen.slice(), fill: s.fill, energy: s.energy, peak: s.peak }, slots: {} });
-      if (s.peak) items.push({ id: 'post', at: s.end, t: 'POST', path: null, slots: {} });
+                   payload: with2({ set: i + 1, bandId: s.bandId, present: s.present, byGen: s.byGen.slice(), fill: s.fill, energy: s.energy, peak: s.peak }, at(i)), slots: {} });
+      if (s.peak) items.push({ id: 'post', at: s.end, t: 'POST', path: null, payload: with2(null, at(i)), slots: {} });
+      /* LEAVES { n }: the people who go home between this set and the next. Its `count` is the number (a record's `n` is the log's stamp). */
+      if (i + 1 < cut && gone[i + 1] > gone[i]) {
+        k = gone[i + 1] - gone[i];
+        items.push({ id: 'leaves:' + s.bandId, at: s.end, t: 'LEAVES', path: 'feedback.ticker.leaves',
+                     payload: { count: k, door: thru[i], room: Math.max(0, thru[i] - gone[i + 1]) }, slots: { heads: k } });
+      }
       last = s.end;
     }
-    items.push({ id: 'last', at: last, t: 'TICK', path: 'feedback.ticker.done', slots: {}, closing: true });
+    items.push({ id: 'last', at: last, t: 'TICK', path: 'feedback.ticker.done', payload: with2(null, at(cut - 1)), slots: {}, closing: true });
     return items;
   }
 
@@ -127,7 +158,7 @@ SB.module('Night', function (SB) {
     /* SPEC?: 7.14 leaves "the rest" of the incidents to Night without naming them. The ones with an event of their own
      * (noise, a fight, the PA, someone hurt) are the Director's; Night rolls the two that have none: theft and a room over its number. */
     /* the player is on the door; security (C.SECURITY) makes theft and a crowd at the gate rarer, and a theft smaller */
-    p = I.THEFT.p * (1 + sketch / I.THEFT.sketchDiv) * secMul(show, 'THEFT', 'pMul');
+    p = I.THEFT.p * (1 + sketch / I.THEFT.sketchDiv) * secMul(show, 'THEFT', 'pMul') * vibeMul(state) * (SB.Gear ? SB.Gear.theftMul(state) : 1);
     if (has('Director', 'firstShow') && SB.Director.firstShow(state, show)) seen.THEFT = true;   // the opening's first show: no bad luck
     if (!seen.THEFT && u1 < p && out.gross + out.hat > 0) {
       night.theft = Math.min(out.gross + out.hat, Math.round(loss * secMul(show, 'THEFT', 'costMul')));
@@ -142,6 +173,13 @@ SB.module('Night', function (SB) {
     night.damages = damagesOf(state, show, (mods.incidents || EMPTY).concat(night.incidents));
     return r;
   }
+
+  /* spec 15 section 8: a high vibe (state.player.vibe at C.NIGHT_FLOW.vibe.riskAt or more) makes trouble rarer */
+  function vibeOf(state) {
+    var V = C.NIGHT_FLOW.vibe, v = state.player ? state.player.vibe : null;
+    return typeof v === 'number' && v === v ? v : V.start;
+  }
+  function vibeMul(state) { var V = C.NIGHT_FLOW.vibe; return vibeOf(state) >= V.riskAt ? V.riskMul : 1; }
 
   /* C.SECURITY's multiplier `which` (pMul, costMul) for an incident kind, when the show has security on the night */
   function secMul(show, kind, which) {
@@ -248,6 +286,7 @@ SB.module('Night', function (SB) {
     luck = (show.night && show.night.luck) || SB.Model.luck(state, show);
     night = show.night = { demand: null, mods: SB.util.copy(show.mods || {}), stops: [], at: null, par: par, call: call, luck: luck, emitted: 0,
                            dispute: null, idx: 0, ids: {}, choices: [], incidents: [], setIdx: 0, ended: false, outcome: null, accounts: null, theft: 0 };
+    night.before = snapshot(state, show);                   // spec 15 section 10: result.deltas compares against this
     lens = SB.Forecast.lens(state, 'TRUTH', null);
     night.demand = SB.Model.demand(state, show, lens, night.mods);
     if (has('Tutorial', 'floor')) { night.floor = SB.Tutorial.floor(state, show); if (!night.floor) delete night.floor; }
@@ -320,11 +359,16 @@ SB.module('Night', function (SB) {
 
   /* Every figure of the settle, from the night's outcome and one choice. Changes nothing. */
   function figure(state, show, choice) {
+    if (SB.Card && SB.Card.syncUpfront) SB.Card.syncUpfront(state, show);   // money paid at a band's yes is on its slot before anything is added up
     var night = show.night, out = night.outcome || outcomeNow(state, show), room = roomOf(state, show), deal = show.deal || {}, slots = show.bill.slots;
     var terms = has('Rooms', 'terms') ? SB.Rooms.terms(state, room.id, show.id) : room, ts = touringSlot(show), shape = deal.shape || 'DOOR', S = C.SHORTFALL;
     var lines = [], G = out.gross + out.hat - num(night.theft, 0), offTop = 0, i, s, b, amt, dep, rentDue = 0, hc, base, tNow = 0, tKind = null, locals = [], localSum = 0;
     var owed, gap, left, custom, tFix = 0, keep, give, tGive = 0, lGive = 0, sf = choice && choice.shortfall, hs01, share, cover, hatAmt = 0, shareLocals = [], keepMax, fixed, trust;
     var sc = C.SPLIT.custom, shortfall = [], unpaid = 0, pocket = 0, avail, pay, costs, costSum = 0, x, gas = 0, extra = 0, short = false, why, tDeal = 0, ins = 0, dmg = null, dmgOwed = 0;
+    /* spec 15 section 9: the per-row settle. choice.pay = { rowId: amount } ('touring', 'local:<bandId>'); agreed amounts are floors.
+     * Money a band was given up front (slot.upfront) counts against what it is owed. */
+    var rowsMode = !!(choice && choice.pay && typeof choice.pay === 'object'), pays = rowsMode ? choice.pay : {}, floors = {}, extraBy = {}, upT = 0, upSum = 0, upBy = {}, shareEach = 0;
+    slots.forEach(function (q) { var u = Math.max(0, Math.round(num(q.upfront, 0))); if (u > 0) { upBy[q.bandId] = (upBy[q.bandId] || 0) + u; upSum += u; } });
     function add(k, toId, amount, agreed) { var l = { k: k, label: SB.text.label('settle.' + k), toId: toId || null, amount: Math.max(0, Math.round(amount)), agreed: agreed !== false, disputed: false }; lines.push(l); return l; }
     if (G < 0) G = 0;
     /* 1. off the top */
@@ -352,12 +396,17 @@ SB.module('Night', function (SB) {
     }
     tDeal = tNow;
     if (ts && night.dispute && night.dispute.settled && typeof night.dispute.pay === 'number') tNow = Math.max(0, Math.round(night.dispute.pay));
+    upT = ts ? num(upBy[ts.bandId], 0) : 0;
+    if (upT > 0) tNow = Math.max(0, tNow - upT);
     if (ts && tNow > 0) { s = add(tKind, ts.bandId, tNow); s.disputed = !!(night.dispute && !night.dispute.answered); }
     /* 3. the locals' agreed money */
     for (i = 0; i < slots.length; i++) {
       s = slots[i]; if (s.role === 'TOURING') continue;
       if (s.pay === 'SHARE') { shareLocals.push(s.bandId); continue; }
-      if ((s.pay === 'FLAT' || s.pay === 'GAS') && num(s.fee, 0) > 0) { locals.push(add('LOCAL', s.bandId, s.fee)); localSum += Math.round(s.fee); }
+      if ((s.pay === 'FLAT' || s.pay === 'GAS') && num(s.fee, 0) > 0) {
+        amt = Math.max(0, Math.round(s.fee) - num(upBy[s.bandId], 0));
+        if (amt > 0) { locals.push(add('LOCAL', s.bandId, amt)); localSum += amt; }
+      }
     }
     owed = offTop + tNow + localSum;
     gap = Math.max(0, owed - G);
@@ -417,8 +466,23 @@ SB.module('Night', function (SB) {
     custom[2] = left - custom[0] - custom[1];
     keepMax = left - tFix;
     /* Until the player says otherwise the lines hold only what was agreed: everything else that is left is theirs to keep or to give. */
-    keep = choice && typeof choice.keep === 'number' ? clamp(Math.round(choice.keep), 0, keepMax) : keepMax;
+    keep = choice && typeof choice.keep === 'number' && !rowsMode ? clamp(Math.round(choice.keep), 0, keepMax) : keepMax;
     give = keepMax - keep;
+    if (rowsMode) {
+      /* a local on a share of the door has that share as its floor; everything above the floors is the player's to hand out */
+      shareEach = shareLocals.length ? Math.floor(Math.max(0, left - tFix) * sc[1] / shareLocals.length) : 0;
+      shareLocals.forEach(function (id) { var part = Math.min(keep, shareEach); floors['local:' + id] = part; if (part > 0) { extraBy[id] = part; keep -= part; } });
+      floors.touring = ts ? tNow + tFix : 0;
+      locals.forEach(function (l) { floors['local:' + l.toId] = (floors['local:' + l.toId] || 0) + l.amount; });
+      slots.forEach(function (q) { if (q.role !== 'TOURING' && floors['local:' + q.bandId] === undefined) floors['local:' + q.bandId] = 0; });
+      if (ts && typeof pays.touring === 'number') { gas = stepUp(pays.touring - floors.touring, keep); keep -= gas; }
+      slots.forEach(function (q) {
+        var id = 'local:' + q.bandId, e;
+        if (q.role === 'TOURING' || typeof pays[id] !== 'number') return;
+        e = stepUp(pays[id] - floors[id], keep);
+        if (e > 0) { extraBy[q.bandId] = (extraBy[q.bandId] || 0) + e; keep -= e; }
+      });
+    }
     if (give > 0) {
       x = slots.length - (ts ? 1 : 0);                      // local bands
       if (ts && !fixed && x > 0) { tGive = Math.floor(give * sc[0] / (sc[0] + sc[1])); lGive = give - tGive; }
@@ -426,7 +490,7 @@ SB.module('Night', function (SB) {
       else if (ts) tGive = give;
       else keep += give;
     }
-    if (choice && keep > 0) {
+    if (choice && keep > 0 && !rowsMode) {
       gas = ts ? clamp(Math.round(num(choice.gas, 0)), 0, keep) : 0; keep -= gas;
       extra = (slots.length - (ts ? 1 : 0)) > 0 ? clamp(Math.round(num(choice.extraToLocals, 0)), 0, keep) : 0; keep -= extra;
     }
@@ -438,6 +502,10 @@ SB.module('Night', function (SB) {
       b = shareLocals.length ? shareLocals : slots.filter(function (q) { return q.role !== 'TOURING'; }).map(function (q) { return q.bandId; });
       b.forEach(function (id, j) { var part = Math.floor(x / b.length) + (j < x % b.length ? 1 : 0); if (part > 0) { var sl = add('SHARE', id, part, false); sl.paid = part; sl.label = shareOf(id) || sl.label; } });
     }
+    slots.forEach(function (q) {
+      var e = q.role === 'TOURING' ? 0 : num(extraBy[q.bandId], 0), sl;
+      if (e > 0) { sl = add('SHARE', q.bandId, e, floors['local:' + q.bandId] >= e); sl.paid = e; sl.label = shareOf(q.bandId) || sl.label; }
+    });
     costs = spentOn(state, show, ['PRINT', 'PROMO', 'FOOD', 'HELPER', 'FLYER', 'MOTEL']);
     costs.forEach(function (c) { costSum += c.amount; });
     /* event insurance, bought when the date confirmed, and the damages of a serious incident: the insurance pays them, or you do */
@@ -461,8 +529,15 @@ SB.module('Night', function (SB) {
     return { out: out, lines: lines, G: G, gross: out.gross, hat: out.hat + (sf === 'HAT' && gap > 0 ? hatAmt : 0), offTop: offTop, owed: owed, gap: gap, left: left,
              custom: custom, keepMax: keepMax, fairMax: Math.floor(C.SPLIT.FAIR_SHARE * left), keep: keep, shortfall: shortfall, chosen: gap > 0 ? sf : null,
              pocket: pocket, unpaid: unpaid, short: short, touringAgreed: ts ? tDeal + tFix : 0,
-             touringBand: ts ? ts.bandId : null, fixed: fixed, tFix: tFix, costs: costs, costSum: costSum, playerNet: keep - costSum - pocket - ins - dmgOwed, hatAdded: sf === 'HAT' && gap > 0 ? hatAmt : 0,
-             insurance: ins, damages: dmg ? dmg.amount : 0, damagesOwed: dmgOwed, depBack: dep };
+             touringBand: ts ? ts.bandId : null, fixed: fixed, tFix: tFix, costs: costs, costSum: costSum, playerNet: keep - costSum - pocket - ins - dmgOwed - upSum, hatAdded: sf === 'HAT' && gap > 0 ? hatAmt : 0,
+             insurance: ins, damages: dmg ? dmg.amount : 0, damagesOwed: dmgOwed, depBack: dep,
+             rowsMode: rowsMode, floors: floors, gas: gas, upfront: upBy, upSum: upSum, upT: upT };
+  }
+
+  /* an amount above a floor, in C.SETTLE.step steps, never more than what is left */
+  function stepUp(raw, cap) {
+    var st = Math.max(1, num(C.SETTLE.step, 5)), v = Math.max(0, Math.round(num(raw, 0) / st) * st);
+    return Math.max(0, Math.min(v, Math.max(0, cap)));
   }
 
   /* the deposit paid for this show and not yet given back */
@@ -473,7 +548,7 @@ SB.module('Night', function (SB) {
   }
 
   function emptyView() {
-    return { door: { paid: 0, price: 0, gross: 0, hat: 0 }, lines: [], gap: 0, shortfall: [], left: 0, split: { custom: [0, 0, 0], keepMax: 0, fairMax: 0 }, dispute: null };
+    return { rows: [], pot: 0, step: num(C.SETTLE.step, 5), door: { paid: 0, price: 0, gross: 0, hat: 0 }, lines: [], gap: 0, shortfall: [], left: 0, split: { custom: [0, 0, 0], keepMax: 0, fairMax: 0 }, dispute: null };
   }
 
   /* each shortfall answer's outcome, figured as if chosen (figure changes nothing): who gets what, and what you pay */
@@ -490,11 +565,61 @@ SB.module('Night', function (SB) {
     });
   }
 
+  /* ---------------- spec 15 section 9: what each local expects, and the rows of the envelope ---------------- */
+
+  /* What a local band expects to be paid tonight: { amount, known, words, agreed }. From what was agreed when they said yes, else
+   * from their tier (C.SETTLE.EXPECT x the city's price index), their reason for playing (C.MOTIVE_ASK) and what was said when they
+   * were asked (asked and said they'd play for nothing: SAID_FREE of it). Known when you know the band; otherwise the words are "?". */
+  function expectOf(state, show, slot, shareFloor) {
+    var b = state.bands && state.bands[slot.bandId], X = C.SETTLE.EXPECT, fee = (slot.pay === 'FLAT' || slot.pay === 'GAS') ? Math.max(0, Math.round(num(slot.fee, 0))) : 0;
+    var t, base, amount, known, words, ask, tv = 0, st = Math.max(1, num(C.SETTLE.step, 5));
+    if (!b) return { amount: 0, known: false, words: SETTLE_WORDS.UNKNOWN, agreed: false };
+    if (has('Bands', 'trust')) { try { tv = num(SB.Bands.trust(state, b.id).value, 0); } catch (e) { tv = 0; } }
+    if (fee > 0) return { amount: fee, known: true, agreed: true, words: SB.text.render(SETTLE_WORDS.AGREED, { amount: fee }, null) };
+    if (slot.pay === 'SHARE') { amount = Math.max(0, Math.round(num(shareFloor, 0))); return { amount: amount, known: true, agreed: true, words: SETTLE_WORDS.SHARE }; }
+    t = has('Bands', 'tier') ? num(SB.Bands.tier(state, b, show.zoneId || 'city'), num(b.tierPublic, 0)) : num(b.tierPublic, 0);
+    base = X[clamp(Math.round(t), 0, X.length - 1)] * priceIndex(state) * num(C.MOTIVE_ASK && C.MOTIVE_ASK[b.motive], 1);
+    ask = slot.askId && state.asks ? state.asks[slot.askId] : null;
+    if (ask && ask.payload && !(num(ask.payload.fee, 0) > 0)) base *= SAID_FREE;
+    amount = Math.max(0, Math.round(base / st) * st);
+    known = !!(b.knows && b.knows.motive) || tv >= KNOWN_TRUST || (b.shows || EMPTY).some(function (id) { var o = state.shows && state.shows[id]; return id !== show.id && o && o.status === 'PLAYED'; });
+    words = !known ? SETTLE_WORDS.UNKNOWN : (amount <= 0 ? SETTLE_WORDS.NOTHING : (amount <= GAS_MAX ? SETTLE_WORDS.GAS : SB.text.render(SETTLE_WORDS.AMOUNT, { amount: amount }, null)));
+    return { amount: amount, known: known, agreed: false, words: words };
+  }
+
+  /* the envelope, one row per person paid: ROOM (rent and a host's cut), SOUND, SECURITY, TOURING, each LOCAL, YOU */
+  function rowsOf(state, show, f) {
+    var rows = [], room = roomOf(state, show), ts = touringSlot(show), crew = show.crew || {};
+    function sum(test, what) { return f.lines.reduce(function (a, l) { return a + (test(l) ? num(l[what], 0) : 0); }, 0); }
+    function fixedRow(id, who, ks, name, bandId) {
+      var t = function (l) { return ks.indexOf(l.k) >= 0; }, ag = sum(t, 'amount');
+      if (!(ag > 0)) return;
+      rows.push({ id: id, who: who, bandId: bandId || null, name: name || '', agreed: ag, min: ag, max: ag, upfront: 0, expects: null, pay: sum(t, 'paid') });
+    }
+    fixedRow('room', 'ROOM', ['ROOM', 'HOST'], room ? room.name : '');
+    fixedRow('sound', 'SOUND', ['SOUND'], personName(state, crew.sound) || (room ? room.name : ''));
+    fixedRow('security', 'SECURITY', ['SECURITY'], personName(state, crew.security));
+    if (ts) {
+      var tp = sum(function (l) { return l.toId === ts.bandId && (l.k === 'GUARANTEE' || l.k === 'SHARE'); }, 'paid'), tf = num(f.floors.touring, 0);
+      rows.push({ id: 'touring', who: 'TOURING', bandId: ts.bandId, name: bandName(state, ts.bandId), agreed: tf, min: tf, max: tp + f.keep,
+                  upfront: num(f.upfront[ts.bandId], 0), expects: null, pay: tp });
+    }
+    show.bill.slots.forEach(function (q) {
+      if (q.role === 'TOURING') return;
+      var id = 'local:' + q.bandId, fl = num(f.floors[id], 0), lp = sum(function (l) { return l.toId === q.bandId && (l.k === 'LOCAL' || l.k === 'SHARE'); }, 'paid');
+      rows.push({ id: id, who: 'LOCAL', bandId: q.bandId, name: bandName(state, q.bandId), agreed: fl, min: fl, max: lp + f.keep,
+                  upfront: num(f.upfront[q.bandId], 0), expects: expectOf(state, show, q, fl), pay: lp });
+    });
+    rows.push({ id: 'you', who: 'YOU', bandId: null, name: (state.player && state.player.bookingName) || '', agreed: 0, min: 0, max: f.keep, upfront: 0, expects: null, pay: f.keep });
+    return rows;
+  }
+
   function settleView(state, showId) {
-    var show = showOf(state, showId, 'Night.settleView'), night = show.night, f, door = show.door || {};
+    var show = showOf(state, showId, 'Night.settleView'), night = show.night, f, fr, door = show.door || {};
     if (!night || !night.demand || !roomOf(state, show)) return emptyView();
     f = figure(state, show, night.shortfall ? { shortfall: night.shortfall } : null);
-    return { door: { paid: f.out.paid, price: door.donation ? num(door.suggested, 0) : num(door.price, 0), gross: f.gross, hat: f.hat },
+    fr = figure(state, show, { shortfall: night.shortfall || null, pay: {} });
+    return { rows: rowsOf(state, show, fr), pot: fr.G + fr.pocket, step: num(C.SETTLE.step, 5), door: { paid: f.out.paid, price: door.donation ? num(door.suggested, 0) : num(door.price, 0), gross: f.gross, hat: f.hat },
              lines: f.lines.map(function (l) { return { k: l.k, label: l.label, toId: l.toId, amount: l.amount, paid: NOT_FROM_THE_BOX[l.k] ? l.amount : l.paid, agreed: l.agreed, disputed: l.disputed }; }),
              gap: f.gap, shortfall: f.gap > 0 ? previewShortfall(state, show, f) : f.shortfall, left: f.left, split: { custom: f.custom, keepMax: f.keepMax, fairMax: f.fairMax, fixed: f.fixed, to: f.touringBand ? (show.bill.slots.length > 1 ? 'locals' : 'touring') : 'locals', judged: !f.fixed },
              turnedAway: num(f.out.turnedAway, 0),
@@ -533,8 +658,9 @@ SB.module('Night', function (SB) {
     if (show.status === 'CANCELLED' || show.status === 'PLAYED') return SB.util.yes({ records: [] });
     if (!night || !night.ended) return SB.util.no(E.REFUSE.STOP_PENDING, SB.text.label('refuse.STOP_PENDING'));
     if (night.dispute && !night.dispute.answered) return SB.util.no(E.REFUSE.STOP_PENDING, SB.text.label('refuse.STOP_PENDING'));
-    choice = choice || {};
-    if (!choice.shortfall && night.shortfall) choice = { shortfall: night.shortfall, keep: choice.keep, extraToLocals: choice.extraToLocals, gas: choice.gas };
+    /* spec 15 section 9: { pay: { rowId: amount }, short } (short: the shortfall answer); the old { shortfall, keep, gas, extraToLocals } still works */
+    choice = (function (c) { var o = {}, k; for (k in c || {}) o[k] = c[k]; if (typeof o.short === 'string' && !o.shortfall) o.shortfall = o.short; return o; })(choice);
+    if (!choice.shortfall && night.shortfall) choice.shortfall = night.shortfall;
     f = figure(state, show, choice); room = roomOf(state, show); ts = touringSlot(show); slots = show.bill.slots;
     memo = room.name || '';
     /* the door comes in */
@@ -600,8 +726,20 @@ SB.module('Night', function (SB) {
         if (b) b.amount += ln.paid; else acc.locals.push({ bandId: ln.toId, amount: ln.paid });
       }
     });
+    /* what each band got for the night counts what it was given up front (the cash left your pocket when they said yes) */
+    acc.upfront = [];
+    slots.forEach(function (q) {
+      var u = num(f.upfront[q.bandId], 0), lb;
+      if (!(u > 0)) return;
+      acc.upfront.push({ bandId: q.bandId, amount: u });
+      if (ts && q.bandId === ts.bandId) { if (show.deal && show.deal.shape && show.deal.shape.indexOf('GUARANTEE') === 0 || (show.deal && show.deal.shape === 'VERSUS')) acc.guarantee += u; else acc.touringShare += u; }
+      else { lb = acc.locals.filter(function (z) { return z.bandId === q.bandId; })[0]; if (lb) lb.amount += u; else acc.locals.push({ bandId: q.bandId, amount: u }); }
+    });
+    if (f.upSum > 0) acc.playerCosts.push({ label: SETTLE_WORDS.UPFRONT, amount: f.upSum });
     night.accounts = acc;
-    night.settled = { keep: f.keep, playerNet: f.playerNet, pocket: f.pocket, short: f.short || f.unpaid > 0, chosen: f.chosen, door: f.gross, hat: f.hat, paidTo: paidTo,
+    /* spec 15 section 9: each local against what it expected (C.SETTLE) */
+    var expects = settleExpectations(state, show, f, paidTo, records);
+    night.settled = { keep: f.keep, playerNet: f.playerNet, pocket: f.pocket, short: f.short || f.unpaid > 0, chosen: f.chosen, door: f.gross, hat: f.hat, paidTo: paidTo, expects: expects,
                       agreed: !f.short && !(f.unpaid > 0) && (!f.chosen || f.chosen === 'POCKET' || f.chosen === 'HAT') };
     /* the lesson of how the gap was covered, picked and counted once, here (13-real-booking, part 1) */
     if (has('IRL', 'settle')) SB.IRL.settle(state, showId, f.chosen);
@@ -609,6 +747,48 @@ SB.module('Night', function (SB) {
     push(records, finish(state, showId));
     log(state, records);
     return SB.util.yes({ records: records });
+  }
+
+  /* A trust event of a C.SETTLE size: Bands.addTrust gives each key its own size, so the event just added is set to this one. */
+  function trustSized(state, bandId, k, size, showId) {
+    var b = state.bands && state.bands[bandId], before, r, e, after;
+    if (!b || !has('Bands', 'addTrust')) return null;
+    before = num(SB.Bands.trust(state, bandId).value, 0);
+    r = SB.Bands.addTrust(state, bandId, k, { showId: showId });
+    e = b.trust && b.trust.events ? b.trust.events[b.trust.events.length - 1] : null;
+    if (e && e.k === k) { e.size = size; if (size >= 0 ? e.keep > size : e.keep < size) e.keep = size; }
+    after = SB.Bands.trust(state, bandId);
+    if (r) { r.d = Math.round((num(after.value, 0) - before) * 10) / 10; r.value = after.value; }
+    return r;
+  }
+
+  /* Paid at or over what they expected: trust (and the PAID host score). Paid nothing when they expected something: trust down
+   * and band.hid.stiffed, which lowers their next yes (read by Bands.judge). Paid over: more trust and a little word.
+   * A local with money agreed gets its trust for the pay from Bands.afterShow (PAID_AGREED / PAID_MORE / PAID_SHORT): here only
+   * the word for paying over, and stiffed when it got nothing at all. Returns { bandId: { amount, paid, known, met } }. */
+  function settleExpectations(state, show, f, paidTo, records) {
+    var S = C.SETTLE, out = {}, w = SB.time.week(show.day), st = Math.max(1, num(S.step, 5)), word = 0;
+    show.bill.slots.forEach(function (q) {
+      var b = state.bands && state.bands[q.bandId], e, got;
+      if (!b || q.role === 'TOURING' || b.isPlayer) return;
+      e = expectOf(state, show, q, f.floors && f.floors['local:' + q.bandId]);
+      got = num(paidTo[q.bandId], 0) + num(f.upfront[q.bandId], 0);
+      out[q.bandId] = { amount: e.amount, paid: got, known: e.known, met: got + 0.5 >= e.amount };
+      if (e.amount > 0 && got <= 0) {
+        b.hid = b.hid || {};
+        b.hid.stiffed = { week: w, until: w + S.stiffed.weeks, yes: S.stiffed.yes, showId: show.id };
+        if (!e.agreed) push(records, [trustSized(state, b.id, 'PAID_SHORT', S.stiffed.trust, show.id)]);
+        out[q.bandId].stiffed = true;
+        return;
+      }
+      if (got >= e.amount + st && got > 0) {
+        if (!e.agreed) push(records, [trustSized(state, b.id, 'PAID_MORE', S.over.trust, show.id)]);
+        if (!e.agreed || got > e.amount * 1.1 + 5) word += S.over.word;
+        out[q.bandId].over = true;
+      } else if (!e.agreed && got > 0 && got + 0.5 >= e.amount) push(records, [trustSized(state, b.id, 'PAID_AGREED', S.paid.trust, show.id)]);
+    });
+    if (word > 0 && has('Territory', 'adjustWord')) push(records, [SB.Territory.adjustWord(state, Math.round(word * 100) / 100, 'PAID_MORE')]);
+    return out;
   }
 
   function auto(state, showId, policy) {
@@ -657,7 +837,12 @@ SB.module('Night', function (SB) {
       s = slots[i]; b = state.bands && state.bands[s.bandId]; if (!b) continue;
       needs = (b.hid && b.hid.needs) || EMPTY; set = out.sets[i] || null; detail[b.id] = {}; more = false;
       if (s.role === 'TOURING') { agreed = Math.max(0, num(deal.guarantee, 0)); paid = acc ? acc.guarantee + acc.touringShare : agreed; more = acc ? acc.touringShare > 0 && deal.shape === 'GUARANTEE' : false; }
-      else { agreed = Math.max(0, num(s.fee, 0)); paid = agreed; if (acc) { paid = 0; acc.locals.forEach(function (x) { if (x.bandId === b.id) paid += x.amount; }); more = paid > agreed * 1.1 + 5; } }
+      else {
+        agreed = Math.max(0, num(s.fee, 0)); paid = agreed;
+        if (acc) { paid = 0; acc.locals.forEach(function (x) { if (x.bandId === b.id) paid += x.amount; }); more = paid > agreed * 1.1 + 5; }
+        /* spec 15 section 9: what they expected counts as what was owed */
+        if (night.settled && night.settled.expects && night.settled.expects[b.id]) agreed = Math.max(agreed, num(night.settled.expects[b.id].amount, 0));
+      }
       want = s.askId && state.asks && state.asks[s.askId] && state.asks[s.askId].payload ? state.asks[s.askId].payload.wantSlot : null;
       got = i === 0 && n > 1 ? 'OPEN' : (i === n - 1 ? 'CLOSE' : 'MIDDLE');
       t = has('Bands', 'tier') ? num(SB.Bands.tier(state, b, show.zoneId || 'city'), 0) : num(b.tierPublic, 0);
@@ -689,6 +874,47 @@ SB.module('Night', function (SB) {
     return { scores: scores, detail: detail };
   }
 
+  /* ---------------- spec 15 section 10: before and after ---------------- */
+
+  function pullOf(state, show, b) {
+    var z = show.zoneId || 'city';
+    /* what anybody can see (followers turned into heads), never the hidden draw: the ratings show this before and after */
+    return has('Bands', 'publicDraw') && b ? Math.round(num(SB.Bands.publicDraw(state, b, z), 0)) : 0;
+  }
+  function snapshot(state, show) {
+    var P = state.player || {}, M = state.money || {}, room = roomOf(state, show), V = C.NIGHT_FLOW.vibe, bands = {};
+    ((show.bill && show.bill.slots) || EMPTY).forEach(function (q) {
+      var b = state.bands && state.bands[q.bandId];
+      if (!b) return;
+      bands[b.id] = { trust: has('Bands', 'trust') ? num(SB.Bands.trust(state, b.id).value, 0) : 0, pull: pullOf(state, show, b),
+                      events: b.trust && b.trust.events ? b.trust.events.length : 0 };
+    });
+    return { you: { name: num(P.name, 0), word: num(state.town && state.town.word, 0), regulars: num(state.regulars && state.regulars.total, 0),
+                    followers: num(P.followers, 0), vibe: typeof P.vibe === 'number' ? P.vibe : V.start, stress: num(P.stress, 0),
+                    cash: Math.round(num(M.fund, 0) + num(M.bank, 0)) },
+             bands: bands, room: { rel: room && has('Rooms', 'rel') ? num(SB.Rooms.rel(state, room.id).value, 0) : 0 } };
+  }
+  function r1(x) { return Math.round(num(x, 0) * 10) / 10; }
+  /* result.deltas = { you:{ name, word, regulars, followers, vibe, stress, cash: [before, after] }, bands:[{ bandId, trust, pull, why:[key], rub }], room:{ rel } } */
+  function deltasOf(state, show, before, settled) {
+    var now = snapshot(state, show), you = {}, k, bands = [], growth = null, f;
+    if (SB.Card && typeof SB.Card.factors === 'function') { try { f = SB.Card.factors(state, show, {}); growth = f && f.growth ? f.growth : null; } catch (e) { growth = null; } }
+    for (k in now.you) you[k] = [r1(before.you[k]), r1(now.you[k])];
+    ((show.bill && show.bill.slots) || EMPTY).forEach(function (q) {
+      var b = state.bands && state.bands[q.bandId], a = before.bands[q.bandId], c = now.bands[q.bandId], why = [], ex = settled && settled.expects ? settled.expects[q.bandId] : null;
+      if (!b || !c) return;
+      a = a || { trust: c.trust, pull: c.pull, events: (b.trust && b.trust.events ? b.trust.events.length : 0) };
+      /* the short reasons: the trust events of this night, by key, biggest first */
+      (b.trust && b.trust.events ? b.trust.events.slice(a.events) : EMPTY).filter(function (e) { return e && (!e.showId || e.showId === show.id); })
+        .sort(function (x, y) { return Math.abs(num(y.size, 0)) - Math.abs(num(x.size, 0)); })
+        .forEach(function (e) { if (why.indexOf(e.k) < 0) why.push(e.k); });
+      if (ex && ex.stiffed && why.indexOf('STIFFED') < 0) why.unshift('STIFFED');
+      bands.push({ bandId: b.id, trust: [r1(a.trust), r1(c.trust)], pull: [a.pull, c.pull], why: why,
+                   rub: growth && typeof growth[b.id] === 'number' ? Math.round(growth[b.id] * 100) / 100 : null });
+    });
+    return { you: you, bands: bands, room: { rel: [r1(before.room.rel), r1(now.room.rel)] } };
+  }
+
   /* ---------------- 5.5 finish ---------------- */
 
   function verdictOf(q, heads, par) {
@@ -708,6 +934,7 @@ SB.module('Night', function (SB) {
     var label, records = [], world = [], r, dName, clean, isClean, settled, result, posts, tier, room, stage0, stage1, i, t, word0, name0, fol0, incs, zone, slots, mem, reg, wr, nr, st;
     if (!night || !night.demand) SB.fail('Night.finish', 'show "' + showId + '" has no night to finish');
     if (!night.ended || !night.outcome) { night.outcome = outcomeNow(state, show); night.ended = true; }
+    var before = night.before || snapshot(state, show);    // an older save mid-night has no snapshot: compared from here
     out = night.outcome; par = night.par = SB.Forecast.par(state, showId); call = night.call; heads = out.heads; room = roomOf(state, show); settled = night.settled || {};
     label = C.LABELS[show.label] || C.LABELS.NORMAL; word0 = num(state.town && state.town.word, 0); name0 = num(P.name, 0); fol0 = num(P.followers, 0);
     /* 1. how it went against what the town expected */
@@ -749,7 +976,7 @@ SB.module('Night', function (SB) {
       if (verdict === 'TALKED' || verdict === 'WALL') SB.Stress.add(state, st.DOWN.GREAT_NIGHT, 'GREAT_NIGHT');
       for (i = 0; i < incs.length; i++) SB.Stress.add(state, Math.round(st.UP.INCIDENT[0] + (st.UP.INCIDENT[1] - st.UP.INCIDENT[0]) * clamp(Math.abs(num(incs[i].q, 0)) / 20, 0, 1)), 'INCIDENT');
       if (num(settled.pocket, 0) > 0) SB.Stress.add(state, st.UP.COVERED, 'COVERED');
-      if (show.crew && show.crew.lodging === 'player') SB.Stress.add(state, st.UP.HOUSEGUEST, 'HOUSEGUEST');
+      if (show.crew && show.crew.lodging === 'player' && (!SB.Gear || SB.Gear.houseguest(state) > 0)) SB.Stress.add(state, st.UP.HOUSEGUEST * (SB.Gear ? SB.Gear.houseguest(state) : 1), 'HOUSEGUEST');
     }
     /* the result, as it is kept */
     tier = verdict === 'WALL' ? 'TALKED' : verdict; slots = show.bill.slots; zone = state.zones[show.zoneId];
@@ -760,7 +987,9 @@ SB.module('Night', function (SB) {
     result = {
       heads: heads, paid: out.paid, comps: out.comps, turnedAway: out.turnedAway, byGen: out.byGen.slice(), byZone: SB.util.copy(night.demand.byZone || {}),
       byReason: SB.util.copy(night.demand.byReason || {}), sets: SB.util.copy(out.sets), q: out.q, run: out.run, verdict: verdict, vsPar: vsPar,
-      par: { heads: par.heads, q: par.q, byGen: (par.byGen || EMPTY).slice() }, call: { lo: call.lo, hi: call.hi, mid: call.mid, unknowns: SB.util.copy(call.unknowns || []), inside: inside },
+      par: { heads: par.heads, q: par.q, byGen: (par.byGen || EMPTY).slice() }, call: { lo: call.lo, hi: call.hi, mid: call.mid, unknowns: SB.util.copy(call.unknowns || []), inside: inside,
+              /* how many wanted in against what the room holds (Forecast.callOf): the ratings say "about N wanted in, the room holds M" */
+              wanted: call.wanted ? SB.util.copy(call.wanted) : null, cap: call.cap == null ? null : call.cap, full: !!call.full },
       beat: Math.round(beat * 100) / 100, door: { gross: out.gross, hat: num(settled.hat, out.hat), price: show.door ? num(show.door.price, 0) : 0, leak: out.leak },
       short: !!settled.short,   // somebody was not paid in full: the recap lines ask (js/ui/story.js afterFlags)
       accounts: night.accounts || (has('Money', 'showAccounts') ? SB.Money.showAccounts(state, showId) : null), playerNet: num(settled.playerNet,0),
@@ -785,6 +1014,8 @@ SB.module('Night', function (SB) {
     if (reg) result.regulars = { won: num(reg.won, 0), lost: num(reg.lost, 0) };
     result.word = { from: word0, to: num(state.town && state.town.word, word0) };
     result.name = { from: name0, to: num(P.name, name0) };
+    /* spec 15 section 10: what moved, for the rating screens */
+    result.deltas = deltasOf(state, show, before, settled);
     /* 7. the show is played */
     show.status = 'PLAYED'; show.result = result; show.night = null;
     P.showsPlayed = num(P.showsPlayed, 0) + 1; P.lastShowWeek = SB.time.week(show.day);
@@ -807,6 +1038,9 @@ SB.module('Night', function (SB) {
     if (has('Chapters', 'check')) SB.Chapters.check(state);
     if (has('Moments', 'afterShow')) SB.Moments.afterShow(state, show, queued0);   // a short scene from the night, or a milestone
     if (has('Patches', 'check')) SB.Patches.check(state);
+    /* spec 15: what the bands and the town say afterward */
+    if (has('Outreach', 'afterShow')) push(records, SB.Outreach.afterShow(state, show) || []);
+    if (has('Feed', 'afterShow')) push(records, SB.Feed.afterShow(state, showId) || []);
     return records;
   }
 

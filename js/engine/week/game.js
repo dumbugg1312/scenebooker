@@ -23,7 +23,7 @@ SB.module('Game', function (SB) {
   function keepGoingAway(state, g) {
     var e = state.story && state.story.chapters && state.story.chapters.GOING_AWAY, refs = {}, k;
     if (!g || typeof g !== 'object' || !e) return;
-    ['band1', 'band2', 'band2Home', 'band3'].forEach(function (n) { if (isStr(g[n])) refs[n] = g[n]; });
+    ['band1', 'band2', 'band2Home', 'band3', 'opening'].forEach(function (n) { if (isStr(g[n])) refs[n] = g[n]; });   // opening: which way in was played (story.openings)
     if (!refs.band1 || !refs.band2 || !refs.band3) return;
     refs.bands = [refs.band1, refs.band2, refs.band3];
     e.refs = e.refs || {};

@@ -77,7 +77,43 @@
     chapters: 'Chapters',
     tabSay: 'Turn to {page}',
     pages: 'Sections',
-    unknown: '?'
+    unknown: '?',
+    /* the one tab strip across the top of every notebook page (spec 15 section 14.2) */
+    hub: {
+      label: 'Notebook',
+      tab: { shows: 'THE SHOWS', dates: 'DATES', know: 'WHAT YOU KNOW' },
+      say: { shows: 'Turn to the shows you are building and booking', dates: 'Turn to the month: show nights, what is due, work nights and days off',
+             know: 'Turn to what you know about crowds, bands, rooms and the town' },
+      here: 'you are on this page'
+    },
+    /* DATES: one month on a page */
+    dates: {
+      title: 'Dates',
+      prev: '<', next: '>',
+      prevSay: 'Turn back to {month}', nextSay: 'Turn ahead to {month}',
+      dow: 'MON TUE WED THU FRI SAT SUN',
+      work: 'work', off: 'off', showNight: 'show night', phoneOff: 'phone off', late: 'late: {job}', more: '+{n} more',
+      today: 'today',
+      showSay: '{room}, {band}. Open the show.',
+      noRoom: 'no room yet', noBand: 'no bands yet',
+      daySay: '{date}.',
+      sayWork: 'You work the day job, so you get four hours that night.',
+      sayOff: 'Day off: about ten hours to work with.',
+      sayPhone: 'Your phone is off.',
+      sayDue: 'Due: {list}.',
+      sayLate: 'Late: {list}.',
+      sayToday: 'Today.',
+      legend: 'Today is circled. A show night opens its page. Jobs are done from the to-do list on the desk, not from here.',
+      empty: 'Nothing on the books this month yet.'
+    },
+    /* a band's or a room's card, opened from its row as a loose page */
+    card: {
+      band: 'Their card', room: 'The room\'s card',
+      from: 'from {home}', years: '{n} years together', year: 'a year together', year1: 'together less than a year',
+      withYou: 'With you: {stage}.', members: 'In the band', played: 'Played {n} of your shows.', playedNone: 'They have not played one of your shows yet.',
+      history: 'What you have heard', host: '{name} runs it.', yours: 'You have put on {n} shows here.', yoursNone: 'You have not put on a show here yet.',
+      howIn: 'What it takes to get a night here', closed: 'This room has closed.'
+    }
   };
 
   function L(key, ctx) { return SB.text.label('ui.notebook.' + key, ctx); }
@@ -105,6 +141,8 @@
 
   var PAGES = ['CROWDS', 'BANDS', 'ROOMS', 'NIGHTS', 'HEAR', 'DOOR', 'TOWNS', 'MOVING', 'PEOPLE', 'HOW', 'LIST', 'CHAPTERS'];
   var DATA_PAGES = ['CROWDS', 'BANDS', 'ROOMS', 'NIGHTS', 'HEAR', 'DOOR', 'TOWNS', 'PEOPLE'];
+  /* the second row of tabs on WHAT YOU KNOW: the pages spec 15 section 14.2 names; the others open only when a link asks for them */
+  var TAB_PAGES = ['CROWDS', 'BANDS', 'ROOMS', 'NIGHTS', 'HEAR', 'DOOR', 'TOWNS', 'PEOPLE', 'LIST'];
   /* CHAPTERS is the box (09 section 3): every chapter that has opened, each cutscene seen can be watched again (js/ui/story.js) */
   function pageName(p) { return p === 'CHAPTERS' ? L('chapters') : SB.text.label('notePage.' + p); }
   var TONER = '#141413', PAPER = '#f4f2ea', PENCIL = '#77756f';
@@ -178,6 +216,179 @@
     return { svg: out, w: Math.max(40, x + 10) };
   }
 
+  /* ---------------- the hub: the tab strip, DATES, the loose cards (spec 15 section 14.2) ---------------- */
+
+  var HUB = ['shows', 'dates', 'know'];
+  /** SB.UI.notebookTabs(current): the one tab strip across the top of every notebook page, the current tab marked.
+   *  THE SHOWS goes to the list (route shows), DATES and WHAT YOU KNOW are this screen (route notebook, { tab }). */
+  function notebookTabs(current) {
+    return h('nav', { class: 'nb-tabs', role: 'tablist', aria: { label: L('hub.label') } }, HUB.map(function (id, i) {
+      var on = id === current;
+      return h('button', { type: 'button', role: 'tab', class: 'nb-tab pz-paper pz-hl' + (on ? ' is-on' : '') + (i % 2 ? ' is-alt' : ''),
+        data: { tut: 'nb-tab', 'tut-ref': id, fk: 'nb-tab-' + id }, aria: { selected: on ? 'true' : 'false', label: L('hub.say.' + id) + (on ? ', ' + L('hub.here') : '') },
+        on: { click: function () { if (id === 'shows') SB.UI.go('shows'); else SB.UI.go('notebook', { tab: id }); } } },
+        h('span', { class: 'nb-tab-l', text: L('hub.tab.' + id) }));
+    }));
+  }
+
+  var DATES_AT = 0;   // display memory: how many months from this one the DATES page is turned to
+  function monthStart(day, off) {
+    var t = SB.time.date(day), m = t.m - 1 + off, y = t.y + Math.floor(m / 12);
+    m = ((m % 12) + 12) % 12;
+    return SB.time.dayOf(y, m + 1, 1);
+  }
+  /* the band at the top of a show's bill: the last that said yes, else the last pencilled in, else the band that asked */
+  function headliner(s, sh) {
+    var slots = (sh.bill && sh.bill.slots) || [], id = null, d;
+    if (slots.length) id = slots[slots.length - 1].bandId;
+    if (!id) { d = safe(function () { return SB.Card && SB.Card.draft ? SB.Card.draft(s, sh.id) : null; }, null); if (Array.isArray(d) && d.length) id = d[d.length - 1]; }
+    if (!id && sh.requestId && s.requests && s.requests[sh.requestId]) id = s.requests[sh.requestId].bandId;
+    return id && s.bands && s.bands[id] ? s.bands[id].name : '';
+  }
+  /* the shape of a day: this week's own page (shifts dropped, the phone turned off), every other week the day job's pattern */
+  function dayShape(s, d) {
+    var W = s.week || {}, wk = s.clock && num(s.clock.week) ? s.clock.week : 0, idx = d - wk * 7, cur = idx >= 0 && idx <= 6, shifts = W.shifts || [];
+    return { off: cur ? (!shifts[idx] || (W.dropped || []).indexOf(idx) >= 0) : !shifts[SB.time.dow(d)], phoneOff: cur && (W.phoneOff || []).indexOf(idx) >= 0 };
+  }
+  function ringArt(w, ht, ink) {
+    var pts = [], i, a;
+    for (i = 0; i <= 26; i++) { a = -2.2 + i / 24 * Math.PI * 2; pts.push([w / 2 + Math.cos(a) * (w / 2 - 3) * (1 + (i % 5) * 0.012), ht / 2 + Math.sin(a) * (ht / 2 - 3)]); }
+    return K().path(pts, { seed: 'ring', sw: 2.8, stroke: ink, wob: 0.7 });
+  }
+
+  /** SB.UI.notebookDates(): the DATES page, one month on a page, to read. -> { el, draw } (draw redraws it in place).
+   *  Today circled, each show's night with its room and headliner (pressing it opens the show), a mark on each day a job
+   *  is due (SB.Jobs.todo; late ones are written on today), work nights against days off, the nights the phone is off. */
+  function datesPage() {
+    var wrap = h('section', { class: 'nb-dates', aria: { label: L('dates.title') } });
+    function arrow(t, say, off, dir) {
+      return h('button', { type: 'button', class: 'nb-darrow pz-paper pz-hl', disabled: !!off, data: { fk: 'nb-month-' + (dir < 0 ? 'prev' : 'next') }, aria: { label: say },
+                           on: { click: function () { DATES_AT += dir; draw(); } } }, h('span', { text: t }));
+    }
+    function cell(s, d, today, shows, due, late, ink) {
+      var t = SB.time.date(d), past = d < today, isToday = d === today, shp = dayShape(s, d), kids = [], says = [L('dates.daySay', { date: SB.time.fmt(d, 'long') })], marks = [], shown;
+      if (isToday) says.push(L('dates.sayToday'));
+      kids.push(h('span', { class: 'nb-dnum', aria: { hidden: 'true' } }, [Kc().mk(String(t.d), 18, { say: false }),
+        isToday ? h('span', { class: 'nb-dring' }, D().art(ringArt(46, 34, ink), 46, 34)) : null]));
+      if (!past) {
+        if (shows.length) marks.push(L('dates.showNight'));
+        else { marks.push(L(shp.off ? 'dates.off' : 'dates.work')); says.push(L(shp.off ? 'dates.sayOff' : 'dates.sayWork')); }
+        if (shp.phoneOff) { marks.push(L('dates.phoneOff')); says.push(L('dates.sayPhone')); }
+        kids.push(h('span', { class: 'nb-dtags', data: { tut: shows.length ? null : 'dates-off' }, aria: { hidden: 'true' } }, marks.map(function (m, i) {
+          return h('span', { class: 'nb-dtag' + (i === 0 && !shows.length && shp.off ? ' is-off' : '') + (m === L('dates.phoneOff') ? ' is-phone' : ''), text: m });
+        })));
+      }
+      shows.forEach(function (sh) {
+        var room = sh.roomId && s.rooms && s.rooms[sh.roomId] ? s.rooms[sh.roomId].name : L('dates.noRoom'), band = headliner(s, sh) || L('dates.noBand');
+        kids.push(h('button', { type: 'button', class: 'nb-dshow pz-paper pz-hl' + (sh.status === 'PLAYED' ? ' is-played' : ''), data: { fk: 'nb-dshow-' + sh.id, tut: 'dates-show', 'tut-ref': sh.id },
+                                aria: { label: SB.time.fmt(d, 'long') + ': ' + L('dates.showSay', { room: room, band: band }) },
+                                on: { click: function () { SB.UI.go('show', { showId: sh.id }); } } }, [
+          h('span', { class: 'nb-dshow-r', text: room }), h('span', { class: 'nb-dshow-b', text: band })]));
+      });
+      if (isToday && late.length) says.push(L('dates.sayLate', { list: late.join(', ') }));
+      if (due.length) says.push(L('dates.sayDue', { list: due.join(', ') }));
+      shown = (isToday ? late.map(function (x) { return { t: L('dates.late', { job: x }), late: true }; }) : []).concat(due.map(function (x) { return { t: x }; }));
+      if (shown.length) kids.push(h('ul', { class: 'nb-ddue', data: { tut: 'dates-due' }, aria: { hidden: 'true' } }, shown.slice(0, 2).map(function (x) { return h('li', { class: x.late ? 'is-late' : '', text: x.t }); })
+        .concat(shown.length > 2 ? [h('li', { class: 'nb-dmore', text: L('dates.more', { n: shown.length - 2 }) })] : [])));
+      kids.push(h('span', { class: 'sb-vh', text: says.join(' ') }));
+      return h('li', { class: 'nb-dday' + (past ? ' is-past' : '') + (isToday ? ' is-today' : '') + (shows.length ? ' is-show' : '') + (!past && shp.off && !shows.length ? ' is-off' : ''),
+                       data: { day: String(d), tut: isToday ? 'dates-today' : null } }, kids);
+    }
+    function draw() {
+      var s = game(), a = typeof document !== 'undefined' ? document.activeElement : null, fk = a && a.getAttribute ? a.getAttribute('data-fk') : null,
+          today, first, next, lead, n, byDay = {}, dues = {}, late = [], i, k, sh, mlabel, ink, grid = [], any = false;
+      SB.UI.clear(wrap);
+      if (!s || !s.clock) { wrap.appendChild(h('p', { class: 'nb-pencil', text: L('dates.empty') })); return; }
+      today = s.clock.day;
+      DATES_AT = Math.max(-3, Math.min(6, DATES_AT));
+      first = monthStart(today, DATES_AT); next = monthStart(today, DATES_AT + 1); n = next - first; lead = SB.time.dow(first);
+      for (k in (s.shows || {})) {
+        sh = s.shows[k];
+        if (!sh || sh.status === 'CANCELLED' || !num(sh.day) || sh.day < first || sh.day >= next) continue;
+        (byDay[sh.day] = byDay[sh.day] || []).push(sh); any = true;
+      }
+      safe(function () {
+        (SB.Jobs.todo(s) || []).forEach(function (g) {
+          (g.jobs || []).forEach(function (j) {
+            if (j.windowState === 'LATE') late.push(j.label);
+            else if (num(j.due) && j.due >= today) { (dues[j.due] = dues[j.due] || []).push(j.label); if (j.due >= first && j.due < next) any = true; }
+          });
+        });
+      }, null);
+      ink = safe(function () { return Kc().cityInk(s, 0); }, TONER) || TONER;
+      mlabel = SB.time.fmt(first, 'month') + ' ' + SB.time.year(first);
+      wrap.appendChild(h('header', { class: 'nb-dhead' }, [
+        arrow(L('dates.prev'), L('dates.prevSay', { month: SB.time.fmt(monthStart(today, DATES_AT - 1), 'month') }), DATES_AT <= -3, -1),
+        h('h2', { class: 'nb-dmonth', aria: { label: mlabel } }, Kc().mk(up(mlabel), 34, { max: 420, say: false })),
+        arrow(L('dates.next'), L('dates.nextSay', { month: SB.time.fmt(monthStart(today, DATES_AT + 1), 'month') }), DATES_AT >= 6, 1)
+      ]));
+      wrap.appendChild(h('ol', { class: 'nb-ddow', aria: { hidden: 'true' } }, String(L('dates.dow')).split(' ').map(function (x) { return h('li', { text: x }); })));
+      for (i = 0; i < lead; i++) grid.push(h('li', { class: 'nb-dday is-blank', aria: { hidden: 'true' } }));
+      for (i = 0; i < n; i++) grid.push(cell(s, first + i, today, byDay[first + i] || [], dues[first + i] || [], first + i === today ? late : [], ink));
+      wrap.appendChild(h('ol', { class: 'nb-dgrid', data: { tut: 'dates-month' }, aria: { label: mlabel } }, grid));
+      wrap.appendChild(h('p', { class: 'nb-pencil nb-dlegend', text: any ? L('dates.legend') : L('dates.empty') + ' ' + L('dates.legend') }));
+      if (fk) { var el = safe(function () { return wrap.querySelector('[data-fk="' + fk + '"]'); }, null); if (el && el.focus) safe(function () { el.focus({ preventScroll: true }); }); }
+    }
+    draw();
+    return { el: wrap, draw: draw };
+  }
+
+  /* a row's band or room, for its loose card */
+  function looseOf(key) {
+    var p = String(key || '').split(':'), fam = p[0];
+    if ({ draw: 1, cross: 1, live: 1, rel: 1, promo: 1, honest: 1 }[fam] && p[1]) return { kind: 'band', id: p[1] };
+    if ((fam === 'roomcap' || fam === 'roomfit' || fam === 'roomgen') && p[1]) return { kind: 'room', id: p[1] };
+    return null;
+  }
+  function has(k) { return safe(function () { return SB.text.has('strings.' + k); }, false); }
+  function bandCard(s, id) {
+    var c = safe(function () { return SB.Bands.card(s, id); }, null), kids = [], g, stage, hist;
+    if (!c) return null;
+    g = has('genre.' + c.genre + '.name') ? SB.text.label('genre.' + c.genre + '.name') : String(c.genre || '').toLowerCase();
+    stage = c.trust && c.trust.stage ? (has('stage.' + c.trust.stage) ? SB.text.label('stage.' + c.trust.stage) : String(c.trust.stage).toLowerCase()) : '';
+    kids.push(h('p', { class: 'nb-cardkind', text: L('card.band') }));
+    kids.push(h('h3', { class: 'nb-cardname', aria: { label: c.name } }, Kc().mk(up(c.name), 26, { max: 300, say: false })));
+    kids.push(h('p', { class: 'nb-line', text: [g, c.home ? L('card.from', { home: c.home }) : '', c.years >= 2 ? L('card.years', { n: c.years }) : L(c.years === 1 ? 'card.year' : 'card.year1')].filter(Boolean).join(', ') + '.' }));
+    if (stage && !c.own) kids.push(h('p', { class: 'nb-line', text: L('card.withYou', { stage: stage }) }));
+    if (c.members && c.members.length) {
+      kids.push(h('h4', { class: 'nb-sub', text: L('card.members') }));
+      kids.push(h('ul', { class: 'nb-jobs' }, c.members.map(function (m) { return h('li', { text: m.name + (m.instrument ? ', ' + String(m.instrument).toLowerCase() : '') }); })));
+    }
+    kids.push(h('p', { class: 'nb-line', text: c.shows && c.shows.length ? L('card.played', { n: c.shows.length }) : L('card.playedNone') }));
+    hist = (c.history || []).slice(-3);
+    if (hist.length) {
+      kids.push(h('h4', { class: 'nb-sub', text: L('card.history') }));
+      kids.push(h('ul', { class: 'nb-jobs' }, hist.map(function (x) { return h('li', { text: x.text || '' }); })));
+    }
+    return h('section', { class: 'nb-loose pz-paper', role: 'group', aria: { label: L('card.band') + ': ' + c.name } }, kids);
+  }
+  function roomCard(s, id) {
+    var c = safe(function () { return SB.Rooms.card(s, id); }, null), kids = [], facts, how, kind;
+    if (!c) return null;
+    kind = has('room.' + c.kind + '.name') ? SB.text.label('room.' + c.kind + '.name') : String(c.kind || '').toLowerCase();
+    facts = typeof SB.UI.roomFacts === 'function' ? safe(function () { return SB.UI.roomFacts(c); }, []) : [];
+    how = typeof SB.UI.roomHow === 'function' ? safe(function () { return SB.UI.roomHow(c); }, []) : [];
+    kids.push(h('p', { class: 'nb-cardkind', text: L('card.room') }));
+    kids.push(h('h3', { class: 'nb-cardname', aria: { label: c.name } }, Kc().mk(up(c.name), 26, { max: 300, say: false })));
+    kids.push(h('p', { class: 'nb-line', text: kind.charAt(0).toUpperCase() + kind.slice(1) + '.' + (c.ownerName && !(facts && facts.length) ? ' ' + L('card.host', { name: c.ownerName }) : '') }));
+    if (c.open === false) kids.push(h('p', { class: 'nb-line', text: L('card.closed') }));
+    if (facts && facts.length) kids.push(h('ul', { class: 'nb-jobs' }, facts.map(function (t) { return h('li', { text: t }); })));
+    kids.push(h('p', { class: 'nb-line', text: c.yours && c.yours.shows > 0 ? L('card.yours', { n: c.yours.shows }) : L('card.yoursNone') }));
+    if (how && how.length) {
+      kids.push(h('h4', { class: 'nb-sub', text: L('card.howIn') }));
+      kids.push(h('ul', { class: 'nb-jobs' }, how.map(function (t) { return h('li', { text: t }); })));
+    }
+    return h('section', { class: 'nb-loose pz-paper is-room', role: 'group', aria: { label: L('card.room') + ': ' + c.name } }, kids);
+  }
+  function looseCard(key) {
+    var o = looseOf(key), s = game();
+    if (!o || !s) return null;
+    return o.kind === 'band' ? (s.bands && s.bands[o.id] ? bandCard(s, o.id) : null) : (s.rooms && s.rooms[o.id] ? roomCard(s, o.id) : null);
+  }
+
+  SB.UI.notebookTabs = notebookTabs;
+  SB.UI.notebookDates = datesPage;
+
   /* ---------------- the screen ---------------- */
 
   SB.UI.screen('notebook', {
@@ -186,12 +397,23 @@
       var page = params && PAGES.indexOf(params.page) >= 0 ? params.page : 'CROWDS', openKey = params && params.key ? params.key : null,
           s0 = game(), seed = s0 ? String(s0.seed || 'game') : 'none', wk = s0 && s0.clock ? s0.clock.week : 0,
           since = LOOKED[seed] !== undefined ? LOOKED[seed] : wk - 1, focusCell = null,
-          wrap = h('section', { class: 'nb' }), left = h('div', { class: 'nb-page nb-left' }), right = h('div', { class: 'nb-page nb-right', aria: { live: 'polite' } }),
-          tabs = h('nav', { class: 'nb-ptabs', aria: { label: L('pages') } });
-      LOOKED[seed] = wk;
+          hub = params && params.tab === 'dates' && !params.key && !params.page ? 'dates' : 'know',
+          wrap = h('section', { class: 'nb nb-hub is-' + hub }), left = h('div', { class: 'nb-page nb-left' }), right = h('div', { class: 'nb-page nb-right', aria: { live: 'polite' } }),
+          tabs = h('nav', { class: 'nb-ptabs', aria: { label: L('pages') } }), dates;
       root.appendChild(wrap);
-      wrap.appendChild(h('h1', { class: 'cb-sr', text: L('title') }));
-      wrap.appendChild(h('div', { class: 'nb-spread' }, [left, h('div', { class: 'nb-gutter', aria: { hidden: 'true' } }), right, tabs]));
+      wrap.appendChild(h('h1', { class: 'cb-sr', text: hub === 'dates' ? L('dates.title') : L('title') }));
+      wrap.appendChild(notebookTabs(hub));
+      /* DATES: the month on one page, to read */
+      if (hub === 'dates') {
+        dates = datesPage();
+        wrap.appendChild(dates.el);
+        if (SB.Finish && SB.Finish.scrollbar) safe(function () { SB.Finish.scrollbar(dates.el); });
+        return { update: function () { dates.draw(); }, unmount: function () {} };
+      }
+      LOOKED[seed] = wk;
+      /* WHAT YOU KNOW: the page list as a second, smaller row of tabs, then the spread */
+      wrap.appendChild(tabs);
+      wrap.appendChild(h('div', { class: 'nb-spread' }, [left, h('div', { class: 'nb-gutter', aria: { hidden: 'true' } }), right]));
       function F0(el) { if (SB.Finish && SB.Finish.scrollbar) safe(function () { SB.Finish.scrollbar(el); }); }
 
       function isNew(seen) { return num(seen) && seen > since; }
@@ -209,7 +431,7 @@
       /* index tabs cut into the page edge */
       function paintTabs() {
         SB.UI.clear(tabs);
-        PAGES.forEach(function (p, i) {
+        TAB_PAGES.concat(TAB_PAGES.indexOf(page) < 0 ? [page] : []).forEach(function (p, i) {
           var on = p === page, nw = !on && pageNew(p), name = pageName(p);
           /* the book opens small: a page with nothing in it yet has no tab until it has something (the page you are on stays) */
           if (!on && DATA_PAGES.indexOf(p) >= 0) {
@@ -220,9 +442,9 @@
             aria: { pressed: on ? 'true' : 'false', label: L('tabSay', { page: name }) + (nw ? ', ' + L('newSince') : '') },
             on: { click: function () { pick(p); },
                   keydown: function (e) {
-                    var d = e.key === 'ArrowDown' ? 1 : (e.key === 'ArrowUp' ? -1 : 0);
+                    var d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : (e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0);
                     if (!d) return;
-                    e.preventDefault(); pick(PAGES[(PAGES.indexOf(page) + d + PAGES.length) % PAGES.length]);
+                    e.preventDefault(); pick(TAB_PAGES[(Math.max(0, TAB_PAGES.indexOf(page)) + d + TAB_PAGES.length) % TAB_PAGES.length]);
                   } } }, h('span', { class: 'nb-ptab-l', text: name })));
         });
       }
@@ -270,7 +492,10 @@
         safe(function () { var el = left.querySelector('[data-key="' + String(key).replace(/"/g, '') + '"]'); if (el) el.classList.add('is-open'); });
         if (!key) { right.appendChild(h('p', { class: 'nb-pencil nb-pick', text: L('scrapOpen') })); var sb = scrapBlock(true); if (sb) right.appendChild(sb); stampHero(); return; }
         e = safe(function () { return SB.Notebook.entry(s, key); }, null);
-        if (!e) { right.appendChild(h('p', { class: 'nb-pencil', text: L('empty.' + page) })); return; }
+        /* a band's or a room's row: its card, as a loose page laid in the book over the entry */
+        var loose = looseCard(key);
+        if (loose) right.appendChild(loose);
+        if (!e) { if (!loose) right.appendChild(h('p', { class: 'nb-pencil', text: L('empty.' + page) })); return; }
         /* the hero: what you learned, pulled out of the page as a big torn note and stamped on at an angle */
         kids.push(h('div', { class: 'nb-hero pz-paper', data: { key: String(key) } }, [
           h('h2', { class: 'nb-etitle', aria: { label: e.title || '' } }, bigTitle(e.title, 50, 360)),

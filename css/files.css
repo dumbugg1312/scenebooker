@@ -1,31 +1,62 @@
-/* Scene Booker — css/files.css: the manila folder's paperwork (js/ui/screens/files.js), prefix fl-.
- * It borrows the settings folder's tabs and page (css/cu-folder.css, sf-). Settled shows are typed sheets in a row,
- * each a little crooked; the cheat sheets are typed lists, one sheet per step of booking. */
-.fl-head { margin: 0 0 calc(var(--p) * 12); font: 400 calc(var(--fs) * 22)/1.1 var(--f-gothic); letter-spacing: .04em; text-transform: uppercase; }
-.fl-none { max-width: 34em; font-size: calc(var(--fs) * 16); }
+/* Scene Booker — css/files.css: the manila folder (js/ui/screens/files.js), prefix fl-.
+ * Three folder tabs; settled shows are typed rows with the flyer pinned on; lessons are typed lists, one sheet per step
+ * of booking; patches are stitched cloth. Borrows the folder's page (css/cu-folder.css, sf-). */
+.fl-tabs { display: flex; gap: calc(var(--p) * 4); align-items: flex-end; padding-left: calc(var(--p) * 18); margin-bottom: calc(var(--p) * -2); position: relative; z-index: 1; }
+.fl-tab { all: unset; box-sizing: border-box; cursor: pointer; padding: calc(var(--p) * 8) calc(var(--p) * 22) calc(var(--p) * 6); background: #cdb77c; color: var(--toner);
+  font: 400 calc(var(--fs) * 17)/1.1 var(--f-gothic); letter-spacing: .08em; border-radius: calc(var(--p) * 8) calc(var(--p) * 8) 0 0; box-shadow: inset 0 calc(var(--p) * -3) 0 rgba(0, 0, 0, .15); }
+.fl-tab.is-on { background: var(--pp-bond, #f3f0e6); padding-top: calc(var(--p) * 12); box-shadow: none; }
+.fl-tab:hover, .fl-tab:focus-visible { outline: calc(var(--p) * 3) solid var(--hl-solid); outline-offset: calc(var(--p) * 1); }
+.fl-page { background: var(--pp-bond, #f3f0e6); color: var(--toner); padding: calc(var(--p) * 18); min-height: calc(var(--p) * 300); }
 
-.fl-sheets { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--p) * 230), 1fr)); gap: calc(var(--p) * 16); }
-.fl-sheet { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: calc(var(--p) * 5); width: 100%; min-height: calc(var(--p) * 190);
-  padding: calc(var(--p) * 14) calc(var(--p) * 14) calc(var(--p) * 12); background: var(--pp-white, #fbfaf3); color: var(--toner); cursor: pointer;
-  font: 400 calc(var(--fs) * 14)/1.35 var(--f-type); transform: rotate(-.6deg); box-shadow: calc(var(--p) * 4) calc(var(--p) * 5) 0 rgba(0, 0, 0, .45); }
-.fl-sheet.is-alt { transform: rotate(.7deg); background: var(--pp-bone, #efe8d6); }
-.fl-sheet:hover, .fl-sheet:focus-visible { outline: calc(var(--p) * 3) solid var(--hl-solid); outline-offset: calc(var(--p) * 2); }
-.fl-sheet.is-called { opacity: .7; }
-.fl-when { align-self: flex-start; padding: calc(var(--p) * 2) calc(var(--p) * 7) calc(var(--p) * 1); background: var(--toner); color: var(--pp-bond);
-  font: 400 calc(var(--fs) * 16)/1.1 var(--f-gothic); letter-spacing: .05em; }
+.fl-head { margin: 0 0 calc(var(--p) * 10); font: 400 calc(var(--fs) * 22)/1.1 var(--f-gothic); letter-spacing: .04em; text-transform: uppercase; }
+.fl-none { max-width: 34em; font-size: calc(var(--fs) * 16); }
+.fl-back { all: unset; box-sizing: border-box; cursor: pointer; margin-bottom: calc(var(--p) * 14); padding: calc(var(--p) * 5) calc(var(--p) * 14) calc(var(--p) * 3); background: var(--toner); color: var(--pp-bond, #f3f0e6);
+  font: 400 calc(var(--fs) * 16)/1.1 var(--f-gothic); letter-spacing: .06em; }
+.fl-back:hover, .fl-back:focus-visible { outline: calc(var(--p) * 3) solid var(--hl-solid); outline-offset: calc(var(--p) * 2); }
+
+.fl-sheets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--p) * 12); }
+.fl-row { all: unset; box-sizing: border-box; display: flex; gap: calc(var(--p) * 14); align-items: center; width: 100%; padding: calc(var(--p) * 10) calc(var(--p) * 14);
+  background: var(--pp-white, #fbfaf3); color: var(--toner); cursor: pointer; font: 400 calc(var(--fs) * 14)/1.35 var(--f-type); transform: rotate(-.3deg);
+  box-shadow: calc(var(--p) * 3) calc(var(--p) * 4) 0 rgba(0, 0, 0, .4); }
+.fl-row.is-alt { transform: rotate(.4deg); }
+.fl-row:hover, .fl-row:focus-visible { outline: calc(var(--p) * 3) solid var(--hl-solid); outline-offset: calc(var(--p) * 2); }
+.fl-row.is-called { opacity: .7; }
+.fl-thumb { flex: none; display: block; transform: rotate(-2deg); box-shadow: calc(var(--p) * 2) calc(var(--p) * 3) 0 rgba(0, 0, 0, .4); }
+.fl-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(var(--p) * 3); }
+.fl-when { align-self: flex-start; padding: calc(var(--p) * 2) calc(var(--p) * 7) calc(var(--p) * 1); background: var(--toner); color: var(--pp-bond, #f3f0e6); font: 400 calc(var(--fs) * 15)/1.1 var(--f-gothic); letter-spacing: .05em; }
 .fl-room { font-weight: 700; font-size: calc(var(--fs) * 16); }
 .fl-bill { font-size: calc(var(--fs) * 13); opacity: .85; }
-.fl-called { align-self: flex-start; color: var(--late, #b42318); font: 400 calc(var(--fs) * 14)/1 var(--f-gothic); letter-spacing: .08em; transform: rotate(-3deg); border: calc(var(--p) * 2) solid currentColor; padding: calc(var(--p) * 2) calc(var(--p) * 6); }
-.fl-facts { display: flex; flex-wrap: wrap; gap: calc(var(--p) * 4) calc(var(--p) * 14); margin: calc(var(--p) * 4) 0 0; border-top: calc(var(--p) * 1.5) dashed rgba(0, 0, 0, .35); padding-top: calc(var(--p) * 6); }
-.fl-facts div { display: flex; flex-direction: column; }
-.fl-facts dt { font-size: calc(var(--fs) * 11); text-transform: uppercase; letter-spacing: .06em; opacity: .7; }
-.fl-facts dd { margin: 0; font: 400 calc(var(--fs) * 20)/1.1 var(--f-gothic); }
-.fl-line { margin-top: auto; padding-top: calc(var(--p) * 6); font-style: italic; font-size: calc(var(--fs) * 13); }
+.fl-facts { display: flex; flex-wrap: wrap; gap: calc(var(--p) * 2) calc(var(--p) * 14); font-size: calc(var(--fs) * 13); }
+.fl-stamp { flex: none; align-self: center; padding: calc(var(--p) * 3) calc(var(--p) * 9); border: calc(var(--p) * 2.5) solid currentColor; transform: rotate(-4deg); color: #2d5a8c;
+  font: 400 calc(var(--fs) * 15)/1 var(--f-gothic); letter-spacing: .08em; text-align: center; }
+.fl-stamp.is-rough, .fl-stamp.is-thin, .fl-stamp.is-called { color: var(--late, #b42318); }
+.fl-stamp.is-good, .fl-stamp.is-talked, .fl-stamp.is-wall { color: #2f7a3f; }
 
-.fl-cheats { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--p) * 300), 1fr)); gap: calc(var(--p) * 16); }
+.fl-pay { margin-top: calc(var(--p) * 18); padding: calc(var(--p) * 14) calc(var(--p) * 16); background: var(--pp-white, #fbfaf3); box-shadow: calc(var(--p) * 3) calc(var(--p) * 4) 0 rgba(0, 0, 0, .35); font: 400 calc(var(--fs) * 15)/1.4 var(--f-type); }
+.fl-pay-rows, .fl-lesson-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--p) * 4); }
+.fl-pay-rows li { display: flex; justify-content: space-between; gap: calc(var(--p) * 12); border-bottom: calc(var(--p) * 1.5) dashed rgba(0, 0, 0, .3); padding-bottom: calc(var(--p) * 3); }
+.fl-pay-rows li.is-you { font-weight: 700; border-bottom-style: solid; }
+.fl-lesson-list li { padding-left: 1em; text-indent: -1em; }
+.fl-lesson-list li::before { content: '- '; }
+
+.fl-cheats { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--p) * 300), 1fr)); gap: calc(var(--p) * 16); margin-top: calc(var(--p) * 12); }
 .fl-cheat { padding: calc(var(--p) * 14) calc(var(--p) * 16); background: var(--pp-white, #fbfaf3); color: var(--toner); transform: rotate(-.4deg);
   box-shadow: calc(var(--p) * 4) calc(var(--p) * 5) 0 rgba(0, 0, 0, .45); font: 400 calc(var(--fs) * 14)/1.45 var(--f-type); }
 .fl-cheat:nth-child(even) { transform: rotate(.5deg); }
-.fl-step { margin: 0 0 calc(var(--p) * 8); display: inline-block; padding: calc(var(--p) * 2) calc(var(--p) * 8) calc(var(--p) * 1); background: var(--hl-solid);
-  font: 400 calc(var(--fs) * 16)/1.1 var(--f-gothic); letter-spacing: .06em; }
+.fl-step { margin: 0 0 calc(var(--p) * 8); display: inline-block; padding: calc(var(--p) * 2) calc(var(--p) * 8) calc(var(--p) * 1); background: var(--hl-solid); font: 400 calc(var(--fs) * 16)/1.1 var(--f-gothic); letter-spacing: .06em; }
 .fl-cheat ul { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: calc(var(--p) * 6); }
+.fl-cheat li { display: flex; flex-direction: column; gap: calc(var(--p) * 2); }
+.fl-kept { align-self: flex-start; font: 400 calc(var(--fs) * 12)/1.2 var(--f-type); text-transform: uppercase; letter-spacing: .06em; opacity: .65; }
+.fl-cheat.is-empty { background: var(--pp-bond, #f3f0e6); box-shadow: calc(var(--p) * 2) calc(var(--p) * 3) 0 rgba(0, 0, 0, .3); }
+.fl-cheat.is-empty .fl-step { background: transparent; border: calc(var(--p) * 1.5) dashed currentColor; }
+.fl-empty { margin: 0; font: italic 400 calc(var(--fs) * 14)/1.4 var(--f-type); opacity: .75; }
+
+.fl-patches { list-style: none; margin: calc(var(--p) * 12) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--p) * 170), 1fr)); gap: calc(var(--p) * 18); }
+.fl-patch .fl-kept { align-self: center; }   /* the week it was earned sits under the centred card, not off at the left edge */
+.fl-patch { display: flex; flex-direction: column; align-items: center; gap: calc(var(--p) * 6); text-align: center; font: 400 calc(var(--fs) * 13)/1.35 var(--f-type); }
+.fl-patch-cloth { display: flex; align-items: center; justify-content: center; width: calc(var(--p) * 130); height: calc(var(--p) * 100); padding: calc(var(--p) * 8); background: #3b4f6b; color: #f3e9c9;
+  border: calc(var(--p) * 3) dashed #f3e9c9; outline: calc(var(--p) * 4) solid #3b4f6b; outline-offset: calc(var(--p) * -2); border-radius: calc(var(--p) * 6); box-shadow: calc(var(--p) * 3) calc(var(--p) * 4) 0 rgba(0, 0, 0, .4); transform: rotate(-1.5deg); }
+.fl-patch:nth-child(even) .fl-patch-cloth { transform: rotate(1.5deg); background: #6b3b3b; outline-color: #6b3b3b; }
+.fl-patch-name { font: 400 calc(var(--fs) * 16)/1.1 var(--f-gothic); letter-spacing: .06em; }
+.fl-patch.is-faint .fl-patch-cloth { background: transparent; color: rgba(0, 0, 0, .45); border-color: rgba(0, 0, 0, .4); outline: none; box-shadow: none; }
+.fl-patch-hint { font-style: italic; opacity: .75; max-width: 16em; }

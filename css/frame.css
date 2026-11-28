@@ -1,0 +1,114 @@
+/* Scene Booker — css/frame.css: the screen's fixed frame while a game is played (js/ui/frame.js, user 2026-11-24).
+ * One system, no borders: every piece sits the same distance in from the stage's edges (--fr-in at the sides, --fr-v
+ * top and bottom). The top band is two objects of one height, the stress and cred card and the mixtape, with the desk
+ * shortcuts centred between them. The bottom band stands on one line: the advice strip, the night clock in the centre,
+ * the cash envelope; the strip and the envelope are near mirror widths. The middle (the desk, every close-up) fits in
+ * between: 82 to 852 of the stage's 1000. The top band is kept low (about 60 tall) so the desk gets the room. Every piece has the same hard drop shadow and a degree or so of tilt. */
+:root {
+  --fr-x: calc((100vw - var(--u) * 1600) / 2); --fr-y: calc((100vh - var(--u) * 1000) / 2);
+  --fr-in: calc(var(--u) * 20); --fr-v: calc(var(--u) * 12); --fr-drop: calc(var(--u) * 5) calc(var(--u) * 6) 0 var(--pitch);
+}
+.fr { position: fixed; inset: 0; z-index: 46; pointer-events: none; }
+.fr[hidden] { display: none; }
+
+/* top left: stress over cred on one taped buff card, as tall as the mixtape */
+.fr-you {
+  position: absolute; left: calc(var(--fr-x) + var(--fr-in)); top: calc(var(--fr-y) + var(--fr-v));
+  display: grid; gap: calc(var(--u) * 5); padding: calc(var(--u) * 8) calc(var(--u) * 14) calc(var(--u) * 7);
+  background: var(--pp-buff); box-shadow: var(--fr-drop); transform: rotate(-1.5deg);
+}
+.fr-you::before {   /* the strip of tape that holds it up, as on the mixtape */
+  content: ""; position: absolute; left: calc(var(--u) * -10); top: calc(var(--u) * -7); width: calc(var(--u) * 48); height: calc(var(--u) * 16);
+  background: var(--kt-tape, rgba(236, 228, 200, .78)); transform: rotate(-28deg);
+}
+.fr-meter { display: grid; grid-template-columns: calc(var(--u) * 80) max-content minmax(0, 1fr); align-items: center; pointer-events: auto; cursor: default;
+  color: var(--toner); font: 400 calc(var(--u) * 19)/1 var(--f-gothic); letter-spacing: .1em; white-space: nowrap; }
+.fr-meter:focus { outline: none; }
+.fr-meter:focus-visible { outline: calc(var(--u) * 2) dashed var(--hl-solid, var(--toner)); outline-offset: calc(var(--u) * 3); }
+.fr-bar { display: inline-flex; gap: calc(var(--u) * 3); }
+.fr-cell { display: block; width: calc(var(--u) * 15); height: calc(var(--u) * 20); border: calc(var(--u) * 2.5) solid var(--toner); }
+.fr-cell { --fc: var(--toner); background: linear-gradient(to right, var(--fc) calc(var(--f, 0) * 100%), transparent 0); }
+.fr-meter.is-hot .fr-cell { --fc: var(--late); border-color: var(--late); }
+
+/* top right: the mixtape, the same distance in, at two thirds so it matches the card's height */
+body.sb-framed .mb.mb { top: calc(var(--fr-y) + var(--fr-v)); right: calc(var(--fr-x) + var(--fr-in)); bottom: auto; left: auto; align-items: flex-start;
+  transform: scale(.66); transform-origin: top right; }
+
+/* bottom left: the advice strip, one width always, standing on the bottom line */
+body.sb-framed .sy-strip.sy-strip, body.sb-framed:has(.cu-back--column) .sy-strip.sy-strip {
+  left: calc(var(--fr-x) + var(--fr-in)); bottom: calc(var(--fr-y) + var(--fr-v)); width: calc(var(--u) * 400); max-width: calc(var(--u) * 400); box-sizing: border-box;
+  font-size: calc(var(--u) * 14.5 * var(--scale, 1)); line-height: 1.35; }
+/* small and low: who it is from on top, the words under it, so the strip stays a few lines tall */
+body.sb-framed .sy-strip-open.sy-strip-open { flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 5); padding: calc(var(--u) * 9) calc(var(--u) * 12) calc(var(--u) * 9) calc(var(--u) * 14); }
+body.sb-framed .sy-strip-from.sy-strip-from { font-size: calc(var(--u) * 13); padding: calc(var(--u) * 4) calc(var(--u) * 7) calc(var(--u) * 3); }
+body.sb-framed .sy-strip-x.sy-strip-x { width: calc(var(--u) * 38); }
+
+/* bottom centre: the night clock, on every screen (the phone included), on the same line */
+body.sb-framed .nc.nc, body.sb-framed:has(.cu--phone) .nc.nc {
+  left: 50%; right: auto; top: auto; transform: translateX(-50%); bottom: calc(var(--fr-y) + var(--fr-v)); max-width: calc(var(--u) * 560); }
+
+/* bottom right: the cash envelope as the desk draws it, on the same line, the strip's near mirror */
+.fr-cash { all: unset; box-sizing: border-box; position: absolute; pointer-events: auto; cursor: pointer;
+  right: calc(var(--fr-x) + var(--fr-in)); bottom: calc(var(--fr-y) + var(--fr-v)); width: calc(var(--u) * 400); height: calc(var(--u) * 147);
+  filter: drop-shadow(calc(var(--u) * 5) calc(var(--u) * 6) 0 var(--pitch)); transition: transform 120ms steps(2, end); }
+.fr-cash-cv { position: absolute; right: 0; bottom: 0; display: block; width: 100%; height: auto; visibility: hidden; }
+.fr-cash.is-drawn .fr-cash-cv { visibility: visible; }
+.fr-cash:hover, .fr-cash:focus-visible { transform: translateY(calc(var(--u) * -6)); }
+.fr-cash:focus-visible { outline: calc(var(--u) * 2) dashed var(--hl-solid, var(--toner)); outline-offset: calc(var(--u) * 4); }
+.fr-cash-state { position: absolute; left: calc(var(--u) * -10); top: calc(var(--u) * -14); padding: calc(var(--u) * 6) calc(var(--u) * 8);
+  font: 400 calc(var(--u) * 16)/1 var(--f-type); text-transform: uppercase; color: var(--toner); white-space: nowrap;
+  background-color: var(--pp-buff); background-image: linear-gradient(174deg, transparent 0 30%, var(--hl-swipe) 34% 76%, transparent 80%);
+  box-shadow: var(--fr-drop); transform: rotate(2deg); }
+.fr-cash-state[hidden] { display: none; }
+
+/* the middle: every close-up fits between the bands (920 tall at zoom .83 is 764) */
+body.sb-framed .cu-back--staged .cu-stage.cu-stage.cu-stage { align-items: center; padding: calc(var(--u) * 82) 0 calc(var(--u) * 148); }
+body.sb-framed .cu-back--staged .cu-stage > .cu-obj.cu-obj.cu-obj { zoom: .83; }
+/* the phone is placed by hand (css/cu-phone.css): centred, 940 tall at zoom .81 is 761, from 86; left and top are in
+   its own zoomed units (575 wide becomes 466) */
+body.sb-framed .cu-back--staged > .cu-stage > .cu--phone.cu--phone.cu--phone { zoom: .81; left: calc(var(--p) * 560); top: calc(var(--p) * 85); }
+/* the clock unfolded (hover, focus, or tapped open): 13% smaller, held to the bottom line so it grows up from its row
+   (user 2026-11-24) */
+body.sb-framed .nc.nc:is(:hover, :focus-within, .is-open) { transform: translateX(-50%) scale(.87); transform-origin: 50% 100%; }
+/* the strip, tight (user 2026-11-24: "too much deadspace"): "why?" rides up on the name row, right of KEISHA, so the
+   words run the strip's full width; the X is a slim column */
+body.sb-framed .sy-strip.sy-strip { position: fixed; }
+body.sb-framed .sy-strip .sy-why.sy-why { position: absolute; top: calc(var(--u) * 8); right: calc(var(--u) * 42); margin: 0; padding: calc(var(--u) * 2) calc(var(--u) * 4); align-self: auto; }
+body.sb-framed .sy-strip-open.sy-strip-open { flex: 1 1 auto; min-width: 0; padding-right: calc(var(--u) * 10); }
+body.sb-framed .sy-strip-x.sy-strip-x { width: calc(var(--u) * 30); background-size: calc(var(--u) * 15) calc(var(--u) * 15), calc(var(--u) * 15) calc(var(--u) * 15); }
+/* the strip inverts on hover (css/story.css): "why?" sits over it, so it inverts with it (it keeps its own highlight
+   when pointed at itself) */
+body.sb-framed .sy-strip:has(.sy-strip-open:not(.sy-strip-say):hover) .sy-why:not(:hover):not(:focus-visible) { color: var(--pp-bond); }
+/* the X inverts on hover too, and keeps its two strokes (css/story.css's hover set the whole background and wiped them) */
+body.sb-framed .sy-strip-x.sy-strip-x:hover, body.sb-framed .sy-strip-x.sy-strip-x:focus-visible {
+  color: var(--pp-bond);
+  background: linear-gradient(45deg, transparent 43%, currentColor 43% 57%, transparent 57%) center / calc(var(--u) * 15) calc(var(--u) * 15) no-repeat,
+              linear-gradient(-45deg, transparent 43%, currentColor 43% 57%, transparent 57%) center / calc(var(--u) * 15) calc(var(--u) * 15) no-repeat,
+              var(--toner); }
+
+/* hovered or focused, the card juts out to the right and says beside each bar where you stand and what moves it */
+.fr-you { pointer-events: auto; transition: transform 120ms steps(2, end); }
+.fr-you:is(:hover, :focus-within) { transform: translateX(calc(var(--u) * 12)) rotate(-.6deg); z-index: 2; }
+.fr-say { display: none; margin-left: calc(var(--u) * 14); padding-left: calc(var(--u) * 12);
+  border-left: calc(var(--u) * 2) dashed var(--toner-soft); font: 400 calc(var(--u) * 14)/1.3 var(--f-type); letter-spacing: 0; white-space: normal; color: var(--toner); }
+.fr-you:is(:hover, :focus-within) .fr-say { display: block; white-space: nowrap; animation: sb-unfold 166ms steps(2, end); }
+:root[data-motion="reduce"] .fr-you, :root[data-motion="reduce"] .fr-say { transition: none; animation: none; }
+/* the cells on whole pixels (user 2026-11-24: "these lines are janky"): a border of 2.5 stage units is a fraction of a
+   pixel at most sizes and smears unevenly; snapped, every cell's four sides are the same crisp width */
+.fr-bar { gap: round(nearest, calc(var(--u) * 3), 1px); }
+.fr-cell { box-sizing: border-box;
+  width: round(nearest, calc(var(--u) * 17), 1px); height: round(nearest, calc(var(--u) * 22), 1px);
+  border-width: max(2px, round(nearest, calc(var(--u) * 2.5), 1px)); }
+/* the card stands straight: tilted, the cells' thin lines stair-step; it still juts out on hover, without turning */
+.fr-you { transform: none; }
+.fr-you:is(:hover, :focus-within) { transform: translateX(round(nearest, calc(var(--u) * 12), 1px)); }
+/* and the card itself on whole pixels, so every cell's lines land on the pixel grid */
+.fr-you { left: round(nearest, calc(var(--fr-x) + var(--fr-in)), 1px); top: round(nearest, calc(var(--fr-y) + var(--fr-v)), 1px);
+  padding: round(nearest, calc(var(--u) * 8), 1px) round(nearest, calc(var(--u) * 14), 1px) round(nearest, calc(var(--u) * 7), 1px);
+  gap: round(nearest, calc(var(--u) * 5), 1px); }
+.fr-meter { grid-template-columns: round(nearest, calc(var(--u) * 80), 1px) max-content minmax(0, 1fr); }
+
+/* a card over a framed screen (a choice, tonight's list, a warning) sits between the bands, never on the clock, the cash
+   envelope or the meters: the scrim centres it in the gap from 82 to 852 of the stage, and no card runs taller than it */
+.sb-framed .sb-scrim { padding-top: calc(var(--bleed-y) + var(--u) * 90); padding-bottom: calc(var(--bleed-y) + var(--u) * 156); }
+.sb-framed .sb-card { max-height: calc(var(--u) * 754); }

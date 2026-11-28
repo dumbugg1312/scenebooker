@@ -539,7 +539,7 @@ SB.Content.requests = {
       'Are you using the {date:ord} at {room}?'
     ],
     CREW: [
-      'Can you do {role} on the {date:ord}? It\'s at {room} and it pays {pay:money}.'
+      'Can you do {role} on the {date:ord}? (?room: It\'s at {room} and it pays {pay:money}.)(?!room: It pays {pay:money}.)'
     ],
     HELPER_JOB: [
       'Could you [do a flyer run | make the flyer | do a run] for the {date:ord}? (?pay: {pay:money}.)'
@@ -614,7 +614,7 @@ SB.Content.requests = {
       'Nobody here has heard of them.',
       { if: 'warn', t: 'Somebody said they\'re hard to deal with. Somebody says that about everyone.' },
       { if: 'knownHere', t: 'A couple of kids at the record store had their tape and said they\'d come.' },
-      { if: 'FLAKY', t: 'Somebody at the bar says they cancelled on a booker in {town} last year. Somebody else says that was a different band.' },
+      { if: 'FLAKY', t: 'Somebody at the bar says they cancelled on a booker in {town|another town} last year. Somebody else says that was a different band.' },
       'You asked around. Two people said "who?" and one said they\'d look them up.'
     ]
   },

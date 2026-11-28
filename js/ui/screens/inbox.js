@@ -10,6 +10,12 @@
  * drawn box is ticked; reading matter carries none of them. The city's hot ink marks only what needs you now.
  * Every picture is drawn with SB.DeskKit and SB.Identity and put through the desk's copier (DeskKit.photocopy).
  * Reads Mail, Requests, Rooms, Money, Shows and public state; changes state only through SB.UI.act.
+ * Spec 15 (sections 2, 3, 5, 11): a band's request goes one step at a time: LOOK INTO THEM (SB.Vet, three rows), then
+ * CHECKS OUT and FIND A ROOM (or what was found: PASS, TELL THE OTHER BOOKERS, BOOK THEM ANYWAY), the room list inside the
+ * phone (SB.Rooms.askable, publicCalendar, askDates), a room's answer with TAKE per night (Rooms.take / passOffer), then
+ * TELL THEM IT'S ON (Mail.tellBand) and OPEN THE NOTEBOOK. Trouble messages carry SB.Card's choices; a local band's ask
+ * can be met with SB.Card.promise. Two tabs on top: MESSAGES and THE FEED (SB.UI.feedView, js/ui/screens/feed.js).
+ * Styles: css/cu-phone.css (ph-) and css/flow-phone.css (fp-).
  */
 (function (SB) {
   'use strict';
@@ -62,9 +68,6 @@
     vet: { LISTEN: 'listen', CLIP: 'watch a clip', HISTORY: 'past shows', ASK_AROUND: 'ask around', ASK_BOOKER: 'ask a booker' },
     vetLong: { LISTEN: 'Listen to the record', CLIP: 'Watch a live clip', HISTORY: 'Look up their past shows', ASK_AROUND: 'Ask around', ASK_BOOKER: 'Ask a booker on their route' },
     vetDone: 'done',
-    vetListed: 'on your list',
-    vetPlan: 'press to do it tonight',
-    calendar: 'calendar', doTonight: 'do it tonight',
     aMessage: 'a message',
     hoursN: '{n} hours',
     hour1: '1 hour',
@@ -73,19 +76,65 @@
     notes: 'What you found out',
     flags: 'Worth knowing',
     reply: 'Answer',
-    book: 'book it',
-    works: '{dow} works',
-    worksL: 'Tell them {dow} works and start the show',
-    bookL: 'Book it: tell them you are in and start the show',
-    toShowL: 'Open the show',
-    pass: 'not this time',
+    pass: 'pass',
     takeIt: 'take it',
     counter: 'They came back with something else.',
-    holdRoom: 'Which room',
-    holdDay: 'Which night',
-    holdGo: 'ask for the hold',
-    noRooms: 'No room will take a hold from you yet.',
-    needShow: 'Hold a room first: an offer needs a night.',
+    /* spec 15: the phone walks a band's request one step at a time */
+    tabMessages: 'Messages', tabFeed: 'The feed', tabsL: 'Messages or the feed', feedNew: 'new posts',
+    feedNone: 'Nobody has posted anything yet.',
+    vetHead: 'Look into them',
+    vetWhy: 'Everybody gets checked out before you book them. It keeps people at your shows safe.',
+    vetRow: { LISTEN: 'listen', PAGE: 'look at their page', AROUND: 'ask around' },
+    vetWhat: { LISTEN: 'Put their record on and pay attention to the words.', PAGE: 'Go through their page and their old flyers: who they play with, how they talk to people.',
+               AROUND: 'Text a few people who would know them. The answers come in the morning.' },
+    vetWait: 'You\'ll hear back in the morning.',
+    vetWaitShort: 'waiting',
+    vetKnown: 'You already know {band}, so there\'s nothing to check.',
+    vetBooker: 'ask a booker on their route',
+    checksOut: 'checks out',
+    checksOutLine: 'Nothing bad turned up about {band}. Find a room for them.',
+    foundHead: 'What you found',
+    foundLine: 'You don\'t have to book them. Most bookers would pass.',
+    warnedLine: 'You told the other bookers in town.',
+    anywayLine: 'You said you\'d book them anyway.',
+    anyway: 'book them anyway',
+    anywaySure: 'Are you sure? People will find out what you knew when you booked them, and somebody could get hurt.',
+    anywayYes: 'yes, book them', anywayNo: 'no, leave it',
+    findRoom: 'find a room', askAnother: 'ask another room', findRoomL: 'Open the list of rooms you can ask about their dates',
+    roomsHead: 'Rooms you can ask',
+    roomsFor: 'For {band}: {nights}.',
+    roomsOwn: 'You\'re asking about {nights}.',
+    roomsNone: 'There\'s no room here you can ask yet.',
+    capN: 'holds about {n}',
+    textWho: 'You text {name}.',
+    calChip: 'calendar', calTaken: 'taken', seeCal: 'See their calendar', hideCal: 'Close their calendar',
+    calPick: 'Tick the open nights you want to ask about.',
+    calNone: 'None of those nights are open on their calendar.',
+    askAbout: 'ask about {nights}',
+    waitingOn: 'waiting on {name}',
+    roomNo: '{room} didn\'t have any of those nights.',
+    roomHere: 'This show is booked here.',
+    offerTerms: 'It costs: {terms}.',
+    offerFree: 'it doesn\'t cost anything',
+    offerNeeds: 'Before it\'s yours they want {needs}.',
+    offerUntil: 'Answer by {day}.',
+    offerSt: { TAKEN: 'You took a night here.', PASSED: 'You told them no thanks.', LAPSED: 'You didn\'t answer in time, so the offer is gone.',
+               DROPPED: 'You booked somewhere else, so this one went by.', GONE: 'Somebody else took those nights.' },
+    take: 'take {night}',
+    noThanks: 'no thanks',
+    bookedHead: 'Booked',
+    bookedLine: '{night} at {room}. The night is yours.',
+    heldLine: '{night} at {room}. They\'re keeping it for you until you have what they asked for.',
+    tell: 'tell them it\'s on',
+    tellL: 'Tell {band} the date and the room, with the deal they asked for',
+    changeDeal: 'change the deal',
+    toldLine: 'They\'ll answer overnight. Next: build the bill in your notebook.',
+    doneLine: '{band} are on. Build the rest of the bill in your notebook.',
+    openNotebook: 'open the notebook',
+    promise: 'I\'ll get you on something',
+    promiseL: 'Tell {band} you\'ll put them on a show soon',
+    promised: 'You told {band} you\'d get them on something.',
+    warnBtn: 'tell the other bookers',
     deal: 'deal',
     slip: 'Deal slip',
     guarantee: 'guarantee',
@@ -113,7 +162,7 @@
   /* SPEC?: 05-interface 4.4 names the filters, Mail.inbox filters by MSG kind; the filter-to-kind mapping is ours. */
   var TABS = [['ALL', 'ALL'], ['NEEDS', 'NEEDS'], ['WAITING', 'WAITING'], ['TOURS', 'REQUEST'], ['SWAPS', 'CONTACT'], ['LOCALS', 'BAND'], ['ROOMS', 'ROOM'], ['SCENE', 'SCENE']];
   var OPEN = { NEW: 1, REPLIED: 1, NEGOTIATING: 1 };
-  var VETS = ['LISTEN', 'CLIP', 'HISTORY', 'ASK_BOOKER', 'ASK_AROUND'];
+  var CHECKS = ['LISTEN', 'PAGE', 'AROUND'];
   var T = '#141413', W = '#f4f2ea';
   /* the photos' copy stock: the flyers' papers (css/finish.css --pp-blue, --pp-green, --pp-salmon, --pp-buff) */
   var STOCK = ['#c2d0dc', '#cde3bd', '#e4b49b', '#eadbc7'];
@@ -431,6 +480,8 @@
 
   function mount(root, params) {
     var tab0 = 'ALL', convKey = null, view = 'list', draft = {}, alive = true, lastView = null, scrollMem = {}, ro = null;
+    /* spec 15: the phone's two tabs (MESSAGES, THE FEED); a local show's room list opened from the notebook (no thread) */
+    var pane = 'MSG', feedShow = null, feedApi = null, roomShow = null, drawn = false, feedAfter = false, viaFeed = false;
 
     function st() { return SB.UI.game(); }
     function act(fn) { return SB.UI.act(fn); }
@@ -486,6 +537,8 @@
     }
     function nameOf(s, c) {
       var m = c.last || {}, b = bandFor(s, c), p = m.fromId != null && s.people ? s.people[m.fromId] : null;
+      /* a request's thread is always the band's, whoever sent its latest message (the ask-around answer comes from a friend) */
+      if (c.key && c.key.indexOf('q:') === 0 && (b || (c.req && c.req.bandName))) return b ? b.name : c.req.bandName;
       /* one name per person, whatever the message was filed under (a host's text is not "THE FAIRFIELD CARPORT"): the first and last name */
       if (p && p.first && !(c.req && b)) return p.first + (p.last ? ' ' + p.last : '');
       return m.fromName || (b ? b.name : '');
@@ -499,7 +552,7 @@
       if (unread.length) act(function (x) { unread.forEach(function (id) { SB.Mail.markRead(x, id); }); return { ok: true }; });
       render();
     }
-    function toList() { view = 'list'; convKey = null; draft = {}; render(); }
+    function toList() { view = 'list'; convKey = null; roomShow = null; draft = {}; render(); }
 
     /* ---------------- render ---------------- */
 
@@ -541,23 +594,27 @@
       var s = st(), a = (typeof document !== 'undefined') ? document.activeElement : null, fk = a && a.getAttribute ? a.getAttribute('data-fk') : null,
           old = root.querySelector ? root.querySelector('.ph-body') : null, c = null, body, el, phone, shell, same, glass;
       if (!alive) return;
+      drawn = true;
       if (old && lastView) scrollMem[lastView + (convKey || '')] = old.scrollTop;
       if (ro) { try { ro.disconnect(); } catch (e) { /* fine */ } ro = null; }
+      if (pane !== 'FEED') dropFeed();       // the feed stays mounted across redraws: an open post stays open (and its read is not acted again)
       SB.UI.clear(root);
       if (!s) { root.appendChild(C().Empty({})); return; }
-      if (view !== 'list') { c = convOf(s, convKey); if (!c) { view = 'list'; convKey = null; } }
+      if (pane === 'FEED') { view = 'list'; convKey = null; roomShow = null; }
+      if (view !== 'list') { c = convOf(s, convKey); if (!c && !(view === 'rooms' && roomShow && s.shows && s.shows[roomShow])) { view = 'list'; convKey = null; roomShow = null; } }
       if (c && view === 'page' && !c.req) view = 'chat';
-      same = lastView === view;
+      var mode = pane === 'FEED' ? 'feed' : view, top = mode === 'list' || mode === 'feed';
+      same = lastView === mode;
       shell = h('div', { class: 'ph-shell', aria: { hidden: 'true' } });
-      glass = h('div', { class: 'ph-glass ph--' + view }, [
+      glass = h('div', { class: 'ph-glass ph--' + mode }, [
         statusBar(s),
-        view === 'list' ? null : convHead(s, c),
-        body = h('div', { class: 'ph-body', tabindex: '-1' }, view === 'list' ? listView(s) : (view === 'chat' ? chatView(s, c) : (view === 'page' ? pageView(s, c) :
-          passView(s, c)))),
-        view === 'list' ? null : dock(s, c),
+        top ? paneTabs(s) : (c ? convHead(s, c) : roomsHead()),
+        body = h('div', { class: 'ph-body', tabindex: '-1' }, mode === 'feed' ? feedBody(s) : (mode === 'list' ? listView(s) : (view === 'chat' ? chatView(s, c) : (view === 'page' ? pageView(s, c) :
+          (view === 'rooms' ? safe(function () { return roomsView(s, roomCtx(s, c)); }, null) : passView(s, c)))))),
+        top || view === 'rooms' ? null : safe(function () { return dock(s, c); }, null),
         crack()
       ]);
-      phone = h('div', { class: 'ph-phone', role: 'region', aria: { label: L('phone') } }, [shell, glass, view === 'list' ? heroNeed(s) : null]);
+      phone = h('div', { class: 'ph-phone', role: 'region', aria: { label: L('phone') } }, [shell, glass, mode === 'list' ? heroNeed(s) : null]);
       root.appendChild(h('div', { class: 'ph' }, phone));
       drawShell(phone, shell);
       safe(function () { moves(phone, body, same, lastView === null); });
@@ -565,11 +622,56 @@
         ro = new ResizeObserver(function () { if (alive) drawShell(phone, shell); });
         try { ro.observe(phone); } catch (e) { /* fine */ }
       }
-      if (same && scrollMem[view + (convKey || '')]) body.scrollTop = scrollMem[view + (convKey || '')];
-      lastView = view;
+      if (same && scrollMem[mode + (convKey || '')]) body.scrollTop = scrollMem[mode + (convKey || '')];
+      lastView = mode;
       el = fk ? safe(function () { return root.querySelector('[data-fk="' + fk + '"]'); }, null) : null;
       if (!el && !same) el = root.querySelector('[data-fk="back"]') || root.querySelector('[data-fk="tab-f' + tab0 + '"]');
       if (el && el.focus && (fk || !same)) { try { el.focus({ preventScroll: true }); } catch (e) { /* fine */ } }
+    }
+
+    /* ---------------- the two tabs: MESSAGES and THE FEED (spec 15 section 11) ---------------- */
+
+    function paneTabs(s) {
+      var fresh = SB.Feed && SB.Feed.fresh ? safe(function () { return !!SB.Feed.fresh(s); }, false) : false;
+      return h('div', { class: 'fp-panes', role: 'tablist', aria: { label: L('tabsL') } }, [
+        paneTab('MSG', L('tabMessages'), 'tab-messages', false),
+        paneTab('FEED', L('tabFeed'), 'tab-feed', fresh)
+      ]);
+    }
+    function paneTab(k, label, tut, dot) {
+      var on = pane === k;
+      return h('button', { type: 'button', class: ['fp-pane', 'pz-hl', on ? 'is-on' : ''], role: 'tab', data: { fk: 'pane-' + k, tut: tut },
+                           aria: { selected: on ? 'true' : 'false', label: label + (dot ? ', ' + L('feedNew') : '') },
+                           on: { click: function () {
+                             if (pane === k) return;
+                             if (k === 'MSG' && viaFeed && SB.UI.go) { SB.UI.go('inbox', {}); return; }   // the feed route: MESSAGES is the inbox route
+                             pane = k; view = 'list'; convKey = null; roomShow = null; draft = {}; render(); } } }, [
+        h('span', { class: 'fp-pane-t', text: up(label) }),
+        dot ? h('span', { class: 'fp-dot', aria: { hidden: 'true' } }) : null
+      ]);
+    }
+    function dropFeed() {
+      if (feedApi && typeof feedApi.unmount === 'function') safe(function () { feedApi.unmount(); });
+      feedApi = null; feedHost = null; feedKey = null;
+    }
+    /* the feed is another builder's (js/ui/screens/feed.js): mounted here when it is there, once; a redraw of the phone
+       updates it in place */
+    var feedHost = null, feedKey = null;
+    function feedBody(s) {
+      var host, key = String(feedShow) + '|' + feedAfter;
+      if (feedApi && feedHost && feedKey === key && typeof feedApi.update === 'function') { safe(function () { feedApi.update(); }); return feedHost; }
+      dropFeed();
+      host = feedHost = h('div', { class: 'fp-feed' }); feedKey = key;
+      if (SB.UI.feedView) feedApi = safe(function () { return SB.UI.feedView(host, { showId: feedShow, phone: true, after: feedAfter }) || null; }, null);
+      if (!host.firstChild) host.appendChild(h('p', { class: 'ph-sys', text: L('feedNone') }));
+      return host;
+    }
+    /* the room list opened for a show with no thread behind it (a local show, from the notebook) */
+    function roomsHead() {
+      return h('div', { class: 'ph-head' }, h('div', { class: 'ph-head-row' }, [
+        strip('back', '« ' + L('backShort'), function () { toList(); }, L('back')),
+        h('h2', { class: 'ph-head-name', aria: { label: L('roomsHead') } }, mk(up(L('roomsHead')), 19, { max: 260, seed: 'rh' }))
+      ]));
     }
 
     function statusBar(s) {
@@ -614,7 +716,8 @@
     }
 
     function row(s, c, i) {
-      var m = c.last, name = nameOf(s, c), line = (m.subject && m.kind === 'REQUEST' ? m.subject : (m.body || m.subject || '')).replace(/\s+/g, ' ');
+      /* a " · " keeps to the word before it, so a wrapped preview never starts its second line with a lone dot */
+      var m = c.last, name = nameOf(s, c), line = (m.subject && m.kind === 'REQUEST' ? m.subject : (m.body || m.subject || '')).replace(/\s+/g, ' ').replace(/ · /g, ' · ');
       return h('li', null, h('button', { type: 'button', class: ['ph-row', 'pz-paper', 'pz-hl', 'ph-cut' + (i % 3), c.unread ? 'is-unread' : '', c.gone ? 'is-gone' : '', c.needs ? 'is-needs' : ''], data: { fk: 'c-' + c.key, tut: c.req ? 'req-row' : null, 'tut-ref': c.req ? c.req.id : null },
         aria: { label: name + (c.needs ? ', ' + L('needs') : '') + (c.unread ? ', ' + L('unread') : '') }, on: { click: function () { openConv(c.key); } } }, [
         h('span', { class: 'ph-row-mark' }, avatar(s, c, 38)),
@@ -664,7 +767,7 @@
     }
 
     function convHead(s, c) {
-      var name = nameOf(s, c), showId = null, i, sub = view === 'hold' || view === 'pass' || view === 'slip';
+      var name = nameOf(s, c), showId = null, i, sub = view === 'rooms' || view === 'pass';
       for (i = 0; i < c.msgs.length; i++) if (c.msgs[i].refs && c.msgs[i].refs.showId && s.shows && s.shows[c.msgs[i].refs.showId]) showId = c.msgs[i].refs.showId;
       return h('div', { class: 'ph-head' }, [
         h('div', { class: 'ph-head-row' }, [
@@ -704,6 +807,7 @@
       items.forEach(function (it) {
         if (it.day !== lastDay) { out.push(h('p', { class: 'ph-daystamp' }, h('span', { text: up(SB.time.fmt(it.day, 'short')) }))); lastDay = it.day; }
         out.push(it.who === 'them' ? theirBubble(s, it.m, rv, c) : myBubble(it.text, it.mark));
+        if (it.who === 'them') out = out.concat(safe(function () { return msgExtras(s, it.m, c); }, []) || []);
         if (it.who === 'them' && it === items[items.length - 1] || it.who === 'them' && items.slice(items.indexOf(it) + 1).every(function (z) { return z.who !== 'them'; })) {
           var qn = safe(function () { return questionNote(s, it.m, c); }, null);
           if (qn) out.push(qn);
@@ -842,14 +946,19 @@
       var q = c.req, rv = safe(function () { return SB.Requests.view(s, q.id); }, null), b = rv && rv.band, ask, dates;
       if (!rv) return h('p', { class: 'ph-sys', text: L('lapsed') });
       ask = rv.ask || {}; dates = rv.dates || [];
-      if (draft.day == null && dates.length) draft.day = dates[0].day;
+      var sel = askDays(s, { q: q });
       return h('div', { class: 'ph-page' }, [
         hero(b, ask, q, rv),
+        safe(function () { return flowPanel(s, c, rv); }, null),
         crowds(rv, q),
-        dates.length ? h('section', { class: 'ph-sec', aria: { label: L('dates') }, data: { tut: 'req-dates', 'tut-ref': q.id } }, [kicker(L('dates')), tearOff(dates, function (d) { draft.day = d; render(); })]) : null,
+        /* the band's dates: pressing one leaves it out of (or puts it back in) what you ask the rooms about */
+        dates.length ? h('section', { class: 'ph-sec', aria: { label: L('dates') }, data: { tut: 'req-dates', 'tut-ref': q.id } }, [kicker(L('dates')), tearOff(dates, sel, function (d) {
+          var cur = askDays(st(), { q: q }).slice(), i = cur.indexOf(d);
+          if (i >= 0) { if (cur.length > 1) cur.splice(i, 1); } else cur.push(d);
+          draft.days = cur.sort(function (x, y) { return x - y; }); draft.pick = {}; render();
+        })]) : null,
         road(rv.route || {}),
         askNote(ask),
-        vetting(s, q, rv),
         marginNotes(s, q, rv)
       ]);
     }
@@ -901,9 +1010,9 @@
     }
 
     /** tearOff(dates, onPick): a small tear-off calendar: one page per date they can do; the picked one circled */
-    function tearOff(dates, onPick) {
+    function tearOff(dates, sel, onPick) {
       return h('div', { class: 'ph-tear', role: 'group' }, dates.map(function (d) {
-        var k = K(), t = SB.time.date(d.day), on = d.day === draft.day, busy = (d.rooms || []).filter(function (x) { return x.state && x.state !== 'OPEN'; }),
+        var k = K(), t = SB.time.date(d.day), on = (sel || []).indexOf(d.day) >= 0, busy = (d.rooms || []).filter(function (x) { return x.state && x.state !== 'OPEN'; }),
             clash = d.clash && d.clash.length, crowd = d.crowd && d.crowd.length ? d.crowd : null, out = '', w = 68, ht = 84, i;
         out += k.paper(3, 3, w - 10, ht - 10, { seed: 'tp' + d.day, stock: on ? 'white' : 'bone', sx: 3, sy: 4, burn: 0.35, cut: 1.4,
                                                inner: '<path d="M0 0H' + w + 'V20H0Z" fill="' + T + '"/>' + k.type(up(SB.time.fmt(d.day, 'dow3')), w / 2 - 2, 16, 11, { anchor: 'middle', fill: W, bold: true }) +
@@ -915,8 +1024,8 @@
         if (crowd) out += '<g transform="translate(' + (w - 24) + ' 26)">' + glyph('HEADS', 14, 'cw' + d.day) + '</g>';
         for (i = 0; i < Math.min(3, busy.length); i++) out += '<g transform="translate(' + (6 + i * 14) + ' ' + (ht - 22) + ')">' + glyph('KEY', 14, 'bk' + i) + '</g>';
         return h('button', { type: 'button', class: 'ph-tear-pg pz-hl' + (on ? ' is-on' : ''), data: { fk: 'day-' + d.day }, aria: { pressed: on ? 'true' : 'false',
-                 label: SB.time.fmt(d.day, 'long') + (clash ? ', ' + L('clash') + ': ' + d.clash.join(', ') : '') + (busy.length ? ', ' + busy.map(function (x) { return x.name + ' ' + String(x.state).toLowerCase(); }).join(', ') : '') + (crowd ? ', ' + crowd.join(' ') : '') },
-                 title: [clash ? d.clash.join(', ') : (busy.length ? busy.map(function (x) { return x.name + ': ' + String(x.state).toLowerCase(); }).join(', ') : '')].concat(crowd || []).filter(Boolean).join('\n') || null,
+                 label: SB.time.fmt(d.day, 'long') + (clash ? ', ' + L('clash') + ': ' + d.clash.join(', ') : '') + (busy.length ? ', ' + busy.map(function (x) { return x.name + ' ' + L('calTaken'); }).join(', ') : '') + (crowd ? ', ' + crowd.join(' ') : '') },
+                 title: [clash ? d.clash.join(', ') : (busy.length ? busy.map(function (x) { return x.name + ': ' + L('calTaken'); }).join(', ') : '')].concat(crowd || []).filter(Boolean).join('\n') || null,
                  on: { click: function () { onPick(d.day); } } }, pic(out, w, ht));
       }));
     }
@@ -980,73 +1089,316 @@
       ]);
     }
 
-    function listedJob(s, q, action) {
-      var id, j;
-      for (id in (s.jobs || {})) {
-        j = s.jobs[id];
-        if (j && j.type === 'VET_' + action && j.key === q.id && j.status !== 'DONE' && j.status !== 'SKIPPED' && j.status !== 'MOOT') return j;
-      }
-      return null;
+    /* ================================================================== */
+    /* spec 15: a band's request, one clear next step at a time            */
+    /*   VET (look into them) -> FLAG (what was found) | ROOMS (find a room, the rooms' answers) -> BOOKED (tell them   */
+    /*   it's on) -> TOLD (the notebook is next). Reads SB.Vet, SB.Rooms, SB.Mail; changes state only through act.     */
+    /* ================================================================== */
+
+    function vetHours() { var v = SB.Config.VETTING; return v && num(v.hours) ? v.hours : 0.5; }
+    function warnHours() { var v = SB.Config.VETTING, w = v && v.warn; return w && num(w.hours) ? w.hours : vetHours(); }
+    function clockWhy(r) { return r ? ((SB.Clock && SB.Clock.why ? SB.Clock.why(r) : r.why) || '') : ''; }
+    function bandOfQ(s, q) { return q && q.bandId && s.bands ? s.bands[q.bandId] || null : null; }
+    function vstat(s, bid) { return bid && SB.Vet && SB.Vet.status ? safe(function () { return SB.Vet.status(s, bid); }, null) : null; }
+    function today(s) { return s.clock && num(s.clock.day) ? s.clock.day : 0; }
+    function the(d) { return SB.time.fmt(d, 'the'); }
+    /* "the 14th", "the 14th–16th", "the 14th, 16th and 18th" */
+    function nightsShort(days) {
+      var d = (days || []).slice().sort(function (a, b) { return a - b; }), run = true, i, o = function (x) { return SB.text.ordinal(SB.time.date(x).d); };
+      if (!d.length) return '';
+      if (d.length === 1) return the(d[0]);
+      for (i = 1; i < d.length; i++) if (d[i] !== d[i - 1] + 1) run = false;
+      if (run) return 'the ' + o(d[0]) + '–' + o(d[d.length - 1]);
+      return 'the ' + d.slice(0, -1).map(o).join(', ') + ' and ' + o(d[d.length - 1]);
+    }
+    function nightsLong(days) { return safe(function () { return SB.Rooms.nights(days, 'or'); }, '') || days.map(function (d) { return SB.time.fmt(d, 'short'); }).join(', '); }
+    function link(key, text, onClick, o) {
+      o = o || {};
+      return h('button', { type: 'button', class: 'fp-link pz-hl', data: { fk: key, tut: o.tut || null }, aria: { label: o.aria || text }, on: { click: onClick } }, text);
     }
 
-    /** the ways to find out more: tear-off coupons, each with its cost in hours as clock ticks */
-    function vetting(s, q, rv) {
-      var byAct = {};
-      /* show one has no research buttons: every hour on the first show goes to getting it on (fix list 1.20) */
-      if (SB.Rungs && SB.Rungs.shows && SB.Rungs.shows(s, 'vetButtons') === false) return null;
-      (rv.vet || []).forEach(function (v) { byAct[v.action] = v; });
-      return h('section', { class: 'ph-sec', aria: { label: L('findOut') } }, [
-        kicker(L('findOut')),
-        h('div', { class: 'ph-coupons' }, VETS.concat(Object.keys(byAct).filter(function (k) { return VETS.indexOf(k) < 0; })).map(function (a) {
-          var v = byAct[a], avail, done, listed, queued, state, why, cost, hrs;
-          if (!v) return null;
-          avail = v.available || {}; done = v.done !== null && v.done !== undefined;
-          listed = !done && a !== 'ASK_BOOKER' ? listedJob(s, q, a) : null;
-          queued = !done && a === 'ASK_BOOKER' && safe(function () { return SB.Mail.outbox(s).concat(SB.Mail.waiting(s)); }, []).some(function (o) { return o.kind === 'CONTACT_VET' && o.payload && o.payload.requestId === q.id; });
-          state = done ? 'done' : (listed || queued ? 'listed' : (avail.ok ? 'open' : 'no'));
-          why = state === 'no' ? (avail.why || '') : '';
-          hrs = v.hours ? v.hours : mailHours();                     // a question to a booker is a message: it costs what a message costs
-          cost = (SB.Clock && SB.Clock.cost ? SB.Clock.cost(hrs).toLowerCase() : '') || (v.hours ? (v.hours === 1 ? L('hour1') : L('hoursN', { n: v.hours })) : L('aMessage'));
-          return h('button', { type: 'button', class: 'ph-tab ph-coupon is-' + state + (state === 'done' ? ' is-done' : ''), data: { fk: 'vet-' + a },
-            'aria-disabled': state === 'open' || (state === 'listed' && listed) ? null : 'true',
-            aria: { label: L('vetLong.' + a) + '. ' + cost + '. ' + (state === 'done' ? L('vetDone') : (state === 'listed' ? L('vetListed') + (listed ? ', ' + L('vetPlan') : '') : why)) },
-            on: { click: function () {
-              if (state === 'open') vet(s, q, v);
-              else if (state === 'listed' && listed) doVet(listed.id);
-            } } }, [
-            gpic(a, 40, 'v'),
-            h('span', { class: 'ph-tab-t', title: cost, text: costTag(up(L('vet.' + a)), hrs) }),
-            state === 'done' ? pic(stampMark(up(L('vetDone')), T, -12, 'vd' + a), 84, 40, { cls: 'ph-coupon-stamp' }) : null,
-            state === 'listed' ? h('span', { class: 'ph-coupon-why' }, [up(L('vetListed'))]) : null,
-            state === 'listed' && listed ? h('span', { class: 'ph-strip ph-strip--mini' }, up(L('doTonight'))) : null,
-            state === 'no' && why ? h('span', { class: 'ph-coupon-why', text: why }) : null
-          ]);
-        }))
+    /* the band told the date and the room: a TERMS ask on this request that is out, answered yes or countered */
+    function told(s, q) {
+      var k, a;
+      for (k in (s.asks || {})) { a = s.asks[k]; if (a && a.kind === 'TERMS' && a.requestId === q.id && a.status !== 'WITHDRAWN' && a.status !== 'NO') return true; }
+      return false;
+    }
+    function flowOf(s, q) {
+      var b = bandOfQ(s, q), show = showFor(s, q), st = b ? vstat(s, b.id) : null, f = { q: q, b: b, show: show, vet: st, stage: 'ROOMS' };
+      if (goneQ(q)) f.stage = 'GONE';
+      else if (q.status === 'ACCEPTED' || (show && show.status === 'PLAYED')) f.stage = 'TOLD';
+      else if (show && show.roomId && (show.status === 'CONFIRMED' || show.status === 'DRAFT')) f.stage = told(s, q) ? 'TOLD' : 'BOOKED';
+      else if (st && !st.vetted) f.stage = 'VET';
+      else if (st && st.flag && st.anyway == null) f.stage = 'FLAG';
+      f.anyway = !!(st && st.flag && st.anyway != null);
+      return f;
+    }
+
+    /* the nights asked about: what the player left ticked of the band's dates (or a local show's own nights) */
+    function baseDays(s, ctx) {
+      var t = today(s), d = ctx.q ? (ctx.q.dates || []) : (ctx.show ? (ctx.show.askDays || [ctx.show.day]) : []);
+      return d.filter(function (x) { return num(x) && x > t; }).sort(function (a, b) { return a - b; });
+    }
+    function askDays(s, ctx) {
+      var base = baseDays(s, ctx), cur = (draft.days || []).filter(function (d) { return base.indexOf(d) >= 0; });
+      return cur.length ? cur : base;
+    }
+
+    function flowPanel(s, c, rv) {
+      var f = flowOf(s, c.req);
+      f.rv = rv;
+      if (f.stage === 'GONE') return null;
+      return h('div', { class: 'fp-flow' }, [
+        f.stage === 'VET' || f.stage === 'FLAG' || f.stage === 'ROOMS' ? vetSection(s, f) : null,
+        f.stage === 'FLAG' || f.stage === 'ROOMS' ? verdict(s, f) : null,
+        f.stage === 'ROOMS' ? roomsSoFar(s, f) : null,
+        f.stage === 'BOOKED' || f.stage === 'TOLD' ? bookedCard(s, f) : null
       ]);
     }
 
-    function vet(s, q, v) {
-      if (v.action === 'ASK_BOOKER') {
-        if (!v.available || !v.available.contactId) return;
-        act(function (x) { return SB.Mail.ask(x, 'CONTACT_VET', v.available.contactId, { requestId: q.id }); });
-        return;
-      }
-      /* pressing it does it (user 2026-11-22: "when i click do something it should do it - not take me to the
-         calendar"): onto your list, then done tonight off the clock. No time left tonight: it stays on the list and
-         the refusal says why; pressing it again tomorrow does it then. */
-      var j = listedJob(s, q, v.action), id = j ? j.id : null, r;
-      if (!id) {
-        r = act(function (x) { return SB.Week.addJob(x, 'VET_' + v.action, { requestId: q.id }); });
-        if (!r || r.ok === false || !r.jobId) return;
-        id = r.jobId;
-      }
-      doVet(id);
+    /* ---------------- LOOK INTO THEM: three checks, three rows ---------------- */
+
+    function vetSection(s, f) {
+      var st = f.vet, b = f.b, said = (b && b.vet && b.vet.said) || {}, firstOpen = null;
+      if (!b || !st) return null;
+      if (st.known && !st.flag) return h('section', { class: 'ph-sec fp-vet is-known', aria: { label: L('vetHead') } }, [kicker(L('vetHead')), h('p', { class: 'fp-line', text: L('vetKnown', { band: b.name }) })]);
+      CHECKS.forEach(function (ck) { if (!firstOpen && st.done && st.done[ck] == null) firstOpen = ck; });
+      return h('section', { class: 'ph-sec fp-vet' + (st.vetted ? ' is-vetted' : ''), aria: { label: L('vetHead') }, data: { tut: 'vet', 'tut-ref': f.q.id } }, [
+        kicker(L('vetHead')),
+        st.vetted ? null : h('p', { class: 'fp-line', text: L('vetWhy') }),
+        h('ol', { class: 'fp-checks' }, CHECKS.map(function (ck) { return checkRow(s, f, ck, said, ck === firstOpen); })),
+        st.vetted ? null : bookerCoupon(s, f)
+      ]);
     }
-    function doVet(id) {
-      var r = act(function (x) { return SB.Week.doNow(x, id, {}); });
+    /* what the ask-around turned up: the morning's message about the band */
+    function aroundAnswer(s, bid) {
+      var ms = (s.mail && s.mail.messages) || [], i, m;
+      for (i = ms.length - 1; i >= 0; i--) { m = ms[i]; if (m && m.kind === 'SCENE' && m.refs && m.refs.bandId === bid && !m.refs.askId && !m.refs.showId && m.body) return m.body; }
+      return '';
+    }
+    function checkRow(s, f, ck, said, first) {
+      var st = f.vet, done = !!(st.done && st.done[ck] != null), waiting = ck === 'AROUND' && done && st.waiting, text = '', can, why = '', hrs = vetHours(), name = L('vetRow.' + ck);
+      if (done && !waiting) text = (ck === 'AROUND' ? aroundAnswer(s, f.b.id) : '') || said[ck] || '';
+      if (!done) { can = safe(function () { return SB.Vet.can(s, f.b.id, ck); }, null); if (can && can.ok === false) why = clockWhy(can); }
+      return h('li', { class: ['fp-check', done ? 'is-done' : '', waiting ? 'is-waiting' : ''] }, [
+        h('div', { class: 'fp-check-top' }, done ? [
+          gpic('TICK', 22, 'vk' + ck, 'fp-tick'),
+          h('span', { class: 'fp-check-name', text: up(name) }),
+          h('span', { class: 'fp-check-when', text: up(waiting ? L('vetWaitShort') : L('vetDone')) })
+        ] : [
+          tab('vet-' + ck, costTag(name, hrs), function () { runCheck(f, ck); },
+              { tut: 'vet-' + ck, ref: f.q.id, disabled: !!why, sub: why || null, hot: first && !why, cls: 'fp-check-go', aria: L('vetWhat.' + ck) + ' ' + costTag(name, hrs) + (why ? '. ' + why : '') })
+        ]),
+        h('p', { class: 'fp-check-said' + (done ? ' is-said' : ''), text: done ? (waiting ? L('vetWait') : text) : L('vetWhat.' + ck) })
+      ]);
+    }
+    function runCheck(f, ck) {
+      var bid = f.b.id, qid = f.q.id;
+      act(function (x) {
+        var r = SB.Vet.run(x, bid, ck, { requestId: qid }), v;
+        /* what the check turned up stays on the band, so the row can say it again tomorrow */
+        if (r && r.ok !== false) { v = x.bands[bid] && x.bands[bid].vet; if (v) { if (!v.said) v.said = {}; v.said[ck] = r.text || ''; } }
+        return r;
+      });
+    }
+    /* ASK A BOOKER stays as an optional extra when you have a contact on their route */
+    function bookerCoupon(s, f) {
+      var v = ((f.rv && f.rv.vet) || []).filter(function (x) { return x.action === 'ASK_BOOKER'; })[0], done, out;
+      if (!v) return null;
+      done = v.done != null;
+      out = safe(function () { return SB.Mail.outbox(s).concat(SB.Mail.waiting(s)); }, []).some(function (o) { return o.kind === 'CONTACT_VET' && o.payload && o.payload.requestId === f.q.id; });
+      if (!done && !out && !(v.available && v.available.ok)) return null;
+      if (done || out) return h('p', { class: 'fp-line fp-extra', text: up(L('vetBooker')) + ': ' + (done ? L('vetDone') : L('sent')) });
+      return tab('vet-ASK_BOOKER', costTag(L('vetBooker'), mailHours()), function () {
+        act(function (x) { return SB.Mail.ask(x, 'CONTACT_VET', v.available.contactId, { requestId: f.q.id }); });
+      }, { cls: 'fp-extra', aria: L('vetLong.ASK_BOOKER') });
+    }
+
+    /* ---------------- CHECKS OUT, or what was found ---------------- */
+
+    function verdict(s, f) {
+      var st = f.vet, b = f.b, hot;
+      if (!st || !b || !st.vetted || (st.known && !st.flag)) return null;
+      if (!st.flag) {
+        return h('section', { class: 'fp-clear', aria: { label: L('checksOut') } }, [
+          pic(stampMark(up(L('checksOut')), ink('ballpointBlue'), -5, 'co'), stampW(up(L('checksOut'))), 40, { cls: 'fp-stamp', label: L('checksOut') }),
+          h('p', { class: 'fp-line', text: L('checksOutLine', { band: b.name }) })
+        ]);
+      }
+      hot = hotInk();
+      return h('section', { class: 'fp-found pz-paper', role: 'note', aria: { label: L('foundHead') }, style: { '--hot': hot, '--hot-ink': lightInk(hot) ? T : W } }, [
+        kicker(L('foundHead')),
+        h('p', { class: 'fp-found-t', text: st.flag.text || '' }),
+        f.anyway ? h('p', { class: 'fp-line', text: L('anywayLine') }) : h('p', { class: 'fp-line', text: L('foundLine') }),
+        st.warned != null ? h('p', { class: 'fp-line', text: L('warnedLine') }) : null
+      ]);
+    }
+
+    /* ---------------- the rooms asked so far, and their answers ---------------- */
+
+    function roomsSoFar(s, f) {
+      var show = f.show, kids = [], list, offs, k, a;
+      if (!show) return null;
+      list = safe(function () { return SB.Rooms.askable(s, show.id); }, []) || [];
+      offs = safe(function () { return SB.Rooms.offers(s, show.id); }, []) || [];
+      list.filter(function (r) { return r.asked === 'WAITING'; }).forEach(function (r) {
+        kids.push(h('p', { class: 'fp-waiting', text: up(L('waitingOn', { name: r.contactName || r.name })) + ' · ' + r.name }));
+      });
+      offs.filter(function (o) { return o.status === 'OPEN'; }).forEach(function (o) { kids.push(offerCard(s, o, show.id)); });
+      for (k in (s.asks || {})) {
+        a = s.asks[k];
+        if (a && a.kind === 'ROOM_DATES' && a.showId === show.id && a.status === 'NO' && s.rooms && s.rooms[a.toId]) kids.push(h('p', { class: 'fp-line', text: L('roomNo', { room: s.rooms[a.toId].name }) }));
+      }
+      return kids.length ? h('section', { class: 'ph-sec fp-asked' }, kids) : null;
+    }
+
+    /* a room's answer: the open nights, what it costs, what it wants first; TAKE THE 14TH per night, and NO THANKS */
+    function offerCard(s, o, showId) {
+      var open = o.status === 'OPEN' && o.until >= today(s), needs = (o.needs || []).map(function (n) { return n.text; }).filter(Boolean);
+      return h('div', { class: 'fp-offer pz-paper' + (open ? '' : ' is-closed'), role: 'group', aria: { label: o.room }, data: { tut: 'offer', 'tut-ref': o.roomId } }, [
+        h('p', { class: 'fp-offer-room', text: up(o.room) }),
+        open ? h('p', { class: 'fp-line', text: o.nights ? o.nights + '.' : '' }) : null,
+        h('p', { class: 'fp-line', text: L('offerTerms', { terms: (o.terms && o.terms.words) || L('offerFree') }) }),
+        needs.length ? h('p', { class: 'fp-line', text: L('offerNeeds', { needs: needs.join(' and ') }) }) : null,
+        h('p', { class: 'fp-line fp-offer-until', text: open ? L('offerUntil', { day: SB.time.fmt(o.until, 'short') }) : L('offerSt.' + (o.status === 'OPEN' ? 'LAPSED' : o.status)) }),
+        open ? h('div', { class: 'fp-offer-go' }, (o.open || []).map(function (d, i) {
+          return tab('take-' + o.askId + '-' + d, costTag(L('take', { night: the(d) }), mailHours()), function () { takeNight(o.roomId, showId, d); },
+                     { hot: i === 0, tut: 'offer-take', ref: o.roomId, sub: SB.time.fmt(d, 'short'), aria: L('take', { night: SB.time.fmt(d, 'long') }) + ', ' + o.room });
+        }).concat([tab('nothanks-' + o.askId, L('noThanks'), function () {
+          var r = act(function (x) { return SB.Rooms.passOffer(x, o.roomId, showId); });
+          if (r && r.ok !== false && r.text) SB.UI.toast(r.text, 'info');
+        }, { aria: L('noThanks') + ', ' + o.room })])) : null
+      ]);
+    }
+    function takeNight(roomId, showId, d) {
+      var r = act(function (x) { return SB.Rooms.take(x, roomId, showId, d); }), s, sh;
       if (!r || r.ok === false) return;
-      if (r.answer && r.answer.text) SB.UI.toast(r.answer.text, r.answer.status === 'NO' ? 'no' : 'info');
-      (r.records || []).forEach(function (x) { if (x && x.t === 'OVERTIME' && x.text) SB.UI.toast(x.text, 'info'); });
+      if (r.text) SB.UI.toast(r.text, 'info');
+      /* the band's thread is where the next step is: tell them it's on */
+      s = st(); sh = s && s.shows ? s.shows[showId] : null;
+      if (sh && sh.requestId && convKey !== 'q:' + sh.requestId && convOf(s, 'q:' + sh.requestId)) { openConv('q:' + sh.requestId, 'page'); return; }
+      if (view === 'rooms') view = convKey ? 'page' : 'list';
+      render();
+    }
+
+    /* ---------------- booked: tell them it's on; then the notebook ---------------- */
+
+    function bookedCard(s, f) {
+      var show = f.show, room = show && show.roomId && s.rooms ? s.rooms[show.roomId] : null, sl;
+      if (!show) return null;
+      sl = { night: SB.time.fmt(show.day, 'long'), room: room ? room.name : '' };
+      return h('section', { class: 'fp-booked pz-paper', aria: { label: L('bookedHead') } }, [
+        pic(stampMark(up(L('bookedHead')), ink('brick'), -4, 'bk'), stampW(up(L('bookedHead'))), 40, { cls: 'fp-stamp', label: L('bookedHead') }),
+        h('p', { class: 'fp-line fp-booked-t', text: L(show.status === 'CONFIRMED' || show.status === 'PLAYED' ? 'bookedLine' : 'heldLine', sl) }),
+        f.stage === 'TOLD' ? h('p', { class: 'fp-line fp-next', text: f.q.status === 'ACCEPTED' ? L('doneLine', { band: f.b ? f.b.name : '' }) : L('toldLine') }) : null
+      ]);
+    }
+
+    /* ---------------- the room list inside the phone ---------------- */
+
+    function roomCtx(s, c) {
+      var q = c && c.req ? c.req : null, show = q ? showFor(s, q) : (roomShow && s.shows ? s.shows[roomShow] || null : null), b = q ? bandOfQ(s, q) : null, vs = b ? vstat(s, b.id) : null;
+      return { q: q, show: show, name: b ? b.name : '', anyway: !!(vs && vs.flag && vs.anyway != null) };
+    }
+    function roomsView(s, ctx) {
+      var showId = ctx.show ? ctx.show.id : null, list = safe(function () { return SB.Rooms.askable(s, showId); }, []) || [], days = askDays(s, ctx);
+      return h('div', { class: 'fp-rooms' }, [
+        h('h3', { class: 'fp-h', text: up(L('roomsHead')) }),
+        days.length ? h('p', { class: 'fp-line', text: ctx.name ? L('roomsFor', { band: ctx.name, nights: nightsLong(days) }) : L('roomsOwn', { nights: nightsLong(days) }) }) : null,
+        list.length ? h('ul', { class: 'fp-roomlist' }, list.map(function (r, i) { return roomRow(s, ctx, r, days, i); })) : h('p', { class: 'ph-sys', text: L('roomsNone') })
+      ]);
+    }
+    function roomRow(s, ctx, r, days, i) {
+      var calOpen = draft.cal === r.roomId, pick = draft.pick && draft.pick[r.roomId] ? draft.pick[r.roomId] : days, offer = null, end;
+      if (r.asked === 'OFFER' && ctx.show) offer = (safe(function () { return SB.Rooms.offers(s, ctx.show.id); }, []) || []).filter(function (o) { return o.roomId === r.roomId && o.status === 'OPEN'; })[0] || null;
+      if (offer) end = offerCard(s, offer, ctx.show.id);
+      else if (r.asked === 'WAITING') end = h('p', { class: 'fp-waiting', text: up(L('waitingOn', { name: r.contactName || r.name })) });
+      else if (r.holding) end = h('p', { class: 'fp-line', text: L('roomHere') });
+      else if (!r.canAsk) end = r.why ? h('p', { class: 'fp-why', text: r.why }) : null;
+      else end = tab('ask-' + r.roomId, costTag(L('askAbout', { nights: nightsShort(pick) }), mailHours()), function () { askRoom(ctx, r.roomId, pick); },
+                     { tut: 'room-ask', ref: r.roomId, hot: i === 0, disabled: !pick.length, cls: 'fp-ask', aria: L('askAbout', { nights: nightsLong(pick) }) + ', ' + r.name });
+      return h('li', { class: ['fp-room', 'pz-paper', 'ph-cut' + (i % 3), r.canAsk ? '' : 'is-off'], data: { tut: 'room-row', 'tut-ref': r.roomId } }, [
+        h('div', { class: 'fp-room-top' }, [
+          h('span', { class: 'ph-strip fp-room-name', text: up(r.name) }),
+          r.hasCalendar ? tab('cal-' + r.roomId, L('calChip'), function () { toggleCal(ctx, r.roomId); }, { on: calOpen, pressed: calOpen ? 'true' : 'false', cls: 'fp-chip', aria: L(calOpen ? 'hideCal' : 'seeCal') + ', ' + r.name }) : null
+        ]),
+        h('p', { class: 'fp-room-meta', text: [num(r.cap) ? L('capN', { n: r.cap }) : '', r.costLine || ''].filter(Boolean).join(' · ') }),
+        r.contactName ? h('p', { class: 'fp-room-who', text: L('textWho', { name: r.contactName }) }) : null,
+        r.warning ? hotNote(r.warning) : null,
+        calOpen ? safe(function () { return calendar(s, ctx, r, days, pick); }, null) : null,
+        end
+      ]);
+    }
+    function askRoom(ctx, roomId, days) {
+      var o = { days: days.slice(), anyway: !!ctx.anyway };
+      if (ctx.show) o.showId = ctx.show.id; else if (ctx.q) o.requestId = ctx.q.id;
+      var r = act(function (x) { return SB.Rooms.askDates(x, roomId, o); });
+      if (r && r.ok !== false && r.showId && !ctx.q) roomShow = r.showId;
+      if (r && r.ok !== false) { draft.cal = null; render(); }
+    }
+    /* a calendar room: open its month and start from the band's nights that are open on it */
+    function toggleCal(ctx, roomId) {
+      var s = st(), days, cal, open;
+      if (draft.cal === roomId) { draft.cal = null; render(); return; }
+      draft.cal = roomId;
+      days = askDays(s, ctx);
+      cal = days.length ? safe(function () { return SB.Rooms.publicCalendar(s, roomId, days[0], days[days.length - 1]); }, []) || [] : [];
+      open = cal.filter(function (x) { return x.open && days.indexOf(x.day) >= 0; }).map(function (x) { return x.day; });
+      if (!draft.pick) draft.pick = {};
+      draft.pick[roomId] = open;
+      render();
+    }
+    function calendar(s, ctx, r, days, pick) {
+      var t = today(s), lo, hi, from, to, cal, by = {}, cells = [], d, e, mine, i;
+      if (!days.length) return null;
+      lo = days[0]; hi = days[days.length - 1];
+      from = lo - SB.time.dow(lo); to = hi + 6 - SB.time.dow(hi);
+      cal = safe(function () { return SB.Rooms.publicCalendar(s, r.roomId, Math.max(from, t + 1), to); }, []) || [];
+      cal.forEach(function (x) { by[x.day] = x; });
+      for (i = 0; i < 7; i++) cells.push(h('span', { class: 'fp-cal-dow', aria: { hidden: 'true' }, text: up(SB.time.fmt(from + i, 'dow3')).slice(0, 2) }));
+      for (d = from; d <= to; d++) {
+        e = by[d]; mine = days.indexOf(d) >= 0;
+        if (mine && e && e.open) cells.push(calTick(r.roomId, d, pick.indexOf(d) >= 0));
+        else cells.push(h('span', { class: ['fp-cal-d', !e ? 'is-past' : (e.open ? 'is-open' : 'is-taken'), mine ? 'is-theirs' : '', e && e.mine ? 'is-mine' : ''],
+                                    title: e ? SB.time.fmt(d, 'short') + ': ' + e.label : null, aria: { label: e ? SB.time.fmt(d, 'long') + ', ' + e.label : SB.time.fmt(d, 'long') } }, [
+          h('b', { text: String(SB.time.date(d).d) }), e && !e.open ? h('i', { text: e.label }) : null
+        ]));
+      }
+      return h('div', { class: 'fp-cal' }, [
+        h('div', { class: 'fp-cal-grid', role: 'group', aria: { label: L('seeCal') + ', ' + r.name } }, cells),
+        h('p', { class: 'fp-line', text: pick.length ? L('calPick') : L('calNone') })
+      ]);
+    }
+    function calTick(roomId, d, on) {
+      return h('button', { type: 'button', class: 'fp-cal-d fp-cal-tick pz-hl is-open is-theirs' + (on ? ' is-on' : ''), role: 'checkbox', data: { fk: 'cal-' + roomId + '-' + d },
+                           aria: { checked: on ? 'true' : 'false', label: SB.time.fmt(d, 'long') }, on: { click: function () {
+        var cur = (draft.pick && draft.pick[roomId] ? draft.pick[roomId] : []).slice(), i = cur.indexOf(d);
+        if (i >= 0) cur.splice(i, 1); else cur.push(d);
+        if (!draft.pick) draft.pick = {};
+        draft.pick[roomId] = cur.sort(function (a, b) { return a - b; });
+        render();
+      } } }, [h('b', { text: String(SB.time.date(d).d) }), on ? gpic('TICK', 14, 'ct' + d, 'fp-cal-mark') : null]);
+    }
+
+    /* ---------------- on a message: a room's answer, or trouble with its choices ---------------- */
+
+    function msgExtras(s, m, c) {
+      var out = [], a = m.refs && m.refs.askId && s.asks ? s.asks[m.refs.askId] : null, o, t;
+      if (a && a.kind === 'ROOM_DATES' && a.offer && a.showId) {
+        o = (safe(function () { return SB.Rooms.offers(s, a.showId); }, []) || []).filter(function (x) { return x.askId === a.id; })[0];
+        if (o) out.push(offerCard(s, o, a.showId));
+      }
+      t = SB.Card && SB.Card.trouble ? safe(function () { return SB.Card.trouble(s, m.id); }, null) : null;
+      if (t && t.open) out.push(troubleCard(t));
+      return out;
+    }
+    function troubleCard(t) {
+      return h('div', { class: 'fp-trouble', role: 'group', aria: { label: L('reply') } }, (t.choices || []).map(function (ch, i) {
+        return tab('tr-' + t.messageId + '-' + ch.id, ch.label || ch.id, function () {
+          var r = act(function (x) { return SB.Card.answerTrouble(x, t.messageId, ch.id); });
+          if (r && r.ok !== false && r.text) SB.UI.toast(r.text, 'info');
+        }, { hot: i === 0, sub: ch.likely || null, aria: (ch.label || ch.id) + (ch.likely ? '. ' + ch.likely : '') });
+      }));
     }
 
     /** What you found out about this band, from the week's records, and anything worth knowing: notes in the margin. */
@@ -1054,7 +1406,7 @@
       var bid = q.bandId, log = (s.week && s.week.log) || [], notes = [], seen = {};
       if (bid) log.forEach(function (r) {
         var key = r && r.learned && r.learned.key ? String(r.learned.key) : '';
-        if (!r || r.t !== 'NOTE' || !r.text || seen[r.text]) return;
+        if (!r || r.t !== 'NOTE' || !r.text || seen[r.text] || key.indexOf('vet:') === 0) return;   // the checks say these on their own rows
         if (key.indexOf(':' + bid + ':') < 0 && key.slice(-(bid.length + 1)) !== ':' + bid) return;
         seen[r.text] = 1; notes.push({ text: r.text, day: r.day });
       });
@@ -1076,7 +1428,7 @@
     /* ---------------- the fringe of replies under the thread ---------------- */
 
     function dock(s, c) {
-      var q = c.req, d = decisionFor(s, c), ask = counterAsk(s, c), queued, tabs = [];
+      var q = c.req, d = decisionFor(s, c), ask = counterAsk(s, c), tabs = [], note = null, f, b, why, bb;
       if (d) {
         tabs = (d.options || []).slice(0, 4).map(function (o, i) {
           return tab('dec' + i, o.label || '', function () { if (o.enabled !== false) act(function (x) { return SB.Week.decide(x, d.id, o.id); }); },
@@ -1088,12 +1440,12 @@
         } } }, tabs);
       }
       /* a local band you have not added yet: they go in your band stack only when you say so (user 2026-11-24) */
-      var bb = bandFor(s, c);
+      bb = bandFor(s, c);
       if (bb && bb.local && SB.Bands.inStack && !SB.Bands.inStack(s, bb.id)) {
         tabs.push(tab('addband', L('addBand'), function () {
           var r = act(function (x) { return SB.Bands.addToStack(x, bb.id); });
           if (r && r.ok !== false) SB.UI.toast(L('addedBand', { name: bb.name }), 'info');
-        }, { hot: true, aria: L('addBandL', { name: bb.name }) }));
+        }, { aria: L('addBandL', { name: bb.name }) }));
       }
       if (ask) {
         tabs.push(tab('counter', L('takeIt'), function () {
@@ -1102,65 +1454,77 @@
           act(function (x) { return SB.Mail.ask(x, ask.kind, ask.toId, p); });
         }, { hot: true, aria: L('counter') + ' ' + L('takeIt') }));
       }
-      if (q && !goneQ(q) && view !== 'hold' && view !== 'pass' && view !== 'slip') {
-        queued = queuedFor(s, c).map(function (o) { return o.kind; });
-        /* one yes: BOOK IT says you are interested (a message, if it has not gone yet), makes the show and opens its
-         * card on the room. The hold and the offer are made there (js/ui/screens/shows.js). */
-        /* the yes is a reply: one per date they can do ("Friday works"), or "open the show" once there is one */
-        var sent = queued.indexOf('INTERESTED') >= 0 || !!(s.mail && s.mail.extended && s.mail.extended[q.id]);
-        if (showFor(s, q) || sent) tabs.push(bookTab(s, q, sent, null, true));
-        else (q.dates || []).slice(0, 3).forEach(function (d, i) { tabs.push(bookTab(s, q, sent, d, i === 0, (q.dates || []).length > 1)); });
-        /* one press is a short, kind no, sent now */
-        tabs.push(tab('PASS', L('pass'), function () {
-          var r = act(function (x) { return SB.Mail.reply(x, q.id, 'PASS', { tone: 'SHORT' }); });
-          if (r && r.ok !== false) { view = 'chat'; draft = {}; render(); }
-        }, { done: queued.indexOf('PASS') >= 0, tut: 'req-pass', ref: q.id, aria: L('pass') }));
-        /* "say it another way" (a no with a reason or a lead) was taken off 2026-11-24 (user: "this is dumb"): a no is one press */
+      if (q && !goneQ(q) && view !== 'pass') {
+        /* spec 15: one clear next step, by where the request stands */
+        f = flowOf(s, q); b = f.b;
+        if (f.stage === 'VET') {
+          why = b ? safe(function () { var g = SB.Vet.gate(s, b.id); return g && g.ok === false ? g.why : ''; }, '') : '';
+          note = why || null;
+          tabs.push(passTab(s, q, false));
+          tabs.push(promiseTab(s, q, b));
+        } else if (f.stage === 'FLAG') {
+          if (draft.sure) {
+            note = L('anywaySure');
+            tabs.push(tab('anyway-yes', L('anywayYes'), function () {
+              draft.sure = false;
+              act(function (x) { return SB.Vet.gate(x, b.id, { anyway: true }); });
+            }, { aria: L('anywayYes') }));
+            tabs.push(tab('anyway-no', L('anywayNo'), function () { draft.sure = false; render(); }, { hot: true, aria: L('anywayNo') }));
+          } else {
+            tabs.push(passTab(s, q, true));
+            tabs.push(tab('warn', costTag(L('warnBtn'), warnHours()), function () {
+              var r = act(function (x) { return SB.Vet.warn(x, b.id); });
+              if (r && r.ok !== false && r.text) SB.UI.toast(r.text, 'info');
+            }, { done: f.vet && f.vet.warned != null, disabled: f.vet && f.vet.warned != null, aria: L('warnBtn') }));
+            tabs.push(link('anyway', up(L('anyway')), function () { draft.sure = true; render(); }));
+          }
+        } else if (f.stage === 'ROOMS') {
+          var asked = !!(f.show && safe(function () { return SB.Rooms.askable(s, f.show.id).some(function (r) { return !!r.asked; }); }, false));
+          tabs.push(tab('find-room', L(asked ? 'askAnother' : 'findRoom'), function () { view = 'rooms'; draft.cal = null; render(); },
+                        { hot: !asked, tut: 'find-room', ref: q.id, aria: L('findRoomL') }));
+          tabs.push(passTab(s, q, false));
+          tabs.push(promiseTab(s, q, b));
+        } else if (f.stage === 'BOOKED') {
+          tabs.push(tab('tell', costTag(L('tell'), mailHours()), function () {
+            act(function (x) { return SB.Mail.tellBand(x, q.id, { anyway: f.anyway }); });
+          }, { hot: true, tut: 'tell-band', ref: q.id, aria: L('tellL', { band: b ? b.name : '' }) }));
+          if (f.show) tabs.push(link('deal', L('changeDeal'), function () { SB.UI.go('show', { showId: f.show.id, row: 'deal' }); }, { tut: 'change-deal' }));
+        } else if (f.stage === 'TOLD' && f.show && f.show.status !== 'PLAYED') {
+          tabs.push(tab('notebook', L('openNotebook'), function () { SB.UI.go('show', { showId: f.show.id }); }, { hot: true, tut: 'open-notebook', ref: q.id, aria: L('openNotebook') }));
+        }
       }
-      return tabs.length ? h('div', { class: 'ph-fringe ph-dock', role: 'group', aria: { label: L('reply') } }, tabs) : null;
+      tabs = tabs.filter(Boolean);
+      if (!tabs.length && !note) return null;
+      return h('div', { class: 'ph-fringe ph-dock fp-dock', role: 'group', aria: { label: L('reply') } }, [
+        note ? h('p', { class: 'fp-dock-why', text: note }) : null
+      ].concat(tabs));
     }
-
-    /* ---------------- hold a room ---------------- */
+    /* one press is a short, kind no, sent now ("say it another way" was taken off 2026-11-24) */
+    function passTab(s, q, big) {
+      var queued = queuedFor(s, { req: q, msgs: [], key: 'q:' + q.id }).some(function (o) { return o.action === 'PASS' || o.kind === 'PASS'; });
+      return tab('PASS', L('pass'), function () {
+        var r = act(function (x) { return SB.Mail.reply(x, q.id, 'PASS', { tone: 'SHORT' }); });
+        if (r && r.ok !== false) { view = 'chat'; draft = {}; render(); }
+      }, { done: queued, big: !!big, hot: !!big, tut: 'req-pass', ref: q.id, aria: L('pass') });
+    }
+    /* a local band asking for a show can be told "I'll get you on something" (SB.Card.promise) */
+    function promiseTab(s, q, b) {
+      var made;
+      if (!b || q.kind !== 'LOCAL_ASK' || !SB.Card || !SB.Card.promise) return null;
+      made = SB.Card.promises ? safe(function () { return SB.Card.promises(s).some(function (p) { return p.bandId === b.id; }); }, false) : false;
+      return tab('promise', L('promise'), function () {
+        var r = act(function (x) { return SB.Card.promise(x, b.id); });
+        if (r && r.ok !== false) SB.UI.toast(r.text || L('promised', { band: b.name }), 'info');
+      }, { done: made, disabled: made, tut: 'promise', ref: q.id, aria: made ? L('promised', { band: b.name }) : L('promiseL', { band: b.name }) });
+    }
 
     function showFor(s, q) {
       var id, x;
       for (id in (s.shows || {})) { x = s.shows[id]; if (x.requestId === q.id && x.status !== 'CANCELLED') return x; }
       return null;
     }
-
-    /* BOOK IT: the one way to say yes to a band's dates. The message costs what any message costs (SB.Config.MAIL.hours),
-     * said on the tab; when tonight has no room for it the tab says why and does nothing. */
     function mailHours() { return SB.Config.MAIL && num(SB.Config.MAIL.hours) ? SB.Config.MAIL.hours : 0.5; }
     function costTag(label, hours) { return SB.Clock && SB.Clock.tag ? SB.Clock.tag(label, hours) : label; }
-    function bookTab(s, q, sent, day, first, many) {
-      var show = showFor(s, q), need = !sent && !show, hours = need ? mailHours() : 0,
-          dow = num(day) ? SB.time.fmt(day, many && sameDow(q) ? 'short' : 'dow') : '',
-          fit = need ? (safe(function () { return SB.Week.fits(s, hours); }, null) || { ok: true }) : { ok: true }, ok = fit.ok !== false,
-          why = ok ? '' : ((SB.Clock && SB.Clock.why ? SB.Clock.why(fit) : fit.why) || ''),
-          guide = need ? safe(function () { return SB.Tutorial && SB.Tutorial.current ? SB.Tutorial.current(s) : null; }, null) : null;
-      /* the walkthrough builds the one show it names: another band's yes waits (fix-list 0.6) */
-      if (guide && guide.step === 'ANSWER' && guide.requestId && guide.requestId !== q.id) { ok = false; why = word('refuse.FIRST_SHOW', 'Do the first show first.'); }
-      return tab(first ? 'BOOK' : 'BOOK-' + day, show ? L('toShow') : costTag(dow ? L('works', { dow: dow }) : L('book'), hours), function () {
-        var r;
-        if (!ok) return;
-        if (num(day)) draft.day = day;
-        if (need) { r = act(function (x) { return SB.Mail.reply(x, q.id, 'INTERESTED'); }); if (!r || r.ok === false) return; }
-        toCard(q, 'room');
-      }, { hot: ok && first, disabled: !ok, sub: why || null, tut: first ? 'req-book' : null, ref: first ? q.id : null,
-           aria: (show ? L('toShowL') : (dow ? L('worksL', { dow: dow }) : L('bookL'))) + (why ? '. ' + why : '') });
-    }
-    /* two dates on the same weekday (a week apart) are told apart by the date, not the day */
-    function sameDow(q) {
-      var seen = {};
-      return (q.dates || []).some(function (d) { var k = SB.time.fmt(d, 'dow'); if (seen[k]) return true; seen[k] = 1; return false; });
-    }
-
-    /* the show this request is for (made now if there is none yet), opened at a row of its card */
-    function toCard(q, row) {
-      var show = showFor(st(), q), sid = show ? show.id : null, r;
-      if (!sid) { r = act(function (x) { return SB.Shows.create(x, { requestId: q.id }); }); if (!r || r.ok === false) return; sid = r.showId; }
-      SB.UI.go('show', { showId: sid, row: row, day: num(draft.day) ? draft.day : null });
-    }
 
     /* ---------------- pass ---------------- */
 
@@ -1184,11 +1548,25 @@
 
     /* ---------------- open where asked ---------------- */
 
+    /* params: { messageId } opens its thread; { requestId } a band's request; { tab: 'feed', showId } THE FEED (the
+     * ratings run ends there); { view: 'rooms', showId } the room list for a show (FIND A ROOM on the notebook's page) */
     if (params && params.messageId) {
       safe(function () { var s = st(), m = SB.Mail.message(s, params.messageId); if (m) openConv(keyOf(s, m)); }, null);
+    } else if (params && /^feed$/i.test(String(params.tab || ''))) {
+      pane = 'FEED'; feedShow = params.showId || null; feedAfter = !!params.after; viaFeed = params.via === 'feed';
+    } else if (params && ((params.view === 'rooms' && params.showId) || params.rooms)) {
+      if (params.rooms && !params.showId) params = { view: 'rooms', showId: params.rooms, days: params.days };   // the show page sends { rooms: showId }
+      safe(function () {
+        var s = st(), sh = s && s.shows ? s.shows[params.showId] : null;
+        if (!sh) return;
+        if (sh.requestId && convOf(s, 'q:' + sh.requestId)) { convKey = 'q:' + sh.requestId; view = 'rooms'; }
+        else { roomShow = sh.id; view = 'rooms'; }
+      }, null);
+    } else if (params && params.requestId) {
+      safe(function () { if (convOf(st(), 'q:' + params.requestId)) openConv('q:' + params.requestId, 'page'); }, null);
     }
-    if (view === 'list') render();
-    return { update: render, unmount: function () { alive = false; if (ro) { try { ro.disconnect(); } catch (e) { /* fine */ } ro = null; } } };
+    if (!drawn) render();
+    return { update: render, unmount: function () { alive = false; dropFeed(); if (ro) { try { ro.disconnect(); } catch (e) { /* fine */ } ro = null; } } };
   }
 
   /** a rubber stamp: a double box and stencil capitals, crooked, in one ink */

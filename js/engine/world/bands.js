@@ -410,8 +410,11 @@ SB.module('Bands', function (SB) {
   /* trust                                                               */
   /* ------------------------------------------------------------------ */
 
+  /* Trust events of spec 15 that C.TRUST_EVENTS does not list (config is not this lane's to edit): a kept promise. */
+  var MORE_TRUST = { PROMISE_KEPT: { size: (C.CARD && C.CARD.PROMISE && C.CARD.PROMISE.trust) || 3, fade: 26, keep: 1 } };
+
   function addTrust(state, bandId, k, ctx) {
-    var b = getBand(state, bandId, 'Bands.addTrust'), T = C.TRUST_EVENTS[k];
+    var b = getBand(state, bandId, 'Bands.addTrust'), T = C.TRUST_EVENTS[k] || MORE_TRUST[k];
     if (!T) SB.fail('Bands.addTrust', 'unknown trust event ' + k);
     ctx = ctx || {};
     var before = trust(state, bandId);
@@ -458,9 +461,43 @@ SB.module('Bands', function (SB) {
     return (b.hid.needs || []).indexOf('ALL_AGES') >= 0 && show && show.door && show.door.ages === 'A21';
   }
 
+  /* Spec 15 section 5: how much a band has been playing (shows in the last BUSY_DAYS days, and the ones already booked
+   * that close to this show), whether it is a band that tours, and whether the player stiffed it at a settle. */
+  var BUSY_DAYS = 30;
+  function playsLately(state, b, showDay, exceptShowId) {
+    var day = today(state), n = 0;
+    (b.plays || []).forEach(function (p) { if (p <= day && day - p <= BUSY_DAYS) n++; });
+    if (typeof showDay === 'number') {
+      Object.keys(state.shows || {}).forEach(function (sid) {
+        var s = state.shows[sid];
+        if (sid === exceptShowId || !s || s.status === 'CANCELLED' || s.status === 'PLAYED' || !s.bill || !s.bill.slots) return;
+        if (Math.abs(s.day - showDay) > BUSY_DAYS) return;
+        s.bill.slots.forEach(function (sl) { if (sl.bandId === b.id) n++; });
+      });
+      (state.otherShows || []).forEach(function (o) {
+        if (!o || o.status === 'PLAYED' || o.status === 'CANCELLED' || !o.bands || o.bands.indexOf(b.id) < 0) return;
+        if (Math.abs(o.day - showDay) <= BUSY_DAYS) n++;
+      });
+    }
+    return n;
+  }
+  function tours(state, b) {
+    if (!b.local || b.tours === true) return true;
+    return Object.keys(state.tours || {}).some(function (k) { var t = state.tours[k]; return t && t.bandId === b.id; });
+  }
+  function stiffed(state, b) {
+    var s = b.hid ? b.hid.stiffed : null, W = C.SETTLE && C.SETTLE.stiffed;
+    if (s === true) return true;
+    if (s && typeof s === 'object') return typeof s.until === 'number' ? week(state) < s.until : true;   // the settle writes { week, until, yes, showId }
+    if (typeof s !== 'number' || !W) return false;
+    return week(state) - s < (W.weeks || 26);
+  }
+
   function judge(state, b, ask) {
     var pl = ask.payload || {}, show = state.shows && state.shows[pl.showId], day = today(state);
     var tv = trust(state, b.id).value, myTier = tier(state, b, 'city');
+    var Y = C.YES, lots = playsLately(state, b, show ? show.day : null, show ? show.id : null);
+    var busyLots = lots >= (Y.busyPlays || 3), onRoad = tours(state, b), wasStiffed = stiffed(state, b);
     var top = topOther(state, show, b.id), billS = 0, slotS = 0, moneyS, roomS = 0, worn = false;
     if (top) {
       billS = U.clamp(2 * affinity(state, b.genre, top.genre, 1) - 1 + 0.25 * (tier(state, top, 'city') - myTier), -1, 1);
@@ -475,8 +512,13 @@ SB.module('Bands', function (SB) {
     (b.plays || []).forEach(function (p) { if (p <= day && day - p <= C.YES.wornDays) worn = true; });
     var yes = C.YES.base + C.YES.perTrust * (tv - 30) + C.YES.bill * billS + C.YES.slot * slotS + C.YES.money * moneyS +
               C.YES.room * roomS + (worn ? C.YES.worn : 0) + (pl.inPerson ? C.WAIT.LOCAL_BAND.inPersonYes : 0);
+    /* spec 15 section 5: popular, busy and touring bands say no more; a band you stiffed remembers */
+    if (!b.isPlayer) {
+      yes += (Y.perTier || 0) * Math.max(0, myTier - (Y.tierFree || 0)) + (busyLots ? (Y.busy || 0) : 0) + (onRoad ? (Y.tours || 0) : 0) +
+             (wasStiffed && C.SETTLE && C.SETTLE.stiffed ? (C.SETTLE.stiffed.yes || 0) : 0);
+    }
     return { yes: U.clamp(yes, C.YES.min, C.YES.max), trust: tv, bill: billS, money: moneyS, room: roomS, worn: worn, fee: f,
-             show: show, daysOut: show ? show.day - day : 99 };
+             show: show, daysOut: show ? show.day - day : 99, busy: busyLots, plays: lots, tours: onRoad, stiffed: wasStiffed, tier: myTier };
   }
 
   /** Why a band said no, as the content key of people.band. */
@@ -484,8 +526,39 @@ SB.module('Bands', function (SB) {
     if (!free) return 'ASK_NO_BUSY';
     if (j.room < 0) return 'ASK_NO_ROOM';
     if (j.worn) return 'ASK_NO_PLAYED_OUT';
+    if (j.busy) return 'PLAYING_LOTS';             // spec 15: a band that has been playing a lot says so plainly
     if (j.bill < 0) return 'ASK_NO_BILL';
+    if (j.stiffed) return 'STIFFED';
+    if (j.tours) return 'ON_THE_ROAD';
     return 'ASK_NO_BUSY';
+  }
+
+  /* The no of spec 15 (content in js/content/events-card.js, SB.Content.card.no): playing a lot, on the road, stiffed. */
+  function cardNo(state, b, key, slots) {
+    var g = contactGen(state, b), path = 'card.no.' + key;
+    if (SB.text.has(path + '.' + g)) return say(state, path + '.' + g, slots);
+    if (SB.text.has(path)) return say(state, path, slots);
+    return lineFor(state, b, 'ASK_NO_BUSY', slots);
+  }
+
+  /* Money up front (spec 15 section 4, C.CARD.UPFRONT): a band of that tier wants part of its money when it says yes.
+   * Charged here, kept on the ask (ask.upfront) until SB.Card copies it onto the slot (slot.upfront), where the night's
+   * settle counts it against what the band is owed. Never during the walkthrough. */
+  function upfrontOf(state, b, fee) {
+    var U0 = C.CARD && C.CARD.UPFRONT;
+    if (!U0 || !b || !b.local || b.isPlayer || !(fee > 0)) return 0;
+    if ((b.tierPublic || 0) < U0.tier) return 0;
+    return Math.max(5, Math.round(fee * U0.share / 5) * 5);
+  }
+  function chargeUpfront(state, b, ask, show) {
+    var pl = ask.payload || {}, amt = upfrontOf(state, b, pl.fee || 0), r;
+    if (!amt || ask.upfront) return 0;
+    if (SB.Tutorial && SB.Tutorial.walking && SB.Tutorial.walking(state)) return 0;
+    if (!SB.Money || !SB.Money.spend) return 0;
+    r = SB.Money.spend(state, amt, 'LOCAL', b.name + ' (up front)', { bandId: b.id, showId: show ? show.id : null });
+    if (!r || r.ok === false) { ask.upfrontShort = amt; return 0; }
+    ask.upfront = amt;
+    return amt;
   }
 
   function bandSlots(state, b, show, extra) {
@@ -533,12 +606,19 @@ SB.module('Bands', function (SB) {
       var will0 = (ask.hid && ask.hid.will) || 'NO', status = will0, text, counter0 = null, j2 = judge(state, b, ask);
       var free0 = show ? isFreeExcept(state, b, show.day, show.id) : active(b);
       if ((status === 'YES' || status === 'COUNTER') && (!free0 || ended(b))) status = 'NO';
-      if (status === 'YES') text = lineFor(state, b, 'ASK_YES', bandSlots(state, b, show, { fee: pl.fee }));
+      if (status === 'YES') {
+        text = lineFor(state, b, 'ASK_YES', bandSlots(state, b, show, { fee: pl.fee }));
+        var up = chargeUpfront(state, b, ask, show);
+        if (up && SB.text.has('card.upfrontPaid')) text += ' ' + say(state, 'card.upfrontPaid', bandSlots(state, b, show, { amount: up }));
+      }
       else if (status === 'COUNTER') {
         counter0 = (ask.hid && ask.hid.counter) ? U.copy(ask.hid.counter) : U.copy(pl);
         counter0.fee = j2.fee.amount; counter0.pay = j2.fee.pay;
         text = lineFor(state, b, 'WANTS_MONEY', bandSlots(state, b, show, { fee: j2.fee.amount }));
-      } else if (status === 'NO') text = lineFor(state, b, noKey(state, b, j2, free0), bandSlots(state, b, show));
+      } else if (status === 'NO') {
+        var nk = noKey(state, b, j2, free0);
+        text = nk.indexOf('ASK_NO_') === 0 ? lineFor(state, b, nk, bandSlots(state, b, show)) : cardNo(state, b, nk, bandSlots(state, b, show));
+      }
       else text = '';
       return { status: status, text: text, counter: counter0, records: [] };
     }
@@ -705,6 +785,11 @@ SB.module('Bands', function (SB) {
     slots.forEach(function (sl) { if (sl.role === 'TOURING' && state.bands[sl.bandId]) touring = state.bands[sl.bandId]; });
     if (demand && demand.reach) reach = U.mean(demand.reach);
     var zoneKind = state.zones[show.zoneId] ? state.zones[show.zoneId].kind : 'CITY';
+    /* RUB (spec 15 section 4): a small band on a bill with a much bigger one grows faster when the room fills */
+    var growth = {}, roomCap = state.rooms[show.roomId] ? (state.rooms[show.roomId].cap || 0) : 0;
+    if (SB.Card && SB.Card.factors && C.CARD && C.CARD.RUB && roomCap > 0 && heads / roomCap >= C.CARD.RUB.fill) {
+      growth = SB.Card.factors(state, show).growth || {};
+    }
 
     slots.forEach(function (sl, i) {
       var b = state.bands[sl.bandId];
@@ -715,7 +800,8 @@ SB.module('Bands', function (SB) {
       var cameFor = (byBand[b.id] || 0) * scaleH, newEars = Math.max(0, present - cameFor);
       var pos = slots.length > 1 && i === 0 ? 'opening' : (i === peakIdx || (sets[i] && sets[i].peak) ? 'peak' :
                 (peakIdx >= 0 && i > peakIdx ? 'closingAfterPeak' : 'middle'));
-      var dD = newEars * C.EAR_CONV * Math.pow((b.hid.live || 60) / C.EAR.liveRef, C.EAR.liveExp) * fitMean(state, b, demand) * C.EAR.slot[pos];
+      var dD = newEars * C.EAR_CONV * Math.pow((b.hid.live || 60) / C.EAR.liveRef, C.EAR.liveExp) * fitMean(state, b, demand) * C.EAR.slot[pos] *
+               (typeof growth[b.id] === 'number' ? growth[b.id] : 1);
       var z = show.zoneId || 'city';
       b.hid.draw[z] = r2((b.hid.draw[z] || drawIn(state, b, z)) + dD);
       b.hid.drawPeak = Math.max(b.hid.drawPeak || 0, b.hid.draw[b.local ? (b.zoneId || 'city') : 'city'] || 0);
@@ -1100,7 +1186,19 @@ SB.module('Bands', function (SB) {
     get: get, list: list, card: card, tier: tier, publicDraw: publicDraw, fresh: fresh, isFree: isFree, fee: fee,
     replyWindow: replyWindow, yesWords: yesWords, filledLine: filledLine, cancelLine: cancelLine, ensurePlayerBand: ensurePlayerBand, answerAsk: answerAsk, addTrust: addTrust, trust: trust, removeMember: removeMember,
     afterShow: afterShow, weekly: weekly,
+    /* spec 15: what judge reads besides trust (for the show page), and the share a band wants up front */
+    playsLately: function (state, bandId, showId) {
+      var b = getBand(state, bandId, 'Bands.playsLately'), s = showId && state.shows ? state.shows[showId] : null;
+      return playsLately(state, b, s ? s.day : null, s ? s.id : null);
+    },
+    upfront: function (state, bandId, fee) { return upfrontOf(state, getBand(state, bandId, 'Bands.upfront'), fee); },
+    tours: function (state, bandId) { return tours(state, getBand(state, bandId, 'Bands.tours')); },
+    /* the age profile anyone can see (7.2 without the hidden crossover): [kids, middle, old heads] */
+    profile: function (state, bandId) { return profile(state, getBand(state, bandId, 'Bands.profile')).slice(); },
     trim: trim,
+    /* not in the manifest: for the harness's balance probes */
+    judge: function (state, ask) { return judge(state, getBand(state, ask.toId, 'Bands.judge'), ask); },
+    isFreeExcept: function (state, bandId, day, showId) { return isFreeExcept(state, getBand(state, bandId, 'Bands.isFreeExcept'), day, showId); },
     /* the player's own band (fix list 4.9): a free local act with a small crowd of friends, flagged playerBand, made once
        at setup. It plays by the same rules as the other locals (trust, wear, growth); only its ask is nothing. */
     addPlayerBand: addPlayerBand,

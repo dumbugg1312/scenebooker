@@ -15,10 +15,13 @@ SB.module('Shows', function (SB) {
     setCrew: function () { return { ok: true }; },
     setInsurance: function () { return { ok: true }; },
     addBand: function () { return undefined; },
+    addOwnBand: function () { return { ok: true }; },
+    setHouseRules: function () { return { ok: true }; },
     dropBand: function () { return { ok: true }; },
     lock: function () { return undefined; },
     onConfirmed: function () { return []; },
     move: function () { return { ok: true }; },
-    cancel: function () { return { ok: true, records: [] }; }
+    cancel: function () { return { ok: true, records: [] }; },
+    tellOff: function () { return { ok: true, records: [] }; }
   };
 });

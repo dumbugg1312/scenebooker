@@ -10,7 +10,7 @@ SB.Cities.register('greensboro-nc', {
            'the piety hill annex', 'gate city garage', 'mill pond social hall', 'the kudzu room', 'spring garden carport', 'boro hardware',
            'the lowe lot warehouse', 'dogwood fellowship hall', 'lindley lot', 'the wendover annex', 'freight door hall', 'carolina hosiery loft'],
   /* The dossier's invented venue names are in banned: research, not content, unchecked. */
-  blocklist: ['cook out*', 'news & record*', 'yes! weekly*', 'triad city beat*', 'uncg*', 'a&t*', 'central carolina fair*', 'waffle house*'],
+  blocklist: ['cook out*', 'news & record*', 'yes! weekly*', 'triad city beat*', 'uncg*', 'north carolina a&t*', 'nc a&t*', 'a&t aggies*', 'a&t homecoming*', 'central carolina fair*', 'waffle house*'],
 
   blurb: ['A flat, tree-covered Piedmont city built on textiles, tobacco and rail, the biggest of the three Triad cities, with two big universities and a small downtown that was hollowed out and partly revived.',
           'Two universities feed the porches and carports, but the crowd turns over every four years. Everyone needs a car, shows are found rather than stumbled on, and rooms open and shut every few years as leases rise.'],

@@ -311,7 +311,7 @@ SB.module('Chapters', function (SB) {
       open: function () { return {}; },
       close: function (state, c) {
         var t = c.story.tutorial;
-        return (c.story.seen.indexOf('GOING_AWAY_open') >= 0 || !t.on || t.step !== 'ANSWER' || c.played > 0 || week(state) > 0) ? {} : false;
+        return (c.story.seen.indexOf('GOING_AWAY_open') >= 0 || !t.on || (t.step !== 'TIME' && t.step !== 'REQUEST' && t.step !== 'ANSWER') || c.played > 0 || week(state) > 0) ? {} : false;
       }
     },
     DOORS_AT_8: {

@@ -77,7 +77,9 @@ body.cb-dragging { user-select: none; }
 /* ---------- the clipboards ---------- */
 .cb-clips { display: flex; flex-wrap: wrap; gap: calc(var(--p) * 36) calc(var(--p) * 34); align-items: flex-start; padding: calc(var(--p) * 16) calc(var(--p) * 8) calc(var(--p) * 8); }
 .cb-clipwrap { position: relative; }
-.cb-clip-flyer { position: absolute; right: calc(var(--p) * 16); top: calc(var(--p) * 96); transform: rotate(5deg); pointer-events: none; box-shadow: calc(var(--p) * 3) calc(var(--p) * 4) 0 rgba(0, 0, 0, .55); line-height: 0; }
+/* the show's flyer is tucked under the clip's bottom-right corner, hanging a little off the board: clear of the
+   next-step note (it runs the board's whole width) and of the stamp in the bottom-left */
+.cb-clip-flyer { position: absolute; right: calc(var(--p) * -30); top: calc(var(--p) * 176); transform: rotate(5deg); pointer-events: none; box-shadow: calc(var(--p) * 3) calc(var(--p) * 4) 0 rgba(0, 0, 0, .55); line-height: 0; }
 .cb-blank { width: calc(var(--p) * 230); height: calc(var(--p) * 380); }
 .cb-blank-ctl { position: absolute; left: calc(var(--p) * 18); right: calc(var(--p) * 18); top: calc(var(--p) * 200); display: flex; flex-direction: column; align-items: center; gap: calc(var(--p) * 8); }
 .cb-box { align-self: flex-end; }

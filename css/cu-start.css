@@ -55,7 +55,9 @@
 /* saved games: a short stack of tapes, small */
 .st-tapebox { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--p) * 10); padding-left: calc(var(--p) * 10); }
 .st-tapes { display: flex; flex-wrap: wrap; align-items: flex-start; margin: 0; padding: 0; }
-.st-tape { list-style: none; margin: 0 calc(var(--p) * -30) 0 0; transform: rotate(var(--rot, 0deg)); }
+/* the saves stand side by side with a little air: overlapped, the next tape hid the end of the name ("CARPORT WEATHE")
+   and the "saved ... ago" captions ran into each other */
+.st-tape { list-style: none; margin: 0 calc(var(--p) * 10) 0 0; transform: rotate(var(--rot, 0deg)); }
 .st-tape:nth-child(2) { margin-top: calc(var(--p) * 14); }
 .st-tape:nth-child(3) { margin-top: calc(var(--p) * 5); }
 .st-tapes--all { max-width: calc(var(--p) * 700); gap: calc(var(--p) * 8) 0; max-height: calc(var(--p) * 190); overflow-y: auto; padding: calc(var(--p) * 6) calc(var(--p) * 40) calc(var(--p) * 10) calc(var(--p) * 4); }

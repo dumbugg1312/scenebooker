@@ -1,0 +1,155 @@
+/* Scene Booker: css/flow-pasteup.css (spec 15 section 6). The paste-up mode of the flyer desk (js/art/flyerdesk.js, drawn by
+   js/art/pasteup.js). The same 1180 x 690 board on the cutting mat as the roll desk (css/flyerdesk.css), in stage units (--p):
+   the scrap tray on the left, the sheet taped down in the middle (never turned, so a drag lands where the finger is), the
+   picked piece's tools, the checklist and the print buttons on the right. Paper, tape and typed strips only. Prefix pu-. */
+
+.pu-stage { font-family: var(--f-type); }
+.pu-stage .pu-head { position: absolute; left: calc(var(--p) * 8); top: calc(var(--p) * 6); z-index: 30; max-width: calc(var(--p) * 300); }
+.pu-stage .pu-head .sb-fd-sub { display: block; overflow: hidden; text-overflow: ellipsis; }
+
+/* every small control on the mat: a cut strip of black tape with typed caps */
+.pu-btn { border: 0; border-radius: 0; background: var(--toner); color: var(--pp-bond); font: calc(var(--fs) * 12)/1.1 var(--f-type); letter-spacing: .04em; text-transform: uppercase;
+  padding: calc(var(--p) * 5) calc(var(--p) * 9); min-height: calc(var(--p) * 28); clip-path: var(--edge-cut-2); cursor: pointer; }
+.pu-btn:hover:not([disabled]):not(.pu-slip, .pu-roll) { background: var(--toner-mid); }
+.pu-btn.pu-slip:hover:not([disabled], [aria-pressed="true"]), .pu-bar .pu-roll:hover:not([disabled]) { background: var(--pp-buff); }   /* black words: stay on paper */
+.pu-btn:active:not([disabled]) { translate: calc(var(--p) * 1) calc(var(--p) * 1); }
+.pu-btn:disabled { opacity: .62; cursor: default; }
+.pu-btn.pu-slip { background: var(--pp-bond); color: var(--toner); }
+.pu-btn.pu-slip[aria-pressed="true"] { background: var(--toner); color: var(--pp-bond); }
+.pu-btn.pu-del { background: var(--late); color: var(--pp-white); }
+.pu-k { font: calc(var(--fs) * 11)/1.1 var(--f-type); letter-spacing: .06em; text-transform: uppercase; color: var(--toner-mid); }
+.pu-note { margin: calc(var(--p) * 4) 0; font: calc(var(--fs) * 12)/1.3 var(--f-type); color: var(--toner-mid); }
+.pu-h { display: inline-block; margin: 0 0 calc(var(--p) * 6); padding: calc(var(--p) * 3) calc(var(--p) * 7); background: var(--toner); color: var(--pp-bond);
+  font: calc(var(--fs) * 12)/1.1 var(--f-type); letter-spacing: .08em; text-transform: uppercase; font-weight: 400; }
+.pu-h--pick { display: block; padding: 0; background: none; color: var(--toner); font-size: calc(var(--fs) * 14); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------------- the top strip ---------------- */
+.pu-bar { position: absolute; left: calc(var(--p) * 312); top: calc(var(--p) * 4); z-index: 20; width: calc(var(--p) * 494); height: calc(var(--p) * 36);
+  display: flex; align-items: center; gap: calc(var(--p) * 6); }
+.pu-stage .pu-auto { border: 0; border-radius: 0; --paper: var(--pp-salmon); --edge: var(--edge-cut-1); color: var(--toner); padding: calc(var(--p) * 6) calc(var(--p) * 12);
+  font: calc(var(--fs) * 14)/1 var(--f-type); letter-spacing: .05em; text-transform: uppercase; transform: rotate(-1.2deg); cursor: pointer; }
+.pu-stage .pu-auto:hover:not([disabled]) { translate: 0 calc(var(--p) * -2); }
+.pu-stage .pu-auto:active:not([disabled]) { translate: calc(var(--p) * 2) calc(var(--p) * 2); }
+.pu-bar .pu-roll { margin-left: auto; background: var(--pp-blue); color: var(--toner); }
+
+/* ---------------- the tray of scraps ---------------- */
+.pu-stage .pu-tray { position: absolute; left: calc(var(--p) * 8); top: calc(var(--p) * 44); z-index: 10; width: calc(var(--p) * 294); height: calc(var(--p) * 640);
+  box-sizing: border-box; padding: calc(var(--p) * 8); display: flex; flex-direction: column; --paper: var(--pp-kraft); --edge: var(--edge-cut-1); }
+.pu-tabs { display: flex; gap: calc(var(--p) * 4); flex: none; }
+.pu-tab { flex: 1; border: 0; border-radius: 0; background: var(--toner); color: var(--pp-bond); padding: calc(var(--p) * 6) calc(var(--p) * 4);
+  font: calc(var(--fs) * 11)/1.1 var(--f-type); letter-spacing: .04em; text-transform: uppercase; clip-path: var(--edge-cut-2); cursor: pointer; }
+.pu-tab.is-on { background: var(--pp-bond); color: var(--toner); }
+.pu-panel { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: calc(var(--p) * 8) calc(var(--p) * 4) calc(var(--p) * 4);
+  display: flex; flex-direction: column; gap: calc(var(--p) * 7); }
+.pu-own { display: flex; flex-direction: column; gap: calc(var(--p) * 4); padding-bottom: calc(var(--p) * 4); border-bottom: calc(var(--p) * 1.5) dashed var(--toner-soft); }
+.pu-own .pu-k { display: flex; flex-direction: column; gap: calc(var(--p) * 3); color: var(--toner); }
+.pu-own .pu-btn { align-self: flex-start; }
+.pu-own-in { box-sizing: border-box; width: 100%; border: calc(var(--p) * 2) solid var(--toner); border-radius: 0; background: var(--pp-white); color: var(--toner);
+  padding: calc(var(--p) * 4) calc(var(--p) * 6); font: calc(var(--fs) * 13)/1.2 var(--f-type); }
+.pu-own-in::placeholder { color: var(--toner-hint); }
+.pu-own-in:focus-visible { outline: calc(var(--p) * 3) solid var(--hl-solid); outline-offset: 0; }
+.pu-panel > .pu-note { margin: 0; color: var(--toner); }
+.pu-stage .pu-scrap { flex: none; border: 0; border-radius: 0; --paper: var(--pp-white); --edge: var(--edge-cut-2); color: var(--toner); text-align: left;
+  padding: calc(var(--p) * 6) calc(var(--p) * 10); font: calc(var(--fs) * 13)/1.2 var(--f-type); letter-spacing: .03em; white-space: pre-line; overflow-wrap: anywhere;
+  touch-action: pan-y; cursor: grab; transform: rotate(-.6deg); display: flex; justify-content: space-between; align-items: flex-start; gap: calc(var(--p) * 6); }
+.pu-stage .pu-scrap:nth-child(odd) { transform: rotate(.5deg); }
+.pu-stage .pu-scrap.is-needed { --paper: var(--pp-buff); }
+.pu-stage .pu-scrap:hover:not([disabled]) { translate: calc(var(--p) * 2) 0; }
+.pu-stage .pu-scrap.is-on .pu-scrap-t { opacity: .72; }
+.pu-scrap-on { flex: none; font: calc(var(--fs) * 10)/1.2 var(--f-type); text-transform: uppercase; letter-spacing: .05em; color: var(--toner-mid); }
+.pu-chips { display: flex; flex-wrap: wrap; gap: calc(var(--p) * 4); }
+.pu-chip { border: 0; border-radius: 0; background: var(--pp-bond); color: var(--toner); padding: calc(var(--p) * 4) calc(var(--p) * 7);
+  font: calc(var(--fs) * 11)/1.1 var(--f-type); text-transform: uppercase; letter-spacing: .04em; clip-path: var(--edge-cut-3); cursor: pointer; }
+.pu-chip.is-on { background: var(--toner); color: var(--pp-bond); }
+.pu-pics { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--p) * 6); }
+.pu-pic { border: 0; border-radius: 0; padding: calc(var(--p) * 4); background: var(--pp-white); aspect-ratio: 1; touch-action: pan-y; cursor: grab;
+  box-shadow: calc(var(--p) * 2) calc(var(--p) * 2) 0 rgba(0, 0, 0, .35); }
+.pu-pic:nth-child(3n+1) { transform: rotate(-2deg); }
+.pu-pic:nth-child(3n+2) { transform: rotate(1.5deg); }
+.pu-pic img { display: block; width: 100%; height: 100%; object-fit: contain; filter: grayscale(1) contrast(1.35); pointer-events: none; }
+.pu-more { align-self: center; }
+.pu-bits { display: grid; grid-template-columns: repeat(2, 1fr); gap: calc(var(--p) * 8); }
+.pu-bit { border: 0; border-radius: 0; background: var(--pp-white); color: var(--toner); padding: calc(var(--p) * 8) calc(var(--p) * 6); touch-action: pan-y; cursor: grab;
+  display: flex; flex-direction: column; align-items: center; gap: calc(var(--p) * 6); font: calc(var(--fs) * 11)/1.1 var(--f-type); text-transform: uppercase; letter-spacing: .04em; }
+.pu-bit-art { display: block; width: calc(var(--p) * 64); height: calc(var(--p) * 38); }
+.pu-bit--tape .pu-bit-art { height: calc(var(--p) * 18); margin: calc(var(--p) * 10) 0; background: rgba(150, 148, 138, .6); transform: rotate(-10deg); clip-path: var(--edge-torn-r); }
+.pu-bit--burst .pu-bit-art { background: var(--toner); clip-path: polygon(50% 0, 61% 30%, 95% 18%, 72% 46%, 100% 62%, 66% 66%, 72% 100%, 50% 74%, 26% 100%, 32% 66%, 0 62%, 28% 46%, 5% 18%, 39% 30%); }
+.pu-bit--block .pu-bit-art { background: var(--toner); clip-path: var(--edge-cut-2); }
+.pu-bit--ring .pu-bit-art { box-sizing: border-box; border: calc(var(--p) * 3.5) solid var(--toner); border-radius: 50%; }
+.pu-bit--arrow .pu-bit-art { background: var(--toner); clip-path: polygon(0 42%, 66% 42%, 66% 18%, 100% 50%, 66% 82%, 66% 58%, 0 58%); }
+.pu-swatches { display: grid; grid-template-columns: repeat(2, 1fr); gap: calc(var(--p) * 5); }
+.pu-sw { border: 0; border-radius: 0; background: var(--pp-white); color: var(--toner); padding: calc(var(--p) * 5) calc(var(--p) * 6); display: flex; align-items: center;
+  gap: calc(var(--p) * 6); font: calc(var(--fs) * 11)/1.1 var(--f-type); text-transform: uppercase; text-align: left; cursor: pointer; }
+.pu-sw.is-on { background: var(--toner); color: var(--pp-bond); }
+.pu-sw:disabled { opacity: .35; cursor: default; }
+.pu-sw-c { flex: none; width: calc(var(--p) * 20); height: calc(var(--p) * 20); border: calc(var(--p) * 1.5) solid var(--toner); }
+.pu-sw.is-on .pu-sw-c { border-color: var(--pp-bond); }
+.pu-sw-c--ink { border-radius: 50%; }
+.pu-panel--paper > .pu-k { margin: calc(var(--p) * 4) 0 0; color: var(--toner); }
+
+/* the scrap being dragged off the tray */
+.pu-stage .pu-ghost { position: absolute; z-index: 200; margin: 0; pointer-events: none; opacity: .92; transform: translate(-50%, -50%) rotate(-3deg) !important;
+  translate: none !important; box-shadow: calc(var(--p) * 6) calc(var(--p) * 8) 0 rgba(0, 0, 0, .3); }
+
+/* ---------------- the sheet ---------------- */
+.pu-stage .pu-paper { position: absolute; left: calc(var(--p) * 312); top: calc(var(--p) * 44); z-index: 4; width: calc(var(--p) * 494); height: calc(var(--p) * 639.3);
+  line-height: 0; box-shadow: var(--sh-l) 0 var(--pitch), 0 0 0 calc(var(--p) * 1.5) var(--toner); }
+.pu-sheet { position: relative; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; cursor: default; overflow: visible; }
+.pu-sheet:focus-visible { box-shadow: 0 0 0 calc(var(--p) * 4) var(--hl-solid); }
+.pu-sheet.is-drop { box-shadow: 0 0 0 calc(var(--p) * 4) var(--late); }
+.pu-sheet.is-read { cursor: default; }
+.pu-cv { display: block; width: 100%; height: 100%; }
+.pu-sel { position: absolute; box-sizing: border-box; pointer-events: none; border: calc(var(--p) * 2) dashed var(--ink-ball); }
+.pu-sel[hidden] { display: none; }
+.pu-hz, .pu-ht { position: absolute; width: calc(var(--p) * 16); height: calc(var(--p) * 16); box-sizing: border-box; border-radius: 50%; background: var(--pp-white);
+  border: calc(var(--p) * 2.5) solid var(--ink-ball); pointer-events: auto; touch-action: none; }
+.pu-hz::before, .pu-ht::before { content: ""; position: absolute; inset: calc(var(--p) * -12); }
+.pu-hz { right: calc(var(--p) * -10); bottom: calc(var(--p) * -10); cursor: nwse-resize; }
+.pu-ht { left: 50%; top: calc(var(--p) * -36); margin-left: calc(var(--p) * -8); cursor: grab; }
+.pu-ht::after { content: ""; position: absolute; left: 50%; top: 100%; width: calc(var(--p) * 2); height: calc(var(--p) * 20); margin-left: calc(var(--p) * -1); background: var(--ink-ball); }
+.pu-hint { position: absolute; left: 12%; right: 12%; top: 42%; margin: 0; padding: calc(var(--p) * 10) calc(var(--p) * 14); pointer-events: none; line-height: 1.3;
+  font: calc(var(--fs) * 15)/1.3 var(--f-type); color: var(--toner); text-align: center; background: rgba(255, 255, 255, .7); transform: rotate(-1.5deg); }
+.pu-hint[hidden] { display: none; }
+
+/* ---------------- the right side: print, checklist, tools ---------------- */
+.pu-stage .pu-side { position: absolute; left: calc(var(--p) * 818); top: calc(var(--p) * 4); z-index: 10; width: calc(var(--p) * 354); height: calc(var(--p) * 682);
+  display: flex; flex-direction: column; gap: calc(var(--p) * 8); }
+.pu-stage .pu-tools { order: 1; flex: none; box-sizing: border-box; padding: calc(var(--p) * 8) calc(var(--p) * 10); --paper: var(--pp-white); --edge: var(--edge-cut-2); }
+.pu-stage .pu-check { order: 2; flex: 1 1 auto; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: calc(var(--p) * 8) calc(var(--p) * 10); --paper: var(--pp-buff); --edge: var(--edge-cut-3); }
+.pu-stage .pu-print { order: 3; flex: none; box-sizing: border-box; padding: calc(var(--p) * 8) calc(var(--p) * 10); background: var(--pp-bond); clip-path: var(--edge-cut-1); }
+.pu-row { display: flex; align-items: center; gap: calc(var(--p) * 4); margin: calc(var(--p) * 5) 0; flex-wrap: nowrap; }
+.pu-row--wrap { flex-wrap: wrap; }
+.pu-row .pu-k { margin-right: calc(var(--p) * 2); }
+.pu-row .pu-own-in { flex: 1; min-width: 0; }
+.pu-select { min-width: 0; max-width: calc(var(--p) * 250); border: calc(var(--p) * 2) solid var(--toner); border-radius: 0; background: var(--pp-white); color: var(--toner);
+  padding: calc(var(--p) * 3); font: calc(var(--fs) * 12)/1.2 var(--f-type); }
+.pu-select:focus-visible { outline: calc(var(--p) * 3) solid var(--hl-solid); }
+.pu-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--p) * 6); }
+.pu-li { display: flex; flex-direction: column; gap: calc(var(--p) * 2); font: calc(var(--fs) * 13)/1.2 var(--f-type); }
+.pu-li.is-ok { flex-direction: row; align-items: center; gap: calc(var(--p) * 6); color: var(--toner-mid); }
+.pu-tick { font: calc(var(--fs) * 17)/1 var(--f-gothic); color: var(--toner); }
+.pu-put { align-self: flex-start; border: 0; border-radius: 0; background: var(--late); color: var(--pp-white); padding: calc(var(--p) * 4) calc(var(--p) * 8);
+  font: calc(var(--fs) * 12)/1.15 var(--f-type); letter-spacing: .03em; text-align: left; clip-path: var(--edge-cut-2); cursor: pointer; }
+span.pu-put { cursor: default; }
+.pu-miss { font: calc(var(--fs) * 12)/1.25 var(--f-type); color: var(--toner-mid); }
+.pu-printhead { margin: 0; color: var(--toner); font: calc(var(--fs) * 16)/1 var(--f-type); text-transform: uppercase; }
+.pu-printhead .sb-fd-mk { color: var(--toner); }
+.pu-banner { margin: calc(var(--p) * 4) 0; font: calc(var(--fs) * 12)/1.3 var(--f-type); color: var(--late); }
+.pu-efforts { display: flex; gap: calc(var(--p) * 6); }
+.pu-stage .pu-eff { flex: 1; min-width: 0; border: 0; border-radius: 0; --paper: var(--pp-buff); --edge: var(--edge-cut-2); color: var(--toner); padding: calc(var(--p) * 6);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--p) * 3); min-height: calc(var(--p) * 66); cursor: pointer; }
+.pu-stage .pu-eff:nth-child(1) { transform: rotate(-1.2deg); }
+.pu-stage .pu-eff:nth-child(3) { transform: rotate(.8deg); }
+.pu-stage .pu-eff.is-main { --paper: var(--toner); color: var(--pp-bond); }
+.pu-stage .pu-eff:hover:not([disabled]) { translate: 0 calc(var(--p) * -2); }
+.pu-stage .pu-eff:active:not([disabled]) { translate: calc(var(--p) * 2) calc(var(--p) * 2); }
+.pu-stage .pu-eff:disabled { opacity: .45; cursor: default; }
+.pu-eff-n { font: calc(var(--fs) * 12)/1.1 var(--f-type); text-transform: uppercase; letter-spacing: .04em; text-align: center; }
+.pu-eff-s { font: calc(var(--fs) * 11)/1.15 var(--f-type); text-align: center; opacity: .9; }
+.pu-later { margin-top: calc(var(--p) * 6); border: 0; background: none; padding: calc(var(--p) * 3) 0; color: var(--toner); font: calc(var(--fs) * 12)/1.1 var(--f-type);
+  letter-spacing: .04em; text-transform: uppercase; text-decoration: underline; text-underline-offset: calc(var(--p) * 3); cursor: pointer; }
+.pu-later:disabled { opacity: .4; cursor: default; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pu-stage .pu-scrap:hover, .pu-stage .pu-auto:hover, .pu-stage .pu-eff:hover { translate: none; }
+}

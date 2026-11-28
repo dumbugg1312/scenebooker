@@ -1634,6 +1634,8 @@ SB.module('Flyer', function (SB) {
     if (!canvas || !canvas.getContext) SB.fail('Flyer.render', 'no canvas');
     if (!spec) SB.fail('Flyer.render', 'no spec');
     opts = opts || {};
+    /* spec 15 section 6: a show's pasted-up sheet (spec.paste, from Jobs.flyerSpec) is its flyer wherever it is drawn */
+    if (spec.paste && spec.paste.pieces && SB.Pasteup && typeof SB.Pasteup.draw === 'function') return SB.Pasteup.draw(canvas, spec.paste, spec, opts);
     var r = rec || recipe(spec), s = setup(canvas, opts), ctx = canvas.getContext('2d'), P, got, tok;
     FONTS = fonts();
     P = plan(r, spec, measurer(ctx));
@@ -1662,9 +1664,16 @@ SB.module('Flyer', function (SB) {
   }
 
   /* need(rec, spec, cb): load every photo this flyer uses, then cb() (at once if there are none or they are in). */
-  function need(rec, spec, cb) {
+  /* cuts(rec, spec): the cut-out photos a (generated, not pasted-up) flyer draws, so a scene with a flyer in it can
+     load them with its own (js/art/scenes.js FLYER_POLE) */
+  function cuts(rec, spec) {
     var P = plan(rec || recipe(spec), spec, measurer()), ids = [];
     P.items.forEach(function (it) { var id = it.k === 'photo' ? it.id : it.k === 'pic' ? it.cut : null; if (id && ids.indexOf(id) < 0) ids.push(id); });
+    return ids;
+  }
+  function need(rec, spec, cb) {
+    if (spec && spec.paste && spec.paste.pieces && SB.Pasteup && typeof SB.Pasteup.need === 'function') { SB.Pasteup.need(spec.paste, cb); return; }
+    var ids = cuts(rec, spec);
     if (!ids.length || !SB.Scenes || typeof SB.Scenes.loadCuts !== 'function') { if (cb) cb(); return; }
     SB.Scenes.loadCuts(ids, function () { if (cb) cb(); });
   }
@@ -1863,7 +1872,7 @@ SB.module('Flyer', function (SB) {
     });
   }
 
-  return { recipe: recipe, roll: roll, render: render, need: need, thumb: thumb, text: text, check: check, learn: learn, sample: sample,
+  return { recipe: recipe, roll: roll, render: render, need: need, cuts: cuts, thumb: thumb, text: text, check: check, learn: learn, sample: sample,
            options: options,
            /* Recompute what a hand-edited recipe resolves to (the desk's knobs set `over`), keeping it legible. */
            settle: function (rec, spec) { var r = copy(rec); r.over = r.over || {}; r.lock = r.lock || []; r.got = resolve(r, spec).got; return legible(r, spec); },

@@ -105,6 +105,8 @@ SB.Content.cutsceneAudio = {
     /* after, and the rooms */
     CARPORT_EMPTY:  { amb: 'crickets', bleed: null,   hit: null },
     STACK_CHAIRS:   { amb: 'fluoro',   bleed: null,   hit: 'cs.chairs' },
+    FLYER_POLE:     { amb: 'street',   bleed: null,   hit: 'cs.staple' },
+    FLOOR_BOXES:    { amb: 'room',     bleed: null,   hit: null },
     EMPTY_ROOM:     { amb: 'fluoro',   bleed: null,   hit: null },
     BROKEN_GLASS:   { amb: 'fluoro',   bleed: null,   hit: 'cs.bottle' },
     STOREFRONT:     { amb: 'street',   bleed: null,   hit: null },

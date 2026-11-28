@@ -277,6 +277,24 @@ SB.module('Week', function (SB) {
              stayMax: max, stayUsed: U.round(over, 2), stayLeft: U.round(Math.max(0, max - over), 2) };
   }
 
+  /* The week ahead as a work schedule, for the clock's schedule card: `n` days (default 7) from today. A day of this week
+   * reads its shift as played (a dropped shift is off); a day past Sunday reads the day job, as next week will be made.
+   * -> [{ day, dow, today, work, dropped, show }]. work: a shift that day (WORK_HOURS); show: a confirmed show of yours. */
+  function schedule(state, n) {
+    var W = state.week, out = [], idx = todayIdx(state), next = shiftsFor(state), i, d, j, k, inWeek, shows, show;
+    if (!W) return out;
+    for (i = 0; i < (n || 7); i++) {
+      j = idx + i; d = dayOf(state, idx) + i; inWeek = j < 7;
+      shows = myShowsOn(state, d); show = false;
+      for (k = 0; k < shows.length; k++) if (shows[k].status === 'CONFIRMED') show = true;
+      out.push({ day: d, dow: SB.time.dow(d), today: i === 0, work: inWeek ? !isOff(W, j) : !!next[j % 7],
+                 dropped: inWeek && W.dropped.indexOf(j) >= 0, show: show });
+    }
+    return out;
+  }
+  /* at work right now: a work day, before its evening (the clock says so; nothing goes on it till you are home) */
+  function working(state) { return atWork(state); }
+
   /* The evening's clock, for the meter that is always on screen. A view. */
   function tonight(state) {
     var c = state.clock, W = state.week, idx = todayIdx(state), day = dayOf(state, idx), k = clockOf(state, idx), t = state.player.tired,
@@ -345,12 +363,20 @@ SB.module('Week', function (SB) {
     return nightCalled(state) || !!(c.stop && c.stop.kind === E.STOP.END_OF_WEEK);
   }
   function nightClosedNo() { return U.no(E.REFUSE.PHASE, label(has('clock.nightOver') ? 'clock.nightOver' : 'refuse.PHASE')); }
+  /* At work: a work day before its evening (user 2026-11-28: "you always do the booking stuff AFTER work, never before").
+   * Nothing goes on the clock until you are home; a reply that lands in the morning waits for the evening (step). */
+  function atWork(state) {
+    var c = state.clock, W = state.week;
+    return !!(W && c.phase === E.PHASE.PLAY && c.cursor && c.cursor.half === 'DAY' && !isOff(W, todayIdx(state)));
+  }
+  function atWorkNo() { return U.no(E.REFUSE.PHASE, label(has('clock.atWork') ? 'clock.atWork' : 'refuse.PHASE')); }
 
   /* Would `hours` fit tonight? -> Result (NO_TIME with the numbers, BURNT_OUT, OVER). Reads only. */
   function fits(state, hours) {
     if (state.clock.phase === E.PHASE.OVER) return no(E.REFUSE.OVER);
     if (!state.week) return U.yes();
     if (nightClosed(state)) return nightClosedNo();
+    if (atWork(state)) return atWorkNo();
     return fitsNo(state, todayIdx(state), hours) || U.yes();
   }
 
@@ -361,6 +387,7 @@ SB.module('Week', function (SB) {
     if (state.clock.phase === E.PHASE.OVER) return no(E.REFUSE.OVER);
     if (!state.week) return U.yes({ day: null, hours: 0, overtime: 0, records: records });
     if (nightClosed(state)) return nightClosedNo();
+    if (atWork(state)) return atWorkNo();
     idx = todayIdx(state);
     refuse = fitsNo(state, idx, hours);
     if (refuse) return refuse;
@@ -438,6 +465,7 @@ SB.module('Week', function (SB) {
     } else opt = null;
     pay = by !== 'player' ? (o.pay || null) : null;
     if (pay && pay.kind === 'CASH' && pay.amount > 0 && !SB.Money.canCover(state, pay.amount + Math.max(0, cost || 0))) return { no: no(E.REFUSE.NO_MONEY) };
+    if (atWork(state)) return { no: atWorkNo() };   // what the job itself needs is said first; then that you are at work
     x = fitsNo(state, idx, hours);
     if (x) { x.hours = hours; return { no: x }; }
     return { j: j, idx: idx, day: day, by: by, hours: hours, opt: opt, cost: cost, pay: pay, effort: effort, jobHours: jv && typeof jv.hours === 'number' ? jv.hours : cfg.hours };
@@ -1166,6 +1194,7 @@ SB.module('Week', function (SB) {
   }
 
   function addAll(list, more) { var i; if (more) for (i = 0; i < more.length; i++) if (more[i]) list.push(more[i]); }
+  function dailyRecs(r) { return Array.isArray(r) ? r : (r && Array.isArray(r.records) ? r.records : []); }
 
   function step(state) {
     var c = state.clock, W = state.week, records = [], idx, half, day, off, phoneDay, r, i, items, it, j, ctx, recs, stops,
@@ -1206,6 +1235,11 @@ SB.module('Week', function (SB) {
       r = SB.Rooms.daily(state, day) || {};
       addAll(records, r.records); addAll(stops, r.stops);
       addAll(records, SB.Requests.daily(state, day));
+      /* spec 15: the show page's own day (the bands' answers, trouble), the feed's morning posts, the address list
+       * thinning out. In this order; each module may not be loaded yet, and each gives back records[]. */
+      if (SB.Card && SB.Card.daily) addAll(records, dailyRecs(SB.Card.daily(state, day)));
+      if (SB.Feed && SB.Feed.daily) addAll(records, dailyRecs(SB.Feed.daily(state, day)));
+      if (SB.Outreach && SB.Outreach.daily) addAll(records, dailyRecs(SB.Outreach.daily(state, day)));
       for (i = 0; i < stops.length; i++) {
         if (!stops[i]) continue;
         if (stops[i].kind === E.STOP.REPLY && !state.settings.pauseOnReplies) continue;
@@ -1213,8 +1247,13 @@ SB.module('Week', function (SB) {
       }
     }
 
-    // 2. Pending stops, one per step
-    if (c.pending.length) { c.stop = c.pending.shift(); return stepResult(state, records); }
+    // 2. Pending stops, one per step. On a work day a reply (or a need-by) waits until you are home: it is the
+    // player's to answer, and nothing is answered before work (atWork). Interruptions still come when they come.
+    for (i = 0; i < c.pending.length; i++) {
+      if (half === 'DAY' && !isOff(W, idx) && (c.pending[i].kind === E.STOP.REPLY || c.pending[i].kind === E.STOP.NEED_BY)) continue;
+      c.stop = c.pending.splice(i, 1)[0];
+      return stepResult(state, records);
+    }
 
     // 3. An interruption
     d = SB.Director.due(state, day, half);
@@ -1532,6 +1571,6 @@ SB.module('Week', function (SB) {
     tonight: tonight, canDoNow: canDoNow, doNow: doNow, endNight: endNight, crunch: crunch, quiet: quiet, daysTo: daysTo,
     /* not in the manifest: E1a's own helpers, used by Game; fits / spend / refund are the clock as SB.Mail charges it */
     blankWeek: blankWeek, refreshHours: refreshHours, resetShape: resetShape, recap: recap,
-    fits: fits, spend: spend, refund: refund, eveningOpen: eveningOpen, rest: rest
+    fits: fits, spend: spend, refund: refund, eveningOpen: eveningOpen, rest: rest, schedule: schedule, atWork: working
   };
 });

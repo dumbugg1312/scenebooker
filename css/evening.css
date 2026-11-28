@@ -6,9 +6,12 @@
   position: relative; box-sizing: border-box; width: min(calc(var(--p) * 1000), 94vw); max-height: 92vh; overflow: auto; margin: 0 auto;
   padding: calc(var(--p) * 26) calc(var(--p) * 26) calc(var(--p) * 16); background: var(--paper); color: var(--toner); font-family: var(--f-type);
   box-shadow: var(--sh-l, calc(var(--p) * 8) calc(var(--p) * 10)) 0 rgba(0, 0, 0, .75); transform: rotate(-.5deg); }
+/* on a framed screen the sheet fits between the frame's bands (css/frame.css: cards sit from 82 to 852 of the stage) */
+.sb-framed .ev-card { max-height: min(92vh, calc(var(--u) * 754)); }
 .ev-card::before { content: ""; position: absolute; left: 42%; top: calc(var(--p) * -9); width: calc(var(--p) * 110); height: calc(var(--p) * 22);
   background: var(--pp-buff, rgba(236, 228, 200, .85)); transform: rotate(-3deg); }
-.ev-title { margin: 0 0 var(--s0); font: 400 calc(var(--fs) * 34)/1 var(--f-gothic); letter-spacing: .03em; color: var(--toner); transform: rotate(-.6deg); }
+.ev-title { margin: 0 0 var(--s2);   /* room under the headline, so the first section's kicker doesn't sit on it */
+   font: 400 calc(var(--fs) * 34)/1 var(--f-gothic); letter-spacing: .03em; color: var(--toner); transform: rotate(-.6deg); }
 .ev-left { margin: 0 0 var(--s2); font: 400 var(--t-body)/var(--lh-body) var(--f-mono); color: var(--ink-2); }
 .ev-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3); }
 .ev-col { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
@@ -22,7 +25,7 @@
 .ev-item:focus-visible { box-shadow: 0 0 0 calc(var(--p) * 3) var(--focus); }
 .ev-item.is-cant { background: #e2ddcf; }
 .ev-item.is-cant .ev-photo { opacity: .55; }
-.ev-item.is-cant .ev-label { color: var(--ink-3); }
+.ev-item.is-cant .ev-label { color: var(--ink-2); }
 .ev-photo { display: block; width: calc(var(--p) * 84); height: calc(var(--p) * 68); background: #d6d6d6; }
 .ev-txt { display: flex; flex-direction: column; gap: calc(var(--p) * 2); min-width: 0; }
 .ev-label { font: 700 var(--t-h3)/var(--lh-h3) var(--f-type); color: var(--ink); }
@@ -43,3 +46,17 @@
   background: var(--pp-white); color: var(--toner); box-shadow: inset 0 0 0 calc(var(--p) * 2) var(--toner); transform: rotate(.8deg); }
 .ck-things:hover, .ck-things:focus-visible { background: var(--hl-solid, #f2d93b); color: var(--toner); }
 .ck-things.is-on { background: var(--hl-solid, #f2d93b); color: var(--toner); }
+
+/* the "get the word out" sheet (js/ui/wordout.js): the ways to spread the flyer as tick boxes on paper scraps */
+.wo-card { width: min(calc(var(--p) * 760), 94vw); }
+.wo-rule { margin: 0 0 var(--s2); font: 700 var(--t-dense)/var(--lh-dense) var(--f-type); color: var(--ink); }
+.wo-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s1); }
+.ev-item.wo-item { width: 100%; grid-template-columns: calc(var(--p) * 30) 1fr auto; align-items: center; }
+.wo-box { display: grid; place-items: center; width: calc(var(--p) * 24); height: calc(var(--p) * 24); border: calc(var(--p) * 2.5) solid var(--toner);
+  background: var(--pp-white); font: 700 calc(var(--fs) * 20)/1 var(--f-type); color: var(--toner); }
+.ev-item.wo-item.is-on { background: #fff6b8; }
+.ev-item.wo-item.is-on .wo-box { background: var(--toner); color: var(--pp-bond); }
+.ev-item.wo-item[disabled] { cursor: default; }
+.td-wo { all: unset; cursor: pointer; display: inline-block; margin: 0 0 var(--s0); padding: calc(var(--p) * 3) calc(var(--p) * 8);
+  font: 400 var(--t-small)/1.2 var(--f-type); text-decoration: underline; color: var(--ink); }
+.td-wo:hover, .td-wo:focus-visible { background: var(--hl-solid, #f2d93b); }

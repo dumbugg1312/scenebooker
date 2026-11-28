@@ -63,6 +63,7 @@
 
   function over(ev) {
     var el = ev.target && ev.target.closest ? ev.target.closest(SEL) : null;
+    if (el && el.hasAttribute && el.hasAttribute('data-no-tip')) el = null;   // a thing that shows its own words on hover
     if (ev.pointerType && ev.pointerType !== 'mouse') return;
     lastX = ev.clientX; lastY = ev.clientY;
     if (el === at) return;

@@ -17,7 +17,8 @@ SB.module('Notebook', function (SB) {
                      NIGHT: 'NIGHTS', COMPETITION: 'NIGHTS', TOWN_EVENT: 'NIGHTS', REPEAT: 'NIGHTS',
                      PROMO_ANNOUNCE: 'HEAR', PROMO_FLYER: 'HEAR', PROMO_POSTERS: 'HEAR', PROMO_SHARES: 'HEAR', PROMO_DMS: 'HEAR',
                      PROMO_PUSH: 'HEAR', PROMO_EXIT: 'HEAR', DOOR_PRICE: 'DOOR', DOOR_COUNT: 'DOOR', PAY: 'DOOR', TREND: 'MOVING',
-                     REGULARS: 'PEOPLE', HOSPITALITY: 'PEOPLE', ADVANCE: 'PEOPLE' };
+                     REGULARS: 'PEOPLE', HOSPITALITY: 'PEOPLE', ADVANCE: 'PEOPLE',
+                     FLYER_INFO: 'HEAR' };                     // spec 15 section 6: what the flyer left off sits with getting the word out
 
   var key = {
     aff: function (f, b) { return 'aff:' + f + ':' + b; },
@@ -249,8 +250,9 @@ SB.module('Notebook', function (SB) {
     var a, b;
     if (fam === 'draw' || fam === 'roomcap' || fam === 'live') { a = Math.floor(lo); b = Math.ceil(hi); return a === b ? String(a) : a + '–' + b; }
     if (fam === 'price') { a = Math.floor(lo); b = Math.ceil(hi); return a === b ? SB.text.money(a) : SB.text.money(a) + '–' + SB.text.money(b); }
-    a = (Math.floor(lo * 100) / 100).toFixed(2); b = (Math.ceil(hi * 100) / 100).toFixed(2);
-    return a === b ? a : a + '–' + b;
+    /* a share (how much of a crowd crosses over, how well a room fits) reads as a percent, never as "0.12" */
+    a = Math.floor(lo * 100); b = Math.ceil(hi * 100);
+    return a === b ? a + '%' : a + '–' + b + '%';
   }
 
   function range(state, k) {
@@ -710,7 +712,34 @@ SB.module('Notebook', function (SB) {
     }
   }
 
+  /* ---------------- what the show page has found out (spec 15 section 4, written by SB.Card) ----------------
+   * notebook.beefs: { 'a|b': day } pairs of local bands the player knows do not get along (ids sorted).
+   * notebook.sched: { 'bandId|showId': { day, free, lots } } a band's schedule as checked for one show.
+   * Both are made lazily, so an old save without them reads as "nothing known". */
+  function pairKey(a, b) { return a < b ? a + '|' + b : b + '|' + a; }
+  function knownBeefs(state) {
+    var n = state && state.notebook;
+    if (!n) return {};
+    if (!n.beefs || typeof n.beefs !== 'object' || Array.isArray(n.beefs)) n.beefs = {};
+    return n.beefs;
+  }
+  function knowBeef(state, a, b, day) {
+    var m = knownBeefs(state), k = pairKey(a, b);
+    if (m[k] === undefined) m[k] = typeof day === 'number' ? day : ((state.clock && state.clock.day) || 0);
+    return k;
+  }
+  function beefKnown(state, a, b) { return Object.prototype.hasOwnProperty.call(knownBeefs(state), pairKey(a, b)); }
+  function scheds(state) {
+    var n = state && state.notebook;
+    if (!n) return {};
+    if (!n.sched || typeof n.sched !== 'object' || Array.isArray(n.sched)) n.sched = {};
+    return n.sched;
+  }
+  function setSched(state, bandId, showId, v) { scheds(state)[bandId + '|' + showId] = v; return v; }
+  function sched(state, bandId, showId) { var v = scheds(state)[bandId + '|' + showId]; return v && typeof v === 'object' ? v : null; }
+
   return { init: init, est: est, range: range, narrow: narrow, reopen: reopen, learnFromShow: learnFromShow, scout: scout,
            knowledge: knowledge, mark: mark, addNote: addNote, seeTerm: seeTerm, pages: pages, entry: entry, tally: tally, weekly: weekly,
-           key: key, truth: truth, pub: pub, inPlay: inPlay, recordCall: recordCall };
+           key: key, truth: truth, pub: pub, inPlay: inPlay, recordCall: recordCall,
+           knowBeef: knowBeef, beefKnown: beefKnown, knownBeefs: knownBeefs, sched: sched, setSched: setSched };
 });

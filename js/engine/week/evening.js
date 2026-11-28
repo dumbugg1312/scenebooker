@@ -16,6 +16,9 @@
  * Tomorrow's extra hour is state.player.rested (Week reads it, like `tired`); steadier work tomorrow is
  * state.player.steady (a day number: Stress.slip reads that day one zone better).
  * Streams: 'evening' (who you meet, which band turns up).
+ * Spec 15 section 11: FEED ("See what people posted") is offered, first, when SB.Feed.fresh(state) says there are new
+ * posts. It takes no hours: doIt only answers { opens: 'feed' } and the desk opens the feed screen. Every view
+ * carries `opens` (null, or the screen the press opens).
  */
 SB.module('Evening', function (SB) {
   'use strict';
@@ -59,7 +62,7 @@ SB.module('Evening', function (SB) {
   }
   function factorOf(state, type, key) {
     var R = C.EVENING.repeat, n;
-    if (type === 'SHOW' || type === 'SHIFT') return 1;                 // the old jobs: a show and a shift give the same every time
+    if (type === 'SHOW' || type === 'SHIFT' || type === 'FEED') return 1;                 // the old jobs: a show and a shift give the same every time
     n = doneSince(state, type, type === 'DROP_BY' ? key : null, C.EVENING.days);
     return R[Math.min(R.length - 1, n)];
   }
@@ -126,7 +129,9 @@ SB.module('Evening', function (SB) {
 
   /* ---- what is on offer tonight ---- */
   function offers(state) {
-    var out = [], t = tn(state), shows = showsTonight(state);
+    var out = [], t = tn(state), shows = showsTonight(state), fresh = false;
+    try { fresh = !!(SB.Feed && SB.Feed.fresh && SB.Feed.fresh(state)); } catch (e) { fresh = false; }
+    if (fresh) out.push({ id: 'FEED', type: 'FEED', where: 'HOME', key: null });
     HOME.forEach(function (type) { out.push({ id: type, type: type, where: 'HOME', key: null }); });
     if (shows.length) shows.forEach(function (o) { out.push({ id: 'SHOW:' + o.id, type: 'SHOW', where: 'OUT', key: o.id, os: o }); });
     else out.push({ id: 'OPEN_MIC', type: 'OPEN_MIC', where: 'OUT', key: null });
@@ -146,6 +151,7 @@ SB.module('Evening', function (SB) {
     if (o.type === 'BED_EARLY') return 0;
     if (o.type === 'SHIFT') return C.JOBS.EXTRA_SHIFT.hours;
     if (o.type === 'SHOW') return C.JOBS.GO_TO_SHOW.hours;
+    if (o.type === 'FEED') return cfg('FEED') ? cfg('FEED').hours || 0 : 0;
     return cfg(o.type).hours;
   }
   function costOf(state, o) { return o.type === 'STICKERS' ? price(state, cfg('STICKERS').cost) : 0; }
@@ -186,17 +192,19 @@ SB.module('Evening', function (SB) {
     if (o.type === 'SHIFT') { var p = pack(state); slots.pay = SB.text.money(p && p.money ? p.money.shiftPay || 0 : 0); }
     if (o.type === 'STICKERS') slots.cost = SB.text.money(costOf(state, o));
     if (o.type === 'MARKET') x = '.' + o.key;
-    lbl = L('evening.' + o.type + x + '.label', slots, o.type);
-    ben = L('evening.' + o.type + (o.type === 'SHOW' ? '' : x) + '.benefit', slots, '');
+    lbl = L('evening.' + o.type + x + '.label', slots, o.type === 'FEED' ? 'See what people posted' : o.type);
+    ben = L('evening.' + o.type + (o.type === 'SHOW' ? '' : x) + '.benefit', slots, o.type === 'FEED' ? 'People have been posting about the shows.' : '');
     if (o.type === 'JOURNAL' && t && SB.Stress.zone(state) !== 'STEADY') ben = L('evening.JOURNAL.benefitStretched', slots, ben);
     return { label: lbl, benefit: ben, note: factor < 1 ? L(factor >= 0.5 ? 'evening.repeat.half' : 'evening.repeat.quarter') : '' };
   }
 
   function view(state, o) {
     var factor = factorOf(state, o.type, o.key), r = check(state, o), w = words(state, o, factor);
-    return { id: o.id, type: o.type, where: o.where, hours: hoursOf(state, o), cost: costOf(state, o), factor: factor,
+    return { id: o.id, type: o.type, where: o.where, hours: hoursOf(state, o), cost: costOf(state, o), factor: factor, opens: opensOf(o),
              label: w.label, benefit: w.benefit, note: r && r.code === E.REFUSE.ALREADY ? '' : w.note, ok: !r, code: r ? r.code : null, why: r ? r.why : '' };
   }
+
+  function opensOf(o) { return o.type === 'FEED' ? ((cfg('FEED') && cfg('FEED').opens) || 'feed') : null; }
 
   function list(state) {
     if (!state.week) return [];
@@ -273,11 +281,14 @@ SB.module('Evening', function (SB) {
     if (refuse) return refuse;
     c = cfg(o.type); f = factorOf(state, o.type, o.key); hours = hoursOf(state, o);
     function push(v) { if (v) recs.push(v); }
+    /* the feed is read on its own screen: nothing is spent and nothing is logged here */
+    if (o.type === 'FEED') return U.yes({ records: [], text: '', hours: 0, factor: 1, callNight: false, opens: opensOf(o) });
 
     if (o.type === 'SHOW' || o.type === 'SHIFT') {
       d = o.type === 'SHOW' ? viaJob(state, 'GO_TO_SHOW', { otherShowId: o.key }, o.key) : viaJob(state, 'EXTRA_SHIFT', {}, null);
       if (!d || d.ok === false) return d;
       remember(state, o.type, o.key);
+      if (c.name) { r = SB.Game.adjustName(state, c.name, 'EVENING'); if (r) d.records = (d.records || []).concat([r]); }
       text = o.type === 'SHOW' ? L('evening.SHOW.done', { what: words(state, o, 1).label.replace(/^Go to /, '') }) : L('evening.SHIFT.done');
       x = { t: E.REC.EVENING, day: today(state), half: 'NIGHT', showId: null, text: text, act: o.type, key: o.key, factor: 1 };
       SB.Week.log(state, [x]);
@@ -363,6 +374,7 @@ SB.module('Evening', function (SB) {
         text = L(ids.length ? 'evening.FRIENDS.done' : 'evening.FRIENDS.alone');
         break;
     }
+    if (c.name) push(SB.Game.adjustName(state, U.round(c.name * f, 2), 'EVENING'));   // out in the scene: your name gets around
     remember(state, o.type, o.type === 'DROP_BY' ? o.key : null);
     if (f < 1 && text) text += ' ' + L(f >= 0.5 ? 'evening.repeat.halfDone' : 'evening.repeat.quarterDone');
     x = { t: E.REC.EVENING, day: today(state), half: 'NIGHT', showId: null, text: text, act: o.type, key: o.key, factor: f };

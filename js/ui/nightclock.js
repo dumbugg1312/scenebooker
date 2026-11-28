@@ -9,6 +9,7 @@
  *                                      button, so a preview is dropped once its button is gone
  *   SB.NightClock.nudge()              shake it, say where a night is called, and put the keyboard on its button
  *                                      (the tape deck pressed at an evening)
+ *   SB.NightClock.schedule(on)         open / close the work schedule card (the clock's SCHEDULE tab); no arg toggles
  * Calling it a night is SB.UI.lamp.pull() (js/ui/app.js), with 'sb-callnight' fired on the document just before and
  * just after it ({ at: 'before' | 'after' }), so the show card can ask to be picked up again next evening.
  */
@@ -32,7 +33,12 @@
     said: '{who}: “{text}”',
     gone: 'The request from {who} is gone. They booked somewhere else.', confirmed: '{date} at {room} is confirmed. The show is real.',
     more: '+{n} more on the phone',
-    stillNot: 'You still haven\'t {thing}. Call it a night anyway?', stillYes: 'call it a night', stillNo: 'not yet'
+    stillNot: 'You still haven\'t {thing}. Call it a night anyway?', stillYes: 'call it a night', stillNo: 'not yet',
+    /* the work schedule, opened from the clock (user 2026-11-28): which days you work, so you know about tomorrow */
+    sched: 'schedule', schedSay: 'Your work schedule for the week ahead', schedHead: 'work schedule',
+    work: 'work {from}-{to}', off: 'off', today: 'today', tomorrow: 'tomorrow', show: 'show',
+    tmrWork: 'Tomorrow you work {from} to {to}.', tmrOff: 'Tomorrow is a day off.',
+    after: 'Booking waits till you\'re home from work.', close: 'close'
   };
 
   /* What a quiet night says instead of "nothing changed" (2.1): somebody you know, in their own words. Who is named in {who}:
@@ -83,6 +89,58 @@
   };
 
   var el = null, key = null, info0 = {}, pv = { hours: 0, el: null }, nudging = null, sayEl = null, saying = null;
+  var schedOpen = false, schedEl = null;
+
+  /* ---- the work schedule: a SCHEDULE tab on the clock opens a small card with the week ahead's shifts ---- */
+  function schedRows(s) { return safe(function () { return SB.Week.schedule(s, 7); }, []) || []; }
+  function workWords() {
+    var w = (SB.Config && SB.Config.WORK_HOURS) || { start: 9, end: 17 };
+    return { from: SB.Clock.at(w.start), to: SB.Clock.at(w.end) };
+  }
+  function schedCard(s) {
+    var rows = schedRows(s), ww = workWords(), tmr = rows[1];
+    if (!rows.length) return null;
+    return h('section', { class: 'nc-sched', id: 'nc-sched', role: 'dialog', aria: { label: L('schedHead') } }, [
+      h('div', { class: 'nc-sched-top' }, [
+        h('h2', { class: 'nc-sched-head', text: L('schedHead').toUpperCase() }),
+        h('button', { type: 'button', class: 'nc-sched-x', aria: { label: L('close') }, text: '×', on: { click: function () { toggleSched(false); } } })
+      ]),
+      tmr ? h('p', { class: 'nc-sched-tmr', text: tmr.work ? L('tmrWork', ww) : L('tmrOff') }) : null,
+      h('ol', { class: 'nc-sched-days' }, rows.map(function (r, i) {
+        return h('li', { class: (r.today ? 'is-today' : '') + (r.work ? ' is-work' : ' is-off') }, [
+          h('span', { class: 'nc-sched-day', text: SB.time.fmt(r.day, 'short').toUpperCase() }),
+          h('span', { class: 'nc-sched-what', text: (r.work ? L('work', ww) : L('off')).toUpperCase() }),
+          r.today || i === 1 || r.show ? h('span', { class: 'nc-sched-tag' + (r.show ? ' is-show' : ''),
+                                                    text: (r.show ? L('show') : L(r.today ? 'today' : 'tomorrow')).toUpperCase() }) : null
+        ]);
+      })),
+      h('p', { class: 'nc-sched-note', text: L('after') })
+    ]);
+  }
+  function schedButton() {
+    return h('button', { type: 'button', class: 'ck-schedbtn pz-hl' + (schedOpen ? ' is-on' : ''), data: { fk: 'schedule' },
+                         aria: { label: L('schedSay'), expanded: schedOpen ? 'true' : 'false', controls: 'nc-sched' },
+                         text: L('sched').toUpperCase(), on: { click: function () { toggleSched(); } } });
+  }
+  function dropSched() { if (schedEl && schedEl.parentNode) schedEl.parentNode.removeChild(schedEl); schedEl = null; }
+  function putSched() {
+    var s;
+    dropSched();
+    if (!schedOpen || !el || el.hidden) return;
+    s = safe(function () { return SB.UI.game(); }, null);
+    schedEl = s ? schedCard(s) : null;
+    if (!schedEl) return;
+    el.appendChild(schedEl);
+    /* above the clock when it sits low on the screen, below it when it sits high (beside the phone) */
+    safe(function () { var r = el.getBoundingClientRect(); schedEl.classList.toggle('is-below', r.top + r.height / 2 < (window.innerHeight || 0) / 2); }, null);
+  }
+  function toggleSched(on) {
+    var b;
+    schedOpen = on === undefined ? !schedOpen : !!on;
+    putSched();
+    b = el && el.querySelector ? el.querySelector('.ck-schedbtn') : null;
+    if (b) { b.classList.toggle('is-on', schedOpen); b.setAttribute('aria-expanded', schedOpen ? 'true' : 'false'); if (!schedOpen && on === false && b.focus) b.focus(); }
+  }
 
   function h(t, a, k) { return SB.UI.h(t, a, k); }
   function L(k, c) { return SB.text.label('ui.nightclock.' + k, c); }
@@ -102,7 +160,8 @@
       if (e.target && e.target.closest && e.target.closest('button')) return;
       el.classList.toggle('is-open');
     });
-    d.addEventListener('click', function (e) { if (el && !el.contains(e.target)) el.classList.remove('is-open'); }, true);
+    d.addEventListener('click', function (e) { if (el && !el.contains(e.target)) { el.classList.remove('is-open'); if (schedOpen) toggleSched(false); } }, true);
+    d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && schedOpen) { e.preventDefault(); e.stopPropagation(); toggleSched(false); } }, true);
     d.body.appendChild(el);
     return el;
   }
@@ -372,14 +431,19 @@
       if (pb) {
         e.hidden = false;
         if (d && d.body && d.body.classList) d.body.classList.add('nc-on');
-        k = 'play|' + lampKey();
+        var dw = s && s.clock && s.clock.day != null ? safe(function () { return SB.time.fmt(s.clock.day, 'dow').toUpperCase(); }, '') : '';
+        k = 'play|' + lampKey() + '|' + dw;
         if (k === key) return;
         key = k; SB.UI.clear(e);
-        e.appendChild(h('div', { class: 'ck-slip nc-slip nc-slip--play' }, [h('div', { class: 'ck-foot' }, [pb])]));
+        e.appendChild(h('div', { class: 'ck-slip nc-slip nc-slip--play' }, [
+          dw ? h('div', { class: 'ck-top' }, [h('span', { class: 'ck-line', text: dw })]) : null,
+          s.week ? schedButton() : null,
+          h('div', { class: 'ck-foot' }, [pb])]));
+        putSched();
         retape();
         return;
       }
-      e.hidden = true; key = null; if (!s || !s.clock || s.clock.phase !== 'PLAY') { dropSlip(); snap = null; } return;
+      e.hidden = true; key = null; schedOpen = false; dropSched(); if (!s || !s.clock || s.clock.phase !== 'PLAY') { dropSlip(); snap = null; } return;
     }
     e.hidden = false;
     checkSlip(s, t);
@@ -392,7 +456,12 @@
     key = k;
     SB.UI.clear(e);
     void things;
-    e.appendChild(SB.Clock.slip(s, { tonight: t, list: cr, crunch: 1, short: true, hot: ink, extra: pv.hours, cls: 'nc-slip', foot: btnOn ? (playButton() || group(t)) : null }));
+    var sl = SB.Clock.slip(s, { tonight: t, list: cr, crunch: 1, short: true, hot: ink, extra: pv.hours, cls: 'nc-slip', foot: btnOn ? (playButton() || group(t)) : null }), top;
+    /* SCHEDULE sits right after the weekday, outside the words' aria-hidden row */
+    top = sl && sl.querySelector ? sl.querySelector('.ck-top') : null;
+    if (top && top.parentNode) top.parentNode.insertBefore(schedButton(), top.nextSibling);
+    e.appendChild(sl);
+    putSched();
     if (sayEl) e.appendChild(sayEl);                             // a redraw keeps the line that is up
     retape();
   }
@@ -430,5 +499,5 @@
     if (b && b.focus) { try { b.focus({ preventScroll: true }); } catch (x) { b.focus(); } }
   }
 
-  SB.NightClock = { render: render, preview: preview, nudge: nudge, callNight: call, press: press };
+  SB.NightClock = { render: render, preview: preview, nudge: nudge, callNight: call, press: press, schedule: toggleSched };
 })(SB);

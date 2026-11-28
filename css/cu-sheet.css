@@ -30,7 +30,7 @@
 .cb-bands .rb-find .kt-field__l { position: absolute; width: calc(var(--p) * 1); height: calc(var(--p) * 1); overflow: hidden; clip: rect(0 0 0 0); }
 .cb-bands .rb-find .kt-input { min-height: 0; padding: calc(var(--p) * 3) calc(var(--p) * 6) calc(var(--p) * 2); border: 0; border-bottom: calc(var(--p) * 2) dashed var(--toner-soft); border-radius: 0; background: none; box-shadow: none; outline: none;
   font: 400 calc(var(--fs) * 14)/1.3 var(--f-type); letter-spacing: .02em; color: var(--toner); caret-color: var(--toner); }
-.cb-bands .rb-find .kt-input::placeholder { color: var(--toner-soft); font-weight: 400; }
+.cb-bands .rb-find .kt-input::placeholder { color: var(--toner-hint); font-weight: 400; }
 .cb-bands .rb-find .kt-input:focus-visible { background: linear-gradient(176deg, transparent 16%, var(--hl-swipe) 18%, var(--hl-swipe) 84%, transparent 86%); box-shadow: none; outline: none; }
 
 /* ---- the piles ---- */
@@ -50,7 +50,7 @@
 .rb-card .rb-mark { display: block; line-height: 0; margin: calc(var(--p) * 2) 0; overflow: hidden; }
 .rb-card .rb-name { display: block; font: 400 calc(var(--fs) * 20)/1 var(--f-gothic); letter-spacing: .04em; color: var(--toner); }
 .rb-card .rb-meta { font: 400 calc(var(--fs) * 13)/1.3 var(--f-type); color: var(--toner-mid); }
-.rb-card .rb-last { font: 400 calc(var(--fs) * 12)/1.3 var(--f-type); color: var(--toner-soft); }
+.rb-card .rb-last { font: 400 calc(var(--fs) * 12)/1.3 var(--f-type); color: var(--toner-hint); }
 .rb-card .rb-read { width: auto; margin: 0; font-size: calc(var(--fs) * 12); }
 .rb-card .rb-pull { display: block; font: 400 calc(var(--fs) * 17)/1.1 var(--f-gothic); letter-spacing: .02em; color: var(--toner); margin: 0 0 calc(var(--p) * 2); }
 .rb-card .rb-pull.is-guess { color: var(--toner-mid); }

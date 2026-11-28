@@ -1,0 +1,113 @@
+/* Scene Booker — css/flow-tour.css (prefix tr-): the tours (js/ui/tour.js, spec 15 section 14.4).
+ * The wash is dark toner over everything; the lit part is a hole in it, outlined in highlighter; the card is a torn
+ * scrap of copy paper with two bits of masking tape, the count stamped on it; a marker arrow runs from the scrap to the
+ * lit part. Sizes are stage units (--u). Reduced motion: nothing moves.
+ */
+.tr { position: fixed; inset: 0; z-index: 8600; pointer-events: none; }
+.tr-block { position: fixed; inset: 0; pointer-events: auto; cursor: default; background: transparent; }
+body.tr-on { overflow: hidden; }
+
+/* the lit part: the wash is the hole's own shadow, so everything but the part is toner-dark */
+.tr-hole {
+  position: fixed; box-sizing: border-box; pointer-events: none;
+  border-radius: calc(var(--u) * 6) calc(var(--u) * 3) calc(var(--u) * 7) calc(var(--u) * 4);
+  box-shadow: 0 0 0 200vmax rgba(20, 20, 19, .74);
+  outline: calc(var(--u) * 4) solid var(--hl); outline-offset: calc(var(--u) * 1);
+  transition: left 160ms var(--ease-paper, ease), top 160ms var(--ease-paper, ease), width 160ms var(--ease-paper, ease), height 160ms var(--ease-paper, ease);
+}
+/* a second, looser highlighter pass, the way a hand goes round twice */
+.tr-hole::after {
+  content: ""; position: absolute; inset: calc(var(--u) * -9) calc(var(--u) * -7) calc(var(--u) * -8) calc(var(--u) * -10);
+  border: calc(var(--u) * 3) solid var(--hl); opacity: .55; transform: rotate(-.7deg);
+  border-radius: calc(var(--u) * 14) calc(var(--u) * 8) calc(var(--u) * 16) calc(var(--u) * 9);
+}
+
+.tr-arrow { position: fixed; inset: 0; pointer-events: none; }
+.tr-arrow svg { display: block; overflow: visible; }
+.tr-arrow path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.tr-arrow .tr-ink { stroke: var(--toner); stroke-width: calc(var(--u) * 9); }
+.tr-arrow .tr-hl { stroke: var(--hl); stroke-width: calc(var(--u) * 5); }
+
+/* the scrap */
+.tr-card {
+  position: fixed; left: 0; top: 0; box-sizing: border-box; pointer-events: auto; isolation: isolate;
+  width: calc(var(--u) * 430); max-width: calc(100vw - 16px);
+  padding: calc(var(--u) * 22) calc(var(--u) * 24) calc(var(--u) * 26);
+  color: var(--toner); font-family: var(--f-type); font-size: calc(var(--u) * 17); line-height: 1.38;
+  filter: drop-shadow(var(--sh-m) 0 rgba(0, 0, 0, .55));
+  transform: rotate(calc(-.8deg * var(--kt-tilt, 1)));
+}
+.tr-card::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--pp-white); clip-path: var(--edge-torn-b); }
+.tr-card[data-side="left"] { transform: rotate(calc(.7deg * var(--kt-tilt, 1))); }
+.tr-card.is-in { animation: tr-slap 180ms steps(3, end); }
+@keyframes tr-slap { from { transform: translateY(calc(var(--u) * -10)) rotate(-2deg); opacity: .4; } }
+
+.tr-tape { position: absolute; z-index: 2; top: calc(var(--u) * -10); width: calc(var(--u) * 78); height: calc(var(--u) * 22); background: var(--kt-tape, rgba(232, 224, 192, .86)); clip-path: var(--edge-cut-2); }
+.tr-tape--l { left: calc(var(--u) * 18); transform: rotate(-6deg); }
+.tr-tape--r { right: calc(var(--u) * 22); transform: rotate(5deg); }
+
+.tr-top { display: flex; align-items: flex-start; justify-content: space-between; gap: calc(var(--u) * 12); margin-bottom: calc(var(--u) * 6); }
+.tr-kick { margin: 0; font-size: calc(var(--u) * 13); letter-spacing: .08em; text-transform: uppercase; color: var(--toner-mid); }
+/* the count, rubber-stamped */
+.tr-stamp {
+  flex: none; padding: calc(var(--u) * 2) calc(var(--u) * 8); border: calc(var(--u) * 2.5) solid currentColor; border-radius: calc(var(--u) * 3);
+  font-family: var(--f-gothic); font-size: calc(var(--u) * 15); letter-spacing: .06em; text-transform: uppercase; color: #b4312a;
+  transform: rotate(4deg); opacity: .9;
+}
+.tr-title { margin: 0 0 calc(var(--u) * 8); font-family: var(--f-gothic); font-weight: 400; font-size: calc(var(--u) * 30); line-height: 1.05; text-transform: uppercase; letter-spacing: .01em; }
+.tr-body { margin: 0 0 calc(var(--u) * 10); }
+.tr-line { margin: 0 0 calc(var(--u) * 8); display: block; }
+.tr-line[hidden] { display: none; }
+.tr-k { display: inline-block; margin-right: calc(var(--u) * 8); padding: 0 calc(var(--u) * 5); font-size: calc(var(--u) * 12); letter-spacing: .08em; background: var(--toner); color: var(--pp-white); }
+.tr-why .tr-k { background: var(--hl); color: var(--toner); }
+.tr-v { display: inline; }
+
+.tr-btns { display: flex; justify-content: space-between; gap: calc(var(--u) * 10); margin-top: calc(var(--u) * 14); }
+.tr-btn {
+  min-height: calc(var(--u) * 40); padding: calc(var(--u) * 6) calc(var(--u) * 16); border: calc(var(--u) * 2) solid var(--toner); border-radius: 0;
+  background: var(--pp-white); color: var(--toner); font-family: var(--f-gothic); font-size: calc(var(--u) * 18); letter-spacing: .04em; cursor: pointer;
+  box-shadow: calc(var(--u) * 3) calc(var(--u) * 3) 0 var(--toner);
+}
+.tr-btn:hover:not([disabled]) { transform: translate(calc(var(--u) * -1), calc(var(--u) * -1)); }
+.tr-btn:focus-visible { outline: calc(var(--u) * 3) solid var(--focus, var(--hl)); outline-offset: calc(var(--u) * 3); }
+.tr-btn[disabled] { opacity: .62; cursor: default; box-shadow: none; }
+.tr-next { background: var(--hl); }
+.tr-foot { display: flex; align-items: baseline; justify-content: space-between; gap: calc(var(--u) * 10); margin-top: calc(var(--u) * 12); }
+.tr-skip { min-height: 0; padding: calc(var(--u) * 2) 0; border: 0; box-shadow: none; background: none; font-family: var(--f-type); font-size: calc(var(--u) * 13); text-decoration: underline; }
+.tr-keys { font-size: calc(var(--u) * 11); color: var(--toner-mid); text-align: right; }
+
+/* the "?" on the open close-up's corner and on the to-do sheet */
+.tr-again {
+  position: absolute; z-index: 4; top: calc(var(--p, 1px) * -14); left: calc(var(--p, 1px) * 10);
+  width: calc(var(--p, 1px) * 34); height: calc(var(--p, 1px) * 34); padding: 0; border: calc(var(--p, 1px) * 2) solid var(--toner); border-radius: 50%;
+  background: var(--hl); color: var(--toner); font-family: var(--f-gothic); font-size: calc(var(--p, 1px) * 20); line-height: 1; cursor: pointer;
+  box-shadow: calc(var(--p, 1px) * 2) calc(var(--p, 1px) * 3) 0 var(--toner); transform: rotate(-6deg);
+}
+.ev-card > .tr-again { top: calc(var(--p, 1px) * 8); left: auto; right: calc(var(--p, 1px) * 10); }
+.tr-again:focus-visible { outline: calc(var(--p, 1px) * 3) solid var(--focus, var(--toner)); outline-offset: calc(var(--p, 1px) * 2); }
+body.tr-on .tr-again { visibility: hidden; }
+
+/* settings: HOW THINGS WORK (js/ui/screens/settings.js) */
+.tr-how-note { margin: 0 0 calc(var(--p) * 12); }
+.tr-how-list { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(var(--p) * 8); }
+.tr-how-row { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--p) * 14); padding: calc(var(--p) * 6) 0; border-bottom: calc(var(--p) * 1) dashed var(--toner-soft); }
+.tr-how-text { min-width: 0; }
+.tr-how-name { margin: 0; font-size: calc(var(--p) * 17); text-transform: uppercase; }
+.tr-how-where { margin: calc(var(--p) * 2) 0 0; }
+.tr-how-row.is-fresh .tr-how-name { background: linear-gradient(transparent 55%, var(--hl) 55%); display: inline; }
+.tr-how-go { flex: none; }
+
+/* reduced motion: nothing moves */
+:root[data-motion="reduce"] .tr-hole, :root[data-motion="reduce"] .tr-card.is-in { transition: none; animation: none; }
+:root[data-motion="reduce"] .tr-card, :root[data-motion="reduce"] .tr-btn:hover:not([disabled]) { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) .tr-hole, :root:not([data-motion="full"]) .tr-card.is-in { transition: none; animation: none; }
+  :root:not([data-motion="full"]) .tr-card, :root:not([data-motion="full"]) .tr-btn:hover:not([disabled]) { transform: none; }
+}
+
+@media (max-width: 600px) {
+  .tr-card { width: calc(100vw - 32px); font-size: 15px; padding: 18px 18px 20px; }
+  .tr-title { font-size: 24px; }
+  .tr-btn { font-size: 16px; min-height: 40px; }
+  .tr-how-row { flex-wrap: wrap; }
+}

@@ -22,7 +22,7 @@ module.exports = function (t) {
 
   const causes = Object.keys(E.CAUSE).filter(k => typeof E.CAUSE[k] === 'string');
   const jobs = Object.keys(E.JOB).filter(k => typeof E.JOB[k] === 'string');
-  t.eq(causes.length, 30, 'thirty causes');
+  t.eq(causes.length, 31, 'thirty-one causes (FLYER_INFO: spec 15)');
 
   /* every cause: line, whatIf, unknown, story slot */
   const miss = [];
@@ -70,8 +70,8 @@ module.exports = function (t) {
   /* whatIf renders cleanly with and without the optional slots */
   const r = (s, ctx) => SB.text.render(s, ctx, null);
   t.eq(r(I.cause.PROMO_FLYER.whatIf, { n: 9, gen: 'old heads', money: 90 }),
-       'The flyer done the week the room was confirmed: about 9 more people, mostly old heads (about $90).', 'whatIf with every slot');
-  t.eq(r(I.cause.PROMO_FLYER.whatIf, { n: 9 }), 'The flyer done the week the room was confirmed: about 9 more people.', 'whatIf with n alone');
+       'The flyer done the day the bill was full: about 9 more people, mostly old heads (about $90).', 'whatIf with every slot');
+  t.eq(r(I.cause.PROMO_FLYER.whatIf, { n: 9 }), 'The flyer done the day the bill was full: about 9 more people.', 'whatIf with n alone');
   const holes = [];
   causes.forEach(c => {
     ['whatIf', 'unknown'].forEach(k => {

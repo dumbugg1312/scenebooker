@@ -132,6 +132,13 @@ SB.module('Shows', function (SB) {
       day = req.dates && req.dates.length ? req.dates[0] : null;
       if (day == null) SB.fail('Shows.create', 'request "' + spec.requestId + '" has no dates');
     } else if (spec.own) {
+      /* spec 15 section 3: a local show starts from the nights the player would ask rooms about (spec.days); it sits
+       * on the first of them until a room's night is taken (Rooms.take moves it) */
+      if (Array.isArray(spec.days) && spec.days.length) {
+        spec = U.copy(spec);
+        spec.days = spec.days.filter(function (d) { return typeof d === 'number' && d === Math.floor(d); }).sort(function (a, b) { return a - b; });
+        if (spec.day == null) spec.day = spec.days[0];
+      }
       day = spec.day;
       if (typeof day !== 'number' || day !== Math.floor(day)) SB.fail('Shows.create', 'an own show needs a whole day number');
       if (day <= today(state)) return no('INVALID');
@@ -158,6 +165,7 @@ SB.module('Shows', function (SB) {
       prep: { advance: null, gear: null, neighbors: null, dayBefore: null, food: null, rules: null, lodging: null },
       flyer: null, mods: {}, jobs: [], cancelled: null, night: null, result: null
     };
+    if (!req && spec.days && spec.days.length) show.askDays = spec.days.slice();
     state.shows[id] = show;
     ensure(state, show);
     return U.yes({ showId: id });

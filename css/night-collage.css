@@ -15,7 +15,7 @@
   background-size: auto, calc(var(--p) * 23) calc(var(--p) * 23), calc(var(--p) * 31) calc(var(--p) * 31), auto; }
 .nc-stage .nc-piece { position: absolute; transform: rotate(var(--rot, 0deg)); }
 .nc-stage button.nc-piece { font: inherit; color: inherit; text-align: left; }
-.nc-stage button:disabled { opacity: .55; }
+.nc-stage button:disabled { opacity: .7; }
 .cb-sr, .nc-sr { position: absolute; width: calc(var(--p) * 1); height: calc(var(--p) * 1); overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* type */
@@ -59,11 +59,11 @@
 .nc-sl-h { margin-left: calc(var(--p) * -2); }
 .nc-sl-doors { font-size: calc(var(--fs) * 12); }
 .nc-sl-list { list-style: none; margin: calc(var(--p) * 8) 0 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--p) * 12); flex: 1; }
-.nc-sl-band { position: relative; display: flex; flex-direction: column; padding-left: calc(var(--p) * 18); }
-.nc-sl-time { font: 400 calc(var(--fs) * 12)/1.2 var(--f-mono); color: var(--toner-mid); }
-.nc-sl-name { font-size: calc(var(--fs) * 17); line-height: 1.12; }
-.nc-sl-heat { font-size: calc(var(--fs) * 12); color: var(--toner-mid); }
-.nc-sl-band.is-done .nc-sl-name { text-decoration: line-through; text-decoration-thickness: calc(var(--p) * 3); text-decoration-color: var(--toner); }
+/* a played set's loudness is pencilled beside its time, so the sheet is no taller after the night than before it */
+.nc-sl-band { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: calc(var(--p) * 6); align-items: baseline; padding-left: calc(var(--p) * 18); }
+.nc-sl-time { grid-column: 1; grid-row: 1; font: 400 calc(var(--fs) * 12)/1.2 var(--f-mono); color: var(--toner-mid); }
+.nc-sl-name { grid-column: 1 / -1; grid-row: 2; font-size: calc(var(--fs) * 17); line-height: 1.12; }
+.nc-sl-heat { grid-column: 2; grid-row: 1; justify-self: end; margin-right: calc(var(--p) * 6); font-size: calc(var(--fs) * 11); line-height: 1.2; color: var(--toner-mid); white-space: nowrap; }.nc-sl-band.is-done .nc-sl-name { text-decoration: line-through; text-decoration-thickness: calc(var(--p) * 3); text-decoration-color: var(--toner); }
 .nc-sl-band.is-on .nc-sl-name { background: linear-gradient(176deg, transparent 8%, var(--hl-swipe) 12%, var(--hl-swipe) 88%, transparent 92%); padding: 0 calc(var(--p) * 4); margin-left: calc(var(--p) * -4); }
 .nc-sl-arrow { position: absolute; left: calc(var(--p) * -16); top: calc(var(--p) * 16); }
 .nc-sl-stop { font-size: calc(var(--fs) * 13); border-bottom: calc(var(--p) * 3) double var(--toner); align-self: flex-start; }
@@ -81,13 +81,18 @@
 
 /* the gens strip under the clicker, the drink card, the hard stop */
 .nc-gens { margin: 0; padding: calc(var(--p) * 4) calc(var(--p) * 10); z-index: 7; font-size: calc(var(--fs) * 12); }
-.nc-drinkcard { width: calc(var(--p) * 160); height: calc(var(--p) * 92); z-index: 5; padding: calc(var(--p) * 8) calc(var(--p) * 10); display: flex; flex-direction: column; gap: calc(var(--p) * 2); font-size: calc(var(--fs) * 12); }
+/* the drink card grows with its lines ("take your trash with you" never runs off it or onto the next line). Level with
+   the ring stain and put down after it, so the card lies on the ring and not the ring on its words */
+.nc-drinkcard { width: calc(var(--p) * 162); min-height: calc(var(--p) * 80); line-height: 1.25; z-index: 6; padding: calc(var(--p) * 8) calc(var(--p) * 10); display: flex; flex-direction: column; gap: calc(var(--p) * 2); font-size: calc(var(--fs) * 12); }
 .nc-dc-h { margin-bottom: calc(var(--p) * 4); }
 .nc-stoptape { padding: calc(var(--p) * 6) calc(var(--p) * 14) calc(var(--p) * 4); z-index: 6; }
 
 /* what's happening now */
-.nc-now { margin: 0; max-width: calc(var(--p) * 520); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; z-index: 22; background: var(--pp-bond); padding: calc(var(--p) * 5) calc(var(--p) * 12) calc(var(--p) * 4); clip-path: var(--edge-cut-1);
+/* two lines before it gives up: what is happening now is read, not guessed at from "and i..." */
+.nc-now { margin: 0; max-width: calc(var(--p) * 520); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; z-index: 22; background: var(--pp-bond); padding: calc(var(--p) * 5) calc(var(--p) * 12) calc(var(--p) * 4); clip-path: var(--edge-cut-1);
   font: 400 calc(var(--fs) * 14)/1.25 var(--f-type); color: var(--toner); }
+/* a second line grows upward (one line is 14 x 1.25 + 9 padding = 26.5 tall), so it never runs off the bottom of the board */
+.nc-now { translate: 0 calc(-100% + var(--p) * 26.5); }
 .nc-now-k { color: var(--toner-mid); }
 
 /* scraps: a post that went up, a thing that happened */
@@ -120,7 +125,7 @@
 .nc-pay-lines li.is-you { border-top: calc(var(--p) * 1.5) dashed var(--toner); margin-top: calc(var(--p) * 2); }
 .nc-pay-gap { margin: 0 0 calc(var(--p) * 8); }
 .nc-pay-net { display: flex; align-items: center; gap: calc(var(--p) * 10); margin: 0; }
-.nc-pilelabel { width: calc(var(--p) * 104); box-sizing: border-box; padding: calc(var(--p) * 3) calc(var(--p) * 6) calc(var(--p) * 4); z-index: 9; display: flex; flex-direction: column; gap: calc(var(--p) * 1); }
+.nc-pilelabel { width: calc(var(--p) * 100); box-sizing: border-box; padding: calc(var(--p) * 3) calc(var(--p) * 6) calc(var(--p) * 4); z-index: 9; display: flex; flex-direction: column; gap: calc(var(--p) * 1); }
 .nc-pl-who { font-size: calc(var(--fs) * 12); line-height: 1.15; }
 .nc-result { width: calc(var(--p) * 250); z-index: 13; padding: calc(var(--p) * 14); font-size: calc(var(--fs) * 13); }
 .nc-result p { margin: 0 0 calc(var(--p) * 6); }
@@ -147,3 +152,7 @@
 .nt-env .nt-env-line { padding: calc(var(--p) * 1) 0; }
 .nt-env .nt-fig { font-size: calc(var(--fs) * 14); }
 .nt-env .nt-hero-n { font-size: calc(var(--fs) * 66); }
+
+/* after the payout the hero is a sentence ("On this show you're up $86"), not a figure: set at a size that fits the
+   sheet in two lines instead of four that run off its bottom */
+.nt-env .nt-hero--net .nt-hero-n { font-size: calc(var(--fs) * 32); line-height: 1.1; }

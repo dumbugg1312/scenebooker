@@ -428,7 +428,7 @@ SB.Content.jobs = {
     card: 'Hand out flyers at someone else\'s show with a crowd like yours. {hours} hours, a night.',
     why: 'Nothing reaches a crowd like standing in it. It works best two to four weeks out, at a show that sounds like yours.',
     ON_TIME: [
-      'You handed out flyers at a show two weeks before yours. Most people took one. A few asked questions.',
+      'You handed out flyers at a show the week before yours. Most people took one. A few asked questions.',
       'An evening handing out flyers. The people you talked to are the kind who come.'
     ],
     LATE: [
@@ -513,16 +513,74 @@ SB.Content.jobs = {
     ]
   },
 
+  /* spec 15 section 7: the zine, the station, and the address list */
+  ZINE: {
+    label: 'Get it in the zine',
+    verb: 'Zine',
+    card: 'Drop the flyer at the local zine, {hours:words} hour. It has to be in by {n:words} days before the show.',
+    why: 'The people who pick up the zine already go to shows. It\'s the easiest crowd there is to reach, if you make the deadline.',
+    ON_TIME: [
+      'The flyer made the zine. It\'s on the back page next to a record review.',
+      'You got it to the zine in time. Somebody at the record store already said they saw it.'
+    ],
+    LATE: [
+      'The zine was nearly done when you brought it by. They squeezed it in small at the bottom of a page.',
+      'You made the zine by a day. It\'s in there, just not where anyone looks first.'
+    ],
+    SKIPPED: [
+      'The zine went to print without your show in it.',
+      'No zine this time. The people who read it every month didn\'t see your show there.'
+    ]
+  },
+
+  RADIO: {
+    label: 'Drop it at the station',
+    verb: 'Radio',
+    card: 'Take a flyer and a note to the college station, {hours:words} hour, free. Get it there {n:words} days out.',
+    why: 'The DJs on the late shows read out what\'s happening in town. Older listeners plan their weekends off it.',
+    ON_TIME: [
+      'You dropped a flyer at the station. The DJ said she\'d read it out on Thursday\'s show.',
+      'The station has your flyer. It\'s pinned on the board by the mic, so it\'ll get read on air.'
+    ],
+    LATE: [
+      'You got to the station late in the week. They read it once, at two in the morning.',
+      'The flyer reached the station after the week\'s list was done. One DJ mentioned it anyway.'
+    ],
+    SKIPPED: [
+      'Nobody took a flyer to the station, so it never came up on the radio.',
+      'The station didn\'t hear about the show. The older crowd who listen didn\'t either.'
+    ]
+  },
+
+  ADDRESS_RUN: {
+    label: 'Flyer your address list',
+    verb: 'Address run',
+    card: 'Walk a flyer to every address on your list, {n} of them. People come when you invite them yourself.',
+    why: 'Somebody who finds a flyer at their own door feels invited. They come far more often than someone who saw it on a pole.',
+    ON_TIME: [
+      'You walked the flyer around to every address on the list. A couple of people waved from the porch.',
+      'Everyone on your list got a flyer at their door, and one person texted to say they\'re coming.'
+    ],
+    LATE: [
+      'You got the flyers out to the list two days before. Some people already had plans.',
+      'You went around the list late. Half of them said they\'d have come if they\'d known sooner.'
+    ],
+    SKIPPED: [
+      'Your address list never got a flyer, so the people who signed up at the door didn\'t hear about this one.',
+      'No flyers went to the list. Those people signed up to be told, and nobody told them.'
+    ]
+  },
+
   /* ------------------------------------------------------------ making it run */
 
   LINE_UP_CREW: {
     label: 'Line up sound (and security)',
     verb: 'Crew',
-    card: 'Ask {sound|someone} to run sound, and {security|someone} for security if the room wants it. Good ones book up two weeks out.',
+    card: 'Ask {sound|someone} to run sound, and {security|someone} for security if the room wants it. Good ones book up fast.',
     why: 'Sound decides how the bands come across. Security is what a bar or a big room asks for before it confirms.',
     ON_TIME: [
       '{sound} is on sound. You\'ve got the door.',
-      'Crew\'s set two weeks out: {sound} on sound, (?security: {security} by the podium,) you at the door with the cash box.'
+      'Crew\'s set: {sound} on sound, (?security: {security} by the podium,) you at the door with the cash box.'
     ],
     LATE: [
       '{sound|Your usual sound person} was booked. You got a friend of theirs, who\'s fine and doesn\'t know the room.',
@@ -698,7 +756,7 @@ SB.Content.jobs = {
     card: 'The show. Doors, sets, the count, and settling up before anybody loads out.',
     why: 'Everything before tonight was so tonight could go right. Settle before load-out: touring band first, locals next, you last.',
     ON_TIME: [
-      'Sets at {times}. Out by {curfew}.',
+      'The doors opened on time, the night ran, and the room was empty by {curfew|closing time}.',
       'The show happened. {room}, {dow} the {date:ord}.'
     ],
     LATE: [
@@ -954,7 +1012,8 @@ SB.Content.jobs = {
   blocker: {
     HOLD_ROOM: 'After a room is holding the night.', CONFIRM_ROOM: 'After the room says yes.', MAKE_FLYER: 'Make the flyer first.',
     ANNOUNCE: 'After you announce it.', PRINT: 'After you print the flyers.', ASK_LOCALS: 'After a local band is asked.',
-    LOCK_BILL: 'After the bill is locked.', BANDS: 'After a band says yes.', AGREE_TERMS: 'After you agree the terms.'
+    LOCK_BILL: 'After the bill is locked.', BANDS: 'After a band says yes.', AGREE_TERMS: 'After you agree the terms.',
+    BILL: 'After every band on the bill says yes.'
   },
   reach: {
     MAKE_FLYER: 'Everything else that spreads the word starts from it.',
@@ -967,16 +1026,36 @@ SB.Content.jobs = {
     MAILING_LIST: 'People who already like your shows.',
     HAND_OUT: 'People at another show that sounds like yours.',
     INVITES: 'Kids and friends, who come when somebody asks them. A few each time.',
-    WEEK_PUSH: 'The people who meant to come and forgot.'
+    WEEK_PUSH: 'The people who meant to come and forgot.',
+    ZINE: 'People already going to shows, who pick up the zine.',
+    RADIO: 'The middle crowd and the old heads who listen to the late shows.',
+    ADDRESS_RUN: 'The people who signed up at your door. They come far more often.'
   },
 
   /* a room changes your night: phone messages (slots: room, date) */
   notice: {
     noFit: 'needs {need}, you have {left}',
     needBands: 'A band has to say yes first.',
+    needBill: 'Every band on the bill has to say yes first.',
     moved: 'Your show moved to {date} at {room}. Check the bands can still play.',
     roomGone: '{room} can\'t do your show anymore. Find another room or call it off.',
     roomClosed: '{room} closed. Your show on {date} is off.'
+  },
+
+  /* spec 15 section 7: the to-do list's heading for each show (slots: band, room, date) */
+  todo: {
+    title: '{band} at {room}, {date}',
+    titleNoRoom: '{band}, {date}',
+    titleNoBand: 'Your show at {room}, {date}',
+    titleBare: 'Your show, {date}'
+  },
+
+  /* names off the sign-up sheet at the door (slot: n) */
+  addressList: {
+    grew: [
+      '{n} more people wrote their address on the sheet at the door.',
+      'The sign-up sheet came back with {n} new addresses on it.'
+    ]
   },
 
   windowLoss: 'late · {kids}% of kids, {middle}% of the middle, {old}% of old heads won\'t hear in time'

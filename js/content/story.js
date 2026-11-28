@@ -34,102 +34,136 @@ SB.Content.story = {
      * stage's own (`stages.*`), else the nudge or the wrong line. A step's `text` is the longer why-it-works, folded under
      * a "why?" on that line (js/ui/story.js), with `where` (the map of the whole show) under it. Never pushed. */
     intro: "Okay, you've got a show to book. I'll text you through this first one, and after that you're on your own, because I won't be here.",
-    /* The clock lesson (spec 14, night 1): said once, right after the first thing that costs time (BOOK IT), with the
-     * tape on the night clock (SB.Tutorial.current stage CLOCK). Slots: cost and left, in words ("half an hour"). */
-    clock: "Everything costs time. That took {cost}, and you've got {left} left tonight. Replies come overnight: ask, then call it a night.",
-    /* the same lesson on a night nothing has been spent yet (BOOK IT one night, the night called at once): no {cost} */
-    clockNew: "You've got {left} tonight, and everything you do costs time. Replies come overnight, so ask, then call it a night.",
-    /* One new thing a night (spec 14, the night table): tonight's lesson is done and the next one is tomorrow's.
-     * SB.Tutorial.current gives stage WAIT with this line. */
-    rest: "That's enough new stuff for one night. Answers come overnight, so call it a night.",
-    /* Staying up, the first time the hours run out with work still open (stage OUT). The choice is the player's. */
+    /* Staying up, the first time the hours run out with something still to do tonight (stage OUT). The choice is the player's. */
     stayUp: "You're out of hours. You can stay up one more, but tomorrow starts a little tired. Calling it a night is fine too.",
     skip: {
       label: "I've done this before",
       line: "Okay, then I'll leave you alone. You know where the tin is. Call me if the room falls through or something, I'll still pick up."
     },
-    /* the map of the whole show under each step's "why?", the part you're on in capitals */
+    /* the map of the whole show under each step's "why?", the part you're on in capitals (spec 15, the order a show goes) */
     where: {
-      ANSWER: "Where you are: THE DATE > room > bands > sound > flyer > word out > the night > pay out.",
-      HOLD: "Where you are: the date > ROOM > bands > sound > flyer > word out > the night > pay out.",
-      BILL: "Where you are: the date > room > BANDS > sound > flyer > word out > the night > pay out.",
-      SOUND: "Where you are: the date > room > bands > SOUND > flyer > word out > the night > pay out.",
-      FLYER: "Where you are: the date > room > bands > sound > FLYER > word out > the night > pay out.",
-      PROMO: "Where you are: the date > room > bands > sound > flyer > WORD OUT > the night > pay out.",
-      WAIT: "Where you are: the date > room > bands > sound > flyer > word out > THE NIGHT > pay out.",
-      DOOR: "Where you are: the date > room > bands > sound > flyer > word out > THE NIGHT > pay out.",
-      SETTLE: "Where you are: the date > room > bands > sound > flyer > word out > the night > PAY OUT.",
-      CLOSEOUT: "Where you are: past the whole map, at the close-out."
+      TIME: "Where you are: the clock, before any of it: touring band > venue > locals > flyer > word out > show.",
+      REQUEST: "Where you are: TOURING BAND > venue > locals > flyer > word out > show.",
+      VET: "Where you are: TOURING BAND > venue > locals > flyer > word out > show.",
+      ROOM: "Where you are: touring band > VENUE > locals > flyer > word out > show.",
+      TAKE: "Where you are: touring band > VENUE > locals > flyer > word out > show.",
+      DRAFT: "Where you are: touring band > venue > LOCALS > flyer > word out > show.",
+      ASKS: "Where you are: touring band > venue > LOCALS > flyer > word out > show.",
+      FLYER: "Where you are: touring band > venue > locals > FLYER > word out > show.",
+      WORD: "Where you are: touring band > venue > locals > flyer > WORD OUT > show.",
+      WAIT: "Where you are: touring band > venue > locals > flyer > word out > SHOW.",
+      DOOR: "Where you are: touring band > venue > locals > flyer > word out > SHOW.",
+      SETTLE: "Where you are: touring band > venue > locals > flyer > word out > SHOW.",
+      RATINGS: "Where you are: past the whole map, looking back at how it went.",
+      FEED: "Where you are: past the whole map, reading what people said.",
+      FILES: "Where you are: past the whole map, at your notes for next time."
     },
+    /* One step at a time (spec 15 section 12). Each step: `text`, the why under the line's "why?"; `nudge`, the "you there?"
+     * after two idle days; `wrong` when a mistake is likely; `stages`, the one line for what to do right now. Every line is
+     * 25 words at most. '<stage>_OFF' is said in place of the stage's line on the first day off (the ten hours). */
     steps: {
-      ANSWER: {
-        text: "Most shows start like this, with a band asking you for a night. {touring} are from {touringHome}. A week and a half is tight, but {room} can do it.",
-        nudge: "hey, you still there? {touring} are waiting to hear back. just tell them {dow} works",
+      TIME: {
+        text: "Booking is mostly waiting on people and finding the hours to do your part. The clock is how you see both.",
         stages: {
-          REPLY: "{touring} want {dow}, {date}. Open {sender}'s message and tell them {dow} works. Saying yes is what makes it a show."
+          B1: "Before anything else, look at the clock down here. You play this one night at a time, after work.",
+          B2: "Everything you do costs time. A text takes half an hour, and a flyer run can take two. The clock shows what's left.",
+          B3: "A work night gives you four hours after your shift. A day off gives you ten, so save the big stuff for those.",
+          B4: "Nobody answers right away. Bands and rooms write back overnight or later, so send things early and then call it a night.",
+          B5: "The show date keeps coming whether you're ready or not. A flyer that goes up early gets you more people. Okay, your phone."
         }
       },
-      HOLD: {
-        text: "Get the room before you ask any bands. I once told a band they had a show, then the house fell through, and I had to call them back.",
-        nudge: "still no room? if you haven't asked {host} about {dow} yet, do that before you ask any bands",
+      REQUEST: {
+        text: "Most shows start with a band asking you for a night. {touring} are from {touringHome}, and a week and a half is doable.",
+        nudge: "hey, you there? {touring} wrote you about {dow}. pick up the phone and read it",
         stages: {
-          ASK: "Text {host} and ask them to hold {dow} at {room} for you. Get the room before you ask any bands.",
-          WAIT: "{host} answers overnight. You can pick something off the TONIGHT list on the desk, or just call it a night.",
-          HELD: "{host} is holding {dow} for you. Send anything they asked for, then call it a night. It should be yours by morning."
+          READ: "{touring} wrote you asking for {dow}, {date}. Pick up the phone and open their message."
         }
       },
-      BILL: {
-        text: "Three bands make a night. {kids} bring friends who show up early, {touring} play second to last while everybody's still there, and {local} close, so nobody leaves before {touring} are done.",
-        nudge: "how's the bill coming? you want {kids} first, then {touring}, then {local} last",
-        wrong: "If {local} play before {touring}, half the room goes home early. Put {kids} first, {touring} second, and {local} last.",
+      VET: {
+        text: "Look into every band, every time, even the nice ones. One bad band can hurt the people who trust your shows.",
+        nudge: "did you finish looking into {touring}? listen, check their page, and ask around before you text any rooms",
         stages: {
-          OFFER: "The room's yours. Make {touring} an offer. The door deal they asked for is a fair one.",
-          LOCAL: "Ask {local} to close. People here come out for them any night, and they're happy with a cut of the door.",
-          KIDS: "Ask {kids} to open. Their friends come early to see them, so the room's already full for {touring}.",
-          WAIT: "Everybody's asked, and nobody answers till tomorrow. Pick something off the TONIGHT list, or call it a night.",
-          ORDER: "Fix the order on the bill: {kids} first, then {touring}, then {local} last."
+          LISTEN: "Before you say anything back, listen to {touring}. You should know what you're putting your name on.",
+          PAGE: "Now look at their page and their old flyers. You're checking how they talk about people, not only where they've played.",
+          AROUND: "Ask around about {touring}. Somebody in {touringHome} knows them and will tell you straight. The answer comes in the morning.",
+          WAIT: "You've done what you can about {touring} tonight. The answer comes in the morning, so call it a night."
         }
       },
-      SOUND: {
-        text: "The bands bring their own amps and drums, but somebody has to bring a PA and run it. {sound} is late every time but has never missed a show. You work the door yourself: you take the money and count who comes in.",
-        nudge: "you still need somebody on sound. text {sound}, don't call, {sound} never picks up",
+      ROOM: {
+        text: "Get the room before you tell a band yes. Bars and clubs post a calendar you can read. With a house, you text the person.",
+        nudge: "still no room? text {host} about {dow} before you tell {touring} anything",
         stages: {
-          ASK: "Somebody has to run the PA. Text {sound}. It's {soundRate:money} a night.",
-          WAIT: "{sound} will say yes tomorrow. I've never heard {sound} say no. Call it a night."
+          ASK: "They came back clean. Text {host} and ask if {room} is free {dow}, since a house has no calendar.",
+          WAIT: "{host} will text you back in the morning. There's nothing else to do for the show tonight, so call it a night."
+        }
+      },
+      TAKE: {
+        text: "Once the room says yes, tell the band right away. Then you're done hitting people up for now, and the rest happens in the notebook.",
+        nudge: "{host} said yes. take the night and tell {touring} before somebody else grabs it",
+        stages: {
+          TAKE: "{host} says {dow} is open. Take it. When the room says yes, the night is yours, no more back and forth.",
+          TELL: "The night's yours. Now tell {touring} it's on. Send their own ask as the deal, it's a fair one.",
+          HELD: "{host} is keeping {dow} for you until you have what they asked for. It's booked once you do, so call it a night."
+        }
+      },
+      DRAFT: {
+        text: "Build the bill before you ask anybody. Kids bring friends early, {touring} play to a full room, {local} keep people there.",
+        nudge: "how's the bill? {kids} first, {touring} second, {local} last, in your notebook",
+        wrong: "That order sends half the room home early. Play {kids}, then {touring}, then {local}.",
+        wrongSHORT: "Three bands make a night. With two, people show up late and leave early. Put a third band on the bill next time.",
+        stages: {
+          DRAFT: "In your notebook, put {kids} first, {touring} second and {local} last.",
+          ORDER: "Fix the order: {kids}, then {touring}, then {local}. Moving bands costs nothing."
+        }
+      },
+      ASKS: {
+        text: "Ask the locals once the bill makes sense. Checking their schedule first saves you an ask on a band that's already busy.",
+        nudge: "did you ask {local} and {kids} yet? and somebody still has to run sound",
+        stages: {
+          LOCAL: "Ask {local} to close. People come out for them any night, and they're happy with a cut of the door.",
+          KIDS: "Ask {kids} to open. Their friends come early, so the room's already full for {touring}.",
+          BAND: "Ask the rest of the bill. Every band you put on the page has to say yes before the flyer goes up.",
+          SOUND: "Somebody has to bring the PA and run it. Text {sound}. It's {soundRate:money} a night, and {sound} has never missed a show.",
+          WAIT: "Everybody's asked. Answers come tomorrow or the day after, so there's nothing to do but call it a night."
         }
       },
       FLYER: {
-        text: "A flyer only needs the room and the date. Bands that haven't answered go on it as TBA. The longer you wait to put it out, the more people already have plans that night.",
-        nudge: "did you make the flyer yet? try to do it tonight if you can",
-        wrong: "That flyer went out late, so some people already had plans. It still helps. Next time, make it the day you get the room.",
+        text: "A flyer needs the bands, where {touring} are from, the room, the date, doors, music and price. Leave one off and fewer people come.",
+        nudge: "everybody said yes. make the flyer tonight if you can, it's what gets people to come",
+        wrong: "That flyer left something off, so a few people didn't come or came late. It still worked. Check the list beside the sheet next time.",
+        wrongNONE: "That show went up without a flyer, so the only people who came were the ones who heard. Make one first next time.",
         stages: {
-          NAME: "Every flyer says who's putting it on. Open the flyer desk and give your shows a name.",
-          MAKE: "Open the flyer desk and paste up the flyer. Change whatever you want, and when it looks right, use it."
+          NAME: "Every flyer says who's putting it on. Open the craft mat and give your shows a name.",
+          MAKE: "Everybody said yes, so make the flyer. The list beside the sheet ticks off each thing it needs as you put it on.",
+          PRINT: "That looks right. Print it tonight, because every other way of getting the word out waits on the flyer.",
+          WAIT: "The flyer's laid out. There's no time left to print it tonight, so call it a night and print it tomorrow."
         }
       },
-      PROMO: {
-        text: "Posters, the listings, the mailing list and invites each reach different people. A work night gives you four hours and a day off gives you ten, so save the big jobs for days off.",
-        nudge: "the flyer's not doing anything sitting on your desk. get it out there",
+      WORD: {
+        text: "Tick the ways to spread the flyer, and each goes on your to-do. The earlier people hear, the more of them keep the night free.",
+        nudge: "the flyer won't do anything sitting on your desk. get the word out early, people make plans",
         stages: {
-          PLAN: "Get the word out. Do whatever's due soonest tonight. Every job says how long it takes and when it's due.",
-          PLAN_FLYER: "Make the flyer tonight. Every other job waits on it, and each one says how long it takes and when it's due.",
-          /* '<stage>_OFF': said in place of the stage's line on the first day off (the ten hours, spec 14 night 6) */
-          PLAN_OFF: "It's your day off, so you've got ten hours. Do whatever's due soonest, and the rest of the night is yours.",
-          PLAN_FLYER_OFF: "It's your day off, so you've got ten hours. Make the flyer first, because every other job waits on it.",
-          WAIT: "That's all the hours you've got tonight. The rest can go on other nights, so call it a night."
+          PICK: "These are the ways to spread the flyer. The ones that fit this show are ticked, so untick any you won't do, then press DONE.",
+          FIRST: "Open the to-do list and get the word out early, because people make plans. Do whatever's due soonest tonight.",
+          MORE: "Do one more tonight if it fits. Every job says how long it takes and the day it should be done by.",
+          FOR_YOU: "That's the show taken care of for tonight. If you've got hours left, pick something for yourself off the list.",
+          WAIT: "That's all the hours you've got tonight. The rest of the word can go out on other nights, so call it a night.",
+          FIRST_OFF: "It's your day off, so you've got ten hours. Get the word out first, then the rest of the night is yours.",
+          MORE_OFF: "It's your day off, so you've got ten hours. Do one more job for the show, then the night is yours."
         }
       },
       WAIT: {
-        text: "Answer the bands that write you while you wait, even if the answer's no. A band you turn down now might be your next show in the fall.",
+        text: "Answer the bands that write you while you wait, even if the answer's no. The DATES page in your notebook counts the nights left.",
         nudge: "you've still got mail you haven't answered. even a no is better than nothing",
         stages: {
-          PLAY: "Nothing left to book until the show. Answer any mail that comes in, then call it a night.",
+          JOBS: "There's still word to get out, and it fits tonight. Open the to-do list and do what's due soonest.",
+          PLAY: "Nothing left to book until the show. Answer any mail that comes in, then skip ahead on the clock or call it a night.",
           PLAY_OFF: "Days off you get ten hours. Answer any mail that came in, and the rest of the night is yours.",
           EVE: "The show's tomorrow. Do whatever's still open tonight, then call it a night."
         }
       },
       DOOR: {
-        text: "Working the door is the booker's job at most house shows. Stamp hands, count the money twice, and don't let all your friends in free, I know how that goes.",
+        text: "Working the door is the booker's job at most house shows. Stamp hands, count the money twice, and don't let all your friends in free.",
         nudge: "it's time to open the doors. grab the tin and the stamp",
         stages: {
           PLAY: "Do whatever's still open tonight, then call it a night. The show is {dow}.",
@@ -138,43 +172,72 @@ SB.Content.story = {
         }
       },
       SETTLE: {
-        text: "Everybody gets paid out of the door at the end of the night. {touring} go before the locals because they drive tomorrow. Whatever's left is yours, and it's usually not much.",
+        text: "Everybody gets paid out of the door at the end of the night. {touring} go before the locals because they drive tomorrow.",
         nudge: "pay everybody before they load out. {touring} have to drive tomorrow",
         stages: {
-          SETTLE: "It's all in the envelope. Pay the room, {sound} and {touring} first, then the locals. Whatever's left is yours."
+          SETTLE: "It's all in the envelope. Pay the room, {sound} and {touring} what you agreed, then decide what each local gets."
         },
         /* one line for each part of the envelope, in the order it is paid (SB.Tutorial.payout): who, and why then */
         tabs: {
           ROOM: "Pay {room} first. A room that gets paid on the night says yes the next time you ask.",
           SOUND: "Then {sound}, who carried the PA in and ran it all night.",
           TOURING: "Then {touring}. They drive tomorrow, and the door money is their gas.",
-          LOCALS: "Then the locals. They sleep at home tonight, so they go after the band that's driving.",
+          LOCALS: "Then the locals. Give them what they expected if you can, because they remember who paid them.",
           YOU: "Whatever's left in the envelope is yours. It's usually not much, and that's normal."
         }
       },
-      CLOSEOUT: {
-        text: "Read what people said about the show, then write down what you'd do differently next time. I wish I'd started doing that sooner.",
-        nudge: "read the close-out when you get a chance. it's how you figure out what to change",
+      RATINGS: {
+        text: "Every show teaches you something. These screens say which part of the booking got you people and which part cost you some.",
         stages: {
-          READ: "Let the rest of the week go by, then close it out. That's where you'll see what everybody said."
+          READ: "Read through how it went. Nobody grades you here, it just shows what helped and what to change next time."
+        }
+      },
+      FEED: {
+        text: "People talk after a show. When somebody's post has a lesson in it, tap it and it gets filed with the rest of your notes.",
+        nudge: "people are posting about your show. go read a few on the phone",
+        stages: {
+          TAP: "Here's what people posted about the show. Tap a post that says something useful, and it goes in your notes."
+        }
+      },
+      FILES: {
+        text: "The folder keeps every lesson you've filed. When a show goes sideways, look there before you book the next one.",
+        stages: {
+          OPEN: "Everything you filed goes in the manila folder on the desk. Open it and have a look, and that's the whole show."
         }
       }
     },
     /* What finishes "You still haven't ..." when CALL IT A NIGHT is pressed with tonight's step undone (SB.Tutorial.undone;
      * js/ui/nightclock.js). Only the stages where there is something to do tonight. */
     undone: {
-      ANSWER_REPLY: "answered {touring}",
-      HOLD_ASK: "asked {host} to hold the date at {room}",
-      HOLD_CLOCK: "asked {host} to hold the date at {room}",
-      HOLD_HELD: "sent {host} what they asked for",
-      BILL_OFFER: "made {touring} an offer",
-      BILL_KIDS: "asked {kids} to open",
-      BILL_LOCAL: "asked {local} to close",
-      BILL_ORDER: "put the bill in order",
-      SOUND_ASK: "asked {sound} about running sound",
+      REQUEST_READ: "read what {touring} wrote you",
+      VET_LISTEN: "listened to {touring}",
+      VET_PAGE: "looked at {touring}'s page",
+      VET_AROUND: "asked around about {touring}",
+      ROOM_ASK: "asked {host} about {dow} at {room}",
+      TAKE_TAKE: "taken the night {host} offered you",
+      TAKE_TELL: "told {touring} the show is on",
+      DRAFT_DRAFT: "put the bill together in the notebook",
+      DRAFT_ORDER: "put the bill in order",
+      ASKS_LOCAL: "asked {local} to close",
+      ASKS_KIDS: "asked {kids} to open",
+      ASKS_BAND: "asked the rest of the bill",
+      ASKS_SOUND: "asked {sound} about running sound",
       FLYER_NAME: "made the flyer",
       FLYER_MAKE: "made the flyer",
-      PROMO_PLAN: "done tonight's job for getting the word out"
+      FLYER_PRINT: "printed the flyer",
+      WORD_FIRST: "done tonight's job for getting the word out",
+      WORD_MORE: "done tonight's job for getting the word out",
+      WAIT_JOBS: "done tonight's job for getting the word out"
+    },
+    /* The one line on a greyed desk object during the walkthrough (SB.Tutorial.deskWhy): when it opens. `later` is for
+     * everything that comes out after the first show. */
+    deskWhy: {
+      phone: "Opens once you've got the hang of the clock.",
+      notebook: "Opens once the room says yes and the band knows.",
+      paper: "Opens once every band on the bill says yes.",
+      tonight: "Opens once the flyer is printed.",
+      drawer: "Opens after the show, once you've filed a lesson.",
+      later: "Comes out after your first show."
     },
     /* After the guided show (or a skipped one): one text from {outgoing} the first time each hard thing happens, so a
      * new player (a twelve-year-old, say) hears what happened, why, and what to try. Shown once each, by js/ui/story.js
@@ -195,38 +258,19 @@ SB.Content.story = {
     /* what the player really did: flyered, how many came, who got paid (flags from ui/story.js afterFlags) */
     done: "That's a whole show: you booked it, [?flyered: flyered it, | ]counted the door and [?short: paid who you could, which is the part to fix next time. | paid everybody.] The next one is yours to start, and I'm going to bed, so I won't be texting you through it.",
     lapsed: "Looks like you've got it from here. The show I was walking you through fell through, and that happens to everybody. The next one is yours to start, and I'll pick up if you call.",
-    doneList: "For the next show: 1. Say yes to a band that writes you, or start a show of your own on a date you pick. 2. Get the room. 3. Make the flyer the same night.",
-    /* The recap card (spec 14, "After the show"): one card from the outgoing booker when the guided show is settled, in
-       front of GOING_AWAY_setup (js/ui/story.js recapCard). `came` and `door` are the count and the door total, `paid`
-       heads the column of who got what (the room and sound by their settle labels, each band by name, then `you`, what was left of the door),
-       `good` is the one line on what went well, and `lesson` is the real-life lesson shown under it when the night
-       picked none of its own. A game that gets this card does not also get `done` and `doneList` as texts: what to do
-       for the next show is in the setup scene's goodbye. Flags as for `done`, and `all` when everyone who came paid; {heads}, {paid} and {door} are the night's. */
-    recap: {
-      title: "Your first show",
-      from: "from {outgoing}",
-      came: "[?none: Nobody came through the door, and that happens. | ?all: {heads} people came out and every one of them paid at the door. | {heads} people came out and {paid} of them paid at the door.]",
-      door: "The door took in {door}.",
-      paid: "Where the door money went",
-      you: "You",
-      good: "[?short: The door came up short and you still handed out every dollar it had. That's the hard version, and you did it. | ?flyered: You got a flyer out, counted the door yourself and paid everybody at the end of the night. That's a good show. | You counted the door yourself and paid everybody at the end of the night. That's a good show.]",
-      lesson: "Everybody gets paid out of the door at the end of the night: the room and sound, the band that drove, the locals, then you.",
-      go: "Okay"
-    }
+    doneList: "For the next show: 1. Look into the band that writes you. 2. Ask a room, take the night and tell the band. 3. Build the bill in the notebook and ask everybody."
   },
 
-  /* Once each, from {outgoing}, the first time a new thing comes out on the desk (SB.Rungs.isNew; js/ui/story.js
-   * messages()). One person, one thing, what it is for. Fix list 4.8. */
+  /* Once each, from {outgoing}, the first time one of the six desk things comes out (SB.Tutorial OPENS during the
+   * walkthrough, SB.Rungs.isNew after it; js/ui/story.js messages()). A few words on what it is for: the thing's own tour
+   * (SB.UI.tour) does the explaining. */
   deskNew: {
-    notebook: "I left you my notebook. It's the composition book with the coffee ring on the cover, and it fills in with whatever you learn about the bands and the rooms as you play shows.",
-    stickers: "My sticker pile is on the desk now. There's one for every local band I know, and it says how they feel about whoever books them, so look before you ask somebody twice.",
-    keys: "Those are the keys to the rooms I know. Open them to see who's got a night free and what each place expects from you.",
-    tin: "The cash tin is yours now, and it keeps the bills too. Check it before you promise anybody money.",
-    mug: "That's my coffee mug. It tells you how worn out you are, and if it gets bad you should call it a night early.",
-    map: "The map shows the towns around this one. Touring bands drive in from there, and some of them might have a show for you on the way.",
-    book: "I put my address book out. It's everybody I call for sound, the door and rides, and you can ring any of them from there.",
-    flyers: "The flyer pile is every poster I ever made. Take your pick when you make your own, and change whatever you want.",
-    jacket: "That's my jacket, with a patch for each thing I did that mattered. You'll earn yours the same way, one at a time."
+    phone: "That's your phone. Bands and rooms write you there.",
+    notebook: "That's my notebook. Every show you build lives in it.",
+    paper: "That's the craft mat. Flyers get made there.",
+    tonight: "That's tonight's to-do list. It's how you spend your hours.",
+    drawer: "That's the manila folder. Past shows and your lessons go in it.",
+    wall: "That's the flyer board. Your shows coming up go there."
   },
 
   /* Dana on the phone, as a short call, at the two moments a call is worth it in the guided first show (user, 2026-11-21:
@@ -236,21 +280,161 @@ SB.Content.story = {
    * (tutorial.steps.*.stages), with the why one press away (spec 14, "Text budget": 25 words a line, one thing a line).
    * The caption is the map of the whole show, the part you're on in capitals. */
   coach: {
-    TUT_ANSWER_REPLY: { kind: "SCENE", title: "The date", mood: "warm", frames: [
-      { art: "INBOX_STACK", caption: "{outgoing} calls. Each part of a show opens the next: THE DATE > room > bands > sound > flyer > word out > the night > pay out.", lines: [
+    TUT_REQUEST_READ: { kind: "SCENE", title: "A band wants a night", mood: "warm", frames: [
+      { art: "INBOX_STACK", caption: "{outgoing} calls. Each part of a show opens the next: TOURING BAND > venue > locals > flyer > word out > show.", lines: [
         { who: "outgoing", say: "Hey, it's me. {touring} wrote asking for {dow}, {date}. Most shows start like that, with a band asking you for a night." },
-        { who: "outgoing", say: "I'll text you through this first one, one thing at a time. Start by telling {sender} that {dow} works." } ] }
+        { who: "outgoing", say: "I'll text you through this first one, one thing at a time. Read what they wrote, then we'll look into them." } ] }
     ] },
 
     /* the whole door step (its stages PLAY on the desk, OPEN on the night screen): once, before the doors open.
        Pay out is here too: it happens on the night screen, where no other call plays. */
     TUT_DOOR: { kind: "SCENE", title: "You're the door", mood: "warm", frames: [
-      { art: "DOOR_TABLE", caption: "Where you are: the date > room > bands > sound > flyer > word out > THE NIGHT > pay out.", lines: [
+      { art: "DOOR_TABLE", caption: "Where you are: touring band > venue > locals > flyer > word out > SHOW.", lines: [
         { who: "outgoing", say: "The show's how you find out how all of that went. The people who heard about it are the ones who'll come." },
         { who: "outgoing", say: "You're the door. Count everybody who comes in, because that count is what everybody gets paid from." } ] },
-      { art: "HANDS_TIN", caption: "Then: the date > room > bands > sound > flyer > word out > the night > PAY OUT.", lines: [
-        { who: "outgoing", say: "At the end of the night you do the envelope. Pay the room, then {sound}, then {touring}, then the locals." },
+      { art: "HANDS_TIN", caption: "Still: touring band > venue > locals > flyer > word out > SHOW.", lines: [
+        { who: "outgoing", say: "At the end of the night you do the envelope. Pay the room, then {sound}, then {touring}, then decide what the locals get." },
         { who: "outgoing", say: "Whatever's left over is yours. {touring} get paid before the locals because they drive tomorrow. Open the doors on {dow}." } ] }
+    ] }
+  },
+
+  /* Other ways in (user 2026-11-28: "create variations so when you replay the game from the start there are like 5-10
+   * entrance stories"). A new career plays one of these, or cutscenes.GOING_AWAY_open (id CARPORT), in its place:
+   * js/ui/story.js picks one the player hasn't seen lately and the game keeps it (state.story.chapters.GOING_AWAY.refs.opening),
+   * so watching it again from the folder plays the same one. Each hits the same beats as GOING_AWAY_open, in the same
+   * slots: {outgoing}'s last show in {town} at {room}; {band1} (the kids), {band2} from {band2Home}, {band3} last, each
+   * on stage; the door split on a kitchen floor (the room, {sound}, the bands); the cash tin with the dent in the lid and
+   * "It's yours if you want it"; and a last frame that is the goodbye and sends you to your phone (the setup's asks go in
+   * front of it for somebody who has booked before). {outgoing} ends up working a bar door in {bigCity} (DANA_BAR_DOOR).
+   * The opening asks nothing, never says {bookingName}, and stays under 150 words. */
+  openings: {
+
+    RAIN: { kind: "SCENE", title: "It's yours if you want it", frames: [
+      { art: "RAIN_CARPORT", caption: "{room}, a Saturday. It poured, so {outgoing}'s last show in {town} happened under the carport.", lines: [] },
+      { art: "STAGE_BAND", caption: "{band1} opened with a tarp over the amps.", lines: [
+        { who: "band1", say: "If we get electrocuted, it was worth it. We love you, {outgoing}." } ] },
+      { art: "STAGE_BAND", caption: "{band2} drove in from {band2Home}.", lines: [
+        { who: "band2", say: "{outgoing} is the reason we stop here every tour." } ] },
+      { art: "CROWD_FRONT", caption: "Nobody cared about the rain by the time {band3} went on.", lines: [
+        { who: "band3", say: "This is the last song {outgoing} ever has to work the door for." } ] },
+      { art: "KITCHEN_FLOOR", caption: "Your kitchen floor. The money's damp, so it dries in stacks: the room, {sound}, the bands.", lines: [
+        { who: "outgoing", say: "I took a door job at a bar in {bigCity}. It pays every week, which this never did." } ] },
+      { art: "HANDS_TIN", caption: "The cash tin, with a dent in the lid.", lines: [
+        { who: "outgoing", say: "It's yours if you want it." },
+        { who: "you", say: "I mean, somebody has to." } ] },
+      { art: "CARPORT_EMPTY", caption: "{outgoing} at the curb, keys out.", lines: [
+        { who: "outgoing", say: "A band already wrote asking for a night, so check your phone. Tomorrow, though." } ] }
+    ] },
+
+    DOOR: { kind: "SCENE", title: "It's yours if you want it", frames: [
+      { art: "DOOR_TABLE", caption: "{room}, a Saturday. You're on the door so {outgoing} can actually watch the last show in {town}.", lines: [
+        { who: "outgoing", say: "Stamp a hand, click the clicker, and don't turn anybody away for money." } ] },
+      { art: "STAGE_BAND", caption: "{band1} played too fast.", lines: [
+        { who: "band1", say: "{outgoing} booked every show we've ever played. All three of them." } ] },
+      { art: "STAGE_BAND", caption: "{band2} drove in from {band2Home}.", lines: [
+        { who: "band2", say: "Are you booking here now? We'll be writing you, then." } ] },
+      { art: "CROWD_FRONT", caption: "{band3} went last, and the clicker passed what the carport holds.", lines: [
+        { who: "band3", say: "{outgoing}, get up here." } ] },
+      { art: "KITCHEN_FLOOR", caption: "Your kitchen floor. The door, split in stacks: the room, {sound}, the bands.", lines: [
+        { who: "outgoing", say: "My sister had a baby in {bigCity}. I'm going to be the free babysitter." } ] },
+      { art: "HANDS_TIN", caption: "The cash tin, with a dent in the lid.", lines: [
+        { who: "outgoing", say: "So, it's yours if you want it." },
+        { who: "you", say: "I figured that's why you put me on the door." } ] },
+      { art: "CARPORT_EMPTY", caption: "{outgoing} at the curb.", lines: [
+        { who: "outgoing", say: "A band wrote asking for a night. I said you'd write back, so check your phone." } ] }
+    ] },
+
+    FLYER: { kind: "SCENE", title: "It's yours if you want it", frames: [
+      { art: "FLYER_POLE", caption: "A flyer on the laundromat pole: {outgoing}'s last show in {town}, at {room}.", lines: [] },
+      { art: "CARPORT_NIGHT", caption: "Everybody heard it was the last one.", lines: [
+        { who: "outgoing", say: "I told {host} sixty people, tops. That is not sixty people." } ] },
+      { art: "STAGE_BAND", caption: "{band1} opened.", lines: [
+        { who: "band1", say: "This is the song {outgoing} always asks for, even though it's our worst one." } ] },
+      { art: "STAGE_BAND", caption: "{band2} drove in from {band2Home} and back that night.", lines: [
+        { who: "band2", say: "Eight hours for a twenty-minute set. That's how much we like {outgoing}." } ] },
+      { art: "CROWD_FRONT", caption: "{band3} went last.", lines: [
+        { who: "band3", say: "Everybody say bye to {outgoing}." },
+        { who: "crowd", say: "BYE, {outgoing:upper}!" } ] },
+      { art: "KITCHEN_FLOOR", caption: "Your kitchen floor. The door, split in stacks: the room, {sound}, the bands.", lines: [
+        { who: "outgoing", say: "I got into grad school in {bigCity}, so I'm going to be broke on purpose now." } ] },
+      { art: "HANDS_TIN", caption: "The cash tin, with a dent in the lid.", lines: [
+        { who: "outgoing", say: "It's yours if you want it. Sleep on it." },
+        { who: "you", say: "Yeah. I do." } ] },
+      { art: "CARPORT_EMPTY", caption: "{outgoing} at the curb, keys out.", lines: [
+        { who: "outgoing", say: "A band wrote asking for a night, so check your phone in the morning." } ] }
+    ] },
+
+    MATTRESS: { kind: "SCENE", title: "It's yours if you want it", frames: [
+      { art: "VAN_CURB", caption: "{room}, a Saturday, in {town}. A mattress is tied to {outgoing}'s van. {outgoing} leaves for {bigCity} after the last band.", lines: [] },
+      { art: "STAGE_BAND", caption: "{band1} opened in matching thrift store shirts.", lines: [
+        { who: "band1", say: "We made these today. They say {outgoing} on the back." } ] },
+      { art: "STAGE_BAND", caption: "{band2} came from {band2Home}.", lines: [
+        { who: "band2", say: "{outgoing} let us sleep on that mattress twice. Now it's moving to {bigCity}." } ] },
+      { art: "CROWD_FRONT", caption: "{band3} played last, and long.", lines: [
+        { who: "band3", say: "{host} says one more, so we're playing three more." } ] },
+      { art: "KITCHEN_FLOOR", caption: "Your kitchen floor at 1 a.m. The door in stacks: the room, {sound}, the bands.", lines: [
+        { who: "outgoing", say: "My lease was up and I didn't sign the new one. That's really the whole reason." } ] },
+      { art: "HANDS_TIN", caption: "The cash tin, with a dent in the lid.", lines: [
+        { who: "outgoing", say: "I'm not driving this to {bigCity}. It's yours if you want it." },
+        { who: "you", say: "Okay. Yeah." } ] },
+      { art: "VAN_CURB", caption: "{outgoing} at the wheel, window down.", lines: [
+        { who: "outgoing", say: "A band already wrote asking for a night, so check your phone. I'll text you from a gas station." } ] }
+    ] },
+
+    COPS: { kind: "SCENE", title: "It's yours if you want it", frames: [
+      { art: "CARPORT_NIGHT", caption: "{room}, a Saturday. {outgoing}'s last show in {town}, and the neighbors know it.", lines: [] },
+      { art: "STAGE_BAND", caption: "{band1} opened. The singer's mom wore earplugs.", lines: [
+        { who: "band1", say: "This one's for {outgoing}, and for our mom, who drove us." } ] },
+      { art: "STAGE_BAND", caption: "{band2} drove in from {band2Home}.", lines: [
+        { who: "band2", say: "We'd drive a lot farther for {outgoing}. Who's booking here now?" } ] },
+      { art: "POLICE_LIGHTS", caption: "Two songs into {band3}, a cop car pulled up.", lines: [
+        { who: "outgoing", say: "Let me talk to them. Turn it down." } ] },
+      { art: "CROWD_FRONT", caption: "{band3} finished quiet, the whole carport singing along.", lines: [
+        { who: "band3", say: "That's the quietest we've ever played. Bye, {outgoing}." },
+        { who: "crowd", say: "Shhh!" } ] },
+      { art: "KITCHEN_FLOOR", caption: "Your kitchen floor. The door, split in stacks: the room, {sound}, the bands.", lines: [
+        { who: "outgoing", say: "My partner got a job in {bigCity} and I said I'd go. I'm going to miss this." } ] },
+      { art: "HANDS_TIN", caption: "The cash tin, with a dent in the lid.", lines: [
+        { who: "outgoing", say: "It's yours if you want it." },
+        { who: "you", say: "Even after that?" } ] },
+      { art: "CARPORT_EMPTY", caption: "{outgoing} at the curb, keys out.", lines: [
+        { who: "outgoing", say: "Especially after that. A band wrote asking for a night, so check your phone." } ] }
+    ] },
+
+    ONE_SONG: { kind: "SCENE", title: "It's yours if you want it", frames: [
+      { art: "CARPORT_NIGHT", caption: "{room}, Saturday, {outgoing}'s last show in {town}. The door sign says NO CRYING.", lines: [] },
+      { art: "STAGE_BAND", caption: "{band1} opened.", lines: [
+        { who: "band1", say: "Our bass player learned all of these on Thursday, so be nice." } ] },
+      { art: "STAGE_BAND", caption: "{band2} drove in from {band2Home}.", lines: [
+        { who: "band2", say: "{outgoing} made us pancakes last time. We'll miss the pancakes." } ] },
+      { art: "SOLO_SET", caption: "Between bands, somebody pushed {outgoing} up with a borrowed guitar.", lines: [
+        { who: "outgoing", say: "I know one song. I'm going to play it badly, and then I'm moving to {bigCity}." } ] },
+      { art: "CROWD_FRONT", caption: "{band3} went last.", lines: [
+        { who: "band3", say: "How are we supposed to follow that? This one's for {outgoing}." } ] },
+      { art: "KITCHEN_FLOOR", caption: "Your kitchen floor. The door, split in stacks: the room, {sound}, the bands.", lines: [
+        { who: "outgoing", say: "I wasn't going to take the job up there, and then I did." } ] },
+      { art: "HANDS_TIN", caption: "The cash tin, with a dent in the lid.", lines: [
+        { who: "outgoing", say: "It's yours if you want it." },
+        { who: "you", say: "Can I have the guitar too?" } ] },
+      { art: "CARPORT_EMPTY", caption: "{outgoing} at the curb.", lines: [
+        { who: "outgoing", say: "No. A band wrote asking for a night, so check your phone." } ] }
+    ] },
+
+    MORNING: { kind: "SCENE", title: "It's yours if you want it", frames: [
+      { art: "FLOOR_BOXES", caption: "Sunday, 9 a.m., on {outgoing}'s floor, after the last show in {town}. Half the place is in boxes.", lines: [] },
+      { art: "STAGE_BAND", caption: "Last night at {room}, {band1} opened.", lines: [
+        { who: "band1", say: "We wrote this one in {outgoing}'s kitchen, so it's kind of about {outgoing}." } ] },
+      { art: "STAGE_BAND", caption: "{band2} drove in from {band2Home}.", lines: [
+        { who: "band2", say: "Whoever's booking here next, we're back through in the spring." } ] },
+      { art: "CROWD_FRONT", caption: "{band3} went last, and the whole place sang the words back.", lines: [
+        { who: "band3", say: "{outgoing}, get up here for this last one." } ] },
+      { art: "KITCHEN_FLOOR", caption: "Last night you split the door on {outgoing}'s kitchen floor: the room, {sound}, the bands.", lines: [
+        { who: "outgoing", say: "I start in {bigCity} tomorrow. It's a real job with dental, so don't make fun of me." } ] },
+      { art: "HANDS_TIN", caption: "The cash tin, with a dent in the lid.", lines: [
+        { who: "outgoing", say: "Here. It's yours if you want it." },
+        { who: "you", say: "Can I wake up first?" } ] },
+      { art: "VAN_CURB", caption: "{outgoing}'s van out front, packed to the roof.", lines: [
+        { who: "outgoing", say: "Too late, you're up. A band already wrote asking for a night, so check your phone." } ] }
     ] }
   },
 
@@ -268,7 +452,7 @@ SB.Content.story = {
       { art: "STAGE_BAND", caption: "{band1} opened. {outgoing} gave them their first show when they knew four songs.", lines: [
         { who: "band1", say: "We know six now. This one's for {outgoing}." } ] },
       { art: "STAGE_BAND", caption: "{band2} drove in from {band2Home}.", lines: [
-        { who: "band2", say: "We'd have skipped {town} for years without {outgoing}. Good luck. Answer your phone." } ] },
+        { who: "band2", say: "{outgoing} put us on every time we asked. Good luck, and answer your phone." } ] },
       { art: "CROWD_FRONT", caption: "{band3} went last, so nobody left early.", lines: [
         { who: "band3", say: "Last song of the last show {outgoing} booked here." },
         { who: "crowd", say: "{outgoing:upper}." } ] },
@@ -296,8 +480,9 @@ SB.Content.story = {
         ask: { id: "name", kind: "name", q: "What name goes on the flyers?", say: "{bookingName}." } }
     ] },
 
-    /* The setup, asked once the player knows what the words mean (spec 14, "After the show: the recap, then the
-       choices"). A first-timer gets this scene at the desk after the guided first show is settled, and the replies
+    /* The setup, asked once the player knows what the words mean (spec 14, "After the show"; the recap card went in
+       spec 15 section 14: the rating screens tell the night). A first-timer gets this scene back at the desk once the
+       walkthrough is over (the ratings, the feed and the folder seen), and the replies
        change the game they are already playing (js/ui/story.js). Somebody who has booked before is asked the same
        frames inside the opening, right after the name (the last frame, the goodbye, is left out there). `after` is on
        when it plays after the first show; `cold` is on when it plays with no show played (the walkthrough was skipped
@@ -723,7 +908,7 @@ SB.Content.story = {
   },
 
   chapters: {
-    GOING_AWAY:      { title: "It's yours if you want it", line: "{outgoing}'s last show, and a cash tin handed over in a carport." },
+    GOING_AWAY:      { title: "It's yours if you want it", line: "{outgoing}'s last show in {town}, and a cash tin with a dent in the lid." },
     DOORS_AT_8:      { title: "Doors at 8", line: "Your first show, start to finish. It counts." },
     ANSWER_EVERYONE: { title: "Answer everyone", line: "Bands you've never heard of, and an answer for each one." },
     OUT_OF_STATE:    { title: "Out of state", line: "A van at the curb, four people on your floor, and who gets paid first." },

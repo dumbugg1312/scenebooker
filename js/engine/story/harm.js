@@ -450,10 +450,30 @@ SB.module('Harm', function (SB) {
     return U.yes({ records: out });
   }
 
+  /* spec 15 section 2, TELL THE OTHER BOOKERS: a band whose vetting found bad news goes on the list. Its members are
+   * listed (founded, so no "the listing was wrong" follows) and the band is marked. -> [Record] */
+  function listBand(state, bandId, kind) {
+    var b = state.bands && state.bands[bandId], h = harm(state), out = [];
+    if (!b) SB.fail('Harm.listBand', 'unknown band "' + bandId + '"');
+    if (state.clock && state.clock.phase === E.PHASE.OVER) return out;
+    b.listedBad = b.listedBad || { since: week(state), kind: kind || null };
+    (b.members || []).forEach(function (m) {
+      var p = m.personId && state.people ? state.people[m.personId] : null;
+      if (!p || p.listed) return;
+      add(state, p.id, '', E.LIST_CONDITION.BAND_PARTS, {});
+      h.after = h.after.filter(function (a) { return !(a.kind === 'WRONG' && a.personId === p.id); });
+      if (p.listed) p.listed.weight = kind === 'HATE' || kind === 'VIOLENT' ? 3 : 2;
+    });
+    return out;
+  }
+
   function flags(state, bandId) {
     var b = state.bands && state.bands[bandId], known, ids;
     if (!b) SB.fail('Harm.flags', 'unknown band "' + bandId + '"');
     ids = (b.members || []).map(function (m) { return m.personId; }).filter(function (id) { return state.people && state.people[id] && state.people[id].listed; });
+    /* a band you told the other bookers about (Vet.warn) is on the list whatever is known of its members */
+    if (b.listedBad && !ids.length) ids = (b.members || []).map(function (m) { return m.personId; }).filter(Boolean);
+    if (b.listedBad && ids.length) return { listed: ids, text: say(state, ['people.harm.flag.request', 'people.harm.flag.band'], {}) || null };
     if (!b.local) {
       known = !!(b.knows && b.knows.members) || Object.keys(state.requests || {}).some(function (q) {
         var v = state.requests[q].vetted || {};
@@ -476,6 +496,9 @@ SB.module('Harm', function (SB) {
         else if (p && p.listed) w = p.listed.weight || 1;
         if (w) { withHim[s.bandId] = true; maxW = Math.max(maxW, w); }
       });
+      /* spec 15 section 2: a band whose vetting found bad news, booked anyway, weighs what was found */
+      var vw = b && SB.Vet && SB.Vet.weight ? SB.Vet.weight(state, s.bandId) : 0;
+      if (vw) { withHim[s.bandId] = true; maxW = Math.max(maxW, vw); }
     });
     if (maxW < 2) return out;
     cfg = H.BOOK_ANYWAY[maxW - 1];
@@ -504,5 +527,7 @@ SB.module('Harm', function (SB) {
   }
 
   return { current: current, act: act, answerAsk: answerAsk, list: list, add: add, remove: remove, flags: flags,
-           onBooked: onBooked, weekly: weekly };
+           onBooked: onBooked, weekly: weekly,
+           /* beyond the manifest: spec 15 section 2 */
+           listBand: listBand };
 });

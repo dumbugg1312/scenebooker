@@ -68,12 +68,12 @@ module.exports = function (t) {
   const SEEDS = FULL ? 50 : 4, WEEKS = FULL ? 156 : 12;
   if (!FULL) t.note('fuzz: engine files are still stubs; running ' + SEEDS + ' seeds of ' + WEEKS + ' weeks to exercise the harness (the full run is 50 seeds of 156 weeks)');
   let throws = 0, deadEnds = 0, weeks = 0, shows = 0;
-  const problems = [];
+  const problems = [], seenMsg = {};      // a standing breakage is reported once, not every week, so the first throw still shows
   for (let i = 0; i < SEEDS; i++) {
     const SBref = { v: null };
     const r = run.runGame({
       seed: 'fuzz-' + i, bot: 'random', weeks: WEEKS, city: 'pensacola', bills: i % 5 !== 4, guard: i % 10 === 0,
-      hooks: { afterWeek: (state, SB, row) => { SBref.v = SB; if (problems.length < 8) invariants(state, SB, 'seed ' + i + ' week ' + row.week + ':').forEach(m => problems.push(m)); } }
+      hooks: { afterWeek: (state, SB, row) => { SBref.v = SB; if (problems.length < 8) invariants(state, SB, 'seed ' + i + ' week ' + row.week + ':').forEach(m => { const key = m.replace(/week \d+:/, ''); if (!seenMsg[key]) { seenMsg[key] = true; problems.push(m); } }); } }
     });
     weeks += r.weeks; shows += r.shows.length; deadEnds += r.deadEnds;
     if (!r.ok) { throws++; problems.push('seed ' + i + ' threw in week ' + r.error.week + ': ' + r.error.message + ' | ' + (r.error.stack || [])[1]); }

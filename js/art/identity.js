@@ -458,7 +458,8 @@ SB.module('Identity', function (SB) {
     if (pat === 1) s += '<path d="M4 70L70 4H86L4 86Z" fill="' + fg + '" opacity=".22"/>';
     else if (pat === 2) s += '<g fill="' + fg + '" opacity=".35"><circle cx="16" cy="16" r="4"/><circle cx="30" cy="16" r="4"/><circle cx="44" cy="16" r="4"/></g>';
     else if (pat === 3) s += '<rect x="13" y="13" width="74" height="74" fill="none" stroke="' + fg + '" stroke-width="3" opacity=".5"/>';
-    var lettered = letters(ini, 12, 22, 76, 46, { treatment: 'block', face: 'heavy', color: fg, upper: true, seed: id + ':stamp' });
+    /* the initials stop short of the instrument chip (62, 62), so the chip never sits on a letter */
+    var lettered = letters(ini, 10, 22, 72, 37, { treatment: 'block', face: 'heavy', color: fg, upper: true, seed: id + ':stamp' });
     s += lettered;
     s += '<rect x="62" y="62" width="30" height="30" rx="3" fill="' + fg + '"/>';
     s += instrumentGlyph(inst, 65, 65, 24, A);

@@ -39,7 +39,8 @@
 .cc-wk-fly { position: absolute; right: calc(var(--p) * 6); bottom: calc(var(--p) * 6); transform: rotate(4deg); filter: drop-shadow(var(--sh-s) 0 rgba(0, 0, 0, .55)); line-height: 0; }
 .cc-wk-fly::before { content: ""; position: absolute; left: 50%; top: calc(var(--p) * -7); width: calc(var(--p) * 34); height: calc(var(--p) * 12); margin-left: calc(var(--p) * -17); z-index: 2; background: var(--tape); transform: rotate(-6deg); }
 .cc-wk-bill { position: absolute; left: calc(var(--p) * 6); bottom: calc(var(--p) * 6); transform: rotate(-8deg); }
-.cc-close .cc-noshow { position: absolute; left: 58%; top: 50%; z-index: 4; transform: translate(-50%, -30%) rotate(3deg); padding: calc(var(--p) * 12) calc(var(--p) * 18); font: 400 calc(var(--fs) * 13) var(--f-type); }
+/* the strip lies across the lower half of the days, under the day names and numbers, so no day goes missing */
+.cc-close .cc-noshow { position: absolute; left: 58%; top: 50%; z-index: 4; transform: translate(-50%, 8%) rotate(3deg); padding: calc(var(--p) * 12) calc(var(--p) * 18); font: 400 calc(var(--fs) * 13) var(--f-type); }
 
 /* ---------------- the board: the shows on the left, money, coffee and next week on the right ---------------- */
 .cc-board { display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--p) * 372); gap: calc(var(--p) * 30) calc(var(--p) * 34); align-items: start; }
@@ -102,7 +103,7 @@
 .cc-close .cc-learned .cc-thing:nth-child(3n) { transform: rotate(-.4deg); }
 /* the notebook scraps under three headings (fix-list 4.6) */
 .cc-learned.cc-learned { flex-direction: column; flex-wrap: nowrap; }
-.cc-learned-h { margin: 0; font: 400 calc(var(--fs) * 13)/1.2 var(--f-gothic); letter-spacing: .08em; text-transform: uppercase; }
+.cc-learned-h { margin: 0; font: 400 calc(var(--fs) * 13)/1.2 var(--f-gothic); letter-spacing: .08em; text-transform: uppercase; color: var(--pp-gray); }   /* on the black table, light like the other headings */
 .cc-learned-g { display: flex; flex-wrap: wrap; gap: calc(var(--p) * 22) calc(var(--p) * 20); }
 .cc-learned-g .cc-thing { flex: 1 1 calc(var(--p) * 190); max-width: calc(var(--p) * 232); }
 
@@ -177,3 +178,6 @@
 .cc-close.cc-close { isolation: isolate; }
 .cc-close .cc-grain { z-index: -1; }
 .cc-person-why { font: 400 calc(var(--fs) * 11)/1.1 var(--f-type); color: var(--toner-mid); white-space: nowrap; }
+
+/* the coming flyer's pin and tilt stand clear of the COMING UP heading above it */
+.cc-close .cc-coming { margin-top: calc(var(--p) * 14); }

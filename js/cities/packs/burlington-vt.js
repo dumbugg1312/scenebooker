@@ -104,7 +104,7 @@ SB.Cities.register('burlington-vt', {
     hood: ['the Old North End', 'the New North End', 'the South End', 'the Hill Section', 'the Intervale', 'Winooski', 'Colchester', 'Burlington'],
     thing: ['creemee', 'cellar', 'maple', 'boiler', 'woodstove', 'bottle-deposit can', 'sugarhouse', 'poutine', 'donation box', 'brewery show', 'all-ages hall', 'benefit fest'],
     weather: ['lake-effect snow', 'mud season', 'nor\'easter', 'black ice'],
-    bands: { MIDDLE: ['Mud Season Regulars'], KIDS: ['Cellar Wall'] }
+    bands: { MIDDLE: ['Frost Heave Dads'], KIDS: ['Creemee Stand Riot'] }
   },
 
   events: [

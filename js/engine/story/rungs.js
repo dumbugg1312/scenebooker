@@ -1,13 +1,16 @@
 /* Scene Booker — engine/story/rungs.js
- * SB.Rungs: the desk fills in as the player plays. A new booker starts with a handful of things on the desk and the
- * friend who handed the scene over (the director's cast.outgoing) doing the chores nobody needs to learn on night one.
- * Each show played puts more on the desk and hands a chore back. Nothing here locks a rule of the game: a rung only
+ * SB.Rungs: the game opens up as the player plays. A new booker starts with the friend who handed the scene over (the
+ * director's cast.outgoing) doing the chores nobody needs to learn on night one; each show played hands a chore back
+ * and puts a few more controls in the screens. The desk itself has six things (spec 15 section 14.1): the walkthrough
+ * opens them one by one (SB.Tutorial.deskOpen), and after it all six are open, so the desk's rung map is empty. Nothing here locks a rule of the game: a rung only
  * decides what is in front of the player and who does a job.
  * On only when state.settings.ladder is true (a new game started guided). Off, every function answers "everything".
  * Pure on state, no DOM, and it draws from no random stream.
  *
  * rung(state)           0..5, from player.showsPlayed (never goes down)
- * onDesk(state, id)     is this desk object out yet (ids of js/desk/scene.js add())
+ * onDesk(state, id)     is this desk object out yet (ids of js/desk/scene.js: phone notebook paper tonight drawer pad tin)
+ * locked(state, id)    { locked, why }: greyed on the desk until it is needed (spec 15 section 12). Ladder off: never. During
+ *                       the walkthrough SB.Tutorial.deskOpen / deskWhy decide (when present); after it, the rung map does
  * isNew(state, id)      out, and the player has not opened it since
  * opened(state, id)     the player opened it
  * covers(state, type)   does the friend do this job type for the player right now (the bill lock: only once it is ready)
@@ -24,12 +27,16 @@ SB.module('Rungs', function (SB) {
 
   /* shows played -> rung. 0: the first show. 1: what you learned. 2: your own bill. 3: money. 4: your week. 5: the town. */
   var AT = [0, 1, 2, 4, 5, 8];
-  /* the rung each desk object comes out at (absent: always out) */
-  var DESK = { notebook: 1, stickers: 2, keys: 2, tin: 0, mug: 4, map: 5, book: 5, flyers: 5, jacket: 5 };
+  /* the rung each desk object comes out at (absent: always out). Empty since 2026-11-28 (spec 15 section 14.1): the
+   * six things on the desk are opened by the walkthrough, and after it every one of them is open. */
+  var DESK = {};
   /* the friend does these until the rung named: then they are the player's. Getting the word out is the player's from
    * the first show (user, 2026-11-21: the night clock should bite from night one): the friend only does the bill lock
    * and the running-the-night chores a first-timer would not know about. */
-  var COVER = { LOCK_BILL: 2, HOUSE_RULES: 4, NEIGHBORS: 4, ADVANCE: 4, THANKS: 4 };
+  var COVER = { LOCK_BILL: 2, HOUSE_RULES: 4, NEIGHBORS: 4, ADVANCE: 4, THANKS: 4,
+               /* spec 15 play-through: on the first show the friend also feeds and houses the touring band,
+                * which the walkthrough never shows the player; otherwise the first show is marked down for them */
+               FOOD: 1, LODGING: 1 };
   /* optional extras kept off the list until the rung named */
   var HIDE = { LOCAL_AD: 4, HAND_OUT: 4 };
   /* The rent starts at rung 3 (four shows in), or at the first month end after week 8 whichever comes first: a slow
@@ -37,7 +44,7 @@ SB.module('Rungs', function (SB) {
   var BILLS_AT = 3, BILLS_BY_WEEK = 8;
   /* the rung each in-screen extra comes out at (fix list 1.1, 2026-11-23). Show one keeps to what that show needs; the
    * extras arrive from show two (rung 1) on, the bookkeeping later. Absent: always drawn. */
-  var SHOWS = { dealTypes: 1, flyerPickers: 1, promoOptional: 1, bandListAll: 1, vetButtons: 1, crowdSegments: 1,
+  var SHOWS = { dealTypes: 1, flyerPickers: 1, promoOptional: 1, bandListAll: 1, crowdSegments: 1,
                 trustChips: 1, security: 1, insurance: 1, houseRulesPick: 1, askSeveral: 1, notebookGrid: 2,
                 stressLine: 3, promisedCosts: 3 };
 
@@ -54,8 +61,31 @@ SB.module('Rungs', function (SB) {
 
   function onDesk(state, id) {
     if (!on(state)) return true;
-    var key = /^clip\d/.test(id) ? 'clips' : id;
-    return DESK[key] === undefined || rung(state) >= DESK[key];
+    return DESK[id] === undefined || rung(state) >= DESK[id];
+  }
+
+  var NTH = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+  /* why a rung-held object is not open yet, in plain words: "Opens after your second show." */
+  function whyRung(key) {
+    var n = AT[DESK[key]] || 1;
+    return 'Opens after your ' + (NTH[n - 1] || n + 'th') + ' show.';
+  }
+
+  /* greyed, not gone: every object is drawn; this says whether it opens. The walkthrough, while it is on, answers for
+   * itself (true / false; undefined when it is off); anything else follows the rung map. */
+  function locked(state, id) {
+    var open, why;
+    if (!on(state)) return { locked: false, why: '' };
+    if (typeof SB.Tutorial === 'object' && SB.Tutorial && typeof SB.Tutorial.deskOpen === 'function') {
+      open = SB.Tutorial.deskOpen(state, id);
+      if (open === true) return { locked: false, why: '' };
+      if (open === false) {
+        why = typeof SB.Tutorial.deskWhy === 'function' ? SB.Tutorial.deskWhy(state, id) : '';
+        return { locked: true, why: why || 'Not yet. It opens a little later.' };
+      }
+    }
+    if (onDesk(state, id)) return { locked: false, why: '' };
+    return { locked: true, why: whyRung(id) };
   }
 
   function isNew(state, id) {
@@ -134,7 +164,7 @@ SB.module('Rungs', function (SB) {
     return [];
   }
 
-  return { rung: rung, onDesk: onDesk, isNew: isNew, opened: opened, covers: covers, hides: hides, shows: shows, mentor: mentor,
+  return { rung: rung, onDesk: onDesk, locked: locked, isNew: isNew, opened: opened, covers: covers, hides: hides, shows: shows, mentor: mentor,
            billsWaiting: billsWaiting, cover: cover, weekly: weekly,
            /* tables, for tests and the desk */
            AT: AT, DESK: DESK, COVER: COVER, HIDE: HIDE, SHOWS: SHOWS, BILLS_AT: BILLS_AT, BILLS_BY_WEEK: BILLS_BY_WEEK };

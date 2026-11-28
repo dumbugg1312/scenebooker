@@ -1,0 +1,23 @@
+/* Scene Booker — css/flow-desk.css (spec 15 sections 12 and 14.1).
+ * The desk has six things. During the walkthrough one that is not open yet is drawn where it always sits, washed out.
+ * It keeps its place in the tab order, but pressing it only says when it opens (the .dk-why slip). */
+.dk-hit.is-locked { cursor: default; }
+.dk-hit.is-locked .dk-obj { filter: grayscale(1) contrast(.62) brightness(.82); opacity: .85; }
+.dk-hit.is-locked:hover .dk-obj, .dk-hit.is-locked:focus-visible .dk-obj { transform: rotate(var(--r, 0deg)); filter: grayscale(1) contrast(.7) brightness(.9); }
+.dk-hit.is-locked .dk-state { display: none; }
+
+.dk-why {
+  display: none; position: absolute; z-index: 8; white-space: nowrap; pointer-events: none;
+  font-size: calc(var(--u) * 17); line-height: 1.2; letter-spacing: .02em;
+  color: var(--toner); background: var(--pp-bond); border: calc(var(--u) * 2) solid var(--toner);
+  padding: calc(var(--u) * 6) calc(var(--u) * 10); box-shadow: calc(var(--u) * 4) calc(var(--u) * 5) 0 var(--pitch);
+  transform: rotate(-1.2deg);
+}
+.dk-hit.is-asking { z-index: 9; }
+.dk-hit.is-asking .dk-why { display: inline-block; }
+/* the slip is not washed out with the thing it sits on */
+.dk-hit.is-locked .dk-why { filter: none; }
+.dk-hit.is-locked .dk-obj { overflow: visible; }
+
+/* six big things: the slip saying when one opens is set a little larger, and wraps inside a narrow one like the phone */
+.dk-hit.is-asking .dk-why { white-space: normal; max-width: calc(var(--u) * 300); font-size: calc(var(--u) * 19); }

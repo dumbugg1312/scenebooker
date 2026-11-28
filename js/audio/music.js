@@ -96,18 +96,31 @@
   function target() { var v = musicVol(); return v <= 0 ? 0 : db(wantTitle ? TITLE_DB : DESK_DB) * level() * v; }
 
   /* the next song off the tape: a shuffled bag, refilled when it runs out, never the same song twice running */
-  function nextTrack() {
-    var l = tracks(), i, j, x;
-    if (!l.length) return null;
+  function fillBag(l) {
+    var i, j, x;
     bag = bag.filter(function (n) { return n < l.length; });
     if (!bag.length) {
       for (i = 0; i < l.length; i++) bag.push(i);
       for (i = bag.length - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); x = bag[i]; bag[i] = bag[j]; bag[j] = x; }
       if (bag.length > 1 && l[bag[0]].file === lastFile) { x = bag[0]; bag[0] = bag[bag.length - 1]; bag[bag.length - 1] = x; }
     }
+  }
+  function nextTrack() {
+    var l = tracks(), x;
+    if (!l.length) return null;
+    fillBag(l);
     x = l[bag.shift()];
     lastFile = x.file;
     return x;
+  }
+  /* the song that plays next, without taking it off the tape: the mixtape names it before anything has played
+     (user 2026-11-24: "i dont like mixtape doesnt show track info") */
+  function upNext() {
+    var l = tracks();
+    if (fwd.length) return fwd[fwd.length - 1];
+    if (!l.length) return null;
+    fillBag(l);
+    return l[bag[0]] || null;
   }
 
   /* ---------------------------------------------------------------- */
@@ -337,10 +350,11 @@
     setPref('musicVol', Math.round(v * 100) / 100);
     sync(); tell();
   }
+  function copy(t) { var c = null, k; if (t) { c = {}; for (k in t) if (Object.prototype.hasOwnProperty.call(t, k)) c[k] = t[k]; } return c; }
   function now() {
     var t = st.track, c = null, k;
     if (t) { c = {}; for (k in t) if (Object.prototype.hasOwnProperty.call(t, k)) c[k] = t[k]; }
-    return { mode: st.mode, track: c, playing: !!st.on, paused: isPaused() || pref('music', 'on') === 'off', volume: musicVol(),
+    return { mode: st.mode, track: c, next: c ? null : copy(upNext()), playing: !!st.on, paused: isPaused() || pref('music', 'on') === 'off', volume: musicVol(),
              time: el ? el.currentTime || 0 : 0, canBack: st.mode === 'desk' && hist.length > 0 };
   }
   function watch(fn) {
