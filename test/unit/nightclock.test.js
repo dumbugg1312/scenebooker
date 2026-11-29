@@ -333,7 +333,8 @@ module.exports = function (t) {
         case 'FLYER:NAME': return ok(SB.Game.setBookingName(state, 'Clock Test Booking'));
         case 'FLYER:MAKE': return ok(SB.Jobs.setFlyer(state, c.showId, { template: 'x' }));
         case 'FLYER:PRINT': return ok(SB.Week.doNow(state, c.jobId, { effort: 'ROUGH' }));
-        case 'WORD:FOR_YOU': SB.Tutorial.notify(state, 'FOR_YOU'); return true;
+        case 'WORD:PICK': SB.Tutorial.notify(state, 'WORD_OUT'); return true;   // the sheet of ways, put away
+        case 'WORD:FOR_YOU':SB.Tutorial.notify(state, 'FOR_YOU'); return true;
         default: return false;
       }
     };
