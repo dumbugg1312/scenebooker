@@ -496,11 +496,11 @@
   var PREGAME = ['start', 'city', 'tune'];
 
   /** leave(): the one way out of a game in play. It saves, and asks once: "Your game is saved. Go back to the title?" */
-  var leaving = null;
+  var leaveCard = null;   // the open "leave?" card (not the page-leaving flag `leaving` above)
   function leave() {
     var box, close;
     if (!state) { quit(); return; }
-    if (leaving) return;
+    if (leaveCard) return;
     doSave();
     box = h('div', { class: 'sb-leave' }, [
       h('p', { class: 'sb-leave-t', text: S('leaveAsk') }),
@@ -509,8 +509,8 @@
         h('button', { type: 'button', class: 'pz-hl', data: { fk: 'leave-no' }, text: S('leaveNo'), on: { click: function () { close(); } } })
       ])
     ]);
-    close = card(box, { label: S('leaveAsk'), onClose: function () { leaving = null; } });
-    leaving = close;
+    close = card(box, { label: S('leaveAsk'), onClose: function () { leaveCard = null; } });
+    leaveCard = close;
   }
 
   /** A route typed in the address bar, or reached with the browser's back and forward buttons. Only routes that need no

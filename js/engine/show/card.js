@@ -747,16 +747,12 @@ SB.module('Card', function (SB) {
     show.bill.dropped.push({ bandId: sl.bandId, why: why, willing: false, day: show.day, role: sl.role, pay: sl.pay, fee: sl.fee, want: sl.want || null });
   }
   function takeOff(state, show, bandId, why) {
-    var sl = slotOf(show, bandId), out = [], res, up;
+    var sl = slotOf(show, bandId), out = [], res;
     if (!sl) return out;
-    up = typeof sl.upfront === 'number' ? sl.upfront : 0;
-    if (!up && sl.askId && state.asks && state.asks[sl.askId] && state.asks[sl.askId].upfront > 0) up = state.asks[sl.askId].upfront;
     res = SB.Shows.dropBand(state, show.id, bandId, 'BAND');
     if (res && res.records) out = out.concat(res.records);
     if (res && res.ok !== false) {
-      dropNote(state, show, sl, why);
-      /* they give back what they were paid up front */
-      if (up > 0 && SB.Money && SB.Money.earn) SB.Money.earn(state, up, 'LOCAL', state.bands[bandId].name + ' (gave back)', { bandId: bandId, showId: show.id });
+      dropNote(state, show, sl, why);   // what they were paid up front comes back in SB.Shows.dropBand
     }
     return out;
   }

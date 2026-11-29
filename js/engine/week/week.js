@@ -711,7 +711,7 @@ SB.module('Week', function (SB) {
   function optCost(state, type, opt) {
     var j = C.JOBS[type], c = 0, p = pack(state), idx = (p && p.money && p.money.priceIndex) || 1;
     if (!j || !j.opt || !opt) return 0;
-    if (j.opt === 'PRINT_RUN') { if (!C.FLYER.PRINT[opt]) return -1; c = C.FLYER.PRINT[opt].cost; }
+    if (j.opt === 'PRINT_RUN') { if (!C.FLYER.PRINT[opt]) return -1; c = C.FLYER.PRINT[opt].cost * (SB.Gear && SB.Gear.printMul ? SB.Gear.printMul(state) : 1); }
     else if (j.opt === 'PUSH') { if (!C.CHANNELS.PAID_PUSH[opt]) return -1; c = C.CHANNELS.PAID_PUSH[opt].cost; }
     else if (j.opt === 'AD') { if (!C.CHANNELS.LOCAL_AD[opt]) return -1; c = C.CHANNELS.LOCAL_AD[opt].cost; }
     return Math.round(c * idx);

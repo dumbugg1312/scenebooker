@@ -412,6 +412,8 @@
       };
       document.body.appendChild(input);
       input.click();
+      /* a cancelled dialog fires no change event: take the input back out now (its files are still read when chosen) */
+      if (input.parentNode) input.parentNode.removeChild(input);
     } catch (e) { SB.log('warn', 'SB.Vault', 'no file picker: ' + (e && e.message)); }
   }
 

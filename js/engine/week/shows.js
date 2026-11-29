@@ -484,6 +484,18 @@ SB.module('Shows', function (SB) {
     return records;
   }
 
+  /* Money paid up front (SB.Bands chargeUpfront) comes back when the band or the room calls it off, or a storm does;
+   * a band the player bumps, or a show the player cancels, keeps it. Marked on the slot so it is never paid back twice. */
+  function giveBackUpfront(state, show, sl) {
+    var up = sl && typeof sl.upfront === 'number' ? sl.upfront : 0, b;
+    if (!sl || sl.upfrontBack) return;
+    if (!up && sl.askId && state.asks && state.asks[sl.askId] && state.asks[sl.askId].upfront > 0) up = state.asks[sl.askId].upfront;
+    if (!(up > 0) || !SB.Money || !SB.Money.earn) return;
+    b = bandOf(state, sl.bandId);
+    sl.upfrontBack = true;
+    SB.Money.earn(state, up, 'LOCAL', (b ? b.name : 'A band') + ' (gave back)', { bandId: sl.bandId, showId: show.id });
+  }
+
   function dropBand(state, showId, bandId, why) {
     var show = getShow(state, showId, 'Shows.dropBand'), b = show.bill, i = slotIndex(show, bandId), records = [], pendingAsk = false, k, a;
     if (over(state)) return no('OVER');
@@ -496,6 +508,7 @@ SB.module('Shows', function (SB) {
     if (pendingAsk) records = records.concat(withdrawAsksFor(state, show, bandId));   // Mail.withdraw charges DROPPED_ASK
     if (i >= 0) {
       if (why !== 'BAND' && why !== 'ROOM' && b.slots[i].confirmed) records.push(trustRecord(state, bandId, 'BUMPED', show.id));
+      if (why === 'BAND' || why === 'ROOM') giveBackUpfront(state, show, b.slots[i]);
       b.slots.splice(i, 1);
       if (b.billing) b.billing = b.billing.filter(function (id) { return id !== bandId; });
       retime(show);
@@ -642,6 +655,7 @@ SB.module('Shows', function (SB) {
       if (tier.word && SB.Territory && SB.Territory.adjustWord) records.push(SB.Territory.adjustWord(state, tier.word * f, 'CANCELLED'));
       if (tier.regulars && SB.Crowd && SB.Crowd.loseRegulars) SB.Crowd.loseRegulars(state, Math.abs(tier.regulars) * f, null, 'CANCELLED');
     }
+    if (why === 'BAND' || why === 'ROOM' || why === 'STORM') show.bill.slots.forEach(function (s) { giveBackUpfront(state, show, s); });
     if (committed && SB.Stress && SB.Stress.add) SB.Stress.add(state, C.CANCEL.stress, 'CANCELLED');
     if (SB.Rooms && SB.Rooms.release) SB.Rooms.release(state, show.id);   // any hold, even one the show never picked up (a yes for a night it had moved off)
     show.status = 'CANCELLED';

@@ -167,7 +167,7 @@
   }
 
   /* ---- the overnight slip: what came back while you slept, shown once at the next evening ---- */
-  var snap = null, slipEl = null;
+  var snap = null, slipEl = null, skipping = false;   // skipping: SKIP TO is mid-run; the slip waits for its last night
   function nameOf(s, id) {
     var m = [s.bands, s.people, s.rooms], i;
     /* a band that writes its name in lowercase is quoted, so "houses we left said yes" reads as a sentence; a room
@@ -249,6 +249,7 @@
     })(slipEl);
   }
   function checkSlip(s, t) {
+    if (skipping) return;
     if (snap && s && snap.seed !== s.seed) snap = null;
     if (!snap || !t || !s || !s.clock || s.clock.day <= snap.day || lampKey() !== 'night') return;
     var sn = snap; snap = null;
@@ -377,6 +378,8 @@
     dropSlip();
     takeSnap(s);
     SB.UI.fire('sb-callnight', { at: 'before' });
+    skipping = true;
+    try {
     while (g++ < 21) {
       c = s.clock;
       if (!c.stop || c.stop.kind !== 'EVENING' || c.day >= day) break;
@@ -390,6 +393,7 @@
         if (!r || r.ok === false) break;
       }
     }
+    } finally { skipping = false; }
     SB.UI.fire('sb-callnight', { at: 'after' });
     SB.UI.toast(L('skipped', { day: SB.time.fmt(s.clock.day, 'short') }), 'info');
     /* a stop that needs the player (a reply, a decision, the doors) is the play loop's to open */

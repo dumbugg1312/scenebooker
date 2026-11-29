@@ -913,9 +913,10 @@ SB.module('Jobs', function (SB) {
     }) };
   }
 
+  function printMul(state) { return SB.Gear && SB.Gear.printMul ? SB.Gear.printMul(state) : 1; }
   function optCost(state, type, key) {
     if (!key) return 0;
-    if (type === 'PRINT' && C.FLYER.PRINT[key]) return dollars(state, C.FLYER.PRINT[key].cost);
+    if (type === 'PRINT' && C.FLYER.PRINT[key]) return dollars(state, C.FLYER.PRINT[key].cost * printMul(state));
     if ((type === 'ANNOUNCE' || type === 'WEEK_PUSH') && C.CHANNELS.PAID_PUSH[key]) return dollars(state, C.CHANNELS.PAID_PUSH[key].cost);
     if (type === 'LOCAL_AD' && C.CHANNELS.LOCAL_AD[key]) return dollars(state, C.CHANNELS.LOCAL_AD[key].cost);
     return 0;
@@ -1269,7 +1270,7 @@ SB.module('Jobs', function (SB) {
       if (k === 'ADDRESS' && !addressOk(state) && !done) code = 'NOLIST';
       W.CHANNELS[k].forEach(function (t) {
         var c = C.JOBS[t];
-        if (t === 'PRINT') { if (k === 'FLYERS' || !on.FLYERS) { hours += c.hours; cost += dollars(state, (C.FLYER.PRINT[C.USUAL.print] || {}).cost || 0); } }
+        if (t === 'PRINT') { if (k === 'FLYERS' || !on.FLYERS) { hours += c.hours; cost += dollars(state, ((C.FLYER.PRINT[C.USUAL.print] || {}).cost || 0) * printMul(state)); } }
         else if (t === 'FLYER_RUN') { var cv = coveredRoutes(state, show); if (show.label === 'LOWKEY') cv = cv.slice(0, 1); cv.forEach(function (rid) { var r = routeById(state, rid); hours += r && r.hours ? r.hours : c.hours; }); }
         else if (t === 'ADDRESS_RUN' && SB.Outreach && SB.Outreach.hours) hours += SB.Outreach.hours(state);
         else hours += c.hours;

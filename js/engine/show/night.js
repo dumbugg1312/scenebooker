@@ -468,10 +468,11 @@ SB.module('Night', function (SB) {
     /* Until the player says otherwise the lines hold only what was agreed: everything else that is left is theirs to keep or to give. */
     keep = choice && typeof choice.keep === 'number' && !rowsMode ? clamp(Math.round(choice.keep), 0, keepMax) : keepMax;
     give = keepMax - keep;
+    /* a local on a share of the door has that share as its floor, in either way of settling (an auto settle passes no
+     * pay map and used to leave these bands with nothing); everything above the floors is the player's to hand out */
+    shareEach = shareLocals.length ? Math.floor(Math.max(0, left - tFix) * sc[1] / shareLocals.length) : 0;
+    shareLocals.forEach(function (id) { var part = Math.min(keep, shareEach); floors['local:' + id] = part; if (part > 0) { extraBy[id] = part; keep -= part; } });
     if (rowsMode) {
-      /* a local on a share of the door has that share as its floor; everything above the floors is the player's to hand out */
-      shareEach = shareLocals.length ? Math.floor(Math.max(0, left - tFix) * sc[1] / shareLocals.length) : 0;
-      shareLocals.forEach(function (id) { var part = Math.min(keep, shareEach); floors['local:' + id] = part; if (part > 0) { extraBy[id] = part; keep -= part; } });
       floors.touring = ts ? tNow + tFix : 0;
       locals.forEach(function (l) { floors['local:' + l.toId] = (floors['local:' + l.toId] || 0) + l.amount; });
       slots.forEach(function (q) { if (q.role !== 'TOURING' && floors['local:' + q.bandId] === undefined) floors['local:' + q.bandId] = 0; });

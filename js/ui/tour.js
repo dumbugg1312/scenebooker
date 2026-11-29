@@ -125,11 +125,13 @@
 
   /* ---------------- the state ---------------- */
 
-  var ran = {};                                                   // started this session: not due again before the save says so
+  var ran = {}, ranFor = null;                                    // started this session: not due again before the save says so
   function game() { try { return SB.UI.game ? SB.UI.game() : null; } catch (e) { return null; } }
+  /* the tours started in this game; a new game or a loaded save (a new state object) starts with none */
+  function R() { var g = game(); if (g !== ranFor) { ran = {}; ranFor = g; } return ran; }
   function seenIn(s, id) { var t = s && s.story && s.story.tours; return !!(t && t[id] !== undefined && t[id] !== null && t[id] !== false); }
   function seen(id) { return seenIn(game(), id); }
-  function seenNow(id) { return !!ran[id] || seen(id); }
+  function seenNow(id) { return !!R()[id] || seen(id); }
   function write(ids, on) {
     if (!SB.UI.act || !game()) return;
     SB.UI.act(function (s) {
@@ -248,7 +250,7 @@
     for (i = 0; i < on.length; i++) if (on[i]) { first = i; break; }
     if (first < 0) { cur = null; return false; }
     cur.total = on.filter(Boolean).length;
-    cur.ids.forEach(function (x) { ran[x] = true; });
+    cur.ids.forEach(function (x) { R()[x] = true; });
     ui = cur.ui = build(cur.name);
     D.body.appendChild(ui.root);
     D.body.classList.add('tr-on');
@@ -405,7 +407,7 @@
   }
   function stop() {
     var c = teardown();
-    if (c) c.ids.forEach(function (x) { delete ran[x]; });
+    if (c) c.ids.forEach(function (x) { delete R()[x]; });
   }
 
   /* keep up with a screen that redraws under the tour: find the part again, or pass over it once it is gone */
@@ -487,7 +489,7 @@
       if (run(id, { force: true })) return;
       if (Date.now() - t0 < PLAY_WAIT_MS) { setTimeout(tryRun, 200); return; }
       /* it can't be shown from here: it plays by itself the next time its screen is up */
-      delete ran[id];
+      delete R()[id];
       write([id], false);
       if (SB.UI.toast) SB.UI.toast((d.when ? d.when + ' ' : '') + U('later'), 'info');
     })();

@@ -231,7 +231,7 @@
     }));
   }
 
-  var DATES_AT = 0;   // display memory: how many months from this one the DATES page is turned to
+  var DATES_AT = 0, DATES_GAME = null;   // display memory: how many months from this one the DATES page is turned to (per game)
   function monthStart(day, off) {
     var t = SB.time.date(day), m = t.m - 1 + off, y = t.y + Math.floor(m / 12);
     m = ((m % 12) + 12) % 12;
@@ -300,6 +300,7 @@
       SB.UI.clear(wrap);
       if (!s || !s.clock) { wrap.appendChild(h('p', { class: 'nb-pencil', text: L('dates.empty') })); return; }
       today = s.clock.day;
+      if (DATES_GAME !== s) { DATES_GAME = s; DATES_AT = 0; }
       DATES_AT = Math.max(-3, Math.min(6, DATES_AT));
       first = monthStart(today, DATES_AT); next = monthStart(today, DATES_AT + 1); n = next - first; lead = SB.time.dow(first);
       for (k in (s.shows || {})) {

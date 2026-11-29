@@ -1440,9 +1440,11 @@
     return true;
   }
 
+  var memGame = null;
   function clearAll() {
     dropTape(); hideStrip(); hideCard(); armNudge(null);
     mem.step = null; mem.key = null; mem.dismissed = null; mem.nudged = null; mem.stuck = null; mem.onPhone = null; mem.m = null;
+    mem.reached = null; mem.rated = null;
   }
 
   /* pump once the page has settled (a removed overlay, the end of a tour) */
@@ -1457,6 +1459,7 @@
     var s = SB.UI.game(), r = route(), d = doc(), blocked;
     if (preAt) { hideStrip(); hideCard(); armNudge(null); soon(); return; }   // a setup screen is up: its own tape, nothing from a career
     if (!s) { clearAll(); return; }
+    if (s !== memGame) { memGame = s; mem.reached = null; mem.rated = null; }   // a new game or a loaded save
     if (pumping) return;
     pumping = true;
     try {

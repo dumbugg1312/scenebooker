@@ -1232,7 +1232,7 @@
   }
 
   /* does this extra control come out yet (SB.Rungs.SHOWS): unguided games and games without the rung table get everything */
-  var DOOR_SET = {};   // shows whose door was set to you once; taking yourself off it sticks
+  var DOOR_SET = {}, DOOR_GAME = null;   // shows whose door was set to you once; taking yourself off it sticks (per game: show ids restart at s1)
   function rungShows(s, feature) { try { return SB.Rungs && SB.Rungs.shows ? SB.Rungs.shows(s, feature) : true; } catch (e) { return true; } }
   function confirmCard(text, yes, no, onYes, extra) {
     var close = SB.UI.card(h('div', { class: 'sb-confirm cb-confirm' }, [
@@ -2798,6 +2798,7 @@
     /* show one: you work the door, as the booker does at most house shows (fix list 1.14); it can be taken off in the crew picker */
     if (mode === 'card') safe(function () {
       var x = st().shows[showId];
+      if (DOOR_GAME !== st()) { DOOR_GAME = st(); DOOR_SET = {}; }
       if (x && x.crew && !x.crew.floor && !DOOR_SET[showId] && LIVE[x.status] && !rungShows(st(), 'dealTypes')) { DOOR_SET[showId] = true; act(function (y) { return SB.Shows.setCrew(y, showId, 'floor', 'player'); }); }
     }, null);
     /* a night called on the pinned clock while this page is up: the page asks to be picked up again next evening
