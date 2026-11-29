@@ -49,9 +49,17 @@
   function urlOf(loop) { var d = data(); return ((d && d.base) || '') + loop.file; }
   function has(band) { return !!loopFor(band); }
 
+  /* The game's one AudioContext (SB.Sfx.audio()), so a band played on the card sits in the same mix as everything
+   * else: the sound preference and fader, the pause menu's muffle, and a level near the music's rather than 15 dB
+   * over it (the loops are cut to -16 LUFS; the desk's tape plays at about -32). Its own context only without SB.Sfx. */
+  var PREVIEW_DB = -11, out = null;
+  function level() { try { return SB.Sfx && SB.Sfx.level ? SB.Sfx.level() : 1; } catch (e) { return 1; } }
   function context() {
-    var AC = root.AudioContext || root.webkitAudioContext;
+    var AC = root.AudioContext || root.webkitAudioContext, a = null;
+    if (!ctx) { try { a = SB.Sfx && SB.Sfx.audio ? SB.Sfx.audio() : null; } catch (e0) { a = null; } }
+    if (!ctx && a && a.ctx) { ctx = a.ctx; try { out = ctx.createGain(); out.connect(a.world || ctx.destination); } catch (e1) { out = null; } }
     if (!ctx && AC) { try { ctx = new AC(); } catch (e) { ctx = null; } }
+    if (out) { try { out.gain.value = Math.pow(10, PREVIEW_DB / 20) * level(); } catch (e3) { /* fine */ } }
     if (ctx && ctx.state === 'suspended' && ctx.resume) { try { ctx.resume(); } catch (e2) { /* fine */ } }
     return ctx;
   }
@@ -110,7 +118,7 @@
       gain.gain.setValueAtTime(0.9, until - FADE);
       gain.gain.linearRampToValueAtTime(0, until);
     }
-    src.connect(gain); gain.connect(ctx.destination);
+    src.connect(gain); gain.connect(out || ctx.destination);
     src.start(at);
     if (until) src.stop(until + 0.01);   // after start(): stop() on a source that has not started throws
     live.push({ src: src, gain: gain });
@@ -123,6 +131,7 @@
     if (typeof root.Audio !== 'function') { if (done) done(); return; }
     a = new root.Audio(url);
     a.loop = !times;
+    try { a.volume = Math.max(0, Math.min(1, 0.35 * level())); } catch (e0) { /* fine */ }
     if (times) a.addEventListener('ended', function () {
       n++;
       if (n < times) { try { a.currentTime = 0; a.play(); } catch (e) { if (done) done(); } }

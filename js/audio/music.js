@@ -42,6 +42,35 @@
   var titleDone = false, paused = null, hist = [], fwd = [];   // the title song plays once a visit; then the tape
 
   function db(x) { return Math.pow(10, x / 20); }
+
+  /* ---------------------------------------------------------------- */
+  /* the tape: it is a cassette, so it moves like one                  */
+  /*   wow: the speed never quite holds (a few cents, slow), only on the desk's tape, only over http                 */
+  /*   stop: pressing stop drags the tape down in pitch as it dies; play spins it back up to speed                   */
+  /* ---------------------------------------------------------------- */
+  var WOW = [[0.0017, 0.47], [0.0007, 1.31], [0.0003, 3.9]];   // [depth, Hz]
+  var motion = null, motionT = null, wowOn = false;          // motion: 'stop' | 'start' asked for by a key press
+  function rate(r) { try { if (el && Math.abs(el.playbackRate - r) > 0.00005) el.playbackRate = r; } catch (e) { /* fine */ } }
+  function looseTape() { try { el.preservesPitch = false; el.mozPreservesPitch = false; el.webkitPreservesPitch = false; } catch (e) { /* fine */ } }
+  function wowTick() {
+    var t, r = 1, i;
+    if (!el || motionT) return;
+    if (!(g && st.on && st.mode === 'desk' && wowOn && pref('wobble', 'on') !== 'off')) { rate(1); return; }
+    t = Date.now() / 1000;
+    for (i = 0; i < WOW.length; i++) r += WOW[i][0] * Math.sin(2 * Math.PI * WOW[i][1] * t + i * 1.7);
+    rate(r);
+  }
+  /* the speed from `a` to `b` over `secs`, eased; then() after */
+  function spin(a, b, secs, ease, then) {
+    var t0 = Date.now();
+    if (motionT) clearInterval(motionT);
+    looseTape(); rate(a);
+    motionT = setInterval(function () {
+      var k = Math.min(1, (Date.now() - t0) / (secs * 1000)), e = ease === 'in' ? k * k : 1 - (1 - k) * (1 - k);
+      rate(a + (b - a) * e);
+      if (k >= 1) { clearInterval(motionT); motionT = null; if (then) then(); }
+    }, 25);
+  }
   function data() { return (SB.Content && SB.Content.mixtape) || {}; }
   /* the title song is just one more song on the tape */
   var all = null;
@@ -132,6 +161,7 @@
     try {
       el = new W.Audio();
       el.preload = 'auto';
+      looseTape(); wowOn = true;
       el.addEventListener('ended', onEnded);
       el.addEventListener('error', onError);
       el.addEventListener('playing', function () { errors = 0; });
@@ -155,7 +185,7 @@
       g.lp = c.createBiquadFilter(); g.lp.type = 'lowpass'; g.lp.Q.value = 0.5;
       g.out = c.createGain(); g.out.gain.value = 0;
       g.send = c.createGain(); g.send.gain.value = 0;
-      g.src.connect(g.hp); g.hp.connect(g.lp); g.lp.connect(g.out); g.out.connect(c.destination);   // past the sfx compressor: music does not pump
+      g.src.connect(g.hp); g.hp.connect(g.lp); g.lp.connect(g.out); g.out.connect(a.music || c.destination);   // past the sfx compressor: music does not pump
       g.out.connect(g.send); if (a.verb) g.send.connect(a.verb);
       el.volume = 1; vol = 0;
     } catch (e3) { g = null; warn('no boombox: ' + (e3 && e3.message)); }
@@ -211,11 +241,21 @@
         if (e && e.name === 'NotAllowedError') gestured = false;        // no press yet: the next one starts it
       });
     } catch (e2) { st.on = false; return; }
+    if (motion === 'start' && g) { spin(0.68, 1, 0.38, 'out', null); fade = Math.min(fade || 0.3, 0.3); }   // the play key: up to speed
+    motion = null;
     ramp(target(), fade);
     tell();
   }
   function pause(fade) {
+    var stopKey = motion === 'stop' && !!g;
+    motion = null;
     st.on = false;
+    if (stopKey) {                                   // the stop key: the tape drags down as the motor lets go
+      spin(1, 0.42, 0.55, 'in', null);
+      ramp(0, 0.6, function () { try { el.pause(); } catch (e) { /* fine */ } if (motionT) { clearInterval(motionT); motionT = null; } rate(1); });
+      tell();
+      return;
+    }
     ramp(0, fade, function () { try { el.pause(); } catch (e) { /* fine */ } });
     tell();
   }
@@ -314,9 +354,10 @@
     if (!p && pref('music', 'on') === 'off') setPref('music', 'on');   // pressing play is asking for music
     if (p === isPaused()) { sync(); tell(); return; }
     paused = p;
+    motion = p ? 'stop' : 'start';
     setPref('tape', p ? 'off' : 'on');
     cue(p ? 'tapeStop' : 'tapePlay');
-    sync(); tell();
+    sync(); motion = null; tell();
   }
   function playPause() { setPaused(!(isPaused() || pref('music', 'on') === 'off')); }
   function next() {
@@ -372,6 +413,7 @@
     D.addEventListener('keydown', onGesture, true);
     try { if (SB.Audio && SB.Audio.watch) SB.Audio.watch(function () { sync(); }); } catch (e) { /* the tick sees it */ }
     setInterval(function () { auto(); sync(); }, TICK_MS);
+    setInterval(wowTick, 70);
   }
   if (D && typeof D.addEventListener === 'function') {
     if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', boot); else boot();

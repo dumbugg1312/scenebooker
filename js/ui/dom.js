@@ -103,7 +103,7 @@
   /* ---------------------------------------------------------------- */
 
   var KEY = 'sb.prefs';
-  var DEFAULTS = { textScale: 1,motion: 'auto', density: 'normal', plainFlyers: false, speed: 'normal', gray: false, sound: 'full', music: 'on', tape: 'on', musicVol: 0.8 };
+  var DEFAULTS = { textScale: 1,motion: 'auto', density: 'normal', plainFlyers: false, speed: 'normal', gray: false, sound: 'full', music: 'on', tape: 'on', musicVol: 0.8, ambVol: 1, wobble: 'on' };
   var cache = null;
 
   function storage() {

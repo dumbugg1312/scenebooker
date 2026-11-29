@@ -12,7 +12,7 @@
 
   SB.Content.ui.pause = {
     label: 'Paused: options', title: 'PAUSED', resume: 'back to it',
-    music: 'music', sound: 'sound', full: 'full screen', text: 'text size', motion: 'motion',
+    music: 'music', sound: 'sound', room: 'room sound', wobble: 'tape wobble', full: 'full screen', text: 'text size', motion: 'motion',
     texts: { s100: 'normal', s115: 'bigger', s130: 'big', s150: 'biggest' },
     motions: { auto: 'like the computer', reduce: 'reduced', full: 'full' },
     settings: 'settings, saves and how things work', quit: 'save and quit to the title', percent: '{n} percent'
@@ -88,16 +88,19 @@
     return b;
   }
 
+  function ambNow(p) { var v = Number(p.get('ambVol')); return v >= 0 && v <= 1 ? v : 1; }
+
   function row(label, ctl) { return h('div', { class: 'pm-row' }, [h('span', { class: 'pm-label', text: label }), ctl]); }
 
   function open() {
-    var p = P(), m = SB.Music && SB.Music.now ? SB.Music.now() : null, sv = Number(p.get('sfxVol')), hero, full, onFs, content, game = SB.UI.game && SB.UI.game();
+    var p = P(), m = SB.Music && SB.Music.now ? SB.Music.now() : null, sv = Number(p.get('sfxVol')), hero, full, wob, onFs, content, game = SB.UI.game && SB.UI.game();
     if (closeFn || !D || !SB.UI.card) return;
     if (!(sv >= 0 && sv <= 1)) sv = p.get('sound') === 'off' ? 0 : (p.get('sound') === 'low' ? 0.4 : 1);
     wasPlaying = !!(SB.UI.playing && SB.UI.playing());
     if (wasPlaying) SB.UI.fire('sb-play', { cmd: 'pause' });
     hero = h('h2', { class: 'pm-hero', text: L('title') });
     full = tick(L('full'), fullNow(), function (v) { setFull(v); });
+    wob = tick(L('wobble'), p.get('wobble') !== 'off', function (v) { p.set('wobble', v ? 'on' : 'off'); wob.mark(v); });
     onFs = function () { full.mark(fullNow()); };
     D.addEventListener('fullscreenchange', onFs);
     content = h('div', { class: 'pm' }, [
@@ -109,6 +112,8 @@
           p.set('sfxVol', v); p.set('sound', v > 0 ? 'full' : 'off');
           if (SB.Sfx && SB.Sfx.level) SB.Sfx.level();
         })),
+        row(L('room'), fader(L('room'), ambNow(p), function (v) { p.set('ambVol', v); })),
+        row(L('wobble'), wob),
         row(L('full'), full),
         row(L('text'), choices(L('text'), String(Number(p.get('textScale')) || 1), [[1, 's100'], [1.15, 's115'], [1.3, 's130'], [1.5, 's150']].map(function (k) { return [String(k[0]), L('texts.' + k[1])]; }),
           function (k) { p.set('textScale', Number(k)); })),

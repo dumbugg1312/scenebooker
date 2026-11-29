@@ -128,7 +128,7 @@
     try {
       c = a.ctx;
       g = { ctx: c };
-      g.out = c.createGain(); g.out.gain.value = 0.9 * level(); g.out.connect(c.destination);   // past the sfx compressor: music does not pump
+      g.out = c.createGain(); g.out.gain.value = 0.9 * level(); g.out.connect(a.music || c.destination);   // past the sfx compressor: music does not pump (the music fader ducks it)
       g.score = c.createGain(); g.score.gain.value = db(SCORE_DB); g.score.connect(g.out);
       g.amb = c.createGain(); g.amb.gain.value = db(AMB_DB); g.amb.connect(g.out);
       /* the wall: two lowpasses in a row, then how loud it gets through, and a little of the room it is in */

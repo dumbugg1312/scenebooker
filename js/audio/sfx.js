@@ -172,11 +172,13 @@
   /* ---------------------------------------------------------------- */
   /* the engine                                                        */
   /* ---------------------------------------------------------------- */
-  var ctx = null, master = null, verb = null, bus = null, sweet = null, gloss = null, noiseBuf = null, buffers = {}, pools = {}, last = {}, lastAt = {}, voices = 0;
+  var ctx = null, master = null, verb = null, bus = null, world = null, worldIn = null, musicBus = null, musicTone = null, sweet = null, gloss = null, noiseBuf = null, buffers = {}, pools = {}, last = {}, lastAt = {}, voices = 0;
   var loading = false, ready = false, hissSrc = null, hissGain = null;
   var BASE = (W && W.SB_ASSET_BASE) || '';             // a page in a subfolder (design/sample) sets this to '../../'
   var MAX_VOICES = 28;
   var LEVEL = { full: 1, low: 0.4, off: 0 };
+  /* the cues heavy enough to push the music down a moment, the way a film mix makes room: [dB, hold s] */
+  var DUCK = { booked: [-6, 0.7], win: [-7, 1.1], loss: [-6, 1.0], stamp: [-3, 0.35], lampOff: [-4, 0.6], rip: [-3, 0.35], cash: [-3, 0.4] };
 
   function pref() {
     try { var v = SB.UI && SB.UI.prefs ? SB.UI.prefs.get('sound') : 'full'; return LEVEL[v] === undefined ? 'full' : v; } catch (e) { return 'full'; }
@@ -221,6 +223,12 @@
       var comp = ctx.createDynamicsCompressor();
       comp.threshold.value = -10; comp.knee.value = 6; comp.ratio.value = 4; comp.attack.value = 0.002; comp.release.value = 0.12;
       master.connect(comp); comp.connect(ctx.destination);
+      /* the world: the music and the air (never these cues) pass one lowpass, so the pause menu can muffle them;
+       * the music has its own fader in front, so a heavy cue can push it down a moment (see DUCK) */
+      world = ctx.createBiquadFilter(); world.type = 'lowpass'; world.frequency.value = 20000; world.Q.value = 0.5;
+      worldIn = ctx.createGain(); worldIn.connect(world); world.connect(ctx.destination);
+      musicBus = ctx.createGain(); musicTone = ctx.createBiquadFilter(); musicTone.type = 'lowpass'; musicTone.frequency.value = 20000; musicTone.Q.value = 0.5;
+      musicBus.connect(musicTone); musicTone.connect(worldIn);
       bus = ctx.createGain(); bus.connect(master);
       verb = ctx.createConvolver(); verb.buffer = roomIR(ctx);
       var wet = ctx.createGain(); wet.gain.value = 1; verb.connect(wet); wet.connect(master);
@@ -325,7 +333,36 @@
       if (key) voice(key, g, base + L[2] / 1000, rate, Math.max(-1, Math.min(1, pan + (Math.random() - 0.5) * 0.08)), L[5] === undefined ? 0.16 : L[5]);
     });
     sweeten(name, base, pan, o);
+    if (DUCK[name] && musicBus && !(o.gain < -6)) duck(DUCK[name][0], DUCK[name][1], base);
     return true;
+  }
+
+  /** duck(dB, hold, at): the music under a heavy cue: down fast, held, then back up slowly so nobody notices */
+  function duck(d, hold, at) {
+    var p = musicBus.gain, t = at || ctx.currentTime;
+    try {
+      p.cancelScheduledValues(t); p.setValueAtTime(p.value, t);
+      p.setTargetAtTime(db(d), t, 0.02);
+      p.setTargetAtTime(1, t + hold, 0.45);
+    } catch (e) { /* fine */ }
+  }
+  /** focus(on): a thing is picked up off the desk: the tape across the room loses a little of its top, like turning your head */
+  function focus(on) {
+    var t;
+    if (!musicTone) return;
+    try { t = ctx.currentTime; musicTone.frequency.cancelScheduledValues(t); musicTone.frequency.setValueAtTime(musicTone.frequency.value, t); musicTone.frequency.setTargetAtTime(on ? 5200 : 20000, t, 0.25); } catch (e) { /* fine */ }
+  }
+  /** muffle(on): the pause menu is up: the music and the air go behind a door, a little quieter */
+  function muffle(on) {
+    var t;
+    if (!world) return;
+    try {
+      t = ctx.currentTime;
+      world.frequency.cancelScheduledValues(t); world.frequency.setValueAtTime(world.frequency.value, t);
+      worldIn.gain.cancelScheduledValues(t); worldIn.gain.setValueAtTime(worldIn.gain.value, t);
+      world.frequency.setTargetAtTime(on ? 1100 : 20000, t, on ? 0.08 : 0.15);
+      worldIn.gain.setTargetAtTime(on ? db(-4) : 1, t, on ? 0.08 : 0.15);
+    } catch (e) { /* fine */ }
   }
 
 
@@ -590,6 +627,7 @@
   }
   function night(r, delta) {
     if (!r || !ctx) return;
+    try { if (SB.Space && SB.Space.night) SB.Space.night(r); } catch (e) { /* the air is a courtesy */ }
     var counter = D && D.querySelector('.nt-counter');
     if (r.t === 'ARRIVALS' && delta > 0) clicks(delta, counter);
     else if (r.t === 'POST') play('scrap', { pan: 0.35, gap: 120 });
@@ -624,11 +662,11 @@
 
   /** has(cue): the cue exists and its first layer has a take to play (a cs_* pool may not have been built) */
   function has(name) { var c = CUES[name]; return !!(c && ready && pools[c[0][0]] && pools[c[0][0]].length); }
-  /** audio(): the one AudioContext and where to plug in, for js/audio/cutscene-audio.js: { ctx, master, bus, verb } or null */
-  function audio() { if (!D || !build()) return null; wake(); return { ctx: ctx, master: master, bus: bus, verb: verb }; }
+  /** audio(): the one AudioContext and where to plug in: { ctx, master, bus, verb, music (the ducked music fader), world (the muffled air) } or null */
+  function audio() { if (!D || !build()) return null; wake(); return { ctx: ctx, master: master, bus: bus, verb: verb, music: musicBus, world: worldIn }; }
   /** level(): 1, 0.4 or 0 from the 'sound' preference (and the master follows it) */
   function level() { setLevel(); return LEVEL[pref()] * faderVol(); }
 
   SB.Sfx = { play: play, night: night, noteIn: noteIn, ready: function () { return ready; }, cues: function () { return Object.keys(CUES); },
-             has: has, audio: audio, level: level };
+             has: has, audio: audio, level: level, muffle: muffle, focus: focus };
 })(SB);
