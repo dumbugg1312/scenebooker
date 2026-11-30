@@ -31,6 +31,9 @@
 .nt-stage:has(.nt-at--stop.is-sheet) .nc-now { max-width: calc(var(--p) * 452); }   /* the "now" strip (from 34) stops short of PAY EVERYBODY */
 .nt-stage .nt-at--stop.is-sheet { left: calc(var(--p) * 500); top: calc(var(--p) * 90); width: calc(var(--p) * 420); max-height: calc(var(--p) * 660); }
 .fn-sheet { padding: calc(var(--p) * 12) calc(var(--p) * 16) calc(var(--p) * 18); }
+/* the heading's lettering runs past its box: room under it, so the line below never lands on it (recheck B4) */
+.fn-sheet .nt-env-h { margin-bottom: calc(var(--p) * 10); overflow: visible; }
+.fn-sheet .nt-env-h + * { margin-top: calc(var(--p) * 6); }
 .fn-door-total { display: flex; align-items: baseline; gap: calc(var(--p) * 8); margin: calc(var(--p) * 2) 0 calc(var(--p) * 4); }
 .fn-door-k { font: 400 calc(var(--fs) * 13)/1 var(--f-type); text-transform: uppercase; letter-spacing: .08em; color: var(--toner-mid); }
 .fn-door-n { font: 400 calc(var(--fs) * 40)/1 var(--f-mono); letter-spacing: -.02em; padding: 0 calc(var(--p) * 6); background: linear-gradient(transparent 40%, var(--hl-swipe) 40%, var(--hl-swipe) 92%, transparent 92%); }
@@ -115,3 +118,13 @@
 /* round 4 (G17): the slip of what your answer did is only read, never pressed: it sits over the middle of the table (z 15, above a
    card's z 14), so a press on it goes through to whatever is under it. The screen also takes it away before the next card is laid down. */
 .nt-stage .nt-at--slip > .fn-slip { pointer-events: none; }
+
+/* ---------- bigger moves (B3): the box counted before anybody is paid, rows numbered in pay order, PAID stamped down the sheet ---------- */
+.fn-count { margin: calc(var(--p) * 4) 0 calc(var(--p) * 2); font-size: calc(var(--fs) * 14); line-height: 1.35; color: var(--toner); }
+.fn-count.is-short { font-weight: 700; }
+.fn-row-n { flex: 0 0 auto; min-width: 1.2em; font: 400 calc(var(--fs) * 13)/1 var(--f-mono); color: var(--toner-mid); }
+/* once the night is paid out, each line gets PAID, one after another, in the order the money went out (all at once under reduced motion: the moves go) */
+.nt-env-line { position: relative; }
+.nt-env-paid { flex: 0 0 auto; align-self: center; padding: calc(var(--p) * 1) calc(var(--p) * 6); border: calc(var(--p) * 2) solid var(--toner); color: var(--toner); rotate: -5deg;
+  font: 400 calc(var(--fs) * 11)/1.2 var(--f-gothic); letter-spacing: .12em; mix-blend-mode: multiply; pointer-events: none; }
+.nt-env-paid.mv-stamp { --mv-at: calc(var(--i, 0) * 260ms + 450ms); }

@@ -173,3 +173,25 @@ body.is-full .sb-main:has(> .rt.sb-stage) { background: var(--toner); }
 .rt-keep-t { display: flex; align-items: flex-start; gap: calc(var(--p) * 8); margin: 0; font: italic 400 calc(var(--fs) * 14)/1.3 var(--f-type); }
 .rt-keepbox { margin-top: calc(var(--p) * 8); }
 .rt-kept { margin: calc(var(--p) * 6) 0 0; }
+
+/* ---------------- bigger moves: the friend's calls, where tonight's money went, THE NEXT ONE ---------------- */
+.rt-callline { grid-column: auto; justify-self: stretch; max-width: none; margin: calc(var(--p) * 8) 0 0; }
+.rt-callline + .rt-callline { margin-top: calc(var(--p) * 6); }
+/* under the money card's lines: the box's line toward the next piece of gear, its bar, and the buy button when the box has enough */
+.rt-money { flex-wrap: wrap; }
+.rt-gear { flex: 1 0 100%; display: flex; flex-direction: column; gap: calc(var(--p) * 6); padding-top: calc(var(--p) * 8); border-top: calc(var(--p) * 1) dashed var(--toner-soft); }
+.rt-gear-l { font-variant-numeric: tabular-nums; }
+.rt-gear-track { display: block; height: calc(var(--p) * 16); max-width: calc(var(--p) * 420); transform: none; }
+.rt-gear-track .rt-fill { top: calc(var(--p) * 2); bottom: calc(var(--p) * 2); }
+.rt-gear.is-ready .rt-gear-l { background: var(--hl-swipe); padding: 0 calc(var(--p) * 4); align-self: flex-start; }
+.rt-gear .rt-buyrow { margin-top: calc(var(--p) * 2); }
+/* THE NEXT ONE: up to two rows, the band that wrote and the room's night */
+.rt-body--next { max-width: calc(var(--p) * 760); margin: 0 auto; }
+.rt-nextrows { display: flex; flex-direction: column; gap: calc(var(--p) * 22); }
+.rt-nextrow { padding: calc(var(--p) * 16) calc(var(--p) * 22) calc(var(--p) * 18); }
+.rt-next-body { display: flex; flex-direction: column; gap: calc(var(--p) * 10); }
+.rt-next-t { margin: 0; font-size: calc(var(--fs) * 18); line-height: 1.4; }
+.rt-next-do { display: flex; flex-wrap: wrap; gap: calc(var(--p) * 10); margin-top: calc(var(--p) * 10); }
+.rt-next-body .rt-next-do { margin-top: 0; }
+.rt-next-note { margin: 0; font-size: calc(var(--fs) * 14); line-height: 1.35; }
+.rt-next-note:empty { display: none; }

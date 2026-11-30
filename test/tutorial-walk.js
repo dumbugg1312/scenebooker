@@ -459,7 +459,7 @@
     /* 7 ASKS: ask the locals and sound, wait for every yes */
     phase('asks: the locals and sound', '07-ASKS', function () {
       expect('ASKS');
-      follow('ASKS', [tut('ask-band'), tut('crew-ask'), tut('card-row'), fk('details')], { max: 80 });
+      follow('ASKS', [tut('ask-band'), tut('crew-ask'), fk('cr-sound-house'), tut('card-row'), fk('details')], { max: 80 });
       goesTo('FLYER');
       if (!(show().crew && show().crew.sound)) fail('sound did not say yes');
       if (!SB.Jobs.billDone(S(), show())) fail('the bill is not done at the flyer');

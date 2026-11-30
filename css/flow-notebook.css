@@ -113,3 +113,15 @@
 
 /* a band that does not know you, asked inside a week: said on the row (shortNoteOf) */
 .fs-shortnote { margin: calc(var(--p) * 2) 0; color: var(--toner-mid); }
+
+/* ---------- the shows page: the town's week by name, and the two ways to start the next one (bigger moves B1, B5) ---------- */
+.nb-hub-body .cb-town { display: block; align-self: center; width: 100%; max-width: 56ch; margin: 0 0 calc(var(--p) * 16); transform: rotate(.5deg); }
+.cb-townhead { margin: 0 0 calc(var(--p) * 6); font: 400 calc(var(--fs) * 14)/1.1 var(--f-gothic); letter-spacing: .06em; text-transform: uppercase; }
+.cb-townlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--p) * 3); }
+.cb-townrow { margin: 0; color: var(--toner); overflow-wrap: anywhere; }
+.cb-townrow.is-tonight { font-weight: 700; }
+.cb-townnone { margin: 0; color: var(--toner-mid); }
+.nb-hub-body .cb-startnext { display: block; align-self: center; width: 100%; max-width: 56ch; margin: 0 0 calc(var(--p) * 16); transform: rotate(-.4deg); }
+.cb-startrow { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--p) * 6); }
+.cb-startrow + .cb-startrow { margin-top: calc(var(--p) * 12); padding-top: calc(var(--p) * 10); border-top: calc(var(--p) * 1.5) dashed var(--toner-soft); }
+.cb-startrow p { margin: 0; }

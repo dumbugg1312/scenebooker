@@ -249,7 +249,8 @@ module.exports = function (t) {
     t.ok(/clock/.test(sx.Tutorial.deskWhy(s, 'notebook') + ' ') || sx.Tutorial.deskWhy(s, 'notebook').length > 0, 'a greyed object says when it opens: "' + sx.Tutorial.deskWhy(s, 'notebook') + '"');
 
     // REQUEST: the phone opens; reading the message is the step
-    const c0 = sx.Tutorial.cast(s), q = s.requests[T.requestId];
+    let c0 = sx.Tutorial.cast(s);
+    const q = s.requests[T.requestId];
     t.ok(look().step === 'REQUEST' && cur().target === 'phone' && cur().opens === 'phone', 'then the phone, with its note');
     t.eq(opened.REQUEST, 'phone', 'and the phone is open');
     hear();
@@ -292,6 +293,16 @@ module.exports = function (t) {
     t.ok(look().step === 'DRAFT' && cur().opens === 'notebook', 'then the notebook (' + at() + ')');
     t.eq(opened.DRAFT, 'phone notebook tonight', 'the notebook is open now (the to-do list has been since the first wait)');
     t.eq(cur().target, 'notebook', 'and the tape goes on it');
+    /* the cast is looked at once more as the notebook opens: a local the town has since booked for a night near this one
+       gives way to one that is free (SB.Tutorial recast), so the bands are read again here */
+    c0 = sx.Tutorial.cast(s);
+    t.ok(typeof T.recastAt === 'number' && sx.Bands.isFree(s, c0.closer, sh.day) && sx.Bands.isFree(s, c0.kids, sh.day), 'the two locals the friend names are free that night');
+    /* the friend's calls (bigger moves B4): the line at the notebook names two bands and says which the friend would ask */
+    {
+      const calls = sx.Tutorial.calls(s), op = calls.filter(x => x.k === 'OPENER')[0];
+      t.ok(calls.length >= 1 && calls.length <= 3 && calls.every(x => x.off === null && x.gap === null && x.took === null), 'the friend has one to three calls, and none shows its answer yet (' + calls.map(x => x.k).join(' ') + ')');
+      if (op) t.ok(cur().two === 'OPEN' && cur().bandId === op.says.id && cur().alt === op.other.id && cur().more.indexOf(op.other.name) >= 0 && /I'd have/.test(cur().more), 'who opens is put as two bands and an opinion: "' + cur().more + '"');
+    }
     hear();
     ok(sx.Card.setDraft(s, sid, { order: [c0.touring, c0.kids, c0.closer] }), 'a bill out of order'); tell();
     t.ok(at() === 'DRAFT:ORDER' && cur().wrong && words(cur().wrong) <= 25 && words(cur().more) <= 25, 'is taught, in its line: "' + (cur() && cur().wrong) + '" / "' + (cur() && cur().more) + '"');
@@ -511,7 +522,26 @@ module.exports = function (t) {
       want[k].forEach(g => t.ok(st.stages && st.stages[g], k + ':' + g + ' has its one line'));
       ['text', 'nudge', 'wrong', 'wrongSHORT', 'wrongNONE'].forEach(f => { if (st[f]) lines.push([k + '.' + f, st[f]]); });
       Object.keys(st.stages || {}).forEach(g => lines.push([k + ':' + g, st.stages[g]]));
+      /* the two-option forms of a stage's line and of its nudge (the friend's calls, bigger moves B4) */
+      Object.keys(st.two || {}).forEach(g => lines.push([k + '.two.' + g, st.two[g]]));
+      Object.keys(st.twoNudges || {}).forEach(g => lines.push([k + '.twoNudges.' + g, st.twoNudges[g]]));
     });
+    /* the friend's calls: two options and an opinion at the notebook and at the asks, and the house PA at the settle */
+    t.eq([Object.keys(T.steps.DRAFT.two || {}), Object.keys(T.steps.ASKS.two || {}), Object.keys(T.steps.SETTLE.two || {})],
+         [['OPEN', 'CLOSE'], ['LOCAL', 'KIDS', 'SOUND', 'SOUND_PA'], ['SETTLE_PA']], 'the two-option lines are the notebook\'s two, the asks\' four and the settle\'s one');
+    Object.keys(T.steps).forEach(k => Object.keys(T.steps[k].two || {}).forEach(g => {
+      const stage = g.replace(/_PA$/, ''), has = T.steps[k].stages[stage] || (k === 'DRAFT' && T.steps[k].stages.DRAFT);
+      t.ok(!!has, k + '.two.' + g + ' is said through a stage the screens already know');
+    }));
+    ['OPEN', 'CLOSE'].forEach(g => t.ok(/I'd have/.test(T.steps.DRAFT.two[g]) && /your call/.test(T.steps.DRAFT.two[g]), 'DRAFT.two.' + g + ' is the friend\'s opinion, and the call is yours'));
+    t.ok(!/\{sound\}/.test(T.steps.SETTLE.two.SETTLE_PA) && /\{touring\}/.test(T.steps.SETTLE.two.SETTLE_PA), 'the settle line for the house PA names nobody to pay for sound');
+    t.ok(!/text \{sound\}$/.test(T.steps.ASKS.twoNudges.SOUND) && /house PA/.test(T.steps.ASKS.twoNudges.SOUND), 'the two-option sound nudge pushes neither way');
+    t.ok(T.undone.ASKS_SOUND_TWO && !/\{sound\}/.test(T.undone.ASKS_SOUND_TWO), 'and "you still haven\'t ..." names no one when sound has two ways');
+    /* the sentences the ratings say about each call: what the friend said first, three sentences at most, no "X, not Y" */
+    ['CLOSER', 'OPENER', 'SOUND'].forEach(k => Object.keys(T.calls[k]).forEach(c => {
+      const v = T.calls[k][c];
+      t.ok(v.indexOf('{friend} said to ') === 0 && v.split(/\.\s/).length <= 3 && !/, not /.test(v) && words(v) <= 30, 'calls.' + k + '.' + c + ' is short and starts with the friend (' + words(v) + ' words)');
+    }));
     /* what the spec says each part has to teach */
     t.ok(/every band, every time/.test(T.steps.VET.text), 'VET says everybody gets looked into, every time');
     t.ok(['bands', 'from', 'room', 'date', 'doors', 'music', 'price'].every(w => T.steps.FLYER.text.indexOf(w) >= 0), 'FLYER names the facts that have to be on it');

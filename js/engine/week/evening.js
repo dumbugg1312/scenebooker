@@ -19,6 +19,10 @@
  * Tomorrow's extra hour is state.player.rested (Week reads it, like `tired`); steadier work tomorrow is
  * state.player.steady (a day number: Stress.slip reads that day one zone better).
  * Streams: 'evening' (who you meet, which band turns up).
+ * Round 5 (B1, B2): a person met on an evening makes their one offer (SB.People.offer; card.met.offer = { kind, line }).
+ * SHOW names the show's headliner ("Go see {band} at {room}"), carries lead: true and comes first on a quiet night; going
+ * marks every band on the bill seen (seen(state, bandId) -> the day, or null; card.seen), narrows what you know of their draw,
+ * and sometimes turns up a person at the door (card.met) or the booker's spare night (card.spare, SB.Rooms.spareFrom).
  * Spec 15 section 11: FEED ("See what people posted") is offered, first, when SB.Feed.fresh(state) says there are new
  * posts. It takes no hours: doIt only answers { opens: 'feed' } and the desk opens the feed screen. Every view
  * carries `opens` (null, or the screen the press opens).
@@ -31,6 +35,8 @@ SB.module('Evening', function (SB) {
   var HELPS = ['SOUND', 'ARTIST', 'FLOOR', 'RUNNER', 'SECURITY'];      // door, sound, flyer art: people who can help a show
   var BETTER = { STRETCHED: 'STEADY', FRIED: 'STRETCHED', BURNING_OUT: 'FRIED' };
   var LOG_DAYS = 14;
+  var AFTER_SHOW = { person: .45, spare: .35, seen: .6 };       // move to config: after a show, the chance of a person at the door, then of a spare night; how far a band you watched narrows
+  var DOOR_ROLES = HELPS.concat(['LODGING', 'MUSICIAN']);       // who turns up at the door of a show
 
   function cfg(type) { return C.EVENING[type]; }
   function has(k) { return SB.text.has('strings.' + k); }
@@ -45,6 +51,14 @@ SB.module('Evening', function (SB) {
     return p ? (p.nick || ((p.first || '') + (p.last ? ' ' + p.last : '')).trim()) : '';
   }
   function rng(state) { return SB.rng.stream(state, 'evening'); }
+  /* the name the other show goes by: its headliner, else the last band on the bill */
+  function headlinerName(state, os) {
+    var h = os && os.headliner, b;
+    if (h && typeof h === 'object') h = h.name || h.bandId || h.id;
+    if (typeof h === 'string' && h) { b = state.bands && state.bands[h]; return b ? b.name : h; }
+    b = os && os.bands && os.bands.length ? state.bands && state.bands[os.bands[os.bands.length - 1]] : null;
+    return b ? b.name : '';
+  }
 
   /* ---- the log of what was done, for repeats and once-a-week ---- */
   function book(state) {
@@ -190,21 +204,24 @@ SB.module('Evening', function (SB) {
     if (o.type === 'SHOW') {
       room = o.os && o.os.roomId && state.rooms ? state.rooms[o.os.roomId] : null;
       slots.room = (room && room.name) || '';
-      if (!slots.room) x = '.any';                                       // a room the player has no name for
+      slots.band = headlinerName(state, o.os);
+      if (!slots.room) x = slots.band ? '.any.band' : '.any';            // a room the player has no name for
+      else if (!slots.band) x = '.nobill';
     }
     if (o.type === 'DROP_BY') { slots.room = o.room.name; slots.name = personName(state, o.room.ownerId) || L('evening.DROP_BY.owner'); }
     if (o.type === 'SHIFT') { var p = pack(state); slots.pay = SB.text.money(p && p.money ? p.money.shiftPay || 0 : 0); }
     if (o.type === 'STICKERS') slots.cost = SB.text.money(costOf(state, o));
     if (o.type === 'MARKET') x = '.' + o.key;
-    lbl = L('evening.' + o.type + x + '.label', slots, o.type === 'FEED' ? 'See what people posted' : o.type);
-    ben = L('evening.' + o.type + (o.type === 'SHOW' ? '' : x) + '.benefit', slots, o.type === 'FEED' ? 'People have been posting about the shows.' : '');
+    lbl = x === '.any.band' ? L('evening.SHOW.any.band', slots, o.type) : L('evening.' + o.type + x + '.label', slots, o.type === 'FEED' ? 'See what people posted' : o.type);
+    ben = o.type === 'SHOW' ? L(slots.band ? 'evening.SHOW.benefit' : 'evening.SHOW.benefitPlain', slots, '')
+        : L('evening.' + o.type + x + '.benefit', slots, o.type === 'FEED' ? 'People have been posting about the shows.' : '');
     if (o.type === 'JOURNAL' && t && SB.Stress.zone(state) !== 'STEADY') ben = L('evening.JOURNAL.benefitStretched', slots, ben);
     return { label: lbl, benefit: ben, note: factor < 1 ? L(factor >= 0.5 ? 'evening.repeat.half' : 'evening.repeat.quarter') : '' };
   }
 
   function view(state, o) {
     var factor = factorOf(state, o.type, o.key), r = check(state, o), w = words(state, o, factor);
-    return { id: o.id, type: o.type, key: o.type === 'MARKET' ? o.key : null, where: o.where, hours: hoursOf(state, o), cost: costOf(state, o), factor: factor, opens: opensOf(o),
+    return { id: o.id, type: o.type, key: o.type === 'MARKET' ? o.key : null, where: o.where, hours: hoursOf(state, o), cost: costOf(state, o), factor: factor, opens: opensOf(o), lead: o.type === 'SHOW',
              label: w.label, benefit: w.benefit, note: r && r.code === E.REFUSE.ALREADY ? '' : w.note, ok: !r, code: r ? r.code : null, why: r ? r.why : '' };
   }
 
@@ -212,7 +229,16 @@ SB.module('Evening', function (SB) {
 
   function list(state) {
     if (!state.week) return [];
-    return offers(state).map(function (o) { return view(state, o); });
+    var rows = offers(state).map(function (o) { return view(state, o); }), quiet = null;
+    /* a night with nothing due: the show in town leads the list, before everything at home */
+    try { quiet = SB.Week && typeof SB.Week.quiet === 'function' ? SB.Week.quiet(state) : null; } catch (e) { quiet = null; }
+    if (quiet !== null && quiet !== undefined) rows = rows.filter(function (v) { return v.lead; }).concat(rows.filter(function (v) { return !v.lead; }));
+    return rows;
+  }
+  /* the day the player last watched a band play, or null */
+  function seen(state, bandId) {
+    var m = state.evening && state.evening.seen, d = m ? m[bandId] : null;
+    return typeof d === 'number' ? d : null;
   }
 
   function can(state, id) {
@@ -247,7 +273,14 @@ SB.module('Evening', function (SB) {
     if (!ids.length) return null;
     id = rng(state).pick(ids);
     r = SB.People.meet(state, id, 'EVENING');
+    if (SB.People && typeof SB.People.offer === 'function') SB.People.offer(state, id);       // they say the one thing they will do for a show
     return { id: id, rec: r };
+  }
+  /* what the person met offers, as the postcard says it: { kind, line } */
+  function offerCard(state, id) {
+    var list = SB.People && typeof SB.People.offers === 'function' ? SB.People.offers(state) : [], i;
+    for (i = 0; i < list.length; i++) if (list[i].personId === id) return { kind: list[i].kind, line: list[i].line };
+    return null;
   }
   function roleWord(state, id) {
     var p = state.people[id], r = (p.roles || []).filter(function (x) { return HELPS.indexOf(x) >= 0; })[0];
@@ -265,6 +298,40 @@ SB.module('Evening', function (SB) {
     return out;
   }
   function openNights(state, room) { return openDays(state, room).map(function (d) { return SB.time.fmt(d, 'short'); }); }
+
+  /* ---- going to a show (B1): who you watched, and what you left with ---- */
+  function showDone(state, o) {
+    var room = o.os && o.os.roomId && state.rooms ? state.rooms[o.os.roomId] : null, slots = { band: headlinerName(state, o.os), room: (room && room.name) || '' };
+    return L(slots.room ? (slots.band ? 'evening.SHOW.done' : 'evening.SHOW.doneRoom') : 'evening.SHOW.doneAny', slots);
+  }
+  /* how many times the notebook has narrowed each band's draw, before the job scouts the show */
+  function drawCounts(state, os) {
+    var out = {};
+    ((os && os.bands) || []).forEach(function (id) { var e = state.notebook && state.notebook.est ? state.notebook.est['draw:' + id + ':city'] : null; out[id] = e ? (e.n || 0) : 0; });
+    return out;
+  }
+  /* After the show: every band on the bill is seen, with a closer guess at what each draws (SB.Notebook.scout narrows only the
+   * draws that move the night, so a band it left alone is narrowed here); then, one more thing: a person at the door, else the
+   * booker's spare night.  -> { seen: [{ bandId, name }], met: { id, rec, offer } | null, spare: {...} | null } */
+  function afterShow(state, o, before) {
+    var B = book(state), out = { seen: [], met: null, spare: null }, r = rng(state), os = o.os || {}, m = null, sp = null;
+    if (!B.seen || typeof B.seen !== 'object') B.seen = {};
+    ((os.bands) || []).forEach(function (id) {
+      var b = state.bands && state.bands[id], e;
+      if (!b) return;
+      B.seen[id] = today(state);
+      e = state.notebook && state.notebook.est ? state.notebook.est['draw:' + id + ':city'] : null;
+      if (!e || (e.n || 0) <= (before && before[id] || 0)) SB.Notebook.narrow(state, 'draw:' + id + ':city', AFTER_SHOW.seen, 'SEEN');
+      out.seen.push({ bandId: id, name: b.name });
+    });
+    if (r.chance(AFTER_SHOW.person)) m = meetOne(state, DOOR_ROLES);
+    if (m) out.met = m;
+    else if (r.chance(AFTER_SHOW.spare) && SB.Rooms && typeof SB.Rooms.spareFrom === 'function') {
+      sp = SB.Rooms.spareFrom(state, os.bookerId || null);
+      if (sp) out.spare = sp;
+    }
+    return out;
+  }
 
   /* SHOW and SHIFT: the old free job, made if need be and done tonight through Week.doNow */
   function viaJob(state, type, args, key) {
@@ -290,14 +357,20 @@ SB.module('Evening', function (SB) {
     if (o.type === 'FEED') return U.yes({ records: [], text: '', hours: 0, factor: 1, callNight: false, opens: opensOf(o), card: cardOf(state, o, null, [], 0) });
 
     if (o.type === 'SHOW' || o.type === 'SHIFT') {
+      var before = o.type === 'SHOW' ? drawCounts(state, o.os) : null, extra = null;
       d = o.type === 'SHOW' ? viaJob(state, 'GO_TO_SHOW', { otherShowId: o.key }, o.key) : viaJob(state, 'EXTRA_SHIFT', {}, null);
       if (!d || d.ok === false) return d;
       remember(state, o.type, o.key);
       if (c.name) { r = SB.Game.adjustName(state, c.name, 'EVENING'); if (r) d.records = (d.records || []).concat([r]); }
-      text = o.type === 'SHOW' ? L('evening.SHOW.done', { what: words(state, o, 1).label.replace(/^Go to /, '') }) : L('evening.SHIFT.done');
+      if (o.type === 'SHOW') {
+        extra = afterShow(state, o, before);
+        if (extra.met && extra.met.rec) d.records = (d.records || []).concat([extra.met.rec]);
+        met = extra.met;
+        text = showDone(state, o);
+      } else text = L('evening.SHIFT.done');
       x = { t: E.REC.EVENING, day: today(state), half: 'NIGHT', showId: null, text: text, act: o.type, key: o.key, factor: 1 };
       SB.Week.log(state, [x]);
-      return U.yes({ records: (d.records || []).concat([x]), text: text, hours: d.hours, factor: 1, callNight: false, card: cardOf(state, o, null, [], 0) });
+      return U.yes({ records: (d.records || []).concat([x]), text: text, hours: d.hours, factor: 1, callNight: false, card: cardOf(state, o, met, [], 0, extra) });
     }
 
     if (hours > 0) {
@@ -393,11 +466,13 @@ SB.module('Evening', function (SB) {
 
   /* The evening as a postcard (round 3, B2 b): what it was and what it turned up, for the screen to write a sentence from.
    * -> { type, where: 'HOME' | 'OUT', met: { personId, name, role } | null, nights: [{ roomId, name, day }], regulars: the number won } */
-  function cardOf(state, o, m, days, won) {
+  function cardOf(state, o, m, days, won, extra) {
     var p = m ? state.people && state.people[m.id] : null, role = '', room = o.room || null;
     if (p) role = roleWord(state, m.id) || ((p.roles || [])[0] ? String(p.roles[0]).toLowerCase() : '');
     return { type: o.type, key: o.type === 'MARKET' ? o.key : null, where: o.where, nights: room ? (days || []).map(function (d) { return { roomId: room.id, name: room.name, day: d }; }) : [],
-             regulars: Math.max(0, Math.round(won || 0)), met: p ? { personId: m.id, name: personName(state, m.id), role: role } : null };
+             regulars: Math.max(0, Math.round(won || 0)),
+             met: p ? { personId: m.id, name: personName(state, m.id), role: role, offer: offerCard(state, m.id) } : null,
+             seen: extra && extra.seen ? extra.seen : [], spare: extra && extra.spare ? extra.spare : null };
   }
 
   /* Stress.slip reads this: a day after a workout, work is done one zone steadier */
@@ -405,5 +480,5 @@ SB.module('Evening', function (SB) {
     return state.player && state.player.steady === today(state) && BETTER[zone] ? BETTER[zone] : zone;
   }
 
-  return { list: list, can: can, doIt: doIt, steadier: steadier };
+  return { list: list, can: can, doIt: doIt, steadier: steadier, seen: seen };
 });

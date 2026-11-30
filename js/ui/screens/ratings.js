@@ -27,7 +27,7 @@
     skip: 'SKIP TO THE FEED',
     none: 'This show hasn’t been played yet, so there’s nothing to rate.',
     toDesk: 'BACK TO THE DESK',
-    screen: { NIGHT: 'The night', BOOKED: 'How you booked it', RIGHT: 'What went right', WORK: 'What needs work', BANDS: 'The bands', YOU: 'You', SEWN: 'Almost sewn on' },
+    screen: { NIGHT: 'The night', BOOKED: 'How you booked it', RIGHT: 'What went right', WORK: 'What needs work', BANDS: 'The bands', YOU: 'You', SEWN: 'Almost sewn on', NEXT: 'The next one' },
 
     /* THE NIGHT */
     came: 'came through the door',
@@ -167,6 +167,23 @@
     bought: 'Bought.',
     buyNo: 'Not bought.',
 
+    /* bigger moves (B6): where tonight's money went, toward the piece of gear the box is saving for; the same button as above, worded for the box */
+    gearMade: '{made} tonight. {have} of {cost} toward {label}.',
+    gearNone: 'Nothing for the box tonight. {have} of {cost} toward {label}.',
+    gearReady: 'There is enough in the box to buy {label}.',
+    gearBar: '{have} of {cost}',
+    buyBox: 'BUY {name} · {price}',
+
+    /* bigger moves (B5): the last card, the next show one press away */
+    nextBand: '{band} wrote about {dow} the {d:ord}.',
+    nextBandNo: '{band} wrote about a night.',
+    openMessage: 'OPEN THEIR MESSAGE', openMessageSay: 'Leave the ratings and open {band}\u2019s message on the phone',
+    nextNight: '{room} has {dow} the {d:ord} open, and they\u2019d have you back.',
+    takeNight: 'TAKE THAT NIGHT', takeNightSay: 'Book {dow} the {d:ord} at {room} now',
+    nextBooked: 'It\u2019s booked: {dow} the {d:ord} at {room}.',
+    nextNotebook: 'It\u2019s in your notebook when you\u2019re done here.',
+    nextNo: 'That didn\u2019t go through.',
+
     /* the words for each cause: what you did, said plainly. up when it helped, down when it hurt. */
     cause: {
       GENRE_MIX: { up: 'The bands on the bill share a crowd, so people stayed for every set.', down: 'The bands on the bill don’t share a crowd, so people drifted out between sets.' },
@@ -273,6 +290,11 @@
       /* the last card: the patches nearest to sewn on, at most three; none when there is nothing close */
       var sewn = screens.length && S0 && SB.Patches && SB.Patches.nearest ? safe(function () { return (SB.Patches.nearest(S0, 3) || []).slice(0, 3); }, []) : [];
       if (sewn.length) screens.push({ id: 'SEWN', rows: sewn });
+      /* bigger moves (B5): the last card, THE NEXT ONE, when the band that wrote or the room's night is there to take (read once, at the
+         start: taking the night turns it off in the engine, and the row has to go on saying it is booked) */
+      var starts = screens.length && S0 && showId && SB.Rooms && typeof SB.Rooms.nextStarts === 'function' ? safe(function () { return SB.Rooms.nextStarts(S0, showId); }, null) : null;
+      if (starts && (starts.band || starts.night)) screens.push({ id: 'NEXT', band: starts.band || null, night: starts.night || null });
+      var tookNext = null;      // what taking the room's night gave back, once it has been pressed
       var seen = {};      // sentences already printed on this screen: a sentence is never printed twice on one page
       function once(t) { if (!t || seen[t]) return false; seen[t] = true; return true; }
       var show = S0 && S0.shows && showId ? S0.shows[showId] : null;
@@ -341,6 +363,7 @@
             case 'BANDS': return bands(sc);
             case 'YOU': return you(sc);
             case 'SEWN': return sewnOn(sc);
+            case 'NEXT': return nextOne(sc);
           }
           return null;
         }, null);
@@ -365,6 +388,84 @@
         render();
       }
       function toFeed() { if (showId) SB.UI.go('feed', { showId: showId, after: true }); else SB.UI.go('desk'); }
+
+      /* ---------------- the friend's calls (bigger moves B4): one typed line for each, said once ---------------- */
+      function callLines() {
+        var list = built && Array.isArray(built.calls) ? built.calls : [], out = [];
+        list.forEach(function (c) { if (c && c.text && once(c.text)) out.push(h('p', { class: 'rt-vline rt-callline', data: { call: c.k || '' }, text: c.text })); });
+        return out.length ? out : null;
+      }
+
+      /* ---------------- where tonight's money went (bigger moves B6) ---------------- */
+      function lowerFirst(t) { t = String(t || ''); return t.charAt(0).toLowerCase() + t.slice(1); }
+      /* one line from SB.Gear.toward: what the show made for the box and how far that piece of gear is. null with nothing to save toward.
+         full: also the bar, and the buy button when the box already has enough. */
+      function gearBlock(made, full) {
+        var tw = S0 && showId && SB.Gear && typeof SB.Gear.toward === 'function' ? safe(function () { return SB.Gear.toward(S0, showId); }, null) : null, g = tw && tw.goal, m, label, t, kids = [], buy;
+        if (!g) return null;
+        m = tw && num(tw.made) ? tw.made : (num(made) ? made : 0);
+        label = lowerFirst(g.label);
+        t = g.ready ? L('gearReady', { label: label }) : (m > 0 ? L('gearMade', { made: money(m), have: money(g.have), cost: money(g.cost), label: label })
+                                                              : L('gearNone', { have: money(g.have), cost: money(g.cost), label: label }));
+        /* only the full block takes the once-per-page slot: the short one that rides on a note must not use it up (recheck A4: the money card lost its line) */
+        if (full ? !once(t) : !t) return null;
+        kids.push(h('p', { class: 'rt-money-l rt-gear-l', text: t }));
+        if (full) {
+          kids.push(h('span', { class: 'rt-track rt-gear-track', role: 'img', aria: { label: L('gearBar', { have: money(g.have), cost: money(g.cost) }) } }, [h('span', { class: 'rt-fill', style: { width: Math.max(0, Math.min(100, g.pct || 0)) + '%' } })]));
+          buy = g.ready ? buyRow(g.id, true) : null;
+          if (buy) kids.push(buy);
+        }
+        return h('div', { class: 'rt-gear' + (g.ready ? ' is-ready' : ''), data: { gear: g.id } }, kids);
+      }
+
+      /* ---------------- THE NEXT ONE (bigger moves B5) ---------------- */
+      function dayWords(day) { return { dow: safe(function () { return SB.time.fmt(day, 'dow'); }, ''), d: safe(function () { return SB.time.date(day).d; }, day) }; }
+      function nextOne(sc) {
+        var rows = [], b = sc.band, n = sc.night, w, node;
+        if (b) {
+          w = dayWords(b.day);
+          node = Kt().card({ paper: 'canary', tape: ['tl'], rot: -.8, cls: 'rt-nextrow rt-next-band', seed: 'nb' + showId }, [
+            h('p', { class: 'kt-type rt-next-t', text: L('nextBand', { band: b.band || '', dow: w.dow, d: w.d }) }),
+            h('div', { class: 'rt-next-do' }, [Kt().button({ label: L('openMessage'), say: L('openMessageSay', { band: b.band || '' }), kind: 'primary', big: 22, fk: 'next-message', cls: 'rt-openmsg',
+              on: function () { SB.UI.go('inbox', { requestId: b.requestId }); } })])
+          ]);
+          move(node, 'slap', 200); rows.push(node);
+        }
+        if (n) {
+          node = Kt().card({ paper: 'bone', tape: ['tr'], rot: .9, cls: 'rt-nextrow rt-next-night', seed: 'nn' + showId }, [h('div', { class: 'rt-next-body' }, nightRow(n))]);
+          move(node, 'slap', 380); rows.push(node);
+        }
+        return h('div', { class: 'rt-nextrows' }, rows);
+      }
+      /* the room's night: the sentence and TAKE THAT NIGHT; once taken, the row says it is booked (or what the room wants first) and the button is gone */
+      function nightRow(n) {
+        var w = dayWords(n.day), ctx = { room: n.room || '', dow: w.dow, d: w.d }, kids, note, btn, r = tookNext;
+        if (r) {
+          kids = [h('p', { class: 'kt-type rt-next-t is-booked', text: r.booked === false || r.held ? (r.text || L('nextBooked', ctx)) : L('nextBooked', ctx) })];
+          if (stillWalking()) kids.push(h('p', { class: 'rt-hand is-good rt-next-note', text: L('nextNotebook') }));
+          return kids;
+        }
+        note = h('p', { class: 'kt-pencil rt-next-note', aria: { live: 'polite' } });
+        btn = Kt().button({ label: L('takeNight'), say: L('takeNightSay', ctx), kind: 'primary', big: 22, fk: 'next-take', cls: 'rt-takenight',
+          on: function () {
+            var res;
+            if (tookNext) return;
+            res = SB.UI.act(function (x) { return SB.Rooms.takeNext(x, showId); });
+            if (!res || res.ok === false) { note.textContent = (res && res.why) || L('nextNo'); return; }
+            tookNext = res;
+            redrawNight(n);
+            /* the walkthrough still has the feed and the folder to show: stay on the card. Otherwise the press opens that show's page. */
+            if (!stillWalking() && res.showId) SB.UI.go('show', { showId: res.showId });
+          } });
+        return [h('p', { class: 'kt-type rt-next-t', text: L('nextNight', ctx) }), h('div', { class: 'rt-next-do' }, [btn]), note];
+      }
+      function redrawNight(n) {
+        var host = bodyEl.querySelector('.rt-next-body');
+        if (!host) return;
+        SB.UI.clear(host);
+        nightRow(n).forEach(function (k) { host.appendChild(k); });
+      }
+      function stillWalking() { return !!(SB.Tutorial && typeof SB.Tutorial.current === 'function' && safe(function () { return SB.Tutorial.current(S0); }, null)); }
 
       /* ---------------- THE NIGHT ---------------- */
       function night(sc) {
@@ -418,11 +519,13 @@
               dc && !dc.right && dc.was && hasL('callWord.' + dc.was) ? h('p', { class: 'rt-hand is-off rt-call-off', text: L('callWrong', { said: L('callWord.' + dc.said), was: L('callWord.' + dc.was) }) }) : null
             ]),
             stamp,
-            sc.verdictLine ? h('p', { class: 'rt-vline', text: sc.verdictLine }) : null
+            sc.verdictLine ? h('p', { class: 'rt-vline', text: sc.verdictLine }) : null,
+            callLines()
           ]),
           Kt().card({ paper: 'bone', tape: ['tl', 'tr'], rot: -.6, cls: 'rt-money', seed: 'm' + showId }, [
             h('div', { class: 'rt-money-k' }, [Kt().label(kept < 0 ? L('lost') : (kept === 0 ? L('brokeEven') : L('made'))), keptFig]),
-            h('div', { class: 'rt-money-ls' }, moneyKids)
+            h('div', { class: 'rt-money-ls' }, moneyKids),
+            gearBlock(kept, true)
           ])
         ];
         safe(function () { var c = parts[1].children || []; move(c[0], 'slap', 420); move(c[1], 'slap', 560); }, null);
@@ -495,11 +598,11 @@
         return out;
       }
       /* a row with gear gets a button that buys it on the spot; a refusal says the engine's why */
-      function buyRow(id) {
+      function buyRow(id, box) {
         var g = id && S0 && SB.Gear && SB.Gear.list ? safe(function () { return (SB.Gear.list(S0) || []).filter(function (v) { return v.id === id; })[0] || null; }, null) : null, wrap, btn, note;
         if (!g || g.owned) return null;
         note = h('p', { class: 'kt-pencil rt-buy-note', aria: { live: 'polite' } });
-        btn = Kt().button({ label: L('buy', { name: String(g.label).toUpperCase(), price: money(g.cost) }), say: L('buySay', { name: g.label, price: money(g.cost) }), fk: 'buy-' + id, cls: 'rt-buy',
+        btn = Kt().button({ label: box ? L('buyBox', { name: String(g.label).toUpperCase(), price: money(g.cost) }) : L('buy', { name: String(g.label).toUpperCase(), price: money(g.cost) }), say: L('buySay', { name: g.label, price: money(g.cost) }), fk: 'buy-' + id, cls: 'rt-buy',
           on: function () {
             var r = SB.UI.act(function (x) { return SB.Gear.buy(x, id); });
             if (r && r.ok !== false) { if (btn.parentNode) btn.parentNode.removeChild(btn); note.textContent = L('bought'); note.className = 'rt-hand is-good rt-buy-note'; }
@@ -646,6 +749,8 @@
               change = L(x.made > 0 ? 'gapMade' : (x.made < 0 ? 'gapLost' : 'gapEven'), { share: money(rcp.share), p: money(rcp.spentBefore), d: money(Math.abs(x.made)) });
             if (num(x.other) && x.other !== 0) change += ' ' + L(x.other > 0 ? 'cashOtherUp' : 'cashOtherDown', { d: money(Math.abs(x.other)) });
             if (num(x.fund) && x.fund !== 0) note = L('cashSplit', { bank: money(x.bank || 0), fund: money(x.fund) });
+            var gl = gearBlock(x.made, false);
+            if (gl) note += (note ? ' ' : '') + gl.textContent;
           }
           /* stress: say which way is bad */
           if (k === 'stress' && d !== 0) change = L(dw === 0 ? (d > 0 ? 'stressUpLittle' : 'stressDownLittle') : (dw > 0 ? 'stressUp' : 'stressDown'), { d: String(Math.abs(dw)) });

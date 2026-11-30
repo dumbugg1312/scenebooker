@@ -1499,5 +1499,123 @@ SB.Content.events = [
         effects: [{ op: 'STRESS', d: -1 }], vibe: 3,
         result: 'They\'re bringing a bag of food to eat out front. Nobody has to leave between sets.' }
     ]
+  },
+
+  /* ======================= The town's texts and favours coming due (bigger moves B1, B2) ======================= */
+  /* A booker texts a deal (SB.Rooms.dealTonight) or a person asks for what they gave you (SB.People.paybackDue). Raised only
+   * by SB.Director.textsTonight (town: true / payback: true keep them out of the week's draw): at most one a night, none on a
+   * night of your own show, none while the first show is walked through. Each option's effects are NOTHING: the engine
+   * answers (SB.Rooms.answerDeal, SB.People.payback) and its sentence is the result. The result here is what shows when the
+   * engine has none. Slots: {booker} {person} {band} {room}, and {dow} {date} {headliner} {hours} from the deal or the favour. */
+
+  {
+    id: 'TOWN_SPARE_NIGHT',
+    when: 'WEEK', tier: 'GENTLE', weight: 0, cooldown: 0, town: true,
+    bind: ['booker', 'room'],
+    if: {},
+    telegraph: null, replaces: null,
+    title: 'A night to spare',
+    body: '{booker}: "[I had {room} on {dow} the {date:ord} and I\'m not going to use it. Do you want the night? | My plans for {room} on {dow} the {date:ord} fell through, and I would rather somebody played there. It\'s yours if you want it.]"',
+    options: [
+      { id: 'TAKE', label: 'Take the night', likely: 'The night is yours at {room}, and a show of your own starts in the notebook.',
+        effects: [{ op: 'NOTHING' }],
+        result: 'You took {dow} the {date:ord} at {room}. It\'s booked.' },
+      { id: 'PASS', label: 'Say thanks, not this time', likely: '{booker} keeps the night, and nothing changes for you.',
+        effects: [{ op: 'NOTHING' }],
+        result: 'You told {booker} to keep the night.' }
+    ]
+  },
+
+  {
+    id: 'TOWN_SHARE_BAND',
+    when: 'WEEK', tier: 'GENTLE', weight: 0, cooldown: 0, town: true,
+    bind: ['booker'],
+    if: {},
+    telegraph: null, replaces: null,
+    title: 'A band on tour',
+    body: '{booker}: "[A touring band wrote me about a night I can\'t do. Do you want me to send them your way? | There\'s a band coming through town and I\'m full that week. I could give them your number, if you have room.]"',
+    options: [
+      { id: 'TAKE', label: 'Have them write you', likely: 'The band\'s message is on your phone tonight, and you owe {booker} one.',
+        effects: [{ op: 'NOTHING' }],
+        result: '{booker} gave the band your number. Their message is on your phone.' },
+      { id: 'PASS', label: 'Say not right now', likely: '{booker} sends them somewhere else, and nothing changes for you.',
+        effects: [{ op: 'NOTHING' }],
+        result: 'You told {booker} you can\'t take a band right now.' }
+    ]
+  },
+
+  {
+    id: 'TOWN_CLASH',
+    when: 'WEEK', tier: 'GENTLE', weight: 0, cooldown: 0, town: true,
+    bind: ['show', 'booker', 'room'],
+    if: {},
+    telegraph: null, replaces: null,
+    title: 'Two shows, one night',
+    body: '{booker}: "[I just saw we both have {dow} the {date:ord}. Mine is {headliner} at {room}. Do you want to do anything about it? | Looks like we booked the same night. I have {headliner} at {room} on {dow}, and I would like us both to have a decent night.]"',
+    options: [
+      { id: 'ASK_MOVE', label: 'Ask them to move theirs', likely: 'They might, if they like you well enough, and it costs you a little with them either way.',
+        effects: [{ op: 'NOTHING' }],
+        result: 'You asked {booker} to move their show.' },
+      { id: 'SHARE', label: 'Put each other\'s flyer at the door', likely: 'A few of their crowd find your show, and {booker} remembers you asked.',
+        effects: [{ op: 'NOTHING' }],
+        result: 'Both shows will have each other\'s flyer at the door.' },
+      { id: 'LEAVE', label: 'Leave it', likely: 'Two shows split the same crowd that night.',
+        effects: [{ op: 'NOTHING' }],
+        result: 'You left it alone. Both shows are on {dow}.' }
+    ]
+  },
+
+  {
+    id: 'PAYBACK_HELP',
+    when: 'WEEK', tier: 'GENTLE', weight: 0, cooldown: 0, payback: true,
+    bind: ['person'],
+    if: {},
+    telegraph: null, replaces: null,
+    title: 'Help at their show',
+    body: '{person}: "[I have a show tonight and I\'m short a person. I helped with yours, so could you give me a few hours? | I\'m playing out tonight and nobody can help me load in or watch the door. Could you come for a few hours?]"',
+    options: [
+      { id: 'YES', label: 'Go and help', likely: 'It takes {hours} hours tonight, and you are square.',
+        effects: [{ op: 'NOTHING' }],
+        result: 'You helped out, and now you and {person} are square.' },
+      { id: 'NO', label: 'Say you can\'t', likely: '{person} trusts you a little less.',
+        effects: [{ op: 'NOTHING' }],
+        result: 'You told {person} you can\'t. They trust you a little less.' }
+    ]
+  },
+
+  {
+    id: 'PAYBACK_RIDE',
+    when: 'WEEK', tier: 'GENTLE', weight: 0, cooldown: 0, payback: true,
+    bind: ['person'],
+    if: {},
+    telegraph: null, replaces: null,
+    title: 'A ride across town',
+    body: '{person}: "[My car is in the shop and I have to get an amp across town tonight. Could you drive me? | I need a ride tonight, with an amp, and my car won\'t be back until tomorrow. Do you have a couple of hours?]"',
+    options: [
+      { id: 'YES', label: 'Drive them across town', likely: 'It takes {hours} hours tonight, and you are square.',
+        effects: [{ op: 'NOTHING' }],
+        result: 'You drove the amp across town, and now you and {person} are square.' },
+      { id: 'NO', label: 'Say you can\'t', likely: '{person} trusts you a little less.',
+        effects: [{ op: 'NOTHING' }],
+        result: 'You told {person} you can\'t. They trust you a little less.' }
+    ]
+  },
+
+  {
+    id: 'PAYBACK_SLOT',
+    when: 'WEEK', tier: 'GENTLE', weight: 0, cooldown: 0, payback: true,
+    bind: ['person', 'band'],
+    if: {},
+    telegraph: null, replaces: null,
+    title: 'A spot for their band',
+    body: '{person}: "[{band} are looking for a show. Could you put them on your next one? | {band} haven\'t played in a while, and I told them you might have room on your next bill.]"',
+    options: [
+      { id: 'YES', label: 'Put {band} on the bill', likely: 'They play your next show for a cut of the door, and you are square.',
+        effects: [{ op: 'NOTHING' }],
+        result: '{band} are on your next show, and now you and {person} are square.' },
+      { id: 'NO', label: 'Say you can\'t', likely: '{person} trusts you a little less.',
+        effects: [{ op: 'NOTHING' }],
+        result: 'You told {person} you can\'t. They trust you a little less.' }
+    ]
   }
 ];

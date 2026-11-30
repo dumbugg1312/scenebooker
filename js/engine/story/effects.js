@@ -288,6 +288,14 @@ SB.module('Effects', function (SB) {
     if (bind.chokepoint && p && p.chokepoints) p.chokepoints.forEach(function (c) { if (c.id === bind.chokepoint) chk = c; });
     if (chk) o.chokepoint = chk.name;
     if (bind.new) o.new = bind.new;
+    /* a text about a night that is not tonight's and not a bound show's (a booker's spare night, their show in a clash):
+     * extra.day is that night, and {dow}, {date} and {dateLong} are its own (bigger moves B1) */
+    if (ctx && ctx.extra && typeof ctx.extra.day === 'number') {
+      o.date = SB.time.date(ctx.extra.day).d;
+      o.dow = SB.time.fmt(ctx.extra.day, 'dow');
+      o.dateLong = SB.time.fmt(ctx.extra.day, 'long');
+      o.daysOut = ctx.extra.day - today(state);
+    }
     if (ctx && ctx.extra) for (k in ctx.extra) o[k] = ctx.extra[k];
     return o;
   }

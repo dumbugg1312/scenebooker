@@ -109,6 +109,24 @@ module.exports = function (t) {
     t.ok(SB.People.circle(f.state).people.length > before || SB.People.circle(f.state).max <= before, 'SOMEBODY_GOOD adds to the circle (or the circle is full)');
   });
 
+  /* ---- the town's texts and the favours coming due (bigger moves B1, B2): the engine answers, so applying changes nothing ---- */
+  H.section(t, 'the town texts and the favours', () => {
+    const ids = ['TOWN_SPARE_NIGHT', 'TOWN_SHARE_BAND', 'TOWN_CLASH', 'PAYBACK_HELP', 'PAYBACK_RIDE', 'PAYBACK_SLOT'];
+    ids.forEach(id => {
+      const ev = byId[id];
+      if (!ev) { t.fail(id + ' is missing'); return; }
+      t.ok((ev.town === true) !== (ev.payback === true), id + ' is marked town or payback, not both');
+      t.eq(ev.weight, 0, id + ' has no weight in the week\'s draw');
+      (ev.options || []).forEach(o => {
+        const f = fresh(), before = JSON.stringify(f.state);
+        SB.Effects.apply(f.state, o.effects || [], f.ctx);
+        t.eq(JSON.stringify(f.state), before, id + '.' + o.id + ' applies nothing: the engine answers');
+      });
+    });
+    t.eq(EV.filter(e => e.town || e.payback).map(e => e.id).sort(), ids.slice().sort(), 'only these six are marked');
+    t.eq(EV.filter(e => e.small).length >= 10 ? 'ok' : 'few', 'ok', 'the small texts are still there');
+  });
+
   /* ---- every event's options apply cleanly ---- */
   H.section(t, 'every option applies', () => {
     const bad = [];

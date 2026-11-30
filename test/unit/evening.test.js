@@ -234,6 +234,136 @@ module.exports = function (t) {
     t.ok(!/at a show in town|undefined/.test(r.text), 'it says where you went in plain words');
   });
 
+  /* a show in town tonight, put in by hand (the town has few): three local bands at a room that is open, run by a booker.
+   * The game is left standing on tonight with it on the list. */
+  function showNight(seed) {
+    const s = game(seed);
+    const bands = Object.keys(s.bands).filter(k => s.bands[k].local && s.bands[k].hid && !s.bands[k].isPlayer).sort().slice(0, 3);
+    const room = Object.keys(s.rooms).map(k => s.rooms[k]).filter(r => r.open !== false && r.name).sort((a, b) => a.id < b.id ? -1 : 1)[0];
+    const booker = Object.keys(s.bookers).sort()[0] || null;
+    const os = { id: 'oT-' + seed, bookerId: booker, roomId: room.id, zoneId: 'city', day: s.clock.day, slot: 'EVENING', bands: bands,
+                 genres: bands.map(id => s.bands[id].genre), ages: 'ALL', price: 7, status: 'CONFIRMED', heads: null, q: null, tier: 2, touring: false,
+                 hostScore: null, hid: { firm: true, firmDay: s.clock.day } };
+    (s.otherShows = s.otherShows || []).push(os);
+    const row = ofType(s, 'SHOW').filter(v => v.id === 'SHOW:' + os.id)[0];
+    return row ? { s: s, row: row, os: os } : null;
+  }
+
+  H.section(t, 'a show in town names a band and leads on a quiet night (B1)', () => {
+    const found = showNight('eve-lead');
+    t.ok(found, 'a show in town tonight');
+    if (!found) return;
+    const s = found.s, row = found.row, os = found.os;
+    const last = s.bands[os.bands[os.bands.length - 1]];
+    const named = os.headliner ? (s.bands[os.headliner] ? s.bands[os.headliner].name : os.headliner) : last.name;
+    t.ok(row.label.indexOf(named) >= 0 && /^Go see /.test(row.label), 'the row reads "Go see ' + named + ' at ..." : ' + row.label);
+    const room = os.roomId && s.rooms[os.roomId];
+    if (room && room.name) t.ok(row.label.indexOf(room.name) >= 0, 'and names the room');
+    t.ok(row.benefit.indexOf(named) >= 0 && !/[{}]/.test(row.benefit), 'the benefit names them too');
+    t.eq(row.lead, true, 'the row carries lead');
+    t.ok(SB.Evening.list(s).filter(v => v.type !== 'SHOW').every(v => !v.lead), 'and nothing else does');
+    const quiet = SB.Week.quiet;
+    try {
+      SB.Week.quiet = () => null;
+      t.ok(SB.Evening.list(s)[0].type !== 'SHOW', 'a night with something due keeps the old order');
+      SB.Week.quiet = () => ({ night: true });
+      const L = SB.Evening.list(s);
+      t.eq(L[0].type, 'SHOW', 'on a quiet night it comes first');
+      t.ok(L.slice(0, L.filter(v => v.type === 'SHOW').length).every(v => v.type === 'SHOW'), 'before everything at home');
+      t.eq(L.length, SB.Evening.list(s).length, 'and nothing is lost');
+    } finally { SB.Week.quiet = quiet; }
+    const r = SB.Evening.doIt(s, row.id);
+    t.ok(r.ok !== false && r.text.indexOf(named) >= 0, 'the result line names them too: ' + r.text);
+  });
+
+  H.section(t, 'going marks the bands you watched seen, and sometimes turns up a person or a spare night (B1)', () => {
+    const found = showNight('eve-seen');
+    t.ok(found, 'a show in town tonight');
+    if (!found) return;
+    const s = found.s, os = found.os, day = s.clock.day;
+    t.ok(os.bands.length > 0, 'there are bands to watch');
+    os.bands.forEach(id => t.eq(SB.Evening.seen(s, id), null, id + ' is not seen yet'));
+    const n0 = {};
+    os.bands.forEach(id => { const e = s.notebook.est['draw:' + id + ':city']; n0[id] = e ? (e.n || 0) : 0; });
+    const r = SB.Evening.doIt(s, found.row.id);
+    t.ok(r.ok !== false, 'going: done');
+    os.bands.forEach(id => {
+      t.eq(SB.Evening.seen(s, id), day, 'every band on the bill is marked seen today');
+      const e = s.notebook.est['draw:' + id + ':city'];
+      t.ok(e && (e.n || 0) > n0[id], 'and the guess at ' + s.bands[id].name + '\'s draw is closer');
+    });
+    t.eq(r.card.seen.map(x => x.bandId), os.bands, 'the card lists them');
+    t.ok(r.card.seen.every(x => typeof x.name === 'string' && x.name.length > 0), 'by name');
+    t.eq(s.evening.seen[os.bands[0]], day, 'saved in state.evening.seen');
+    t.eq(SB.Evening.seen(s, 'nobody'), null, 'a band never watched: null');
+    // an old save has no seen map
+    const old = game('eve-seen-old');
+    delete old.evening;
+    t.eq(SB.Evening.seen(old, 'b1'), null, 'a save with no evening book reads fine');
+  });
+
+  H.section(t, 'after a show: a person at the door with an offer, or the booker\'s spare night (B1)', () => {
+    let metOne = null, spare = null, plain = 0, tries = 0;
+    const stub = SB.Rooms.spareFrom, sentinel = { id: 'sp1', bookerId: 'x', booker: 'Someone', roomId: 'r21', room: 'The Lodge', day: 999 };
+    SB.Rooms.spareFrom = () => sentinel;
+    try {
+      for (let i = 0; i < 14 && tries < 14; i++) {
+        const f = showNight('eve-door' + i);
+        if (!f) continue;
+        tries++;
+        const r = SB.Evening.doIt(f.s, f.row.id);
+        if (r.card.met) { metOne = metOne || { r: r, s: f.s }; }
+        else if (r.card.spare) spare = spare || r.card.spare;
+        else plain++;
+      }
+    } finally { if (stub) SB.Rooms.spareFrom = stub; else delete SB.Rooms.spareFrom; }
+    t.ok(tries >= 6, 'enough shows to look at (' + tries + ')');
+    t.ok(metOne, 'a person at the door turned up on one of ' + tries + ' nights');
+    if (metOne) {
+      const m = metOne.r.card.met, p = metOne.s.people[m.personId];
+      t.ok(m.name && m.offer && m.offer.kind && m.offer.line.length > 10, 'with their one offer: ' + (m.offer && m.offer.kind));
+      t.eq(p.offer.kind, m.offer.kind, 'saved on the person');
+      t.ok(p.rel !== null && p.rel !== undefined, 'and they are met');
+    }
+    t.ok(spare === sentinel, 'the booker\'s spare night turned up on another');
+    t.ok(plain > 0, 'and some nights give neither (' + plain + ')');
+    // spareFrom does not exist yet (another build): nothing breaks
+    const g = showNight('eve-nospare');
+    if (g) {
+      const keep = SB.Rooms.spareFrom; delete SB.Rooms.spareFrom;
+      try { const r = SB.Evening.doIt(g.s, g.row.id); t.ok(r.ok !== false && r.card.spare === null, 'no spareFrom: no spare night, no error'); }
+      finally { if (keep) SB.Rooms.spareFrom = keep; }
+    }
+  });
+
+  H.section(t, 'a person met out makes their one offer (B2)', () => {
+    let met = null, s = null, tries = 0;
+    for (let i = 0; i < 14 && !met; i++) {
+      const s2 = game('eve-offer' + i);
+      const r = item(s2, 'OPEN_MIC') ? SB.Evening.doIt(s2, 'OPEN_MIC') : SB.Evening.doIt(s2, 'MARKET');
+      tries++;
+      if (r && r.card && r.card.met) { met = r.card.met; s = s2; }
+    }
+    t.ok(met, 'someone was met on one of ' + tries + ' seeds');
+    if (!met) return;
+    t.ok(met.offer && ['DOOR', 'SOUND', 'FLOOR', 'BAND'].indexOf(met.offer.kind) >= 0 && met.offer.line.length > 10, 'the postcard carries their offer: ' + met.offer.kind);
+    const p = s.people[met.personId];
+    t.eq([p.offer.kind, p.offer.state, p.offer.showId], [met.offer.kind, 'OPEN', null], 'it is saved on them, open');
+    t.eq(SB.People.offers(s).filter(o => o.personId === met.personId)[0].line, met.offer.line, 'and the same sentence is on the people page');
+  });
+
+  H.section(t, 'the same seed gives the same evening (B1)', () => {
+    const run = seed => {
+      const f = showNight(seed);
+      if (!f) return null;
+      const r = SB.Evening.doIt(f.s, f.row.id);
+      return JSON.stringify({ day: f.s.clock.day, card: r.card, text: r.text, seen: f.s.evening.seen, est: Object.keys(f.s.notebook.est).filter(k => /^draw:/.test(k)).map(k => f.s.notebook.est[k].lo + ':' + f.s.notebook.est[k].hi) });
+    };
+    const a = run('eve-det'), b = run('eve-det');
+    t.ok(a !== null, 'a show to go to');
+    t.eq(a, b, 'the same seed, the same night, the same card');
+  });
+
   H.section(t, 'a shift: days off only, a day\'s pay', () => {
     const s = game('eve-shift');
     t.eq(SB.Evening.doIt(s, 'SHIFT').code, 'WINDOW', 'not on a work night');

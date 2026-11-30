@@ -230,3 +230,19 @@ body > .fs-stk.cb-ghost, body > .fs-slotband.cb-ghost { position: fixed; backgro
 /* the notebook spread reaches up to the frame's top band: its BACK TO THE DESK tab sits over the left page, clear of the
    mixtape deck in the top right corner */
 body.sb-framed .cu--notebook .cu-down { right: auto; left: calc(var(--p) * 70); }
+
+/* ---------- bigger moves: a show in town on your night (B1), who offered what (B2), seen them (B1), the bad night (B3) ---------- */
+.fs-headcol { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--p) * 2); min-width: 0; }
+.fs-same { margin: 0; color: var(--toner); overflow-wrap: anywhere; }
+.fs-stk-seen { color: var(--fs-pencil, var(--toner-mid)); }
+.fs-fewline { margin: 0 0 calc(var(--p) * 3); color: var(--toner); font-weight: 700; }
+.fs-offers { margin: 0 0 calc(var(--p) * 14); }
+.fs-offerlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--p) * 12); }
+.fs-offer { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--p) * 4); min-width: 0; }
+.fs-offer + .fs-offer { padding-top: calc(var(--p) * 10); border-top: calc(var(--p) * 1.5) dashed var(--toner-soft); }
+.fs-offerwho { margin: 0; font-weight: 700; }
+.fs-offerline { margin: 0; max-width: 52ch; color: var(--toner); }
+.fs-offerback { margin: 0; color: var(--toner-mid); }
+.fs-offer.is-no .fs-offerline { color: var(--toner-mid); }
+.fs-offer.is-no .fs-offerwho { color: var(--toner-mid); }
+.fs-offer.is-taken .fs-offerwho { font-weight: 400; }

@@ -86,7 +86,7 @@ module.exports = function (t) {
     show('g2', house);
     const soundG = id => work(id).rows.filter(r => r.cause === 'SOUND')[0].gear;
     t.eq(soundG('g2'), 'PA', 'in a room the booker supplies the sound for, with no PA, it is the PA');
-    st.money.bank = 100000;
+    st.money.bank = 100000; st.money.fund = 100000;   // B6: gear comes out of the cash box
     t.ok(SB.Gear.buy(st, 'PA').ok !== false, 'PA bought');
     t.eq(soundG('g2'), 'MICS', 'then the mics');
     t.ok(SB.Gear.buy(st, 'MICS').ok !== false, 'MICS bought');

@@ -28,7 +28,7 @@ module.exports = function (t) {
 
   H.section(t, 'buying one', () => {
     const s = game('gear-buy');
-    s.money.bank = 5000;
+    s.money.fund = 5000;
     const cost = C.GEAR.PA.cost, before = pot(s);
     const r = SB.Gear.buy(s, 'PA');
     t.ok(r.ok !== false, 'bought');
@@ -42,7 +42,7 @@ module.exports = function (t) {
 
   H.section(t, 'twice is refused', () => {
     const s = game('gear-twice');
-    s.money.bank = 5000;
+    s.money.fund = 5000;
     SB.Gear.buy(s, 'FANS');
     const before = [s.money.bank, s.money.fund];
     const r = SB.Gear.buy(s, 'FANS');
@@ -63,7 +63,10 @@ module.exports = function (t) {
     s2.money.fund = 0; s2.money.bank = -100;
     const r2 = SB.Gear.buy(s2, 'CASH_BOX');
     t.eq(r2.code, 'NO_MONEY', 'never bought on the overdraft');
+
     t.eq(s2.money.bank, -100, 'the overdraft is untouched');
+    s2.settings.bills = true; s2.money.fund = 100; s2.money.bank = 5000;
+    t.eq(SB.Gear.buy(s2, 'PA').code, 'NO_MONEY', 'the account does not buy gear when the box is short');
   });
 
   H.section(t, 'an unknown id', () => {
@@ -118,6 +121,84 @@ module.exports = function (t) {
     } catch (e) { ok = false; }
     t.ok(ok, 'every reader works without throwing');
     t.eq(SB.Gear.theftMul(s), 1, 'plain value back');
+  });
+
+  H.section(t, 'B6: gear comes out of the cash box only', () => {
+    const s = game('gear-box');
+    s.settings.bills = true;
+    s.money.bank = 700; s.money.fund = 0;
+    const r = SB.Gear.buy(s, 'MICS');
+    t.eq(r.code, 'NO_MONEY', '$700 in the account and an empty box buys nothing');
+    t.ok(/cash box/i.test(r.why) && /show money/i.test(r.why), 'and says why: ' + r.why);
+    t.ok(SB.Gear.list(s).every(v => !v.ok && v.code === 'NO_MONEY' && v.why.length > 0), 'every row is shut, with a reason');
+    t.eq(s.money.bank, 700, 'the account is untouched');
+    s.money.fund = 120;
+    const b = SB.Gear.buy(s, 'MICS');
+    t.ok(b.ok !== false, '$120 in the box buys the mics');
+    t.eq(s.money.fund, 0, 'the box is $120 lighter');
+    t.eq(s.money.bank, 700, 'the account did not pay');
+    t.ok(s.money.ledger.some(l => l.cat === 'GEAR' && l.pot === 'FUND' && l.amount === -120), 'the ledger line is a box line');
+    s.money.fund = 100; s.money.bank = 700;
+    const r2 = SB.Gear.buy(s, 'MONITOR');
+    t.eq(r2.code, 'NO_MONEY', 'a box $50 short is refused');
+    t.ok(r2.why.indexOf(SB.text.money(50)) >= 0, 'and says how short it is: ' + r2.why);
+  });
+
+  H.section(t, 'B6: with bills off there is one pot and nothing changes', () => {
+    const s = game('gear-one-pot');
+    s.settings.bills = false;
+    s.money.fund = 300; s.money.bank = 0;
+    t.ok(SB.Gear.buy(s, 'MICS').ok !== false, 'the one pot buys');
+    t.eq(s.money.fund, 180, 'out of the one pot');
+  });
+
+  H.section(t, 'B6: goal, setGoal, toward', () => {
+    const s = game('gear-goal');
+    s.settings.bills = true; s.money.fund = 0; s.money.bank = 700;
+    const cheapest = C.GEAR.ORDER.map(id => ({ id, c: C.GEAR[id].cost })).sort((a, b) => a.c - b.c)[0];
+    let g = SB.Gear.goal(s);
+    t.eq(g.id, cheapest.id, 'the goal is the cheapest piece not owned');
+    t.eq([g.cost, g.have, g.left, g.pct, g.ready, g.picked], [cheapest.c, 0, cheapest.c, 0, false, false], 'cost, have, left, pct, ready, picked');
+    t.eq(SB.Gear.list(s).filter(v => v.goal).map(v => v.id), [cheapest.id], 'the list marks the goal row');
+    s.money.fund = 20;
+    g = SB.Gear.goal(s);
+    t.eq([g.have, g.left, g.pct], [20, cheapest.c - 20, Math.round(20 / cheapest.c * 100)], 'the box counts toward it');
+    t.eq(SB.Gear.list(s).filter(v => v.id === 'PA')[0].have, 20, 'every row carries have');
+    t.eq(SB.Gear.list(s).filter(v => v.id === 'PA')[0].left, C.GEAR.PA.cost - 20, 'and left');
+    const sg = SB.Gear.setGoal(s, 'MICS');
+    t.ok(sg.ok !== false, 'setGoal accepts a piece');
+    g = SB.Gear.goal(s);
+    t.eq([g.id, g.picked, g.cost], ['MICS', true, 120], 'goal follows the pick');
+    t.eq(g.have, 20, 'have is what is in the box');
+    s.money.fund = 500;
+    g = SB.Gear.goal(s);
+    t.eq([g.have, g.left, g.pct, g.ready], [120, 0, 100, true], 'have is capped at the cost and the goal is ready');
+    t.eq(SB.Gear.setGoal(s, 'NOPE').code, 'INVALID', 'an unknown id is INVALID');
+    SB.Gear.buy(s, 'MICS');
+    t.eq(s.gear.goal, null, 'buying the goal clears it');
+    t.eq(SB.Gear.setGoal(s, 'MICS').code, 'ALREADY', 'an owned piece is ALREADY');
+    t.ok(SB.Gear.goal(s).id !== 'MICS', 'the goal moves on to another piece');
+    C.GEAR.ORDER.forEach(id => { s.gear.owned[id] = 0; });
+    t.eq(SB.Gear.goal(s), null, 'null when everything is owned');
+  });
+
+  H.section(t, 'B6: toward() says what the show made and where the box stands', () => {
+    const s = game('gear-toward');
+    s.money.fund = 61;
+    let w = SB.Gear.toward(s, 'nope');
+    t.eq([w.made, w.box], [null, 61], 'no receipt: made is null, the box is read');
+    t.ok(w.goal && w.goal.id, 'and the goal rides along');
+    delete s.gear;
+    t.ok(SB.Gear.toward(s, 'nope').goal !== undefined, 'an old save with no state.gear reads fine');
+    t.ok(SB.Gear.setGoal(s, 'PA').ok !== false && s.gear.goal === 'PA', 'state.gear is made on the first setGoal');
+    const f = require('../fixtures/golden.js').build(SB, { notebook: true }); f.withLuck();
+    f.show.night = null;
+    SB.Night.auto(f.state, 's1', { untilSettle: true, settle: 'FAIR' });
+    SB.Night.settle(f.state, 's1', { shortfall: 'POCKET' });
+    const rc = SB.Night.receipt(f.state, 's1');
+    w = SB.Gear.toward(f.state, 's1');
+    t.eq(w.made, rc.made, 'made is the receipt\'s made');
+    t.eq(w.box, Math.max(0, f.state.money.fund), 'box is the cash box');
   });
 
   H.section(t, 'show income: door money counts, wages do not', () => {

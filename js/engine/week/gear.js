@@ -1,10 +1,12 @@
 /* Scene Booker — engine/week/gear.js
  * SB.Gear: things the booker buys once and keeps (Config.GEAR). Each one changes a number a show night already uses:
  * the sound where the booker brings the PA, what heat and rain cost, how often door money walks off, what a print
- * run costs, what a band on the floor costs the booker. Bought with the booker's own money (the cash box first,
- * then the account), never on the overdraft.
+ * run costs, what a band on the floor costs the booker. Bought from the cash box (show
+ * money) only, never from the account and never on the overdraft (B6: with bills off there is one pot).
  *
- *   list(state)        -> [{ id, label, blurb, cost, owned, ok, code, why }]   in Config.GEAR.ORDER
+ *   list(state)        -> [{ id, label, blurb, cost, owned, ok, code, why, have, left, goal }]   in Config.GEAR.ORDER
+ *   goal(state)        -> { id, label, cost, have, left, pct, ready, picked } | null   the piece the box saves for
+ *   setGoal(state, id) -> Result (INVALID, ALREADY)      toward(state, showId) -> { made, box, goal }
  *   has(state, id)     -> boolean
  *   buy(state, id)     -> Result & { records, text, cost }
  *   spent(state)       -> dollars spent on gear so far
@@ -14,7 +16,7 @@
  *   heatMul(state), heatQ(state), rainOutMul(state), theftMul(state), printMul(state), houseguest(state)
  *
  * None of it is in Par: the town expects a usual booker's night, so good gear is a way to beat it.
- * State: state.gear = { owned: { ID: day bought } }; made on the first purchase, so an old save needs nothing.
+ * State: state.gear = { owned: { ID: day bought }, goal: id the player picked | null }; made on the first purchase, so an old save needs nothing.
  */
 SB.module('Gear', function (SB) {
   'use strict';
@@ -32,22 +34,59 @@ SB.module('Gear', function (SB) {
     k = p && p.money && typeof p.money.priceIndex === 'number' ? p.money.priceIndex : 1;
     return Math.round(n * k);
   }
-  /* what the booker has on hand: gear is never bought on the overdraft */
-  function onHand(state) { var m = state.money || {}; return Math.max(0, m.fund || 0) + Math.max(0, m.bank || 0); }
+  /* B6: gear is bought from the cash box (show money) only, never the account and never on the overdraft. With bills off there is one pot
+   * and the box is everything. */
+  function onHand(state) {
+    var m = state.money || {};
+    if (!(state.settings && state.settings.bills)) return Math.max(0, m.fund || 0) + Math.max(0, m.bank || 0);
+    return Math.max(0, m.fund || 0);
+  }
 
   function check(state, id) {
     var c = cfg(id);
     if (!c) return no(E.REFUSE.INVALID);
     if (state.clock && state.clock.phase === E.PHASE.OVER) return no(E.REFUSE.OVER);
     if (has(state, id)) return no(E.REFUSE.ALREADY, L('gear.have', {}, 'You already have this.'));
-    if (price(state, c.cost) > onHand(state)) return no(E.REFUSE.NO_MONEY, L('gear.short', { amount: SB.text.money(price(state, c.cost) - onHand(state)) }, ''));
+    if (price(state, c.cost) > onHand(state)) return no(E.REFUSE.NO_MONEY, L('gear.shortBox', { amount: SB.text.money(price(state, c.cost) - onHand(state)) }, 'The cash box is ' + SB.text.money(price(state, c.cost) - onHand(state)) + ' short. Gear comes out of show money.'));
     return null;
   }
 
   function view(state, id) {
     var c = cfg(id), r = check(state, id);
-    return { id: id, label: L('gear.' + id + '.label', {}, id), blurb: L('gear.' + id + '.blurb', {}, ''), cost: price(state, c.cost),
-             owned: has(state, id), ok: !r, code: r ? r.code : null, why: r ? r.why : '' };
+    var cost = price(state, c.cost), have = Math.min(cost, onHand(state)), g = goalId(state);
+    return { id: id, label: L('gear.' + id + '.label', {}, id), blurb: L('gear.' + id + '.blurb', {}, ''), cost: cost,
+             owned: has(state, id), ok: !r, code: r ? r.code : null, why: r ? r.why : '', have: have, left: cost - have, goal: g === id };
+  }
+
+  /* the piece the box is saving for: the player's pick while it is not owned, else the cheapest piece not owned (the earlier one in the list on a tie) */
+  function goalId(state) {
+    var pick = state && state.gear && state.gear.goal, ids = (C.GEAR.ORDER || []).filter(cfg), best = null, i;
+    if (pick && cfg(pick) && !has(state, pick)) return pick;
+    for (i = 0; i < ids.length; i++) if (!has(state, ids[i]) && (best === null || price(state, cfg(ids[i]).cost) < price(state, cfg(best).cost))) best = ids[i];
+    return best;
+  }
+  /* goal(state) -> { id, label, cost, have, left, pct, ready, picked } | null (null when everything is owned). have is the box, capped at the cost. */
+  function goal(state) {
+    var id = goalId(state), cost, have;
+    if (!id) return null;
+    cost = price(state, cfg(id).cost); have = Math.min(cost, onHand(state));
+    return { id: id, label: L('gear.' + id + '.label', {}, id), cost: cost, have: have, left: cost - have, pct: cost > 0 ? Math.round(have / cost * 100) : 100,
+             ready: onHand(state) >= cost, picked: !!(state.gear && state.gear.goal === id) };
+  }
+  /* setGoal(state, id) -> Result: SAVE FOR THIS on the money page */
+  function setGoal(state, id) {
+    if (!cfg(id)) return no(E.REFUSE.INVALID);
+    if (has(state, id)) return no(E.REFUSE.ALREADY, L('gear.have', {}, 'You already have this.'));
+    if (!state.gear || typeof state.gear !== 'object') state.gear = { owned: {} };
+    if (!state.gear.owned) state.gear.owned = {};
+    state.gear.goal = id;
+    return U.yes({ goal: id });
+  }
+  /* toward(state, showId) -> { made, box, goal }: what that show made the player, what is in the box now, and the piece it is saving for */
+  function toward(state, showId) {
+    var r = null;
+    try { r = SB.Night && SB.Night.receipt ? SB.Night.receipt(state, showId) : null; } catch (e) { r = null; }
+    return { made: r && typeof r.made === 'number' ? r.made : null, box: Math.max(0, (state.money && state.money.fund) || 0), goal: goal(state) };
   }
   function list(state) { return (C.GEAR.ORDER || []).filter(cfg).map(function (id) { return view(state, id); }); }
 
@@ -60,6 +99,7 @@ SB.module('Gear', function (SB) {
     if (!state.gear || typeof state.gear !== 'object') state.gear = { owned: {} };
     if (!state.gear.owned) state.gear.owned = {};
     state.gear.owned[id] = today(state);
+    if (state.gear.goal === id) state.gear.goal = null;
     text = L('gear.' + id + '.bought', {}, '') || L('gear.bought', { what: label, amount: SB.text.money(cost) }, '');
     rec = { t: E.REC.MONEY, day: today(state), half: 'NIGHT', showId: null, text: text, amount: -cost, cat: 'GEAR', pot: s.from || 'FUND' };
     if (SB.Week && SB.Week.log) SB.Week.log(state, [rec]);
@@ -86,6 +126,6 @@ SB.module('Gear', function (SB) {
   function printMul(state) { return has(state, 'PRINTER') ? C.GEAR.PRINTER.print : 1; }
   function houseguest(state) { return has(state, 'MATTRESS') ? C.GEAR.MATTRESS.houseguest : 1; }
 
-  return { list: list, has: has, buy: buy, spent: spent, pa: pa, soundAdd: soundAdd, heatMul: heatMul, heatQ: heatQ,
+  return { list: list, has: has, buy: buy, spent: spent, goal: goal, setGoal: setGoal, toward: toward, pa: pa, soundAdd: soundAdd, heatMul: heatMul, heatQ: heatQ,
            rainOutMul: rainOutMul, theftMul: theftMul, printMul: printMul, houseguest: houseguest };
 });

@@ -82,3 +82,7 @@
 .td-lay:hover, .td-lay:focus-visible { background: var(--hl-solid, #f2d93b); }
 .td-lay[disabled], .td-lay.is-cant { background: #cfc9b8; color: var(--ink-2); box-shadow: none; }
 .td-over { margin: 0; font: 700 var(--t-dense)/var(--lh-dense) var(--f-type); color: var(--hot, #b42318); }
+
+/* round 5 (B1): the real show in town, first on the list under its own small head */
+.td-lead { display: flex; flex-direction: column; gap: var(--s1); margin: 0 0 var(--s2); }
+.td-lead .td-sub { margin: 0 0 var(--s-1); }

@@ -32,6 +32,16 @@
       LIST: 'nobody. this page is for the people you will not book, and why.'
     },
     pickCell: 'pick a square or a note to read what you know',
+    /* PEOPLE: who offered what (round 5, B2) */
+    offers: {
+      title: 'WHO OFFERED WHAT',
+      none: 'Nobody has offered anything yet. People you meet on a night out sometimes do.',
+      open: 'not taken up yet: it\'s on your next show\'s page',
+      onShow: 'on your show {night} at {room}', onShowNoRoom: 'on your show {night}', onShowBare: 'on a show of yours',
+      done: 'done',
+      asked: '{name} asked for something back.',
+      kind: { DOOR: 'will sit your door', SOUND: 'will bring a PA and run sound', FLOOR: 'has a floor and food for the touring band', BAND: 'has a band that will open' }
+    },
     scrap: {
       CROWDS: 'who stands next to who. fill it in one bill at a time.',
       BANDS: 'what a band does when the room is not theirs.',
@@ -53,6 +63,7 @@
     week: 'wk {n}',
     contested: 'people disagree',
     stale: 'last seen {n} months ago',
+    liveSeen: 'You\'ve watched them play. One night doesn\'t say how good they are live. Watch them again.',
     newSince: 'new since you last looked',
     sign: 'Signs',
     noSigns: 'no signs yet.',
@@ -149,6 +160,10 @@
   var LOOKED = {};   // display memory: the week the book was last opened, per career (for the highlighter swipe)
 
   function famOf(key) { return String(key || '').split(':')[0]; }
+  /* a live-show entry that says "you haven't seen them play yet" when the notebook has them down as seen once (recheck B3) */
+  function liveText(key, dir, conf, text) {
+    return /^live:/.test(String(key)) && dir === 'NEUTRAL' && conf >= SB.Enums.CONF.HEARD ? L('liveSeen') : text;
+  }
   function confName(c) { var out = ''; Object.keys(SB.Enums.CONF).forEach(function (k) { if (SB.Enums.CONF[k] === c) out = SB.text.label('conf.' + k); }); return out; }
   function confCls(c) { return ' nb-c' + (num(c) ? Math.max(0, Math.min(4, c)) : 0); }
   function weeksAgo(s, seen) { var w = s.clock ? s.clock.week : null; return num(w) && num(seen) ? Math.max(0, w - seen) : null; }
@@ -437,7 +452,7 @@
           /* the book opens small: a page with nothing in it yet has no tab until it has something (the page you are on stays) */
           if (!on && DATA_PAGES.indexOf(p) >= 0) {
             var pgx = pageOf(p);
-            if (!pgx || (!pgx.rows.length && !(pgx.grid && anyKnown(pgx.grid)))) return;
+            if ((!pgx || (!pgx.rows.length && !(pgx.grid && anyKnown(pgx.grid)))) && !(p === 'PEOPLE' && offerList().length)) return;
           }
           tabs.appendChild(h('button', { type: 'button', class: 'nb-ptab pz-paper pz-hl' + (on ? ' is-on' : '') + (nw ? ' is-new' : '') + (i % 2 ? ' is-alt' : ''), data: { page: p },
             aria: { pressed: on ? 'true' : 'false', label: L('tabSay', { page: name }) + (nw ? ', ' + L('newSince') : '') },
@@ -501,7 +516,7 @@
         kids.push(h('div', { class: 'nb-hero pz-paper', data: { key: String(key) } }, [
           h('h2', { class: 'nb-etitle', aria: { label: e.title || '' } }, bigTitle(e.title, 50, 360)),
           e.contested ? h('p', { class: 'nb-scrawl' }, Kc().hand(L('contested'), 17, { stroke: TONER })) : null,
-          e.finding ? h('p', { class: 'nb-finding' + confCls(e.conf), text: e.finding }) : null
+          e.finding ? h('p', { class: 'nb-finding' + confCls(e.conf), text: liveText(key, e.dir, e.conf, e.finding) }) : null
         ]));
         rg = e.range;
         if (rg && num(rg.lo90) && num(rg.hi90)) {
@@ -580,10 +595,61 @@
               aria: { label: (r.label || '') + (r.range ? ', ' + r.range.text : '') + ', ' + confName(r.conf) + (nw ? ', ' + L('newSince') : '') },
               on: { click: function () { showEntry(r.key); } } }, Kc().strip(String(r.label || '').slice(0, 40))),
             br ? h('span', { class: 'nb-range', aria: { hidden: 'true' } }, [D().art(br.svg, br.w, br.h), h('span', { class: 'nb-fig', text: r.range.text })]) : null,
-            r.text && !br ? h('span', { class: 'nb-line', text: r.text }) : null,
+            r.text && !br ? h('span', { class: 'nb-line', text: liveText(r.key, r.dir, r.conf, r.text) }) : null,
             (ago !== null && ago >= 8) ? h('span', { class: 'nb-stale', text: L('stale', { n: Math.max(1, Math.round(ago / 4.3)) }) }) : null
           ]);
         }));
+      }
+
+      /* everyone who made an offer, the open ones first: [{ personId, name, kind, line, state: 'OPEN' | 'TAKEN' | 'DONE', showId }] */
+      function offerList() {
+        var s = game(), out = [], seen = {};
+        if (!s || !SB.People || typeof SB.People.offers !== 'function') return out;
+        function add(o) { if (o && o.personId && !seen[o.personId]) { seen[o.personId] = 1; out.push(o); } }
+        safe(function () { (SB.People.offers(s) || []).forEach(add); }, null);
+        safe(function () {
+          Object.keys(s.shows || {}).forEach(function (id) {
+            (SB.People.offers(s, id) || []).filter(function (o) { return o.state === 'TAKEN'; }).forEach(add);
+          });
+        }, null);
+        safe(function () {
+          Object.keys(s.people || {}).sort().forEach(function (id) {
+            var p = s.people[id], o = p && p.offer;
+            if (o && o.state === 'DONE' && !seen[id]) add({ personId: id, name: SB.People.card(s, id).name, kind: o.kind, line: '', state: 'DONE', showId: o.showId || null });
+          });
+        }, null);
+        return out;
+      }
+      function kindWords(kind) {
+        var p = 'favour.' + kind;
+        return SB.text.has('strings.' + p) ? SB.text.label(p) : L('offers.kind.' + kind);
+      }
+      function offerStands(o) {
+        var s = game(), sh = o.showId && s.shows ? s.shows[o.showId] : null, room = sh && sh.roomId && s.rooms && s.rooms[sh.roomId] ? s.rooms[sh.roomId].name : '', night;
+        if (o.state === 'DONE') return L('offers.done');
+        if (o.state !== 'TAKEN') return L('offers.open');
+        if (!sh || typeof sh.day !== 'number') return L('offers.onShowBare');
+        night = SB.time.fmt(sh.day, 'dow') + ' the ' + SB.text.ordinal(SB.time.date(sh.day).d);
+        return room ? L('offers.onShow', { night: night, room: room }) : L('offers.onShowNoRoom', { night: night });
+      }
+      /* WHO OFFERED WHAT: one entry a person in the notebook's own hand; no buttons (an offer is taken up on a show's page) */
+      function offersView(list) {
+        var s = game(), due = safe(function () { return SB.People.paybackDue ? SB.People.paybackDue(s) || [] : []; }, []), owes = {};
+        due.forEach(function (d) { owes[d.personId] = true; });
+        return h('section', { class: 'nb-offers', aria: { label: L('offers.title') } }, [
+          h('h3', { class: 'nb-sub', text: L('offers.title') }),
+          list.length ? h('ul', { class: 'nb-offered' }, list.map(function (o) {
+            var c = safe(function () { return SB.People.card(s, o.personId); }, null), owed = c && c.owed && c.owed.text ? c.owed.text : '';
+            return h('li', { class: 'nb-offer is-' + String(o.state).toLowerCase(), data: { person: o.personId } }, [
+              h('p', { class: 'nb-who', text: o.name }),
+              h('p', { class: 'nb-what', text: kindWords(o.kind) }),
+              o.line ? h('p', { class: 'nb-said', text: '"' + o.line + '"' }) : null,
+              h('p', { class: 'nb-pencil nb-where', text: offerStands(o) }),
+              owed ? h('p', { class: 'nb-pencil nb-owed', text: owed }) : null,
+              owes[o.personId] ? h('p', { class: 'nb-pencil nb-asked', text: L('offers.asked', { name: o.name }) }) : null
+            ]);
+          })) : h('p', { class: 'nb-pencil nb-empty', text: L('offers.none') })
+        ]);
       }
 
       function emptyNote(p) { return h('p', { class: 'nb-pencil nb-empty', text: L('empty.' + p) }); }
@@ -685,7 +751,7 @@
       function anyKnown(grid) { return grid.cells.some(function (row) { return row.some(function (c) { return c.key && c.conf > 0; }); }); }
 
       function render(how) {
-        var s = game(), pg = null, kids = [], name = pageName(page);
+        var s = game(), pg = null, kids = [], name = pageName(page), offs = [];
         paintTabs();
         SB.UI.clear(left);
         if (!s) { left.appendChild(emptyNote(page)); return; }
@@ -696,7 +762,10 @@
         else if (page === 'LIST') kids.push(listView());
         else {
           pg = pageOf(page);
-          if (!pg || (!pg.rows.length && !(pg.grid && anyKnown(pg.grid)))) kids.push(emptyNote(page));
+          /* PEOPLE: who offered what, above what the engine's page lists */
+          if (page === 'PEOPLE') offs = offerList();
+          if (page === 'PEOPLE') kids.push(offersView(offs));
+          if ((!pg || (!pg.rows.length && !(pg.grid && anyKnown(pg.grid)))) && !(page === 'PEOPLE' && !offs.length)) kids.push(emptyNote(page));
           if (pg) {
             if (pg.grid && page === 'CROWDS' && pg.grid.colLabels.length === SB.Enums.GENRES.length) {
               pg.grid.colLabels = SB.Enums.GENRES.map(function (g) { return SB.text.label('genre.' + g + '.name'); });

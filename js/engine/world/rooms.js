@@ -13,6 +13,28 @@ SB.module('Rooms', function (SB) {
   'use strict';
   var E = SB.Enums, C = SB.Config, U = SB.util;
 
+  /* Bigger moves B1 and B5 (design/playtest/round4/bigger/build-calls.md). SB.time.dow: 0 is Monday, so 3, 4, 5 are
+   * Thursday to Saturday. */
+  var TOWN = { venues: 2, kinds: ['BAR', 'CLUB', 'HALL', 'DIY'], perWeek: [2, 3], dows: [3, 4, 5], dowWeight: [1, 2, 2],
+               housePerMonth: [1, 2], ahead: 2, locals: [1, 1] };                                   // move to config
+  var DEAL = { chance: .12, gap: 6, days: 3, moveAt: 50, shareAt: 40, shareMul: 1.03 };             // move to config
+  var NEXT_GAP = [12, 16];                                                                          // move to config: the next show starts about two weeks out
+  var DEAL_OPTIONS = { SPARE_NIGHT: ['TAKE', 'PASS'], SHARE_BAND: ['TAKE', 'PASS'], CLASH: ['ASK_MOVE', 'SHARE', 'LEAVE'] };
+  /* What the game says back after a deal is answered, in its own voice. What the booker says is written elsewhere. */
+  var DEAL_SAY = {
+    CLOSED: 'That offer is closed.',
+    SPARE_PASS: 'You told {booker} to keep the night.',
+    SHARE_TAKE: '{booker} gave the band your number. Their message is on your phone.',
+    SHARE_NONE: '{booker} asked around, and the band already has a show that week.',
+    SHARE_PASS: 'You told {booker} you can\'t take a band right now.',
+    CLASH_MOVED: '{booker} moved their show to {night}.',
+    CLASH_KEPT: '{booker} is keeping the night. Both shows are on {night}.',
+    CLASH_SHARE: 'Both shows will have each other\'s flyer at the door.',
+    CLASH_LEAVE: 'You left it alone. Both shows are on {night}.',
+    NEXT_ALREADY: 'You already took that night.',
+    NEXT_NONE: 'That night is not open any more.'
+  };
+
   /* ------------------------------------------------------------------ */
   /* small helpers                                                       */
   /* ------------------------------------------------------------------ */
@@ -895,6 +917,8 @@ SB.module('Rooms', function (SB) {
     room.playerQ.push(typeof outcome.q === 'number' ? Math.round(outcome.q) : 0);
     if (room.playerQ.length > 20) room.playerQ.shift();
     if (d !== 0 || heads >= 0) records.unshift(adjustRel(state, room.id, U.round(d, 2), 'AFTER_SHOW'));
+    /* B5: where the next show can start (this room's night about two weeks out, and a band that wrote) */
+    if (state.shows && state.shows[show.id] === show) setNext(state, show).forEach(function (x) { records.push(x); });
     return records;
   }
 
@@ -1006,6 +1030,9 @@ SB.module('Rooms', function (SB) {
     });
     bookersDaily(state, day, records);
     lapseOffers(state, day);
+    /* B1: a new game or an old save has no town week yet; the first day fills it. After that the week does (weekly). */
+    if (!state.town || typeof state.town.filledTo !== 'number') fillTown(state, SB.time.week(day), day);
+    lapseDeals(state, day);
     /* a yes is a yes: any held show that now has what its room asked for is booked */
     Object.keys(state.shows || {}).forEach(function (sid) { records.push.apply(records, firmUp(state, sid, day)); });
     challengesAgainstPlayer(state, day, records, stops);
@@ -1291,6 +1318,8 @@ SB.module('Rooms', function (SB) {
     playOtherShows(state, records);
     placeBookerShows(state, records);
     peerShows(state);
+    /* B1: the town's own week, after the bookers' draws: the weeks ahead are topped up to two or three venue shows */
+    fillTown(state, week(state) + 1, (week(state) + 1) * 7);
     standingAndOwners(state, records);
     vouches(state, records);
     closuresAndOpenings(state, records);
@@ -1634,6 +1663,679 @@ SB.module('Rooms', function (SB) {
     return { roomId: cand.id, name: room.name, cap: room.cap || 0, who: who, ready: ready, wants: wants };
   }
 
+  /* ------------------------------------------------------------------ */
+  /* the town's week (bigger moves B1)                                   */
+  /* ------------------------------------------------------------------ */
+  /* The user: "About 2 venues with shows Thu to Sat, plus a house show or two a month. Some empty nights stay empty."
+   * state.town gains (each read with a default, so an old save loads):
+   *   venues    [roomId, roomId]   the town's two show venues, picked once and again when one closes
+   *   filledTo  week number        the last week the town's shows were placed for
+   *   house     { key: 'y-m', want, n }   the month's house shows
+   *   deals     [Deal]             what other bookers have put to the player (below)
+   *   dealDay   day                the last night dealTonight looked
+   *   next      { showId, roomId, day, requestId, took }   where the next show can start (B5, below)
+   * The shows are ordinary OtherShows ({ ..., status: 'CONFIRMED', hid: null, headliner }) with a confirmed hold on
+   * the room's calendar, so the crowd, the bands' wear and the calendars read them as they read any booker's show. */
+
+  function townOf(state) { if (!state.town) state.town = {}; return state.town; }
+  function inTown(room) { return !!room && (room.zoneId || 'city') === 'city'; }
+  function walkingNow(state) { return !!(SB.Tutorial && typeof SB.Tutorial.walking === 'function' && SB.Tutorial.walking(state)); }
+  function activeBookers(state) {
+    return Object.keys(state.bookers || {}).filter(function (id) { return !!state.bookers[id] && state.bookers[id].active !== false; }).sort();
+  }
+  function idNum(id) { var n = parseInt(String(id).replace(/^\D+/, ''), 10); return n === n ? n : 0; }
+  function bookerSay(state, key, slots) { return SB.text.off ? '' : SB.text.render(DEAL_SAY[key], slots || {}, null); }
+
+  /* The rooms that could be a show venue, best first: one of each kind in the order of TOWN.kinds (a bar and a club,
+   * then a hall or a DIY room), then the next of each. Inside a kind, the room more active bookers call home, then by id. */
+  function venueRank(state) {
+    var named = {}, byKind = {}, out = [], most = 0, pass;
+    activeBookers(state).forEach(function (bid) {
+      (state.bookers[bid].homeRooms || []).forEach(function (rid) { named[rid] = (named[rid] || 0) + 1; });
+    });
+    roomIds(state).forEach(function (rid) {
+      var r = state.rooms[rid];
+      if (!r.open || !inTown(r) || TOWN.kinds.indexOf(r.kind) < 0) return;
+      (byKind[r.kind] = byKind[r.kind] || []).push(rid);
+    });
+    TOWN.kinds.forEach(function (k) {
+      if (!byKind[k]) return;
+      byKind[k].sort(function (a, b) { return ((named[b] || 0) - (named[a] || 0)) || (idNum(a) - idNum(b)) || (a < b ? -1 : 1); });
+      most = Math.max(most, byKind[k].length);
+    });
+    for (pass = 0; pass < most; pass++) TOWN.kinds.forEach(function (k) { if (byKind[k] && byKind[k][pass]) out.push(byKind[k][pass]); });
+    return out;
+  }
+
+  /* state.town.venues: kept while both are open, filled again from venueRank when one closes. */
+  function ensureVenues(state) {
+    var t = townOf(state), keep = (t.venues || []).filter(function (rid) { var r = state.rooms && state.rooms[rid]; return !!r && r.open && inTown(r); });
+    if (keep.length < TOWN.venues) {
+      venueRank(state).forEach(function (rid) { if (keep.length < TOWN.venues && keep.indexOf(rid) < 0) keep.push(rid); });
+    }
+    t.venues = keep;
+    return keep;
+  }
+
+  /* The nights the player has a show coming: day -> true. While the first show is walked through, the nights its band
+   * asked for count too, so the town does not land on the guided show before it is booked. */
+  function playerNights(state) {
+    var out = {}, walk = walkingNow(state);
+    Object.keys(state.shows || {}).forEach(function (id) {
+      var s = state.shows[id];
+      if (liveShow(state, id) && typeof s.day === 'number' && (walk || s.status === 'CONFIRMED' || s.roomId)) out[s.day] = true;
+    });
+    if (walk) Object.keys(state.requests || {}).forEach(function (id) {
+      var q = state.requests[id];
+      if (q && (q.status === 'NEW' || q.status === 'REPLIED' || q.status === 'NEGOTIATING' || q.status === 'ACCEPTED')) (q.dates || []).forEach(function (d) { out[d] = true; });
+    });
+    return out;
+  }
+
+  /* A night at a room that is the player's to answer: offered by the room, asked about and not yet answered, put to
+   * them by a booker, or the room's next night after a show. Nobody else is given it meanwhile. */
+  function spokenFor(state, roomId, day) {
+    var t = state.town || {}, asks = state.asks || {}, k, a;
+    for (k in asks) {
+      a = asks[k];
+      if (!a || a.kind !== 'ROOM_DATES' || a.toId !== roomId) continue;
+      if (a.offer && a.offer.status === 'OPEN' && (a.offer.open || []).indexOf(day) >= 0) return true;
+      if (waitingAsk(a) && ((a.payload && a.payload.days) || []).indexOf(day) >= 0) return true;
+    }
+    if ((t.deals || []).some(function (d) { return d.status === 'OPEN' && d.kind === 'SPARE_NIGHT' && d.roomId === roomId && d.day === day; })) return true;
+    return !!(t.next && !t.next.took && t.next.roomId === roomId && t.next.day === day);
+  }
+
+  function emptyNight(state, room, day) { return !!room && room.open && !cell(room, day) && !spokenFor(state, room.id, day); }
+
+  /* Does this other show count as a show the town will have: booked, played, or held by a booker who will firm it up. */
+  function countsToward(o) { return o.status === 'CONFIRMED' || o.status === 'PLAYED' || (o.status === 'HELD' && !!(o.hid && o.hid.firm)); }
+
+  function headlinerOf(state, o) {
+    var i, b;
+    if (o.headliner) return o.headliner;
+    for (i = (o.bands || []).length - 1; i >= 0; i--) { b = state.bands && state.bands[o.bands[i]]; if (b && b.name) return b.name; }
+    return '';
+  }
+
+  /* A name for another booker's touring headliner, from the whole-name pools (content/bandNames.js) on the BOOKERS
+   * stream. No band is added to the save: SB.WorldGen.touringBand cannot name one without making it. */
+  function touringName(state, rb, genres) {
+    var BN = SB.Content.bandNames, pools = (BN && BN.styles) || {}, lw = [], used = {}, pool, i, n, g;
+    try { lw = (pack(state).derived && pack(state).derived.localWords) || []; } catch (e) { lw = []; }
+    g = (genres || []).filter(function (x) { return pools[x] && pools[x].length; });
+    pool = g.length ? pools[rb.pick(g)] : [];
+    if (!pool.length) Object.keys(pools).sort().forEach(function (k) { pool = pool.concat(pools[k] || []); });
+    if (!pool.length) return '';
+    Object.keys(state.bands || {}).forEach(function (id) { used[SB.text.normName(state.bands[id].name)] = true; });
+    Object.keys(state.rooms || {}).forEach(function (id) { used[SB.text.normName(state.rooms[id].name)] = true; });
+    (state.otherShows || []).forEach(function (o) { if (o.headliner) used[SB.text.normName(o.headliner)] = true; });
+    for (i = 0; i < 24; i++) {
+      n = rb.pick(pool);
+      if (n && !used[SB.text.normName(n)] && SB.text.nameOk(n, lw, 'band')) return n;
+    }
+    return '';
+  }
+
+  /* Every other show in a room carries a headliner: the touring band's name when it has one, else its last local.
+   * A show from before this build (or one placeBookerShows just made) gets its name here. */
+  function nameShows(state, rb) {
+    (state.otherShows || []).forEach(function (o) {
+      var b;
+      if (!o || !o.roomId || o.headliner) return;
+      b = state.bookers && state.bookers[o.bookerId];
+      if (o.touring) o.headliner = touringName(state, rb, (b && b.genres) || o.genres || []);
+      if (!o.headliner) o.headliner = headlinerOf(state, o);
+    });
+  }
+
+  /* n free local bands for a booker's bill on a day: its own genres first, any free local in town when those run out.
+   * The bigger draw goes last, so the last name on the bill is the one the show is known by. */
+  function localsFor(state, rb, bid, day, n) {
+    var b = (state.bookers && state.bookers[bid]) || {}, pool = [], rest = [], out, spared = [];
+    /* on the guided walk the friend's named bands are spared, so a town show never takes one the walkthrough asks for */
+    try { if (walkingNow(state) && typeof SB.Tutorial.named === 'function') spared = SB.Tutorial.named(state) || []; } catch (e) { spared = []; }
+    function add(to, filter) {
+      SB.Bands.list(state, filter).forEach(function (id) {
+        var bd = state.bands[id];
+        if (bd && !bd.isPlayer && spared.indexOf(id) < 0 && pool.indexOf(id) < 0 && rest.indexOf(id) < 0) to.push(id);
+      });
+    }
+    (b.genres || []).forEach(function (g) { add(pool, { local: true, active: true, genre: g, freeOn: day }); });
+    out = rb.shuffle(pool).slice(0, n);
+    if (out.length < n) {
+      add(rest, { local: true, active: true, zoneId: 'city', freeOn: day });
+      out = out.concat(rb.shuffle(rest).slice(0, n - out.length));
+    }
+    return out.sort(function (x, y) {
+      return ((state.bands[x].followers || 0) - (state.bands[y].followers || 0)) || (idNum(x) - idNum(y));
+    });
+  }
+
+  /* One show of the town's, booked: an OtherShow with a confirmed hold. spec.touring false keeps it all local (a house). */
+  function townShow(state, rb, bid, room, day, n, spec) {
+    var b = state.bookers[bid], bands = localsFor(state, rb, bid, day, n), genres = [], name = '', touring, tier, id, c, ages = room.ages || ['ALL'];
+    touring = spec && spec.touring === false ? false : rb.chance(U.clamp((b.name || 20) / 100, 0.1, 0.6));
+    tier = touring ? rb.int(1, 3) : Math.max(1, Math.min(3, Math.round((b.name || 20) / 25)));
+    if (touring) name = touringName(state, rb, b.genres || []);
+    if (!bands.length && !name) return null;                // nobody to put on it
+    bands.forEach(function (x) { var bd = state.bands[x]; if (bd && genres.indexOf(bd.genre) < 0) genres.push(bd.genre); });
+    if (!genres.length) genres = (b.genres || []).slice(0, 1);
+    id = U.newId(state, 'o');
+    state.otherShows = state.otherShows || [];
+    state.otherShows.push({ id: id, bookerId: bid, roomId: room.id, zoneId: room.zoneId || 'city', day: day, slot: 'EVENING', bands: bands,
+                            genres: genres, ages: ages[0], price: (C.DOOR && C.DOOR.def) || 7, status: 'CONFIRMED', heads: null, q: null,
+                            tier: tier, touring: touring, hostScore: null, hid: null, headliner: '' });
+    c = state.otherShows[state.otherShows.length - 1];
+    c.headliner = name || headlinerOf(state, c);
+    c = ensureCell(room, day);
+    c.holds.push({ by: bid, state: 'CONFIRMED', since: today(state), expires: null, showId: id });
+    c.state = nightState(c);
+    return id;
+  }
+
+  /* Who books a town show at a room: an active booker who calls it home, else the active booker with the biggest name. */
+  function bookerFor(state, rb, room, kinds) {
+    var all = activeBookers(state), home, best = null;
+    if (kinds) {
+      home = all.filter(function (id) { return kinds.indexOf(state.bookers[id].kind) >= 0; });
+      /* no booker of that kind in this town: the smallest name stands in for the younger bookers */
+      if (!home.length && all.length) home = [all.slice().sort(function (a, b) { return ((state.bookers[a].name || 0) - (state.bookers[b].name || 0)) || (a < b ? -1 : 1); })[0]];
+      all = home;
+    }
+    home = all.filter(function (id) { return (state.bookers[id].homeRooms || []).indexOf(room.id) >= 0; });
+    if (home.length) return home.length > 1 ? rb.pick(home) : home[0];
+    if (kinds) return all.length > 1 ? rb.pick(all) : (all[0] || null);
+    all.forEach(function (id) { if (best === null || (state.bookers[id].name || 0) > (state.bookers[best].name || 0)) best = id; });
+    return best;
+  }
+
+  /* The two venues' Thursday to Saturday of one week: topped up to a target of TOWN.perWeek booked shows, Friday and
+   * Saturday twice as likely as Thursday, one show a venue a night, never on a night that is the player's to answer,
+   * and one of the six nights always left empty. */
+  function fillWeek(state, w, rb, minDay) {
+    var t = townOf(state), venues = (t.venues || []).filter(function (rid) { return state.rooms[rid] && state.rooms[rid].open; });
+    var mine = playerNights(state), slots = [], have = 0, target, free, pref, pick, bid, guard = 0;
+    if (!venues.length) return;
+    venues.forEach(function (rid) {
+      TOWN.dows.forEach(function (dow, i) { slots.push({ rid: rid, day: w * 7 + dow, wt: TOWN.dowWeight[i] || 1 }); });
+    });
+    (state.otherShows || []).forEach(function (o) {
+      if (venues.indexOf(o.roomId) >= 0 && SB.time.week(o.day) === w && TOWN.dows.indexOf(SB.time.dow(o.day)) >= 0 && countsToward(o)) have++;
+    });
+    target = rb.int(TOWN.perWeek[0], TOWN.perWeek[1]);
+    while (have < target && guard++ < 12) {
+      /* some empty nights stay empty: a night with anything on it counts as taken */
+      if (slots.filter(function (s) { return !!cell(state.rooms[s.rid], s.day); }).length >= slots.length - 1) break;
+      free = slots.filter(function (s) { return s.day >= minDay && emptyNight(state, state.rooms[s.rid], s.day); });
+      if (!free.length) break;
+      /* a clash should come from a booking choice: the player's own night is left alone when the week has another */
+      pref = free.filter(function (s) { return !mine[s.day]; });
+      if (pref.length) free = pref;
+      pick = rb.weighted(free, free.map(function (s) { return s.wt; }));
+      bid = bookerFor(state, rb, state.rooms[pick.rid], null);
+      if (!bid || !townShow(state, rb, bid, state.rooms[pick.rid], pick.day, rb.int(TOWN.locals[0], TOWN.locals[1]), null)) break;
+      have++;
+    }
+  }
+
+  function monthKey(day) { var d = SB.time.date(day); return d.y + '-' + d.m; }
+
+  /* The rooms a house show may not use: the room of a show the player has live, and on the guided walk the first show's room. */
+  function playerRooms(state) {
+    var out = {}, g = null, sp = null, p;
+    Object.keys(state.shows || {}).forEach(function (id) { if (liveShow(state, id) && state.shows[id].roomId) out[state.shows[id].roomId] = true; });
+    if (walkingNow(state)) {
+      try { g = typeof SB.Tutorial.showOf === 'function' ? SB.Tutorial.showOf(state) : null; } catch (e) { g = null; }
+      if (g && g.roomId) out[g.roomId] = true;
+      try { p = pack(state); (p.rooms || []).forEach(function (r) { if (r.start && !sp) sp = r.id; }); } catch (e2) { sp = null; }
+      if (sp) roomIds(state).forEach(function (rid) { if (state.rooms[rid].packId === sp) out[rid] = true; });
+    }
+    return out;
+  }
+
+  /* A house show or two a month, on a Friday or Saturday, by one of the younger bookers, two or three locals. */
+  function houseWeek(state, w, rb, minDay) {
+    var t = townOf(state), days = [w * 7 + 4, w * 7 + 5].filter(function (d) { return d >= minDay; }), keys = [], by = {};
+    if (!activeBookers(state).length) return;
+    days.forEach(function (d) { var k = monthKey(d); if (!by[k]) { by[k] = []; keys.push(k); } by[k].push(d); });
+    keys.forEach(function (key) {
+      var have = 0, left = 0, ww, need, mine, order, not, i, j, rooms, room, bid;
+      if (!t.house || t.house.key !== key) t.house = { key: key, want: rb.int(TOWN.housePerMonth[0], TOWN.housePerMonth[1]), n: 0 };
+      /* house shows this month already, whoever booked them */
+      (state.otherShows || []).forEach(function (o) {
+        var r = o.roomId && state.rooms[o.roomId];
+        if (r && r.kind === 'HOUSE' && inTown(r) && monthKey(o.day) === key && countsToward(o)) have++;
+      });
+      t.house.n = have;
+      need = (t.house.want || 0) - have;
+      if (need <= 0) return;
+      /* weekends this month still has, this one included */
+      for (ww = w; ww < w + 6; ww++) if (monthKey(ww * 7 + 4) === key || monthKey(ww * 7 + 5) === key) left++;
+      if (need < left && !rb.chance(need / left)) return;
+      mine = playerNights(state); not = playerRooms(state);
+      order = rb.shuffle(by[key].slice());
+      order.sort(function (a, b) { return (mine[a] ? 1 : 0) - (mine[b] ? 1 : 0); });
+      for (i = 0; i < order.length; i++) {
+        rooms = roomIds(state).filter(function (rid) {
+          var r = state.rooms[rid];
+          return r.kind === 'HOUSE' && inTown(r) && !not[rid] && emptyNight(state, r, order[i]);
+        }).sort(function (a, b) { return idNum(a) - idNum(b); });
+        rooms = rb.shuffle(rooms);
+        for (j = 0; j < rooms.length; j++) {
+          room = state.rooms[rooms[j]];
+          bid = bookerFor(state, rb, room, ['KID', 'ANYWHERE']);
+          if (bid && townShow(state, rb, bid, room, order[i], rb.int(2, 3), { touring: false })) { t.house.n = have + 1; return; }
+        }
+      }
+    });
+  }
+
+  /* fillTown(state, fromWeek, minDay): place the town's shows for every week from fromWeek to TOWN.ahead weeks after it
+   * that has none yet. minDay: no show before this day (today on a first fill). Draws on the BOOKERS stream. */
+  function fillTown(state, fromWeek, minDay) {
+    var t = townOf(state), rb = SB.rng.stream(state, E.STREAM.BOOKERS), w, first, last = fromWeek + TOWN.ahead;
+    if (typeof minDay !== 'number') minDay = today(state);
+    first = typeof t.filledTo === 'number' ? Math.max(fromWeek, t.filledTo + 1) : fromWeek;
+    if (!activeBookers(state).length) { t.filledTo = Math.max(typeof t.filledTo === 'number' ? t.filledTo : last, last); return; }
+    ensureVenues(state);
+    nameShows(state, rb);
+    for (w = first; w <= last; w++) { fillWeek(state, w, rb, minDay); houseWeek(state, w, rb, minDay); }
+    if (typeof t.filledTo !== 'number' || t.filledTo < last) t.filledTo = last;
+  }
+
+  /* townWeek(state, fromDay, toDay) -> the shows in town by name, today to today + 13 unless told otherwise:
+   *   [{ id, day, roomId, room, kind, bookerId, booker, headliner, bands: [{ id, name }], touring, status, played, heads }]
+   * sorted by day. A booked or played show always; a held one only where otherShows would show it. heads only once
+   * played. Reads only, draws nothing. */
+  function townWeek(state, fromDay, toDay) {
+    var t = today(state);
+    if (typeof fromDay !== 'number') fromDay = t;
+    if (typeof toDay !== 'number') toDay = fromDay + 13;
+    return (state.otherShows || []).filter(function (o) {
+      var room = o && o.roomId && state.rooms ? state.rooms[o.roomId] : null;
+      if (!room || !inTown(room) || o.day < fromDay || o.day > toDay) return false;
+      if (o.status === 'CONFIRMED' || o.status === 'PLAYED') return true;
+      return o.status === 'HELD' && (room.ownerRel || 0) > C.OWNER.stranger;
+    }).sort(function (a, b) { return (a.day - b.day) || (idNum(a.id) - idNum(b.id)); }).map(function (o) {
+      var room = state.rooms[o.roomId], played = o.status === 'PLAYED';
+      return { id: o.id, day: o.day, roomId: o.roomId, room: room.name || '', kind: room.kind, bookerId: o.bookerId || null,
+               booker: o.bookerId ? personName(state, o.bookerId) : '', headliner: headlinerOf(state, o),
+               bands: (o.bands || []).filter(function (id) { return !!(state.bands && state.bands[id]); }).map(function (id) { return { id: id, name: state.bands[id].name }; }),
+               touring: !!o.touring, status: o.status, played: played, heads: played && typeof o.heads === 'number' ? o.heads : null };
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* booking a night on the spot (a spare night, the next start)         */
+  /* ------------------------------------------------------------------ */
+
+  /* Would this room book the player on this night: the gate askDates uses (holdGate with no day), the weekend line
+   * of the same gate, and a night nobody else has. exceptOtherId: a booker's own held show that is being handed over. */
+  function wouldBook(state, room, day, exceptOtherId) {
+    var c;
+    if (!room || !room.open || typeof day !== 'number' || !(day > today(state))) return false;
+    /* a booker who hands over a night vouches for you at their room, so the owner's feeling for a stranger does not shut
+     * the offer (recheck A3: with it, almost no night ever passed this and the texts never came). The night still has to
+     * be open and free, and what the room asks before it confirms is still asked (confirmNeeds). */
+    c = cell(room, day);
+    if (!c) return true;
+    if (c.state === 'OWN') return false;
+    return !!exceptOtherId && c.holds.length > 0 && c.holds.every(function (h) { return h.by !== 'player' && h.showId === exceptOtherId && h.state !== 'CONFIRMED'; });
+  }
+
+  /* bookNight(state, roomId, day, otherId) -> Result & { showId, booked, held, needs, text, records }
+   * A show of the player's own on that night at that room, booked with the code take() books with: the hold, the move,
+   * and firmUp. When the room wants something first the night is held for the player exactly as take() holds it. No
+   * hours are spent: somebody else already did the asking. otherId: the booker's own held show, dropped on the way. */
+  function bookNight(state, roomId, day, otherId) {
+    var room = state.rooms && state.rooms[roomId], t = today(state), slots, mk, show, mv, o, idx, records = [], booked, text;
+    if (state.clock && state.clock.phase === 'OVER') return refuse(state, 'OVER');
+    slots = { room: room ? room.name : '', night: typeof day === 'number' ? nights([day]) : '' };
+    if (!room || !wouldBook(state, room, day, otherId || null)) return U.no('TAKEN', vtext(state, 'gone', slots) || refuse(state, 'TAKEN').why);
+    mk = SB.Shows.create(state, { own: true, days: [day] });
+    if (!mk || !mk.ok) return mk || refuse(state, 'INVALID');
+    show = state.shows[mk.showId];
+    o = otherId ? otherShowById(state, otherId) : null;
+    if (o) dropOther(state, o);
+    placeHold(state, room, day, 'player', show.id, day);
+    mv = SB.Shows.move(state, show.id, { roomId: roomId, day: day, hold: { rank: 1, expires: day }, quiet: true });
+    if (!mv || !mv.ok) {
+      idx = holdIndex(cell(room, day), 'player', show.id);
+      if (idx >= 0) removeHold(room, day, idx);
+      if (SB.Shows.cancel) SB.Shows.cancel(state, show.id, 'PLAYER');
+      return mv || refuse(state, 'INVALID');
+    }
+    records = records.concat(firmUp(state, show.id, t) || []);
+    booked = show.status === 'CONFIRMED';
+    text = vtext(state, booked ? 'took' : 'held', slots);
+    records.push(rec(state, 'HOLD', { roomId: roomId, night: day, change: booked ? 'CONFIRMED' : 'GRANTED' }, text, show.id));
+    if (SB.Week && typeof SB.Week.log === 'function') SB.Week.log(state, records.filter(function (x) { return x && x.t === 'HOLD'; }));
+    return U.yes({ showId: show.id, booked: booked, held: !booked,
+                   needs: booked ? [] : confirmNeeds(state, room, show).filter(function (n) { return !n.met; }).map(function (n) { return { k: n.k, text: n.text }; }),
+                   text: text, records: records });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* bookers you deal with (bigger moves B1)                             */
+  /* ------------------------------------------------------------------ */
+  /* The user: "They text you, hand over a night they aren't using, share a touring band, and sometimes clash with you
+   * for a date." state.town.deals = [{ id, kind: 'SPARE_NIGHT' | 'SHARE_BAND' | 'CLASH', bookerId, roomId, day, showId,
+   * otherId, made, until, status: 'OPEN' | 'TAKEN' | 'PASSED' | 'LAPSED', answer }]. One open at a time. showId is the
+   * player's show (a CLASH; the show a taken spare night made), otherId the booker's show. */
+
+  function dealsOf(state) { return (state.town && state.town.deals) || []; }
+  function openDeal(d) { return !!d && d.status === 'OPEN'; }
+  function metBooker(state, bid) { var p = state.people && state.people[bid]; return !!p && p.rel !== null && p.rel !== undefined; }
+
+  function dealView(state, d) {
+    var room = d.roomId && state.rooms ? state.rooms[d.roomId] : null, o = d.otherId ? otherShowById(state, d.otherId) : null;
+    return { id: d.id, kind: d.kind, bookerId: d.bookerId, booker: personName(state, d.bookerId), roomId: d.roomId || null, room: room ? room.name || '' : '',
+             day: typeof d.day === 'number' ? d.day : null, showId: d.showId || null, headliner: o ? headlinerOf(state, o) : '',
+             until: d.until, options: (DEAL_OPTIONS[d.kind] || []).slice() };
+  }
+
+  /* deals(state) -> the OPEN deals as views */
+  function deals(state) { return dealsOf(state).filter(openDeal).map(function (d) { return dealView(state, d); }); }
+
+  function makeDeal(state, spec) {
+    var t = townOf(state), td = today(state), d;
+    d = { id: U.newId(state, 'dl'), kind: spec.kind, bookerId: spec.bookerId, roomId: spec.roomId || null, day: typeof spec.day === 'number' ? spec.day : null,
+          showId: spec.showId || null, otherId: spec.otherId || null, made: td, until: td + DEAL.days, status: 'OPEN', answer: null };
+    t.deals = (t.deals || []).concat([d]);
+    if (t.deals.length > 40) t.deals = t.deals.slice(t.deals.length - 40);
+    return d;
+  }
+
+  function showTonight(state) {
+    var td = today(state);
+    return Object.keys(state.shows || {}).some(function (id) {
+      var s = state.shows[id];
+      return !!s && s.day === td && (s.status === 'CONFIRMED' || s.status === 'PLAYED');
+    });
+  }
+
+  /* No deal is made while the first show is walked through, before a show has been played, on a show night, or while
+   * one is open; and (unless skipGap) inside DEAL.gap days of the last one. */
+  function dealBlocked(state, skipGap) {
+    var list = dealsOf(state), td = today(state), last = null;
+    if (state.clock && state.clock.phase === 'OVER') return true;
+    if (walkingNow(state)) return true;
+    if (!((state.player && state.player.showsPlayed) > 0)) return true;
+    if (list.some(openDeal)) return true;
+    if (showTonight(state)) return true;
+    if (!skipGap) {
+      list.forEach(function (d) { if (typeof d.made === 'number' && (last === null || d.made > last)) last = d.made; });
+      if (last !== null && td - last < DEAL.gap) return true;
+    }
+    return false;
+  }
+
+  /* The player's booked show at least four days out that shares its night with a town show in another room. */
+  function clashSpec(state) {
+    var td = today(state), list = dealsOf(state), found = null;
+    Object.keys(state.shows || {}).sort(function (a, b) { return (state.shows[a].day - state.shows[b].day) || (idNum(a) - idNum(b)); }).forEach(function (sid) {
+      var s = state.shows[sid];
+      if (found || s.status !== 'CONFIRMED' || !s.roomId || !(s.day - td >= 4)) return;
+      (state.otherShows || []).forEach(function (o) {
+        var room = o.roomId && state.rooms[o.roomId];
+        if (found || o.status !== 'CONFIRMED' || o.day !== s.day || !room || !inTown(room) || o.roomId === s.roomId) return;
+        if ((o.zoneId || 'city') !== (s.zoneId || 'city')) return;
+        if (!o.bookerId || !state.bookers || !state.bookers[o.bookerId] || state.bookers[o.bookerId].active === false) return;
+        if (list.some(function (d) { return d.kind === 'CLASH' && d.showId === s.id && d.otherId === o.id; })) return;
+        found = { kind: 'CLASH', bookerId: o.bookerId, roomId: o.roomId, day: o.day, showId: s.id, otherId: o.id };
+      });
+    });
+    return found;
+  }
+
+  /* A night a booker is not using: a held show of theirs they will not firm up, else an empty Thursday to Saturday
+   * 10 to 21 days out at a room of theirs. Only in a room that would book the player. bookerId null: any met booker. */
+  function spareSpec(state, rb, bookerId) {
+    var td = today(state), mine = playerNights(state), held = [], empty = [];
+    var ids = bookerId ? [bookerId] : activeBookers(state).filter(function (id) { return metBooker(state, id); });
+    ids.forEach(function (bid) {
+      var b = state.bookers && state.bookers[bid];
+      if (!b || b.active === false) return;
+      (state.otherShows || []).forEach(function (o) {
+        var room = o.roomId && state.rooms[o.roomId];
+        if (o.bookerId !== bid || o.status !== 'HELD' || !o.hid || o.hid.firm !== false || !room || mine[o.day]) return;
+        if (o.day - td < minLead() + DEAL.days || !wouldBook(state, room, o.day, o.id)) return;
+        held.push({ kind: 'SPARE_NIGHT', bookerId: bid, roomId: room.id, day: o.day, otherId: o.id });
+      });
+      (b.homeRooms || []).forEach(function (rid) {
+        var room = state.rooms[rid], d;
+        if (!room || !room.open) return;
+        for (d = td + 10; d <= td + 21; d++) {
+          if (TOWN.dows.indexOf(SB.time.dow(d)) < 0 || mine[d] || !emptyNight(state, room, d) || !wouldBook(state, room, d, null)) continue;
+          empty.push({ kind: 'SPARE_NIGHT', bookerId: bid, roomId: rid, day: d, otherId: null });
+        }
+      });
+    });
+    if (held.length) return held.sort(function (a, b) { return (a.day - b.day) || (idNum(a.otherId) - idNum(b.otherId)); })[0];
+    return empty.length ? rb.pick(empty) : null;
+  }
+
+  function shareSpec(state, rb) {
+    var ids = activeBookers(state).filter(function (id) { return metBooker(state, id) && bookerRel(state, id).value >= DEAL.shareAt; });
+    return ids.length ? { kind: 'SHARE_BAND', bookerId: ids.length > 1 ? rb.pick(ids) : ids[0] } : null;
+  }
+
+  /* dealTonight(state) -> a deal view or null. Called once an evening; it makes at most one new deal a night. A clash
+   * comes first; otherwise, with DEAL.chance, a spare night or a shared band from a booker the player has met. */
+  function dealTonight(state) {
+    var t = townOf(state), td = today(state), rb, spec, spare, share;
+    if (t.dealDay === td || dealBlocked(state, false)) return null;
+    t.dealDay = td;
+    spec = clashSpec(state);
+    if (!spec) {
+      rb = SB.rng.stream(state, E.STREAM.BOOKERS);
+      if (!rb.chance(DEAL.chance)) return null;
+      spare = spareSpec(state, rb, null); share = shareSpec(state, rb);
+      spec = spare && share ? (rb.chance(0.5) ? spare : share) : (spare || share);
+    }
+    return spec ? dealView(state, makeDeal(state, spec)) : null;
+  }
+
+  /* spareFrom(state, bookerId) -> a SPARE_NIGHT deal view from that booker, made now, or null. For the night the
+   * player goes to that booker's show: the same rules without the chance roll and the gap, and being there is meeting. */
+  function spareFrom(state, bookerId) {
+    var spec;
+    if (!state.bookers || !state.bookers[bookerId] || state.bookers[bookerId].active === false || dealBlocked(state, true)) return null;
+    spec = spareSpec(state, SB.rng.stream(state, E.STREAM.BOOKERS), bookerId);
+    return spec ? dealView(state, makeDeal(state, spec)) : null;
+  }
+
+  /* Their show goes to another night at the same room: its hold moves with it. */
+  function moveOther(state, o, day) {
+    var room = state.rooms[o.roomId], c = cell(room, o.day), i;
+    if (c) {
+      for (i = c.holds.length - 1; i >= 0; i--) if (c.holds[i].showId === o.id) c.holds.splice(i, 1);
+      tidyNight(room, o.day);
+    }
+    o.day = day;
+    c = ensureCell(room, day);
+    c.holds.push({ by: o.bookerId, state: 'CONFIRMED', since: today(state), expires: null, showId: o.id });
+    c.state = nightState(c);
+  }
+
+  /* The nearest free Thursday to Saturday at their room within a week of the night, later first on a tie; or null. */
+  function moveNight(state, o) {
+    var room = state.rooms[o.roomId], td = today(state), mine = playerNights(state), best = null, k, d, s;
+    if (!room || !room.open) return null;
+    for (k = 1; k <= 7 && best === null; k++) {
+      for (s = 1; s >= -1 && best === null; s -= 2) {
+        d = o.day + s * k;
+        if (d > td && TOWN.dows.indexOf(SB.time.dow(d)) >= 0 && !mine[d] && emptyNight(state, room, d)) best = d;
+      }
+    }
+    return best;
+  }
+
+  /* answerDeal(state, dealId, optionId) -> Result & { records, text, showId }
+   * SPARE_NIGHT: TAKE books a show of the player's own on that night (showId), PASS closes it.
+   * SHARE_BAND:  TAKE brings a touring band's request in tonight (requestId) and counts one owed to the booker, PASS.
+   * CLASH:       ASK_MOVE (moved: true | false), SHARE (each other's flyer at the door), LEAVE. */
+  function answerDeal(state, dealId, optionId) {
+    var d = dealsOf(state).filter(function (x) { return x.id === dealId; })[0], records = [], slots, res, show, o, rv, to, mods, b;
+    if (state.clock && state.clock.phase === 'OVER') return refuse(state, 'OVER');
+    if (!d || d.status !== 'OPEN' || (DEAL_OPTIONS[d.kind] || []).indexOf(optionId) < 0) return U.no('INVALID', bookerSay(state, 'CLOSED'));
+    slots = { booker: personName(state, d.bookerId), room: (d.roomId && state.rooms[d.roomId] && state.rooms[d.roomId].name) || '',
+              night: typeof d.day === 'number' ? nights([d.day]) : '' };
+    b = state.bookers && state.bookers[d.bookerId];
+    function close(status, key, extra) {
+      var out = { records: records, text: key ? bookerSay(state, key, slots) : '', showId: d.showId || null }, k;
+      d.status = status; d.answer = optionId;
+      for (k in (extra || {})) out[k] = extra[k];
+      /* the hold records of a taken night are already in the week's log (bookNight) */
+      if (SB.Week && typeof SB.Week.log === 'function') SB.Week.log(state, records.filter(function (x) { return x && x.t !== 'HOLD'; }));
+      return U.yes(out);
+    }
+    if (d.kind === 'SPARE_NIGHT') {
+      if (optionId === 'PASS') return close('PASSED', 'SPARE_PASS');
+      res = bookNight(state, d.roomId, d.day, d.otherId);
+      if (!res.ok) { if (res.code === 'TAKEN') { d.status = 'LAPSED'; d.answer = optionId; } return res; }
+      d.showId = res.showId;
+      records = res.records || [];
+      if (b) records.push(adjustBookerRel(state, d.bookerId, 2, 'DEAL'));
+      return close('TAKEN', null, { text: res.text, showId: res.showId, booked: res.booked, held: res.held, needs: res.needs });
+    }
+    if (d.kind === 'SHARE_BAND') {
+      if (optionId === 'PASS') return close('PASSED', 'SHARE_PASS');
+      res = SB.Requests.create(state, { kind: 'REFERRAL', referrerId: d.bookerId, lead: [12, 24] }) || {};
+      records = (res.records || []).slice();
+      if (!res.requestId) return close('TAKEN', 'SHARE_NONE', { requestId: null });
+      if (b) b.owed = (b.owed || 0) + 1;
+      return close('TAKEN', 'SHARE_TAKE', { requestId: res.requestId });
+    }
+    /* CLASH */
+    show = d.showId && state.shows ? state.shows[d.showId] : null;
+    o = d.otherId ? otherShowById(state, d.otherId) : null;
+    if (!show || !liveShow(state, show.id) || !o || o.day !== show.day) { d.status = 'LAPSED'; return U.no('INVALID', bookerSay(state, 'CLOSED')); }
+    if (optionId === 'LEAVE') return close('PASSED', 'CLASH_LEAVE');
+    if (optionId === 'SHARE') {
+      /* each show has the other's flyer at the door: a few more people, the way the SHOW_MOD effect sets headsMul */
+      mods = show.night && show.night.mods && typeof show.night.mods === 'object' ? show.night.mods : (show.mods = show.mods || {});
+      mods.headsMul = (typeof mods.headsMul === 'number' ? mods.headsMul : 1) * DEAL.shareMul;
+      if (b) records.push(adjustBookerRel(state, d.bookerId, 3, 'DEAL'));
+      return close('TAKEN', 'CLASH_SHARE');
+    }
+    /* ASK_MOVE: they move only if they like the player well enough, and asking costs a little either way */
+    rv = b ? bookerRel(state, d.bookerId).value : 0;
+    to = rv >= DEAL.moveAt ? moveNight(state, o) : null;
+    if (to === null) {
+      if (b) records.push(adjustBookerRel(state, d.bookerId, -1, 'DEAL'));
+      return close('TAKEN', 'CLASH_KEPT', { moved: false });
+    }
+    moveOther(state, o, to);
+    d.movedTo = to;
+    slots.night = nights([to]);
+    if (b) records.push(adjustBookerRel(state, d.bookerId, -2, 'DEAL'));
+    return close('TAKEN', 'CLASH_MOVED', { moved: true, day: to });
+  }
+
+  /* An open deal lapses DEAL.days days after it was made, or when what it was about is gone. No penalty. */
+  function lapseDeals(state, day) {
+    dealsOf(state).forEach(function (d) {
+      var s, o;
+      if (!openDeal(d)) return;
+      if (typeof d.until !== 'number' || day >= d.until) { d.status = 'LAPSED'; return; }
+      if (d.kind === 'SPARE_NIGHT' && d.day <= day) d.status = 'LAPSED';
+      if (d.kind === 'CLASH') {
+        s = state.shows && state.shows[d.showId]; o = otherShowById(state, d.otherId);
+        if (!s || s.status !== 'CONFIRMED' || !o || o.day !== s.day) d.status = 'LAPSED';
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* the next start (bigger moves B5)                                    */
+  /* ------------------------------------------------------------------ */
+  /* The user: show 2 "about two weeks after show 1". After a show of the player's is played, state.town.next =
+   * { showId, roomId, day, requestId, took }: the room's first free Thursday to Saturday NEXT_GAP days on (when it
+   * would have the player back), and a band that wrote. took is the show TAKE THAT NIGHT made. */
+
+  function openRequests(state) {
+    var ids = SB.Requests && typeof SB.Requests.list === 'function' ? SB.Requests.list(state, { open: true }) : [];
+    return Array.isArray(ids) ? ids : [];
+  }
+
+  /* The room's next night for the player after a show on `after`: the first free one in the window, else the nearest
+   * free one from the minimum lead to 21 days after, else null. */
+  function nextNight(state, room, after) {
+    var mine = playerNights(state), d, best = null, bestGap = 99, gap;
+    function ok(x) {
+      return TOWN.dows.indexOf(SB.time.dow(x)) >= 0 && !mine[x] && nightFree(room, x, null) && !spokenFor(state, room.id, x) && holdGate(state, room, x).ok;
+    }
+    if (!room || !room.open || !holdGate(state, room, null).ok) return null;
+    for (d = after + NEXT_GAP[0]; d <= after + NEXT_GAP[1]; d++) if (d > today(state) && ok(d)) return d;
+    for (d = after + minLead(); d <= after + 21; d++) {
+      if (d <= today(state) || !ok(d)) continue;
+      gap = d < after + NEXT_GAP[0] ? after + NEXT_GAP[0] - d : d - (after + NEXT_GAP[1]);
+      if (gap < bestGap) { bestGap = gap; best = d; }
+    }
+    return best;
+  }
+
+  function setNext(state, show) {
+    var t = townOf(state), room = state.rooms && state.rooms[show.roomId], first = !((state.player && state.player.showsPlayed) > 0);
+    var td = today(state), open = openRequests(state), rid = null, lo = show.day + 10, hi = show.day + 18, walk, res, busy, records = [];
+    function inWindow(id) { var q = state.requests[id]; return !!q && (q.dates || []).some(function (d) { return d >= lo && d <= hi; }); }
+    if (first) {
+      /* the band that wrote while show 1 was being booked, when it is still open and asks for a night in the window */
+      walk = state.director && typeof state.director.walkRequest === 'string' ? state.director.walkRequest : null;
+      if (walk && open.indexOf(walk) >= 0 && inWindow(walk)) rid = walk;
+      if (!rid) rid = open.filter(inWindow).sort(function (a, b) { return idNum(b) - idNum(a); })[0] || null;
+      /* a show of the player's already coming in that window is the next one: nobody needs to write */
+      busy = Object.keys(state.shows || {}).some(function (id) { var s = state.shows[id]; return id !== show.id && liveShow(state, id) && s.day >= lo && s.day <= hi; });
+      if (!rid && !busy && SB.Requests && typeof SB.Requests.create === 'function') {
+        res = SB.Requests.create(state, { kind: 'COLD', template: 'CAREFUL', lead: NEXT_GAP.slice() }) || {};
+        rid = typeof res.requestId === 'string' ? res.requestId : null;
+        if (rid && Array.isArray(res.records)) records = res.records;
+      }
+    } else {
+      /* later shows: the newest open request with a date still ahead */
+      rid = open.filter(function (id) { var q = state.requests[id]; return !!q && (q.dates || []).some(function (d) { return d > td; }); })
+                .sort(function (a, b) { return ((state.requests[b].day || 0) - (state.requests[a].day || 0)) || (idNum(b) - idNum(a)); })[0] || null;
+    }
+    t.next = { showId: show.id, roomId: show.roomId, day: null, requestId: rid, took: null };
+    t.next.day = room ? nextNight(state, room, show.day) : null;
+    return records;
+  }
+
+  /* nextStarts(state, showId) -> { night: { roomId, room, day } | null, band: { requestId, bandId, band, day } | null }
+   * Reads only: the night only while it is still free and the room would still book it, the band only while its
+   * request is still open with a night ahead. */
+  function nextStarts(state, showId) {
+    var n = state.town && state.town.next, out = { night: null, band: null }, td = today(state), room, q, b, d;
+    if (!n || (showId && n.showId !== showId)) return out;
+    room = n.roomId && state.rooms ? state.rooms[n.roomId] : null;
+    if (!n.took && typeof n.day === 'number' && room && room.open && n.day > td && nightFree(room, n.day, null) && holdGate(state, room, n.day).ok) {
+      out.night = { roomId: n.roomId, room: room.name || '', day: n.day };
+    }
+    q = n.requestId && state.requests ? state.requests[n.requestId] : null;
+    if (q && openRequests(state).indexOf(q.id) >= 0) {
+      d = (q.dates || []).filter(function (x) { return x > td; })[0];
+      b = state.bands && state.bands[q.bandId];
+      if (typeof d === 'number') out.band = { requestId: q.id, bandId: q.bandId || null, band: b ? b.name : '', day: d };
+    }
+    return out;
+  }
+
+  /* takeNext(state, showId) -> Result & { showId, booked, held, needs, text, records }: TAKE THAT NIGHT. A show of the
+   * player's own at that room on that night, booked on the spot. A second press is refused ALREADY. */
+  function takeNext(state, showId) {
+    var n = state.town && state.town.next, res;
+    if (state.clock && state.clock.phase === 'OVER') return refuse(state, 'OVER');
+    if (!n || (showId && n.showId !== showId)) return U.no('INVALID', bookerSay(state, 'NEXT_NONE'));
+    if (n.took) return U.no('ALREADY', bookerSay(state, 'NEXT_ALREADY'));
+    if (typeof n.day !== 'number') return U.no('INVALID', bookerSay(state, 'NEXT_NONE'));
+    res = bookNight(state, n.roomId, n.day, null);
+    if (!res.ok) return res;
+    n.took = res.showId;
+    return res;
+  }
+
   return {
     get: get, list: list, card: card, calendar: calendar, facts: facts, howIn: function (state, roomId) { return howIn(state, getRoom(state, roomId, 'Rooms.howIn')); }, terms: terms, answerAsk: answerAsk, confirm: confirm, firmUp: firmUp,
     release: release, challenge: challenge, rel: rel, adjustRel: adjustRel, otherShows: otherShows, bookers: bookers,
@@ -1644,6 +2346,10 @@ SB.module('Rooms', function (SB) {
     askDates: askDates, take: take, passOffer: passOffer, offers: offers, hasCalendar: hasCalendar, publicCalendar: publicCalendar,
     askable: askable, nights: nights,
     /* round 3: what the next room up wants */
-    nextUp: nextUp
+    nextUp: nextUp,
+    /* bigger moves B1: the town's week by name, and the bookers the player deals with */
+    townWeek: townWeek, dealTonight: dealTonight, spareFrom: spareFrom, deals: deals, answerDeal: answerDeal,
+    /* bigger moves B5: where the next show can start */
+    nextStarts: nextStarts, takeNext: takeNext
   };
 });

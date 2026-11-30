@@ -8,6 +8,66 @@
  */
 SB.Content.people = {
 
+  /* B2, favours (js/engine/story/people.js). OFFER is the person talking, said once when you meet them and again on the
+   * notebook's people page; TAKEN is the game's own voice and says what you owe. Slots: name, person, dow, room, show, band. */
+  favour: {
+    DOOR: {
+      OFFER: ['I can sit your door for the next one, if you want to actually watch a band for once.',
+              'I\'ve worked a lot of doors and I\'m good with a cash box. Tell me the night and I\'ll sit yours, and you can stand in the room.',
+              'You look like you haven\'t seen a whole set in months. Let me take the door at one of yours, and you go and listen.',
+              'I\'ll be at the next one anyway, so I might as well sit the door. Just tell me which night.'],
+      TAKEN: ['{name} is sitting your door on {dow}. You owe {name} one.',
+              '{name} will take the door at {room} on {dow}, so you can watch the show. You owe {name} one.']
+    },
+    SOUND: {
+      OFFER: ['There\'s a PA in my garage that nobody is using. Tell me the night and I\'ll bring it and run it.',
+              'I run sound for my own band, and the speakers and the board are in my truck. I\'d rather use them at a show of yours than leave them there.',
+              'I can bring my PA and mix, and you wouldn\'t have to pay anybody. It\'s a little rough, but it works.',
+              'If your next show needs sound, I have a board and two good speakers. Tell me when to load in.'],
+      TAKEN: ['{name} is bringing a PA to {room} on {dow} and running sound. It\'s a friend\'s PA, so it will be a little rough. You owe {name} one.',
+              '{name} will run sound at {room} on {dow}, and you pay nothing for it. You owe {name} one.']
+    },
+    FLOOR: {
+      OFFER: ['If a touring band ever needs a floor, I have a living room and I cook a lot of rice.',
+              'I\'ve got a couch, an air mattress and a kitchen. If you have a band coming through, send them to me.',
+              'Whenever you book a band from out of town, they can sleep at my place, and I\'ll make dinner too.',
+              'My apartment is ten minutes from the bar, and a band can have the living room floor. I already cook for six most nights.'],
+      TAKEN: ['{name} will put up {band} on the living room floor on {dow}, with food. You owe {name} one.',
+              '{name} has a floor and a hot meal for {band} on {dow}. You owe {name} one.']
+    },
+    BAND: {
+      OFFER: ['My band has four songs and we would open for anybody. Keep us in mind.',
+              'We\'ve only played a couple of living rooms, but we practice every week. If you need someone to open, we\'ll do it for free.',
+              'None of us has played a real show yet. Put us first on a bill and we\'ll bring everyone we know.',
+              'We\'ll open, and we don\'t need to be paid. We just want to play somewhere with a stage.'],
+      TAKEN: ['{band} will open on {dow} at {room}. They asked for the spot and nothing else. You owe {name} one.',
+              '{band} is first on the bill on {dow}, and they\'re playing for free because they offered. You owe {name} one.']
+    }
+  },
+
+  /* What you said to a person who asked for something back (people.payback, engine/story/people.js). Slots: name, person,
+   * hours, band, dow, room. The game's own voice. */
+  payback: {
+    HELP: {
+      YES: ['You told {name} you\'ll be there to help. That is {hours} hours of tonight, and {name} is glad.',
+            'You said yes to helping at {name}\'s show, and it takes {hours} hours of tonight.'],
+      NO:  ['You told {name} you can\'t make it. {name} said that was fine, though {name} sounded a little let down.',
+            'You turned down {name}\'s show. {name} took it well, but it won\'t be forgotten.']
+    },
+    RIDE: {
+      YES: ['You drove {name} where {name} needed to go. That is {hours} hours of tonight, and {name} says thanks.',
+            'You gave {name} the ride. It took {hours} hours of tonight.'],
+      NO:  ['You told {name} you can\'t drive tonight. {name} said not to worry, though {name} sounded a little let down.',
+            'You couldn\'t give {name} a ride. {name} will find another way, and remember that you asked.']
+    },
+    SLOT: {
+      YES: ['{band} is on your bill for {dow} at {room}, and they get a cut of the door like any local band. {name} says thanks.',
+            'You gave {band} a spot on {dow} at {room}. They are paid a cut of the door, and {name} is glad.'],
+      NO:  ['You told {name} there\'s no spot for {band}. {name} took it well, though {name} had hoped for one.',
+            'You said no to a spot for {band}. {name} said that was fine, and it stays in mind.']
+    }
+  },
+
   /* From a local band's contact, by the contact's generation. Slots: band, date, dow, room, touring, fee, member,
    * newMember, town. */
   band: {

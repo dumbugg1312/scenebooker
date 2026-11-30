@@ -36,6 +36,16 @@ SB.module('Director', function (SB) {
    * is walked through, null until then, false when none could be made). */
   var SMALL_CHANCE = 0.6;                                                                       // move to config
   var SMALL_STREAM = 'director:small';
+  /* bigger moves (B1, B2, B5), lane w2-texts: the town's texts and the favours coming due.
+   *   TEXT_EVENTS: which event each deal kind and each payback kind is raised as (events marked town: true / payback: true, kept
+   *   out of the week's draw by eligibleWeek).
+   *   SHOW2_GAP: move to config (the same numbers as SB.Rooms NEXT_GAP). The one band request that comes in while show 1 is
+   *   walked through asks for a night this many days after the guided show.
+   * Save field, read with a default: director.textDay (the last night one of a payback, a deal or a small text was put to the
+   * player, null), so a night never gets two of the three. */
+  var TEXT_EVENTS = { SPARE_NIGHT: 'TOWN_SPARE_NIGHT', SHARE_BAND: 'TOWN_SHARE_BAND', CLASH: 'TOWN_CLASH',
+                      HELP: 'PAYBACK_HELP', RIDE: 'PAYBACK_RIDE', SLOT: 'PAYBACK_SLOT' };
+  var SHOW2_GAP = [12, 16];                                                                     // move to config
 
   /* The scripted first month of 03-content 10, used when SB.Content.legacy.opening.script is absent.
    * While the first show is walked through (walking()) an entry can say where it goes instead: walkDay is the day of its
@@ -273,6 +283,7 @@ SB.module('Director', function (SB) {
     var opt = (ev.options || []).filter(function (o) { return o.id === optionId; })[0];
     if (!opt) SB.fail('Director.resolve', 'event ' + ev.id + ' has no option "' + optionId + '"');
     if (live.showId && !(state.shows && state.shows[live.showId])) live.showId = null;
+    if (ev.town || ev.payback) return resolveText(state, decision, live, ev, opt);
     var ctx = { show: live.showId, bind: live.bind || {}, night: decision.kind !== E.DECISION.INTERRUPT, out: {} };
     /* round 3 (B4 c): from the second show on an option may be a bet with its own words and effects (optionNow) */
     var betShow = live.showId && state.shows ? state.shows[live.showId] : null, now = optionNow(state, betShow, opt);
@@ -300,6 +311,23 @@ SB.module('Director', function (SB) {
                    decisionId: decision.id, eventId: ev.id, optionId: optionId, chips: chips });
     delete d.live[decision.id];
     if (live.showId && SB.Moments && SB.Moments.note) SB.Moments.note(state, live.showId, ev.id, optionId);   // a week choice about a show, for its night's moment
+    return records;
+  }
+
+  /* A town deal or a favour coming due (events marked town: true or payback: true): the engine answers, nothing is applied
+   * twice (each option's effects are NOTHING). The CHOICE record comes first, then the engine's own records. The engine's
+   * sentence is the result line; a refusal (the hours no longer fit, the night went) is the result and the payback stays due. */
+  function resolveText(state, decision, live, ev, opt) {
+    var res = null, records = [], text = '', ctx = { show: live.showId, bind: live.bind || {}, night: false, out: {} };
+    if (ev.payback && live.personId && SB.People && typeof SB.People.payback === 'function') res = SB.People.payback(state, live.personId, opt.id === 'YES');
+    else if (ev.town && live.dealId && SB.Rooms && typeof SB.Rooms.answerDeal === 'function') res = SB.Rooms.answerDeal(state, live.dealId, opt.id);
+    if (res && res.ok === false) text = res.why || res.text || '';
+    else if (res) { text = res.text || ''; records = (res.records || []).slice(); }
+    if (!text && !(res && res.ok === false)) text = render((opt.result), SB.Effects.slots(state, ctx), state);
+    records.unshift({ t: E.REC.CHOICE, day: today(state), half: (state.clock && state.clock.cursor && state.clock.cursor.half) || 'DAY',
+                      showId: live.showId || null, text: SB.text.off ? '' : text,
+                      decisionId: decision.id, eventId: ev.id, optionId: opt.id, chips: [] });
+    delete dir(state).live[decision.id];
     return records;
   }
 
@@ -573,6 +601,7 @@ SB.module('Director', function (SB) {
     if (ev.when !== 'WEEK' && ev.when !== 'EITHER') return false;
     if (RAISED_ELSEWHERE[ev.id]) return false;
     if (ev.small) return false;                     // small texts come only on a waiting night (smallTonight)
+    if (ev.town || ev.payback) return false;        // the town's texts and the favours coming due come only from textsTonight
     if (tiers.indexOf(ev.tier || 'GENTLE') < 0) return false;
     if (typeof d.used[ev.id] === 'number' && w - d.used[ev.id] < (ev.cooldown || 0)) return false;
     if (d.queue.some(function (q) { return q.eventId === ev.id; })) return false;
@@ -707,7 +736,7 @@ SB.module('Director', function (SB) {
        * start while the first waits. Everything else stays held. */
       walkRequest(state);
       /* no forced decisions while the first show is walked through, but a small text when the walkthrough lets it */
-      return smallTonight(state, day, half);
+      return smallTonight(state, day, half);   // (no payback and no deal while walking)
     }
     d.queue.sort(function (a, b) { return a.day - b.day || (a.half === b.half ? 0 : (a.half === 'DAY' ? -1 : 1)); });
     for (i = 0; i < d.queue.length; i++) {
@@ -723,7 +752,7 @@ SB.module('Director', function (SB) {
       if (ev.tier === 'HARD') d.lastHardWeek = week(state);
       return dec;
     }
-    return smallTonight(state, day, half);
+    return textsTonight(state, day, half) || smallTonight(state, day, half);
   }
 
   /* ---------------- round 3: waiting nights (B2 c, d) ---------------- */
@@ -760,6 +789,7 @@ SB.module('Director', function (SB) {
     var d = dir(state), seen, all, pool = [], r, pick, dec;
     if (half !== 'NIGHT') return null;
     if (typeof d.smallDay === 'number' && d.smallDay >= day) return null;
+    if (typeof d.textDay === 'number' && d.textDay >= day) return null;      // a payback or a deal was put tonight: one text a night
     if (walking(state) && !tutLets(state, 'SMALL')) return null;
     if (!asksOut(state) || !nothingToAnswer(state)) return null;
     d.smallDay = day;
@@ -777,12 +807,59 @@ SB.module('Director', function (SB) {
     seen[pick.ev.id] = day;
     dec = buildDecision(state, pick.ev, pick.bound, E.DECISION.INTERRUPT, null, day, half);
     d.used[pick.ev.id] = week(state);
+    d.textDay = day;
+    return dec;
+  }
+
+  /* does the player have a show of their own tonight (booked or played)? Nothing is put to them then. */
+  function showTonight(state, day) {
+    return Object.keys(state.shows || {}).some(function (id) {
+      var s = state.shows[id];
+      return !!s && s.day === day && (s.status === E.SHOW.CONFIRMED || s.status === E.SHOW.PLAYED);
+    });
+  }
+
+  /* textsTonight(state, day, half): one text on an evening, from a person the player owes or a booker in town (bigger moves
+   * B1, B2). First a favour that has come due (SB.People.paybackDue), else a deal (SB.Rooms.dealTonight); the small text
+   * is rolled after this when neither comes. At most one a night (director.textDay), none on a night of the player's own show,
+   * none while the first show is walked through, and nothing here draws from the Director's own stream.
+   * -> Decision (an INTERRUPT) or null */
+  function textsTonight(state, day, half) {
+    var d = dir(state), due, deal, ev, bound, dec, can, yes;
+    if (half !== 'NIGHT' || walking(state)) return null;
+    if (typeof d.textDay === 'number' && d.textDay >= day) return null;
+    if (showTonight(state, day)) return null;
+    due = SB.People && typeof SB.People.paybackDue === 'function' ? SB.People.paybackDue(state, day)[0] : null;
+    ev = due ? eventById(state, TEXT_EVENTS[due.kind]) : null;
+    if (due && ev) {
+      bound = { bind: { person: due.personId }, showId: null };
+      if (due.bandId) bound.bind.band = due.bandId;
+      dec = buildDecision(state, ev, bound, E.DECISION.INTERRUPT, null, day, half, { hours: due.hours });
+      can = SB.People.paybackCan(state, due.personId);
+      yes = dec.options.filter(function (o) { return o.id === 'YES'; })[0];
+      if (yes && can && can.ok === false) { yes.enabled = false; yes.why = can.why || null; }
+      d.live[dec.id].personId = due.personId;
+      d.textDay = day;
+      d.used[ev.id] = week(state);
+      return dec;
+    }
+    deal = SB.Rooms && typeof SB.Rooms.dealTonight === 'function' ? SB.Rooms.dealTonight(state) : null;
+    ev = deal ? eventById(state, TEXT_EVENTS[deal.kind]) : null;
+    if (!deal || !ev) return null;
+    bound = { bind: { booker: deal.bookerId }, showId: null };
+    if (deal.roomId) bound.bind.room = deal.roomId;
+    if (deal.kind === 'CLASH' && deal.showId && state.shows && state.shows[deal.showId]) { bound.showId = deal.showId; bound.bind.show = deal.showId; }
+    dec = buildDecision(state, ev, bound, E.DECISION.INTERRUPT, null, day, half, { day: deal.day, headliner: deal.headliner || '' });
+    d.live[dec.id].dealId = deal.id;
+    d.textDay = day;
+    d.used[ev.id] = week(state);
     return dec;
   }
 
   /* walkRequest(state): while the first show is walked through, once SB.Tutorial.lets(state, 'REQUEST') (the guided show's
-   * flyer is up), exactly one ordinary band request comes in, for a night after the guided show. director.walkRequest holds
-   * its id. Nothing else is let through. */
+   * flyer is up), exactly one ordinary band request comes in, for a night SHOW2_GAP (12 to 16) days after the guided show,
+   * never under C.VENUE.minLead (bigger moves B5: show 2 is about two weeks out). director.walkRequest holds its id.
+   * Nothing else is let through. */
   function walkRequest(state) {
     var d = dir(state), g = null, res, spec, lead, min = (C.VENUE && C.VENUE.minLead) || 6;
     if (d.walkRequest !== undefined && d.walkRequest !== null) return null;
@@ -790,8 +867,8 @@ SB.module('Director', function (SB) {
     try { g = SB.Tutorial && typeof SB.Tutorial.showOf === 'function' ? SB.Tutorial.showOf(state) : null; } catch (e) { g = null; }
     spec = { kind: E.REQ_KIND.COLD };
     if (g && typeof g.day === 'number') {
-      lead = Math.max(min, g.day - today(state) + 7);
-      spec.lead = [lead, lead + 14];
+      lead = Math.max(min, g.day - today(state) + SHOW2_GAP[0]);
+      spec.lead = [lead, Math.max(lead, g.day - today(state) + SHOW2_GAP[1])];
     }
     res = SB.Effects.request(state, spec) || {};
     d.walkRequest = res.requestId || false;

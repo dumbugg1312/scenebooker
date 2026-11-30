@@ -251,3 +251,15 @@
 .p2-money .p2m-gearyours { flex: 0 0 auto; align-self: center; padding: calc(var(--p) * 3) calc(var(--p) * 9); background: var(--toner); color: var(--pp-bond); font: 400 calc(var(--fs) * 12)/1.3 var(--f-mono); letter-spacing: .08em; }
 .p2-money .p2m-gearrow.is-owned .p2m-gearname { color: var(--toner-mid); }
 @media (max-width: 520px) { .p2-money .p2m-gearrow { flex-direction: column; align-items: stretch; } .p2-money .p2m-gearbtn { width: 100%; } .p2-money .p2m-gearyours { align-self: flex-start; } }
+
+/* bigger moves (B6): each piece of gear shows how much of it the cash box has, and which one the box is saving for */
+.p2-money .p2m-gearhave { display: flex; align-items: center; gap: calc(var(--p) * 10); margin-top: calc(var(--p) * 4); }
+.p2-money .p2m-geartrack { position: relative; flex: 1 1 calc(var(--p) * 80); max-width: calc(var(--p) * 200); height: calc(var(--p) * 12); border: calc(var(--p) * 2) solid var(--toner); background: var(--pp-bond); }
+.p2-money .p2m-gearfill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--toner); }
+.p2-money .p2m-gearn { font-size: calc(var(--fs) * 12); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.p2-money .p2m-gearbtns { flex: 0 0 auto; display: flex; flex-direction: column; align-items: stretch; gap: calc(var(--p) * 6); }
+.p2-money .p2m-gearsave { min-height: 36px; }
+.p2-money .p2m-gearsaving { align-self: center; padding: calc(var(--p) * 3) calc(var(--p) * 9); border: calc(var(--p) * 2) solid var(--toner); font: 400 calc(var(--fs) * 12)/1.3 var(--f-mono); letter-spacing: .08em; }
+.p2-money .p2m-gearrow.is-goal .p2m-gearname { background: linear-gradient(transparent 40%, var(--hl-swipe) 40%, var(--hl-swipe) 92%, transparent 92%); align-self: flex-start; }
+.p2-money .p2m-envtag .kt-label__v { margin-left: calc(var(--p) * 8); }
+@media (max-width: 520px) { .p2-money .p2m-gearbtns { align-items: stretch; } }

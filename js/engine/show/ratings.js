@@ -1,6 +1,8 @@
 /* Scene Booker — engine/show/ratings.js
  * SB.Ratings (design/spec/15-show-flow.md section 10): the six rating screens after the settle, built only from
- * show.result. Split out of feed.js so each file is one module. */
+ * show.result. Split out of feed.js so each file is one module.
+ * For the guided first show build() also returns `calls`: the friend's calls, each named in a sentence (bigger moves B4;
+ * SB.Tutorial.calls, the words in SB.Content.story.tutorial.calls). */
 SB.module('Ratings', function (SB) {
   'use strict';
   var C = SB.Config, E = SB.Enums, EMPTY = [];
@@ -11,6 +13,9 @@ SB.module('Ratings', function (SB) {
   var MARK_SCALE = { min: 3, ofPar: .15 };    // heads that move a mark by two: the larger of 3 and 15% of the usual crowd
   var MIN_ROW = 1;                            // a cause worth less than one person is not a row
   var NOT_HEADS = { HOSPITALITY: true, PAY: true };
+  /* move to config. CALL_SAME: a friend's call this close is said as no real difference: up to this many people, or under
+   * this many dollars on sound */
+  var CALL_SAME = { heads: 2, money: 5 };
 
   function num(v, d) { return (typeof v === 'number' && v === v && v !== Infinity && v !== -Infinity) ? v : d; }
   function pair(x, a, b) { return Array.isArray(x) && x.length >= 2 ? [num(x[0], 0), num(x[1], 0)] : [num(a, 0), num(b, num(a, 0))]; }
@@ -206,11 +211,46 @@ SB.module('Ratings', function (SB) {
     return { id: 'YOU', titleKey: 'ratings.YOU.title', bars: bars, measured: !!Y };
   }
 
-  /* build(state, showId) -> { showId, screens: [NIGHT, BOOKED, RIGHT, WORK, BANDS, YOU] }. Reads show.result only (and
-   * band names). Changes nothing. A show that has not been played has no screens. */
+  /* The friend's calls on the guided first show, each in one line for the first rating screen (bigger moves B4).
+   * -> [{ k: 'CLOSER' | 'OPENER' | 'SOUND', took: 'SAID' | 'OTHER' | 'NEITHER', off, n, text }], at most three; [] for any
+   * other show, a show not played yet, and a save from before the calls.
+   *   took  what the player did: what the friend said, the other option, or neither
+   *   off   true when the friend's opinion was the slightly weaker option (one call a game at most)
+   *   n     how far apart the two options were: people for who closes and who opens, dollars for sound
+   *   text  the sentence (SB.Content.story.tutorial.calls.<k>.<case>); '' with the words off
+   * The numbers are the ones the friend's opinion was weighed with (SB.Tutorial: the middle of the crowd guess with either
+   * band, what the booker keeps with either sound), so the sentence says a true number. Reads only. */
+  function quoteName(n) { return /^[a-z]/.test(n || '') ? '\u201c' + n + '\u201d' : (n || ''); }
+  function friendCalls(state, showId) {
+    var T = SB.Tutorial, tut = state && state.story && state.story.tutorial, list, friend = '', guided = null, out = [];
+    if (!tut || !tut.calls || tut.showId !== showId || !T || typeof T.calls !== 'function') return out;
+    try { guided = T.showOf ? T.showOf(state) : null; list = T.calls(state) || EMPTY; } catch (e) { return out; }
+    if (!guided || guided.id !== showId) return out;
+    try { friend = (SB.Chapters && SB.Chapters.slots ? SB.Chapters.slots(state).outgoing : '') || ''; } catch (e2) { friend = ''; }
+    list.forEach(function (c) {
+      var n, same, kase, person, pa, key;
+      if (!c || !c.took || c.off === null || c.off === undefined || out.length >= 3) return;   // not played yet: nothing to name
+      n = Math.round(num(c.gap, 0));
+      same = c.k === 'SOUND' ? n < CALL_SAME.money : n <= CALL_SAME.heads;
+      if (c.took === 'NEITHER') kase = 'NEITHER';
+      else kase = (c.took === 'SAID' ? 'SAID_' : 'OTHER_') + (same ? 'SAME' : ((c.took === 'SAID') === !c.off ? 'GOOD' : 'OFF'));
+      key = kase;
+      if (c.k === 'SOUND') {
+        pa = c.says.id === 'HOUSE_PA'; person = pa ? c.other.name : c.says.name;
+        key = (pa ? 'PA_' : 'PERSON_') + kase;
+      }
+      out.push({ k: c.k, took: c.took, off: !!c.off, n: n,
+                 text: textOf('story.tutorial.calls.' + c.k + '.' + key, { friend: friend, pick: quoteName(c.says.name), other: quoteName(c.other.name), n: n, person: person || '' }) });
+    });
+    return out;
+  }
+
+  /* build(state, showId) -> { showId, screens: [NIGHT, BOOKED, RIGHT, WORK, BANDS, YOU], calls }. Reads show.result only
+   * (and band names). Changes nothing. A show that has not been played has no screens. calls: the friend's calls on the
+   * guided first show (friendCalls), [] for every other show. */
   function build(state, showId) {
     var show = state && state.shows && state.shows[showId], res = show && show.result, all, right, work, lessons, unk;
-    if (!res) return { showId: showId, screens: [] };
+    if (!res) return { showId: showId, screens: [], calls: [] };
     all = rows(res, state, show);
     right = all.filter(function (r) { return r.d > 0; });
     work = all.filter(function (r) { return r.d < 0 && !r.hidden; });
@@ -227,8 +267,8 @@ SB.module('Ratings', function (SB) {
         luck: (res.luck || EMPTY).filter(function (l) { return num(l.d, 0) < 0; }).map(function (l) { return { k: l.k, d: l.d, text: l.text || '', gear: gearFor(state, show, null, num(l.d, 0), l.k) }; }) },
       bands(state, res),
       you(res, state, show, showId)
-    ] };
+    ], calls: friendCalls(state, showId) };
   }
 
-  return { build: build, PARTS: PARTS, PART_OF: PART_OF, WHY_KEYS: WHY_KEYS, doorGapBig: doorGapBig };
+  return { build: build, PARTS: PARTS, PART_OF: PART_OF, WHY_KEYS: WHY_KEYS, doorGapBig: doorGapBig, CALL_SAME: CALL_SAME };
 });

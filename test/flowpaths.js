@@ -534,14 +534,15 @@
       var i, e;
       if (route() !== 'night') fail('not at the night');
       press('#main ' + fk('open'), 'OPEN THE DOORS');
-      for (i = 0; i < 200 && !live('#main ' + tut('settle-pay')); i++) {
+      /* a short door (the town's own shows thin the crowd) puts the three ways to cover it where the PAY EVERYBODY button would be */
+      for (i = 0; i < 200 && !live('#main ' + tut('settle-pay')) && !live('#main ' + tut('settle-done') + ' .nt-tab:not([disabled])'); i++) {
         e = live('#main .nt-note .nt-tab:not([disabled])');
         if (e) { press(e, 'a call at the door'); continue; }
         e = live('#main ' + fk('skip') + ':not([disabled])');
         if (!e) fail('nothing to press while the night plays');
         press(e, 'skip to the pay sheet');
       }
-      if (!live('#main ' + tut('settle-pay'))) fail('the pay sheet never came');
+      if (!live('#main ' + tut('settle-pay')) && !live('#main ' + tut('settle-done') + ' .nt-tab:not([disabled])')) fail('the pay sheet never came');
     }
     Pn('path 4: the show night, the door and the pay sheet', function () {
       toDesk();
@@ -549,7 +550,8 @@
       if (show2().status !== 'CONFIRMED') fail('the show is ' + show2().status + ' on its night');
       theNight();
       ctx.settle = SB.Night.settleView(S(), ctx.sid);
-      press('#main ' + tut('settle-pay'), 'PAY EVERYBODY');
+      if (live('#main ' + tut('settle-pay'))) press('#main ' + tut('settle-pay'), 'PAY EVERYBODY');
+      else press('#main ' + tut('settle-done') + ' .nt-tab:not([disabled])', 'a way to cover the short door');
       if (show2().status !== 'PLAYED') fail('PAY EVERYBODY did not settle the night (' + show2().status + ')');
       if (!show2().result || typeof show2().result.heads !== 'number') fail('the played show has no result');
     }, true);

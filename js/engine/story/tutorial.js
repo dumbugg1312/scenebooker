@@ -35,8 +35,13 @@
  * The desk has six things (spec 15 section 14.1) and fills in step by step: deskOpen / deskWhy (spec 15 section 12).
  * The first show lands a week out (C.LEAD.GUIDED, the opening's dates in js/content/legacy.js), so RIG_DAYS and the nudges
  * are counted to fit before day 7.
+ * Three calls of the first show are the player's own (bigger moves B4): who closes, who opens, and sound. For each the
+ * friend names two options and says which they would take, and either one works (makeCalls, weigh, calls). In about half
+ * of new games one of the three opinions is the slightly weaker option, by a gap that is small by rule (FRIEND_OFF), worked
+ * out from the game's own crowd guess. The rating screens name each call afterwards (SB.Ratings.build(...).calls).
  * Beyond the manifest: STEPS, TARGET, OPENS, OPEN_AT, PROMO_MAX, hostTonight, showOf, guiding, lets, cast, rig, floor, ask,
- * keeps, undone, payout, deskOpen, deskWhy, slots (the slots of its texts, with the host named as the room card names them).
+ * keeps, undone, payout, deskOpen, deskWhy, slots (the slots of its texts, with the host named as the room card names them),
+ * calls, named, FRIEND_OFF.
  */
 SB.module('Tutorial', function (SB) {
   'use strict';
@@ -65,6 +70,13 @@ SB.module('Tutorial', function (SB) {
   /* the steps after the show that only the screens can finish fall away on their own this many days after the show */
   var LATE = { RATINGS: 2, FEED: 4, FILES: 7 };
   var VET_CHECKS = ['LISTEN', 'PAGE', 'AROUND'];
+  /* move to config. FRIEND_OFF: the friend's three calls on the first show. chance: how often one of them is a candidate
+   * to be the slightly weaker option; heads / money: how small the honest gap has to be for the friend to be off (people
+   * for a band call, dollars for sound). Outside it the friend is right that game. */
+  var FRIEND_OFF = { chance: .5, heads: [2, 8], money: [10, 40] };
+  /* move to config. FRIEND_FIT: the least the other closer may sit with the touring band (SB.Card.pair's genre fit) */
+  var FRIEND_FIT = .25;
+  var CALL_KEYS = ['CLOSER', 'OPENER', 'SOUND'], HOUSE_PA = 'HOUSE_PA';
 
   function today(state) { return state.clock ? (state.clock.day || 0) : 0; }
   function week(state) { return state.clock ? (state.clock.week || 0) : 0; }
@@ -112,6 +124,7 @@ SB.module('Tutorial', function (SB) {
     t.cast = { closer: closer, kids: kids };
     /* the Director's cast names the same two (its texts and events bind 'closer' and 'kids') */
     if (state.director && state.director.cast) { state.director.cast.closer = t.cast.closer; state.director.cast.kids = t.cast.kids; }
+    makeCalls(state, t);
   }
   /* the band's public draw in the city, the number the card sorts the running order by */
   function drawOf(state, id) {
@@ -139,12 +152,244 @@ SB.module('Tutorial', function (SB) {
   /* the two locals the walkthrough drafts are in the band stack and known (vetted) from the start, like the rest of the
    * handover (spec 15 section 12): they no longer write in (the Director leaves their texts out while walking) */
   function stackLocals(state) {
-    var c = cast(state);
-    [c.closer, c.kids].forEach(function (id) {
+    var c = cast(state), K = callsOf(peek(state));
+    [c.closer, c.kids, K.CLOSER && K.CLOSER.b, K.OPENER && K.OPENER.b].forEach(function (id) {
       if (!id || !state.bands || !state.bands[id]) return;
+      /* the other option of a call is never bad news either (SB.Vet rolls it the first time it looks) */
+      if (id !== c.closer && id !== c.kids) { if (!state.bands[id].hid) state.bands[id].hid = {}; if (state.bands[id].hid.bad === undefined) state.bands[id].hid.bad = null; }
       if (SB.Bands && SB.Bands.addToStack && state.player && state.player.stack && typeof state.player.stack === 'object') SB.Bands.addToStack(state, id);
       if (SB.Vet && SB.Vet.markKnown && !(state.bands[id].vet && state.bands[id].vet.known)) { try { SB.Vet.markKnown(state, id); } catch (e) { /* no vetting in this build */ } }
     });
+  }
+
+  /* ---------------- the friend's three calls (bigger moves B4) ---------------- */
+
+  /* t.calls, the save field (optional: an old save has none and walks as before, so every read goes through callsOf):
+   *   { CLOSER: { a, b, says, gap, took }, OPENER: { a, b, says, gap, took }, SOUND: { a, b: 'HOUSE_PA', says, gap, took },
+   *     off, cand, weighed, closed }
+   * a is the cast's own pick (the closer, the opener, the sound person); b the other option (another local that fits the
+   * room, another small local, the house PA). A call with no second option is left out, and the friend's old line is said.
+   * The record is made with the cast (off and cand only); the calls themselves are named when the show is booked (weigh).
+   * says: the option the friend would take ('a' | 'b'); gap: how far apart the two options are (people at the middle of
+   * the crowd guess; dollars the player keeps, for sound); took: what the player did ('a' | 'b' | 'x' neither), written
+   * when the DOOR step is reached. off: the one call where the friend's opinion is the slightly weaker option, or null.
+   * cand: the order the calls are tried in for that (empty in the games where the friend is right about all three).
+   * weighed: the day the options were worked out. closed: the show was played, so took no longer moves.
+   * t.recastAt (also optional): the day the cast was looked at again as the notebook opened (recast).
+   *
+   * What the friend is never wrong about: the order of the bill (the touring band second to last, the big local draw
+   * last: orderOk and misplaced hold to it whichever option closes), looking into every band, getting the room first,
+   * paying the bands at the end of the night, and what a flyer needs. Only these three calls can be off, one a game at
+   * most, and only by a gap inside FRIEND_OFF. floor() is untouched, so the first show still cannot lose money. */
+  function callsOf(t) { return (t && t.calls) || {}; }
+  function freeOn(state, id, days) {
+    if (!SB.Bands || !SB.Bands.isFree) return true;
+    return days.every(function (d) { try { return !!SB.Bands.isFree(state, id, d); } catch (e) { return true; } });
+  }
+  /* how two bands sit together (SB.Card.pair's genre fit, the public table); with no card they fit */
+  function fitWith(state, a, b) {
+    try { return SB.Card && SB.Card.pair ? SB.Card.pair(state, a, b).genre : 1; } catch (e) { return 1; }
+  }
+  /* the other locals in town a call could name: free on each of these nights, no bad news, not in `not` */
+  function otherLocals(state, days, not) {
+    return Object.keys(state.bands || {}).sort().filter(function (id) {
+      var b = state.bands[id];
+      if (!b || !b.local || b.stage === 'ENDED' || not.indexOf(id) >= 0 || (b.hid && b.hid.bad) || b.isPlayer || b.playerBand) return false;
+      if (b.zoneId && b.zoneId !== 'city') return false;
+      return freeOn(state, id, days);
+    });
+  }
+  /* the one nearest in draw to `to` among ids (the lower id on a tie), or null */
+  function nearest(state, ids, to) {
+    var best = null, bestD = Infinity, d0 = drawOf(state, to);
+    ids.forEach(function (id) { var d = Math.abs(drawOf(state, id) - d0); if (d < bestD) { best = id; bestD = d; } });
+    return best;
+  }
+  /* makeCalls(state, t): made once, with the cast (keepCast), so only a game started with the calls has them. Which
+   * call may be off is drawn here from a generator of its own, seeded from the game's seed: no shared stream moves.
+   * The two options of each call are named, and weighed, when the show has its room and its night (weigh). */
+  function makeCalls(state, t) {
+    var r;
+    if (t.calls) return;
+    r = SB.rng.make('friend:' + state.seed);
+    t.calls = { off: null, cand: r.chance(FRIEND_OFF.chance) ? r.shuffle(CALL_KEYS) : [] };
+  }
+  /* The two options of each call, for the night the show is on. a is the cast's own pick. Who closes: another local
+   * free that night that fits the room (public draw at most CLOSER_FIT times what it holds), is a bigger draw than the
+   * opener and no poor fit with the touring band (FRIEND_FIT), the nearest in draw to a. Who opens: another small
+   * local free that night, smaller than either band that could close, the nearest in draw to a. Sound: the house PA for
+   * nothing, where the room has one. No second option to be had: that call is left out. */
+  function nameOptions(state, K, c, s) {
+    var room = s.roomId && state.rooms ? state.rooms[s.roomId] : null, cap = room && room.cap, pool, alt;
+    pool = otherLocals(state, [s.day], [c.closer, c.kids, c.touring]);
+    alt = cap ? nearest(state, pool.filter(function (id) {
+      var d = drawOf(state, id);
+      return d <= cap * CLOSER_FIT && d > drawOf(state, c.kids) && (!c.touring || fitWith(state, c.touring, id) > FRIEND_FIT);
+    }), c.closer) : null;
+    if (alt) K.CLOSER = { a: c.closer, b: alt, says: 'a', gap: null, took: null };
+    alt = nearest(state, pool.filter(function (id) {
+      var d = drawOf(state, id);
+      return id !== (K.CLOSER && K.CLOSER.b) && d < drawOf(state, c.closer) && (!K.CLOSER || d < drawOf(state, K.CLOSER.b));
+    }), c.kids);
+    if (alt) K.OPENER = { a: c.kids, b: alt, says: 'a', gap: null, took: null };
+    if (c.sound && state.people && state.people[c.sound] && housePa(state, s)) K.SOUND = { a: c.sound, b: HOUSE_PA, says: 'a', gap: null, took: null };
+  }
+  /* a room's terms may word a line as they are read (the TEXT stream): the stream is put back, so asking leaves no trace */
+  function housePa(state, s) {
+    var streams = state.rng && state.rng.streams, key = SB.Enums.STREAM && SB.Enums.STREAM.TEXT, was = streams && key && streams[key] ? streams[key].slice() : null, t = null;
+    if (!s || !s.roomId || !SB.Rooms || !SB.Rooms.terms) return false;
+    try { t = SB.Rooms.terms(state, s.roomId, s.id); } catch (e) { t = null; return false; }
+    finally { if (streams && key) { if (was) streams[key] = was; else delete streams[key]; } }
+    return !(t && t.soundFee > 0);
+  }
+  /* the middle of the crowd guess with this bill (SB.Forecast.breakEven's lo and hi) */
+  function midOf(state, s, ids) {
+    var r = SB.Forecast.breakEven(state, s.id, { bill: ids });
+    return r && typeof r.lo === 'number' && typeof r.hi === 'number' ? (r.lo + r.hi) / 2 : null;
+  }
+  /* what the player keeps at the middle of the guess with this on sound: the forecast read over a view of the state
+   * that has them on the show; nothing real is changed */
+  function keepOf(state, s, ids, who) {
+    var v = Object.create(state), x = {}, k, r;
+    for (k in s) if (Object.prototype.hasOwnProperty.call(s, k)) x[k] = s[k];
+    x.crew = {}; for (k in (s.crew || {})) x.crew[k] = s.crew[k];
+    x.crew.sound = who;
+    v.shows = {}; for (k in state.shows) v.shows[k] = state.shows[k];
+    v.shows[s.id] = x;
+    r = SB.Forecast.breakEven(v, s.id, { bill: ids });
+    return r && r.guess && typeof r.guess.you === 'number' ? r.guess.you : null;
+  }
+  /* recast(state, t, s): the town books shows of its own while the first one is walked through, and a local it took for
+   * a night near ours answers no whatever the texts promised. So before the friend names anybody (the notebook is just
+   * opening and nobody has been asked), a cast local that is no longer free on the show's night gives way to one that
+   * is: for the closer the biggest draw that fits the room (as fitCloser), for the opener the nearest in draw to the
+   * one it replaces. Nobody free to take the place: the cast stays. Looked at once (t.recastAt, the day; optional: a
+   * save without it is looked at when its notebook next opens). -> true when the cast changed. */
+  function recast(state, t, s) {
+    var c = cast(state), room = s.roomId && state.rooms ? state.rooms[s.roomId] : null, cap = room && room.cap, closer = c.closer, kids = c.kids, pool, best = null, bestD = -1;
+    var drafted = draftOf(state, s);
+    function stays(id) { return !id || drafted.indexOf(id) >= 0 || onBill(s, id) || !!pending(state, 'BAND_PLAY', s.id, id) || freeOn(state, id, [s.day]); }
+    if (!closer || !kids || typeof s.day !== 'number' || (stays(closer) && stays(kids))) return false;
+    if (!stays(closer) && cap) {
+      otherLocals(state, [s.day], [closer, kids, c.touring]).forEach(function (id) {
+        var d = drawOf(state, id);
+        if (d <= cap * CLOSER_FIT && d > drawOf(state, kids) && d > bestD) { best = id; bestD = d; }
+      });
+      if (best) closer = best;
+    }
+    if (!stays(kids)) {
+      pool = otherLocals(state, [s.day], [closer, kids, c.touring]).filter(function (id) { return drawOf(state, id) < drawOf(state, closer); });
+      kids = nearest(state, pool, kids) || kids;
+    }
+    if (closer === c.closer && kids === c.kids) return false;
+    t.cast = { closer: closer, kids: kids };
+    if (state.director && state.director.cast) { state.director.cast.closer = closer; state.director.cast.kids = kids; }
+    return true;
+  }
+  /* weigh(state, t, s): the options of each call named (nameOptions) and both worked out honestly, once, when the show
+   * has its room and the touring band its deal. A band call is the middle of the crowd guess with either band on the
+   * bill; sound is what the player keeps at the middle of the guess with the paid person and with the house PA. The
+   * friend says the better option ('a' on a tie), except for the one call that is off: the first of t.calls.cand whose
+   * gap is small enough (FRIEND_OFF), where the friend says the slightly weaker one. A gap outside that, and the friend
+   * is right that game. -> true when it was done (a forecast that cannot be read yet is tried again). */
+  function weigh(state, t, s) {
+    var K = t.calls, c = cast(state), base = [c.kids, c.touring, c.closer], N = {}, v = {}, i, k, x, rng;
+    if (!(c.closer && c.kids) || !SB.Forecast || !SB.Forecast.breakEven) return false;
+    try {
+      nameOptions(state, N, c, s);
+      if (N.CLOSER) v.CLOSER = [midOf(state, s, base), midOf(state, s, [c.kids, c.touring, N.CLOSER.b])];
+      if (N.OPENER) v.OPENER = [v.CLOSER ? v.CLOSER[0] : midOf(state, s, base), midOf(state, s, [N.OPENER.b, c.touring, c.closer])];
+      if (N.SOUND) v.SOUND = [keepOf(state, s, base, N.SOUND.a), keepOf(state, s, base, 'player')];
+    } catch (e) { return false; }
+    CALL_KEYS.forEach(function (k2) {
+      var y = N[k2], a = v[k2] && v[k2][0], b = v[k2] && v[k2][1];
+      delete K[k2];
+      if (!y) return;
+      K[k2] = y;
+      if (typeof a !== 'number' || typeof b !== 'number') { y.gap = 0; return; }
+      y.says = b > a ? 'b' : 'a';
+      y.gap = Math.round(Math.abs(a - b) * 10) / 10;
+    });
+    K.off = null;
+    for (i = 0; i < (K.cand || []).length && !K.off; i++) {
+      k = K.cand[i]; x = K[k]; rng = k === 'SOUND' ? FRIEND_OFF.money : FRIEND_OFF.heads;
+      if (x && x.gap >= rng[0] && x.gap <= rng[1]) { x.says = x.says === 'a' ? 'b' : 'a'; K.off = k; }
+    }
+    K.weighed = today(state);
+    return true;
+  }
+  /* The cast as the player has it. For the two band calls, whichever option is on the draft (or asked, or booked) is the
+   * closer (the opener); with both on, the bigger draw closes and the smaller opens; with neither, the friend's pick, and
+   * closerAlt / kidsAlt name the other option. No calls (an old save): the cast as it is. Reads only. */
+  function castNow(state, t, s, c) {
+    var K = callsOf(t), o = {}, k, ids;
+    for (k in c) o[k] = c[k];
+    o.closerAlt = null; o.kidsAlt = null;
+    if (!K.CLOSER && !K.OPENER) return o;
+    ids = s ? draftOf(state, s) : [];
+    function on(id) { return ids.indexOf(id) >= 0 || (!!s && (onBill(s, id) || !!pending(state, 'BAND_PLAY', s.id, id))); }
+    function pick(x, big) {
+      var a = on(x.a), b = on(x.b), da, db;
+      if (a && b) { da = drawOf(state, x.a); db = drawOf(state, x.b); return { id: (big ? db > da : db < da) ? x.b : x.a, alt: null }; }
+      if (a || b) return { id: a ? x.a : x.b, alt: null };
+      return x.says === 'b' ? { id: x.b, alt: x.a } : { id: x.a, alt: x.b };
+    }
+    if (K.CLOSER) { k = pick(K.CLOSER, true); o.closer = k.id; o.closerAlt = k.alt; }
+    if (K.OPENER) { k = pick(K.OPENER, false); o.kids = k.id; o.kidsAlt = k.alt; }
+    return o;
+  }
+  /* what the player did about each call, off the bill and the crew: 'a', 'b', or 'x' (neither). With both bands of a
+   * call on the bill, the one that plays later closed and the one that plays earlier opened. */
+  function tookOf(K, s) {
+    var ids = ((s && s.bill && s.bill.slots) || []).map(function (x) { return x.bandId; }), snd = s && s.crew ? s.crew.sound : null, out = {};
+    function band(x, later) {
+      var ia = ids.indexOf(x.a), ib = ids.indexOf(x.b);
+      if (ia >= 0 && ib >= 0) return (later ? ia > ib : ia < ib) ? 'a' : 'b';
+      return ia >= 0 ? 'a' : (ib >= 0 ? 'b' : 'x');
+    }
+    if (K.CLOSER) out.CLOSER = band(K.CLOSER, true);
+    if (K.OPENER) out.OPENER = band(K.OPENER, false);
+    if (K.SOUND) out.SOUND = snd === K.SOUND.a ? 'a' : (snd === 'player' ? 'b' : 'x');
+    return out;
+  }
+  function atDoor(state, s) { return !!s && (played(s) || !!s.night || today(state) >= s.day); }
+  function nameOfCall(state, id) {
+    var p;
+    if (id === HOUSE_PA) return say('story.tutorial.calls.housePa', {}) || 'the house PA';
+    if (state.bands && state.bands[id]) return state.bands[id].name || '';
+    p = state.people && state.people[id];
+    return p ? (p.first || p.nick || '') : '';
+  }
+  /* named(state) -> the ids of the bands the friend names while the first show is walked through: the touring band, the
+   * two locals of the cast and the other option of each band call. [] when nobody is being walked through. For anything
+   * that books bands in town meanwhile (a band taken for a night near the guided one answers no). Reads only. */
+  function named(state) {
+    var c, K, out = [];
+    if (!walking(state)) return out;
+    c = cast(state); K = callsOf(peek(state));
+    [c.touring, c.closer, c.kids, K.CLOSER && K.CLOSER.a, K.CLOSER && K.CLOSER.b, K.OPENER && K.OPENER.a, K.OPENER && K.OPENER.b].forEach(function (id) {
+      if (id && out.indexOf(id) < 0) out.push(id);
+    });
+    return out;
+  }
+  /* calls(state) -> [{ k: 'CLOSER' | 'OPENER' | 'SOUND', says: { id, name }, other: { id, name },
+   *                    took: 'SAID' | 'OTHER' | 'NEITHER' | null, off, gap }]
+   * the calls of the guided first show, in that order, one to three of them ([] with no walkthrough, or an old save).
+   * says is the option the friend would take, other the one they would not (id 'HOUSE_PA' for the house PA). took is null
+   * until the night of the show. off (is this the call the friend got slightly wrong?) and gap (people, or dollars for
+   * sound) are null until the show is played, so no screen can show the answer early. Reads only. */
+  function calls(state) {
+    var t = peek(state), K = callsOf(t), s = t ? showOf(state, t) : null, done = played(s), took = atDoor(state, s) ? tookOf(K, s) : {}, out = [];
+    CALL_KEYS.forEach(function (k) {
+      var x = K[k], said, other, tk;
+      if (!x) return;
+      said = x.says === 'b' ? x.b : x.a; other = x.says === 'b' ? x.a : x.b;
+      tk = K.closed && x.took ? x.took : (took[k] || x.took || null);
+      out.push({ k: k, says: { id: said, name: nameOfCall(state, said) }, other: { id: other, name: nameOfCall(state, other) },
+                 took: tk ? (tk === 'x' ? 'NEITHER' : (tk === x.says ? 'SAID' : 'OTHER')) : null,
+                 off: done ? K.off === k : null, gap: done && typeof x.gap === 'number' ? x.gap : null });
+    });
+    return out;
   }
 
   /* ---------------- reading the state ---------------- */
@@ -276,7 +521,7 @@ SB.module('Tutorial', function (SB) {
         return !!s && booked(s) && told(state, t.requestId || s.requestId, s, c.touring);
       case 'DRAFT':
         if (!s) return false;
-        c = cast(state); ids = draftOf(state, s);
+        c = castNow(state, t, s, cast(state)); ids = draftOf(state, s);   // whichever option of a call is drafted closes (opens)
         o = orderOk(state, ids, c);
         if (ids.length >= BILL_MIN) {
           if (o) { delete t.wrong.DRAFT; return true; }
@@ -330,7 +575,7 @@ SB.module('Tutorial', function (SB) {
 
   /* what to do right now inside the step: { stage, bandId, slot, personId, jobId, roomId, day, wait } */
   function stageOf(state, t, step, s) {
-    var c = cast(state), v, o, ids, i, want, job;
+    var c = cast(state), v, o, ids, i, want, job, K, alts;
     switch (step) {
       case 'TIME': return { stage: 'B' + Math.min(TIME_BEATS, (t.time || 0) + 1) };
       case 'REQUEST': return { stage: 'READ', bandId: c.touring };
@@ -349,21 +594,34 @@ SB.module('Tutorial', function (SB) {
         }
         if (!told(state, t.requestId || (s && s.requestId), s, c.touring)) return { stage: 'TELL', bandId: c.touring };
         return { stage: 'HELD', roomId: s ? s.roomId : null, wait: true };
+      /* A call with two options (t.calls): the stage points at the friend's pick (bandId) and carries the other option
+       * (alt) and the key of its two-option line (two: the step's `two` in js/content/story.js). The stage names are the
+       * ones the screens already know. Once either option is on the draft the plain line is said about that one. */
       case 'DRAFT':
+        c = castNow(state, t, s, c);
         ids = draftOf(state, s);
         if (ids.length >= BILL_MIN && !orderOk(state, ids, c)) return { stage: 'ORDER', bandId: misplaced(ids, c) };
-        want = [c.kids, c.touring, c.closer];
-        for (i = 0; i < want.length; i++) if (want[i] && ids.indexOf(want[i]) < 0) return { stage: 'DRAFT', bandId: want[i], slot: ['OPEN', 'TOURING', 'CLOSE'][i] };
+        want = [c.kids, c.touring, c.closer]; alts = [c.kidsAlt, null, c.closerAlt];
+        for (i = 0; i < want.length; i++) {
+          if (want[i] && ids.indexOf(want[i]) < 0) return { stage: 'DRAFT', bandId: want[i], slot: ['OPEN', 'TOURING', 'CLOSE'][i], alt: alts[i] || null, two: alts[i] ? ['OPEN', null, 'CLOSE'][i] : null };
+        }
         return { stage: 'DRAFT' };
       case 'ASKS':
+        c = castNow(state, t, s, c);
         /* the draw first, then the kids (the card's own order: the headliner, then the opener), then sound */
-        if (s && c.closer && !onBill(s, c.closer) && !pending(state, 'BAND_PLAY', s.id, c.closer)) return { stage: 'LOCAL', bandId: c.closer, slot: 'CLOSE' };
-        if (s && c.kids && !onBill(s, c.kids) && !pending(state, 'BAND_PLAY', s.id, c.kids)) return { stage: 'KIDS', bandId: c.kids, slot: 'OPEN' };
+        if (s && c.closer && !onBill(s, c.closer) && !pending(state, 'BAND_PLAY', s.id, c.closer)) return { stage: 'LOCAL', bandId: c.closer, slot: 'CLOSE', alt: c.closerAlt, two: c.closerAlt ? 'LOCAL' : null };
+        if (s && c.kids && !onBill(s, c.kids) && !pending(state, 'BAND_PLAY', s.id, c.kids)) return { stage: 'KIDS', bandId: c.kids, slot: 'OPEN', alt: c.kidsAlt, two: c.kidsAlt ? 'KIDS' : null };
         ids = draftOf(state, s);
         for (i = 0; s && i < ids.length; i++) {
           if (ids[i] !== c.touring && !onBill(s, ids[i]) && !pending(state, 'BAND_PLAY', s.id, ids[i])) return { stage: 'LOCAL', bandId: ids[i] };
         }
-        if (s && !(s.crew && s.crew.sound) && !(c.sound && pending(state, 'CREW', s.id, c.sound)) && !pending(state, 'CREW', s.id)) return { stage: 'SOUND', personId: c.sound };
+        /* sound: done with a sound person asked or on the show, or with the house PA on it (crew.sound 'player'). The stage
+         * always points at the person (personId: the screens ask a person there); lean says which way the friend leans. */
+        if (s && !(s.crew && s.crew.sound) && !(c.sound && pending(state, 'CREW', s.id, c.sound)) && !pending(state, 'CREW', s.id)) {
+          K = callsOf(t).SOUND;
+          return K ? { stage: 'SOUND', personId: c.sound, alt: HOUSE_PA, lean: K.says === 'b' ? HOUSE_PA : c.sound, two: K.says === 'b' ? 'SOUND_PA' : 'SOUND' }
+                   : { stage: 'SOUND', personId: c.sound };
+        }
         return { stage: 'WAIT', wait: true };
       case 'FLYER':
         if (state.player && state.player.bookingName === '') return { stage: 'NAME' };
@@ -384,7 +642,8 @@ SB.module('Tutorial', function (SB) {
         if (o.next && o.fits && o.n < PROMO_MAX) return { stage: 'JOBS', jobId: o.next, target: 'tonight' };
         return { stage: s && s.day - today(state) === 1 ? 'EVE' : 'PLAY', wait: true };
       case 'DOOR': return { stage: s && s.night ? 'DOOR' : (s && today(state) >= s.day ? 'OPEN' : 'PLAY'), wait: !(s && (s.night || today(state) >= s.day)) };
-      case 'SETTLE': return { stage: 'SETTLE' };
+      /* the house PA ran the sound: the line that names nobody to pay for it */
+      case 'SETTLE': return { stage: 'SETTLE', two: s && s.crew && s.crew.sound === 'player' ? 'SETTLE_PA' : null };
       case 'RATINGS': return { stage: 'READ' };
       case 'FEED': return { stage: 'TAP' };
       case 'FILES': return { stage: 'OPEN' };
@@ -434,9 +693,10 @@ SB.module('Tutorial', function (SB) {
   }
 
   /* rig(state, ask): an ask the texts told the player to send (the room's dates, the touring band's deal, the two locals,
-   * sound) is answered yes: the room the next morning, the rest within RIG_DAYS days. -> { will: 'YES', days } or null. */
+   * sound) is answered yes: the room the next morning, the rest within RIG_DAYS days. Both options of a band call
+   * (t.calls) are rigged the same. -> { will: 'YES', days } or null. */
   function rig(state, a) {
-    var s, c, ok = false, days = RIG_DAYS;
+    var s, c, ok = false, days = RIG_DAYS, K;
     if (!a) return null;
     s = guiding(state, a.showId || (a.payload && a.payload.showId) || null);
     if (!s) return null;
@@ -444,7 +704,11 @@ SB.module('Tutorial', function (SB) {
     if (a.kind === 'ROOM_DATES') { ok = a.toId === c.roomId; days = ROOM_DAYS; }
     else if (a.kind === 'ROOM_HOLD' || a.kind === 'ROOM_CONFIRM') ok = a.toId === c.roomId;
     else if (a.kind === 'TERMS') ok = !!c.requestId && a.requestId === c.requestId;
-    else if (a.kind === 'BAND_PLAY') ok = a.toId === c.kids || a.toId === c.closer;
+    else if (a.kind === 'BAND_PLAY') {
+      /* both options of who closes and of who opens say yes: either one works */
+      K = callsOf(peek(state));
+      ok = a.toId === c.kids || a.toId === c.closer || [K.CLOSER, K.OPENER].some(function (x) { return !!x && !!a.toId && (a.toId === x.a || a.toId === x.b); });
+    }
     else if (a.kind === 'CREW') ok = a.toId === c.sound && a.payload && a.payload.role === 'sound';
     return ok ? { will: 'YES', days: days } : null;
   }
@@ -464,13 +728,14 @@ SB.module('Tutorial', function (SB) {
     return { paid: cap };
   }
 
-  /* ask(state, bandId, showId): what the big local draw asks for the first show: a cut of the door, no flat fee.
+  /* ask(state, bandId, showId): what the local that closes asks for the first show: a cut of the door, no flat fee.
    * -> { pay, amount } or null (the band's own ask stands). Reads only. */
   function ask(state, bandId, showId) {
     var s = guiding(state, showId), c;
     if (!s) return null;
-    c = cast(state);
-    return bandId === c.closer ? { pay: 'SHARE', amount: 0 } : null;
+    /* whichever option closes gets the deal; until one of them is on the draft, either would */
+    c = castNow(state, peek(state), s, cast(state));
+    return bandId === c.closer || (!!c.closerAlt && bandId === c.closerAlt) ? { pay: 'SHARE', amount: 0 } : null;
   }
 
   /* keeps(state, q): the band the texts name waits for the player. While the walkthrough is on and no show has been
@@ -520,10 +785,21 @@ SB.module('Tutorial', function (SB) {
     s = showOf(state, t);
     if (s && t.showId !== s.id) t.showId = s.id;
     if (!t.cast) keepCast(state, t);                    // the cast is fixed from the start, so the texts never change who they name
-    if (walking(state)) stackLocals(state);
     from = t.step;
     if (fellThrough(state, t, from, s) === 'END') { t.on = false; t.step = null; t.done = week(state); t.lapsed = true; return out; }
     to = reach(state, t, s);
+    /* as the notebook opens the cast is looked at once more (recast): a local the town has since booked gives way */
+    if (s && s.roomId && to && (to === 'DRAFT' || to === 'ASKS') && t.recastAt === undefined && walking(state)) { recast(state, t, s); t.recastAt = today(state); }
+    /* the friend's calls: named and weighed once the show has its room and the band its deal (the notebook opens), and
+     * what the player did about each is written down from the night of the show until it is played */
+    if (t.calls && s) {
+      if (!t.calls.weighed && s.roomId && to && idx(to) >= idx('DRAFT') && idx(to) < idx('DOOR')) weigh(state, t, s);
+      if (!t.calls.closed && (!to || idx(to) >= idx('DOOR')) && atDoor(state, s)) {
+        (function (tk) { CALL_KEYS.forEach(function (k) { if (t.calls[k]) t.calls[k].took = tk[k] || 'x'; }); })(tookOf(t.calls, s));
+        if (played(s)) t.calls.closed = true;
+      }
+    }
+    if (walking(state)) stackLocals(state);             // after the calls are named: the other options are stacked and known too
     if (to && fellThrough(state, t, from, s) === 'ROOM' && idx(to) <= idx(from)) { t.step = to; t.nudgedAt = today(state); learn(state, t); return out; }
     for (i = idx(from); i >= 0 && i < STEPS.length && STEPS[i] !== to; i++) out.push(STEPS[i]);
     if (out.length) t.nudgedAt = today(state);
@@ -574,13 +850,26 @@ SB.module('Tutorial', function (SB) {
    * when they have one, else first and last), so "Text Cowbell" is the same person in the friend's line and on the card
    * (round 3 verify b, 11: the friend said "Text Brittany" while the card said "You text Cowbell"). */
   function tutSlots(state) {
-    var o = SB.Chapters.slots(state, 'tutorial'), d = state.director || {}, cast = d.cast || {}, room, pid, p, nm;
-    room = cast.roomId && state.rooms ? state.rooms[cast.roomId] : null;
-    pid = cast.host || (room && room.ownerId);
+    var o = SB.Chapters.slots(state, 'tutorial'), d = state.director || {}, cast0 = d.cast || {}, room, pid, p, nm, t, K, c;
+    room = cast0.roomId && state.rooms ? state.rooms[cast0.roomId] : null;
+    pid = cast0.host || (room && room.ownerId);
     p = pid && state.people ? state.people[pid] : null;
     nm = p ? (p.nick || [p.first, p.last].filter(Boolean).join(' ')) : '';
     if (nm) o.host = nm;
+    /* the friend's calls: {local} and {kids} are the closer and the opener as the player has them (the friend's pick
+     * until one is drafted), {alt} and {altKids} the other option of each */
+    t = peek(state); K = callsOf(t);
+    if (K.CLOSER || K.OPENER) {
+      c = castNow(state, t, t ? showOf(state, t) : null, cast(state));
+      if (K.CLOSER) { o.local = quoted(state, c.closer) || o.local; o.closer = o.local; o.alt = quoted(state, c.closer === K.CLOSER.a ? K.CLOSER.b : K.CLOSER.a); }
+      if (K.OPENER) { o.kids = quoted(state, c.kids) || o.kids; o.altKids = quoted(state, c.kids === K.OPENER.a ? K.OPENER.b : K.OPENER.a); }
+    }
     return o;
+  }
+  /* a band's name for a sentence: one written in lowercase is quoted, as SB.Chapters does for the cast */
+  function quoted(state, id) {
+    var b = id && state.bands ? state.bands[id] : null, n = b ? (b.name || '') : '';
+    return /^[a-z]/.test(n) ? '\u201c' + n + '\u201d' : n;
   }
   function mailWaiting(state) { try { return !!(SB.Mail && SB.Mail.needsYou && SB.Mail.needsYou(state).length); } catch (e) { return true; } }
   /* the stage line said on the first day off, when the stage has one ('<stage>_OFF'): its path, or null */
@@ -606,8 +895,8 @@ SB.module('Tutorial', function (SB) {
     return { step: step, g: g, w: w };
   }
 
-  /* what to show now: { step, n, of, target, stage, bandId, slot, personId, jobId, roomId, day, showId, requestId, opens,
-   * text, more, nudge, wrong } or null. Reads only.
+  /* what to show now: { step, n, of, target, stage, bandId, slot, personId, jobId, alt, two, lean, roomId, day, showId,
+   * requestId, opens, text, more, nudge, wrong } or null. Reads only.
    * stage is what to do right now inside the step, target the desk object to go to for it, more the stage's own line;
    * text is the longer why under the line's "why?"; nudge the "you there?" once the step has sat NUDGE_DAYS days;
    * wrong the line for a step done badly (the bill out of order), else null; opens the desk object this step brought out. */
@@ -622,6 +911,7 @@ SB.module('Tutorial', function (SB) {
     step = r.step; g = r.g;
     base = 'story.tutorial.steps.' + step;
     tx = g.stage ? say(base + '.stages.' + g.stage, ctx) : '';
+    if (g.two) tx = say(base + '.two.' + g.two, ctx) || tx;        // the two-option form of the stage's line (the friend's calls)
     if (g.out) tx = say('story.tutorial.stayUp', ctx) || tx;
     else if (walking(state)) {
       /* the first day off (ten hours): the stage's own day-off line, on that day only */
@@ -629,11 +919,14 @@ SB.module('Tutorial', function (SB) {
       if (off) tx = say(off, ctx) || tx;
     }
     held = !g.out && nudgeHeld(state, t, step, g, s);
-    nl = g.out || step === 'TIME' ? null : (say(base + '.nudges.' + g.stage, ctx) || say(base + '.nudge', ctx) || null);
+    nl = g.out || step === 'TIME' ? null : ((g.two && say(base + '.twoNudges.' + g.stage, ctx)) || say(base + '.nudges.' + g.stage, ctx) || say(base + '.nudge', ctx) || null);
     return { step: step, n: idx(step) + 1, of: STEPS.length,
              target: g.wait ? 'lamp' : (g.target || TARGET[step]),
              stage: g.stage, under: g.under || null, wait: !!g.wait,
              bandId: g.bandId || null, slot: g.slot || null, personId: g.personId || null, jobId: g.jobId || null,
+             /* a call with two options: alt is the other one (a band id, or 'HOUSE_PA'), two the key of its line, lean
+              * (sound only) the option the friend leans to (the person's id or 'HOUSE_PA'). null on every other stage. */
+             alt: g.alt || null, two: g.two || null, lean: g.lean || null,
              roomId: g.roomId || null, day: typeof g.day === 'number' ? g.day : null,
              showId: s ? s.id : null, requestId: (s && s.requestId) || t.requestId || null, opens: OPENS[step] || null,
              text: say(base + '.text', ctx), more: tx || null,
@@ -679,7 +972,7 @@ SB.module('Tutorial', function (SB) {
   function undone(state) {
     var c = current(state), tx;
     if (!c || !c.stage || c.wait || c.target === 'lamp' || c.step === 'TIME') return null;
-    tx = say('story.tutorial.undone.' + c.step + '_' + c.stage, tutSlots(state));
+    tx = (c.two && say('story.tutorial.undone.' + c.step + '_' + c.stage + '_TWO', tutSlots(state))) || say('story.tutorial.undone.' + c.step + '_' + c.stage, tutSlots(state));
     return tx ? { step: c.step, stage: c.stage, thing: tx } : null;
   }
 
@@ -692,7 +985,7 @@ SB.module('Tutorial', function (SB) {
     if (!s) return out;
     c = cast(state); ctx = tutSlots(state);
     slots = (s.bill && s.bill.slots) || [];
-    has.ROOM = !!s.roomId; has.SOUND = !!(s.crew && s.crew.sound); has.YOU = true;
+    has.ROOM = !!s.roomId; has.SOUND = !!(s.crew && s.crew.sound && s.crew.sound !== 'player'); has.YOU = true;   // the house PA is paid nothing
     has.TOURING = slots.some(function (x) { return x.role === 'TOURING' || (!!c.touring && x.bandId === c.touring); });
     has.LOCALS = slots.some(function (x) { return x.role !== 'TOURING' && !(c.touring && x.bandId === c.touring); });
     ['ROOM', 'SOUND', 'TOURING', 'LOCALS', 'YOU'].forEach(function (k) {
@@ -770,5 +1063,7 @@ SB.module('Tutorial', function (SB) {
            showOf: function (state) { var t = peek(state); return t ? showOf(state, t) : null; },
            hostTonight: HOST_TONIGHT, guiding: guiding, lets: lets,
            walking: walking, cast: cast, rig: rig, floor: floor, undone: undone, payout: payout, ask: ask, keeps: keeps,
-           deskOpen: deskOpen, deskWhy: deskWhy, slots: tutSlots };
+           deskOpen: deskOpen, deskWhy: deskWhy, slots: tutSlots,
+           /* the friend's three calls (bigger moves B4) */
+           calls: calls, named: named, FRIEND_OFF: FRIEND_OFF };
 });

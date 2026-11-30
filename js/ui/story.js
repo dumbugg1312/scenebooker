@@ -94,7 +94,7 @@
     nxTonight: 'Your show is tonight at {room}. Press GO TO THE SHOW on the clock, then open the doors.',
     nxReady: 'Your {date} show at {room} is set. Get the word out, or call it a night.',
     nxCloseWeek: 'close the week on the clock',
-    nxBook: 'Nothing on the books. Say yes to a band that has written you for a night, or start a show of your own on a date you pick.',
+    nxBook: 'Nothing on the books. Open the shows page and press START A SHOW for a date you pick, or say yes to a band that has written you.',
     nxNight: 'Nothing else tonight. {show} {tail}',
     nxWeekDone: 'The week\'s done. Close the week on the clock.',
     nxAnswer: 'Answer the message on the phone.',
@@ -269,7 +269,7 @@
     if (n.key === SETUP_KEY) {
       setupScene(s, function (r) {
         busy = false;
-        function seenIt(st) { applySetup(st, (r && r.answers) || {}); return afterSeen(st, n.key); }
+        function seenIt(st) { applySetup(st, (r && r.answers) || {}, !!(r && r.skipped)); return afterSeen(st, n.key); }
         if (SB.UI.game() === s) SB.UI.act(seenIt); else seenIt(s);
       });
       return true;
@@ -329,8 +329,8 @@
   /* the replies, into the game: how much you can see and how strict the deadlines are at once; the day job from the
      next week's turn (SB.Game.setSetting keeps it till then); your band onto the bill list. A question that was not
      answered changes nothing. */
-  function applySetup(st, a) {
-    var h = a && howTable()[a.how];
+  function applySetup(st, a, skipped) {
+    var h = a && howTable()[a.how], nm;
     if (!a) return;
     if (h) {
       safe(function () { return SB.Game.setSetting(st, 'fog', h.fog); });
@@ -340,6 +340,11 @@
     /* the booking name, when it was asked here (no name yet): the name and the lettering picked with it */
     if (typeof a.name === 'string' && a.name.trim() && st.player && st.player.bookingName === '' && SB.Game.setBookingName)
       safe(function () { return SB.Game.setBookingName(st, a.name, a.lettering ? { treatment: a.lettering } : null); });
+    /* a skip sticks: the scene was skipped before the name was typed, so the flyer desk does not ask it again */
+    else if (skipped && st.player && st.player.bookingName === '' && SB.Game.setBookingName) {
+      nm = safe(function () { return SB.Chapters.usualName(st); }, '');
+      if (nm) safe(function () { return SB.Game.setBookingName(st, nm); });
+    }
     if (a.band && a.band.name && !(st.player && st.player.band)) safe(function () { return SB.Bands.addPlayerBand(st, a.band); });
   }
 
@@ -388,6 +393,8 @@
         busy = false;
         st = safe(function () { return make((r && r.answers) || {}, bill); }, null);
         if (st) { safe(function () { return afterSeen(st, key); }); if (way === pick.id) pick.keep(); }
+        /* the opening was skipped (nothing in a first-timer's asks a question): the setup is not asked by itself later either */
+        if (st && r && r.skipped && !o.setup) safe(function () { return SB.Chapters.skipSetup(st); }, null);
         cb(st || null);
       }, {
         ask: true, widgets: o.widgets || null,
@@ -841,6 +848,15 @@
     return parts.join(' ');
   }
 
+  /* unread posts about a show from the last two days: older ones stay on the phone, but they stop being what to do next
+   * (recheck B1: the strip said "people posted" for weeks while the player had hours free and nothing booked) */
+  function feedNew(s, day) {
+    return safe(function () {
+      if (!(SB.Feed && SB.Feed.fresh && SB.Feed.fresh(s))) return false;
+      return SB.Feed.list(s, { fresh: true }).some(function (p) { return p.showId && typeof p.day === 'number' && p.day >= day - 2; });
+    }, false);
+  }
+
   /* the standing reminder: one line on what to do next, read off the game, whenever the walkthrough is quiet. Never
    * empty (the owner's rule): a closed evening, a wait and a show night each say what to do.
    * -> a strip message like messages(), plus go: [route, params] for the desk's button, and no put-away */
@@ -851,7 +867,7 @@
     if (tn && !tn.open) {
       x = closedLine(tn, s); t = x.t; go = x.go; idle = true;
       /* the show is played and paid: the posts about it come first, then the clock's PLAY ON */
-      if (x.after && safe(function () { return SB.Feed && SB.Feed.fresh ? SB.Feed.fresh(s) : false; }, false)) { t = L('nxFeed'); go = ['inbox', { tab: 'feed' }]; idle = false; }
+      if (x.after && feedNew(s, day)) { t = L('nxFeed'); go = ['inbox', { tab: 'feed' }]; idle = false; }
     }
     else if (vw.todo) t = L('nxVet', { band: nameOf(s, vw.todo.bandId) || 'A band' });
     else if (n) t = L('nxPhone', { n: n, things: L(n === 1 ? 'nxThing' : 'nxThings'), need: n === 1 ? 'needs' : 'need',
@@ -868,9 +884,9 @@
       }
       pick = pick || first;
       /* nothing to do on a show tonight: the posts from the last one, else the answer about a band that comes tomorrow */
-      if ((!pick || !pick.act) && safe(function () { return SB.Feed && SB.Feed.fresh ? SB.Feed.fresh(s) : false; }, false)) { t = L('nxFeed'); go = ['inbox', { tab: 'feed' }]; }
+      if ((!pick || !pick.act) && feedNew(s, day)) { t = L('nxFeed'); go = ['inbox', { tab: 'feed' }]; }
       else if ((!pick || !pick.act) && vw.waiting) { t = L('nxAround', { band: nameOf(s, vw.waiting.bandId) || 'the band' }); go = null; idle = true; }
-      else if (!shows.length) t = L('nxBook');
+      else if (!shows.length) { t = L('nxBook'); go = ['shows']; }
       else if (pick) { t = pick.t; go = pick.go; idle = !!pick.idle; }
     }
     if (!t) { t = quietNight(s, day, (nextShow(s, day) || {}).day); go = null; idle = true; }
@@ -995,7 +1011,7 @@
         break;
       case 'ASKS':
         /* the sound row of the show page (js/ui/screens/shows.js crew rows: crew-ask per person), opened from its row */
-        if (st === 'SOUND') list.push(tut('crew-ask', cur.personId), fk('cr-sound' + cur.personId), tut('crew-ask'), tut('card-row', 'sound'), fk('details'));
+        if (st === 'SOUND') { if (cur.lean === 'HOUSE_PA') list.push(fk('cr-sound-house')); list.push(tut('crew-ask', cur.personId), fk('cr-sound' + cur.personId), tut('crew-ask'), tut('card-row', 'sound'), fk('details')); }
         else list.push(tut('ask-band', cur.bandId), tut('ask-band'));
         break;
       case 'FLYER':
@@ -1561,8 +1577,9 @@
         if (e && e.target && mine.contains && mine.contains(e.target)) return;
         if (typeof setTimeout !== 'function') return;
         setTimeout(function () {
-          if (cardEl !== mine) return;
-          hideCard(true);
+          /* the press may have taken the player off the desk (a close-up, the phone): the pump already took the card down
+             with no word, so it is filed all the same. Left in the queue it came back at every return to the desk, for days. */
+          if (cardEl === mine || cardId === id) hideCard(true);
           if (SB.UI.game() === s) SB.UI.act(function (st) { return SB.Patches.toastShown(st, id); });
         }, 0);
       }

@@ -82,6 +82,16 @@
   font: 400 calc(var(--fs) * 17)/1 var(--f-gothic); letter-spacing: .04em; text-transform: uppercase; }
 .ev-post-ok:hover, .ev-post-ok:focus-visible { background: var(--hl-solid, #f2d93b); color: var(--toner); outline: none; }
 .ev-post-ok:focus-visible { box-shadow: 0 0 0 calc(var(--p) * 3) var(--focus); }
+/* round 5: what the person you met said in their own words, and the night a booker is not using */
+.ev-post-lead.is-quote { font-style: italic; color: var(--toner); }
+.ev-spare { display: flex; flex-direction: column; gap: var(--s1); margin-top: var(--s-1); }
+.ev-spare-btns { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.ev-spare-take, .ev-spare-no { all: unset; cursor: pointer; padding: calc(var(--p) * 6) calc(var(--p) * 16); font: 400 calc(var(--fs) * 17)/1 var(--f-gothic);
+  letter-spacing: .04em; text-transform: uppercase; }
+.ev-spare-take { background: var(--toner); color: var(--pp-bond); }
+.ev-spare-no { border: calc(var(--p) * 2) solid var(--toner); color: var(--toner); }
+.ev-spare-take:hover, .ev-spare-take:focus-visible, .ev-spare-no:hover, .ev-spare-no:focus-visible { background: var(--hl-solid, #f2d93b); color: var(--toner); outline: none; }
+.ev-spare-take:focus-visible, .ev-spare-no:focus-visible { box-shadow: 0 0 0 calc(var(--p) * 3) var(--focus); }
 @media (max-width: 720px) {
   .ev-post { grid-template-columns: 1fr; }
   .ev-post .ev-photo { width: 100%; height: auto; aspect-ratio: 236 / 168; }

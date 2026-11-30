@@ -525,8 +525,8 @@ SB.Content.requests = {
       '{price:money} at the door, {ages}. (?lodging: You\'re sleeping at {stay}.) Does that work for you?'
     ],
     BAND_PLAY: [
-      'Do you want to {slotVerb} {dateLong}? It\'s {touring} from {home}, at {room}. (?fee: It pays {fee:money}.)',
-      '{dateLong} at {room}, with {touring} from {home}. Are you in? (?fee: There\'s {fee:money} in it for you.)'
+      'Do you want to {slotVerb} {dateLong}? (?touring: It\'s {touring} from {home}, at {room}.)(?!touring: It\'s at {room}.) (?fee: It pays {fee:money}.)',
+      '{dateLong} at {room}(?touring: , with {touring} from {home}). Are you in? (?fee: There\'s {fee:money} in it for you.)'
     ],
     ROOM_HOLD: [
       'Can I hold {dow} the {date:ord}?',

@@ -21,7 +21,7 @@
     openSay: 'Things to do with the rest of tonight: at home or out', note: 'Things to do tonight',
     noteSay: 'Pick something to do with the hours you have left', left: '{n} left tonight', none: 'No hours left. Staying up costs tomorrow.',
     close: 'done for now', takes: 'takes {n}', instant: 'ends tonight', cant: 'not tonight', goes: 'opens it',
-    forShow: 'FOR THE SHOW', forYou: 'FOR YOU', doIt: 'DO IT',
+    forShow: 'FOR THE SHOW', forYou: 'FOR YOU', doIt: 'DO IT', inTown: 'IN TOWN TONIGHT',
     /* round 4 (Q5, G6, G29): one flyer walk, the flyer row's two buttons, the warning before a long job */
     walkTitle: 'PUT UP FLYERS', walkGo: 'WALK THEM', walkSay: 'Put up flyers on the routes that are ticked', walkFirst: 'Tick a route first.', walked: 'The walk',
     routeOn: '{name}, {hours}, ticked', routeOff: '{name}, {hours}, not ticked',
@@ -75,6 +75,17 @@
       leadNights: '{room} has nothing booked on {nights} yet.',
       leadRegulars: '{n} more people around town know about your shows now.',
       leadRegular: 'One more person around town knows about your shows now.',
+      /* round 5 (B1, B2): who you watched, what the person you met offered, the night a booker is not using */
+      seen: 'You watched {a}. They\'re marked on your roster, and your guess at what they draw is closer.',
+      seenBook: 'You watched {a}. They aren\'t on your roster, but they\'re in your notebook, and your guess at what they draw is closer.',
+      seenMixed: 'You watched {a}. {b} marked on your roster, and your guess at what they draw is closer.',
+      metOffer: '{name}: "{line}"',
+      metOfferWhere: 'It\'s on the people page, and it will be on your next show\'s page.',
+      spare: '{booker} isn\'t using {night} at {room}.',
+      spareTake: 'TAKE THE NIGHT', spareTakeSay: 'Take {night} at {room} as a show of your own',
+      spareNo: 'NOT NOW', spareNoSay: 'Leave {night} at {room} for now',
+      spareBooked: 'It\'s booked. A show of your own is in the notebook.',
+      spareHeld: 'The room wants something first, so the night is held for you. It\'s in the notebook.',
       and: '{a} and {b}'
     }
   };
@@ -438,11 +449,15 @@
   function body(s) {
     var list = safe(function () { return SB.Evening.list(s); }, []) || [], t = safe(function () { return SB.Week.tonight(s); }, null),
         feed = list.filter(function (v) { return v.opens; }), rest = list.filter(function (v) { return !v.opens; }),
-        home = rest.filter(function (v) { return v.where === 'HOME'; }), out = rest.filter(function (v) { return v.where === 'OUT'; }), day = t ? t.day : 0;
+        lead = rest.filter(function (v) { return v.lead; }),
+        home = rest.filter(function (v) { return !v.lead && v.where === 'HOME'; }), out = rest.filter(function (v) { return !v.lead && v.where === 'OUT'; }), day = t ? t.day : 0;
     return h('div', { class: 'ev-body' }, [
       showPart(s),
       h('div', { class: 'td-part' }, [
         h('h3', { class: 'ev-k', text: txt('forYou') }),
+        /* the real show in town, first: what the engine marks lead (a show tonight to go and see) */
+        lead.length ? h('section', { class: 'td-lead', aria: { label: txt('inTown') } }, [
+          h('h4', { class: 'td-sub', text: txt('inTown') }), lead.map(function (v) { return scrap(s, v, day); })]) : null,
         feed.length ? h('div', { class: 'td-feed' }, feed.map(function (v) { return scrap(s, v, day); })) : null,
         h('div', { class: 'ev-cols' }, [
           h('section', { class: 'ev-col', aria: { label: SB.text.label('evening.home') } }, [
@@ -500,14 +515,80 @@
     if (c.regulars === 1) return L('card.leadRegular');
     return '';
   }
+  /* what a band list reads like: "A", "A and B", "A, B and C" */
+  function nameList(names) {
+    var w = (names || []).filter(Boolean);
+    if (w.length < 2) return w[0] || '';
+    return L('card.and', { a: w.slice(0, -1).join(', '), b: w[w.length - 1] });
+  }
+  function nightOf(day) {
+    return SB.time.fmt(day, 'dow') + ' the ' + SB.text.ordinal(SB.time.date(day).d);
+  }
+  /* the line about the bands you watched is true for each one it names: "marked on your roster" only for bands that are on it
+   * (recheck B3: a touring band was called rostered). Bands off the roster are in the notebook. */
+  function seenText(seen) {
+    var s = game(), on = {}, here = [], away = [], rows;
+    rows = safe(function () { return SB.Card.roster(s, null, {}); }, null);
+    if (!rows) return L('card.seen', { a: nameList(seen.map(function (x) { return x && x.name; }).filter(Boolean)) });
+    rows.forEach(function (r) { on[r.id] = true; });
+    seen.forEach(function (x) { if (x && x.name) (on[x.bandId] ? here : away).push(x.name); });
+    if (!away.length) return L('card.seen', { a: nameList(here) });
+    if (!here.length) return L('card.seenBook', { a: nameList(away) });
+    return L('card.seenMixed', { a: nameList(here.concat(away)), b: nameList(here) + (here.length === 1 ? ' is' : ' are') });
+  }
+  /* every sentence an evening turned up, each its own line, in this order: the bands watched, the person met (their own
+     words when they made an offer), the night a booker is not using. -> [{ k, text }] (k is 'seen' | 'met' | 'where' | 'lead') */
+  function leadsOf(c, day) {
+    var out = [], names, text;
+    if (!c) return out;
+    names = (c.seen || []).map(function (x) { return x && x.name; }).filter(Boolean);
+    if (names.length) out.push({ k: 'seen', text: seenText(c.seen || []) });
+    if (c.met && c.met.name && c.met.offer && c.met.offer.line) {
+      out.push({ k: 'met', text: L('card.metOffer', { name: c.met.name, line: c.met.offer.line }) });
+      out.push({ k: 'where', text: L('card.metOfferWhere') });
+    } else {
+      text = leadOf(c, day);
+      if (text) out.push({ k: 'lead', text: text.charAt(0).toUpperCase() + text.slice(1) });
+    }
+    return out;
+  }
+  /* the night a booker is not using: two buttons that act on the spot (SB.Rooms.answerDeal). GOT IT leaves it open to lapse */
+  function spareBlock(sp) {
+    var slots = { booker: sp.booker || '', night: typeof sp.day === 'number' ? nightOf(sp.day) : '', room: sp.room || '' },
+        box = h('div', { class: 'ev-spare', data: { deal: sp.id } }), asked = false;
+    function say(text) { SB.UI.clear(box); box.appendChild(h('p', { class: 'ev-post-lead ev-spare-line', data: { lead: 'spare' }, text: text })); }
+    function answer(opt) {
+      var r;
+      if (asked) return;
+      asked = true;
+      r = SB.UI.act(function (x) { return SB.Rooms.answerDeal(x, sp.id, opt); });
+      if (SB.NightClock) safe(function () { SB.NightClock.preview(0, null); });
+      if (!r || r.ok === false) {
+        /* a refusal is toasted; a night that has gone is put away, anything else can be pressed again */
+        if (r && (r.code === 'TAKEN' || r.code === 'INVALID')) SB.UI.clear(box); else asked = false;
+        return;
+      }
+      if (opt === 'PASS') { SB.UI.clear(box); return; }
+      if (SB.Sfx && SB.Sfx.play) safe(function () { SB.Sfx.play('stamp'); });
+      say(r.booked === false && r.held ? (r.text || L('card.spareHeld')) : L('card.spareBooked'));
+      redraw();
+    }
+    box.appendChild(h('p', { class: 'ev-post-lead', data: { lead: 'spare' }, text: L('card.spare', slots) }));
+    box.appendChild(h('div', { class: 'ev-spare-btns' }, [
+      h('button', { type: 'button', class: 'ev-spare-take pz-hl', data: { fk: 'ev-spare-take' }, text: L('card.spareTake'), aria: { label: L('card.spareTakeSay', slots) },
+                    on: { click: function () { answer('TAKE'); } } }),
+      h('button', { type: 'button', class: 'ev-spare-no pz-hl', data: { fk: 'ev-spare-no' }, text: L('card.spareNo'), aria: { label: L('card.spareNoSay', slots) },
+                    on: { click: function () { answer('PASS'); } } })
+    ]));
+    return box;
+  }
   function closePost() { if (postEl && postEl.parentNode) postEl.parentNode.removeChild(postEl); postEl = null; }
   /* the evenings whose own result line names what it was about (the band dug into, the show gone to): it is the sentence */
   var NAMED = { DIG_BANDS: 1, SHOW: 1 };
   /* the postcard sits over the sheet where the sheet is scrolled to; GOT IT puts it away (and, after an early night, calls it) */
   function postcard(v, r, day, then) {
     var c = r.card, ck = c.type === 'MARKET' && c.key && SB.text.has('ui.evening.card.MARKET_' + c.key) ? 'MARKET_' + c.key : c.type,
-        said = SB.text.has('ui.evening.card.' + ck) ? L('card.' + ck) : '', lead = leadOf(c, day), ok, note = '', over;
-    if (lead) lead = lead.charAt(0).toUpperCase() + lead.slice(1);        // "the Carport has nothing..." starts a sentence
+        said = SB.text.has('ui.evening.card.' + ck) ? L('card.' + ck) : '', leads = leadsOf(c, day), ok, note = '', over;
     if (NAMED[c.type] && r.text) said = r.text;
     /* done again this week: say it gave half or a quarter (the result line already says so for the named ones) */
     else if (typeof r.factor === 'number' && r.factor < 1) note = safe(function () { return SB.text.label(r.factor >= 0.5 ? 'evening.repeat.halfDone' : 'evening.repeat.quarterDone'); }, '');
@@ -524,7 +605,8 @@
         h('div', { class: 'ev-post-txt' }, [
           said ? h('p', { class: 'ev-post-line', text: said }) : null,
           note ? h('p', { class: 'ev-post-note', text: note }) : null,
-          lead ? h('p', { class: 'ev-post-lead', text: lead }) : null,
+          leads.map(function (x) { return h('p', { class: 'ev-post-lead' + (x.k === 'met' ? ' is-quote' : ''), data: { lead: x.k }, text: x.text }); }),
+          c.spare && c.spare.id ? spareBlock(c.spare) : null,
           over.length ? h('p', { class: 'ev-post-over', text: over.join(' ') }) : null,
           h('div', { class: 'ev-post-foot' }, [ok])
         ])
@@ -588,5 +670,5 @@
     return list.filter(function (v) { return v.ok && v.hours > 0 && v.type !== 'BED_EARLY'; }).slice(0, n || 2);
   }
 
-  SB.UI.evening = { open: open, redraw: redraw, quick: quick, press: press, util: { walkPlan: walkPlan, walkCheck: walkCheck, walkBudget: walkBudget, routeName: routeName, leadOf: leadOf } };
+  SB.UI.evening = { open: open, redraw: redraw, quick: quick, press: press, util: { walkPlan: walkPlan, walkCheck: walkCheck, walkBudget: walkBudget, routeName: routeName, leadOf: leadOf, leadsOf: leadsOf } };
 })(SB);

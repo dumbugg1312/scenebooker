@@ -39,7 +39,7 @@
     tag: {
       new: 'new on the desk. {what}',
       phoneNone: 'nothing needs you right now', phone: '{n} things need an answer', phoneOne: 'one thing needs an answer',
-      notebookNone: 'no show is being built yet', notebook: '{band}, {when}. Next: {next}',
+      notebookNone: 'no show is being built yet', yourShow: 'your show', notebook: '{band}, {when}. Next: {next}',
       paperNone: 'no show to make a flyer for yet', paperWait: 'the flyer for {when} waits on a room saying yes',
       paperTodo: 'the flyer for {when} is not made yet', paperDone: 'the flyer for {when} is made',
       tonightNone: 'nothing is due', tonightNext: 'next due: {what}', tonightLeft: '{left} left tonight. Next due: {what}',
@@ -674,7 +674,7 @@
           '', false,
           /* the flyer desk opens once the room says yes: until then the mat opens the show's page */
           !sh ? 'shows' : (sh.status === 'CONFIRMED' ? 'flyerdesk' : 'show'), sh ? { showId: sh.id } : {});
-      add('notebook', sh ? L('tag.notebook', { band: bd.band || '', when: when(sh.day), next: bd.next }) : L('tag.notebookNone'), '', false,
+      add('notebook', sh ? L('tag.notebook', { band: bd.band || bd.room || L('tag.yourShow'), when: when(sh.day), next: bd.next }) : L('tag.notebookNone'), '', false,
           sh ? 'show' : 'shows', sh ? { showId: sh.id } : {});
       add('phone', v.needs === 1 ? L('tag.phoneOne') : v.needs ? L('tag.phone', { n: v.needs }) : L('tag.phoneNone'),
           v.needs ? L('state.phone', { n: v.needs }) : L('state.phoneNone'), v.needs > 0, 'inbox');

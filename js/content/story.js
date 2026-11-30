@@ -9,6 +9,10 @@
  *   tutorial.*            touring (the touring band), touringHome (where they're from), local (the big local draw),
  *                         kids (the kids' band that opens), date ("Feb 14"), dow ("Saturday"), soundRate (number),
  *                         sender (the name on the touring band's message, as the phone lists it)
+ *                         alt, altKids: the other band the friend names for who closes and for who opens (the two-option
+ *                         lines, `two`). Once the player drafts either band, local and kids are the ones they drafted.
+ *   tutorial.calls.*      friend, pick (the option the friend said), other (the one they did not), n (people, or dollars
+ *                         for sound), person (the sound person)
  *                         A step may have `stages`: one more text for what to do right now inside the step
  *                         (the engine picks the stage; SB.Tutorial.current(state).stage).
  *   GOING_AWAY_open       band1 (the young local band, opens), band2 (the touring band, second to last), band2Home,
@@ -113,6 +117,14 @@ SB.Content.story = {
         stages: {
           DRAFT: "In your notebook, put {kids} first, {touring} second to last and {local} closing, the usual order.",
           ORDER: "Fix the order: smaller local first, {touring} second to last, biggest local closing. Moving bands costs nothing."
+        },
+        /* The friend's calls (bigger moves B4): where two bands could do it, the stage's line names both and says which one
+         * the friend would ask, as an opinion. Said in place of the DRAFT line while neither band is on the bill
+         * (SB.Tutorial.current(state).two). Either band works, and once in a while the friend's pick is the slightly
+         * weaker one. 25 words at most, like every line here, and each band is named once so two long names still fit. */
+        two: {
+          OPEN: "I'd have {kids} open, because their friends show up early. {altKids} would work too, so it's your call.",
+          CLOSE: "I'd have {local} close, since their people come out any night. {alt} would work too, so it's your call."
         }
       },
       ASKS: {
@@ -125,7 +137,17 @@ SB.Content.story = {
           BAND: "Ask the rest of the bill. Every band you put on the page has to say yes before the flyer goes up.",
           SOUND: "Somebody has to bring the PA and run it. Text {sound}. It's {soundRate:money} a night, and {sound} has never missed a show.",
           WAIT: "Everybody's asked. Answers come tomorrow or the day after, so call it a night."
-        }
+        },
+        /* the two-option forms (see DRAFT.two). LOCAL and KIDS are said when neither band of the call is on the bill yet.
+         * SOUND is the friend leaning to the paid person, SOUND_PA to the house PA. */
+        two: {
+          LOCAL: "I'd ask {local} to close, but {alt} would too. Either one is happy with a cut of the door.",
+          KIDS: "I'd ask {kids} to open, but {altKids} would too. Either one brings friends who come early.",
+          SOUND: "You can pay {sound} {soundRate:money} for sound, or use the house PA for nothing. I'd pay {sound}, because it sounds better.",
+          SOUND_PA: "You can pay {sound} {soundRate:money} for sound, or use the house PA for nothing. In a room this small I'd use the PA."
+        },
+        /* the nudge for a stage with two options: it pushes neither one */
+        twoNudges: { SOUND: "the bands are asked. somebody still has to run sound, so text {sound} or put the house PA on it" }
       },
       FLYER: {
         text: "A flyer needs the bands, where {touring} are from, the room, the date, doors, music and price. Leave one off and fewer people come.",
@@ -181,6 +203,10 @@ SB.Content.story = {
         stages: {
           SETTLE: "It's all in the envelope. Pay the room, {sound} and {touring} what you agreed, then decide what each local gets."
         },
+        /* the same line when the house PA ran the sound and nobody is paid for it */
+        two: {
+          SETTLE_PA: "It's all in the envelope. Pay the room and {touring} what you agreed, then decide what each local gets."
+        },
         /* one line for each part of the envelope, in the order it is paid (SB.Tutorial.payout): who, and why then */
         tabs: {
           ROOM: "Pay {room} first. A room that gets paid on the night says yes the next time you ask.",
@@ -226,6 +252,8 @@ SB.Content.story = {
       ASKS_KIDS: "asked {kids} to open",
       ASKS_BAND: "asked the rest of the bill",
       ASKS_SOUND: "asked {sound} about running sound",
+      /* the same when the house PA is the other way to do it */
+      ASKS_SOUND_TWO: "sorted out who runs sound",
       FLYER_NAME: "made the flyer",
       FLYER_MAKE: "made the flyer",
       FLYER_PRINT: "printed the flyer",
@@ -242,6 +270,50 @@ SB.Content.story = {
       tonight: "Opens once you've started looking into the band. Open their message on the phone.",
       drawer: "Opens after your first show, once you keep a lesson from the feed or the ratings.",
       later: "Comes out after your first show."
+    },
+    /* The friend's calls, named on the first rating screen after the guided show (SB.Ratings.build(...).calls; bigger
+     * moves B4). One sentence or two for each call: what {friend} said, what you did, and what the other option would have
+     * done, in people (who closes, who opens) or in dollars (sound). {pick} is the option the friend said, {other} the
+     * one they did not. SAID: you did what they said. OTHER: you took the other option. GOOD: the one you took was the
+     * better one. OFF: the one you did not take was a little better. SAME: no real difference (a gap of one or two
+     * people, or under five dollars). NEITHER: you did something else. Sound has each case twice, for the friend leaning
+     * to the house PA (PA_) and to the paid person (PERSON_). No moral on the end of any of them. */
+    calls: {
+      housePa: "the house PA",
+      CLOSER: {
+        SAID_GOOD: "{friend} said to ask {pick} to close, and you did. {other} would have brought about {n} fewer people.",
+        SAID_OFF: "{friend} said to ask {pick} to close. {other} would have brought about {n} more people.",
+        OTHER_GOOD: "{friend} said to ask {pick} to close. You asked {other}, and that brought about {n} more people.",
+        OTHER_OFF: "{friend} said to ask {pick} to close. You asked {other}, and {pick} would have brought about {n} more people.",
+        SAID_SAME: "{friend} said to ask {pick} to close, and you did. {other} would have brought about the same crowd.",
+        OTHER_SAME: "{friend} said to ask {pick} to close and you asked {other}. Either one would have brought about the same crowd.",
+        NEITHER: "{friend} said to ask {pick} to close. You went with somebody else, so there's nothing to compare it to."
+      },
+      OPENER: {
+        SAID_GOOD: "{friend} said to ask {pick} to open, and you did. {other} would have brought about {n} fewer people.",
+        SAID_OFF: "{friend} said to ask {pick} to open. {other} would have brought about {n} more people.",
+        OTHER_GOOD: "{friend} said to ask {pick} to open. You asked {other}, and that brought about {n} more people.",
+        OTHER_OFF: "{friend} said to ask {pick} to open. You asked {other}, and {pick} would have brought about {n} more people.",
+        SAID_SAME: "{friend} said to ask {pick} to open, and you did. {other} would have brought about the same crowd.",
+        OTHER_SAME: "{friend} said to ask {pick} to open and you asked {other}. Either one would have brought about the same crowd.",
+        NEITHER: "{friend} said to ask {pick} to open. You went with somebody else, so there's nothing to compare it to."
+      },
+      SOUND: {
+        PA_SAID_GOOD: "{friend} said to use the house PA, and you did. That left you about {n:money} more than paying {person} would have.",
+        PA_SAID_OFF: "{friend} said to use the house PA. Paying {person} would have left you about {n:money} more.",
+        PA_OTHER_GOOD: "{friend} said to use the house PA. You paid {person}, and that left you about {n:money} more.",
+        PA_OTHER_OFF: "{friend} said to use the house PA. You paid {person}, and the house PA would have left you about {n:money} more.",
+        PA_SAID_SAME: "{friend} said to use the house PA, and you did. Paying {person} would have come out about the same.",
+        PA_OTHER_SAME: "{friend} said to use the house PA and you paid {person}. The money came out about the same either way.",
+        PA_NEITHER: "{friend} said to use the house PA. You went another way on sound, so there's nothing to compare it to.",
+        PERSON_SAID_GOOD: "{friend} said to pay {person}, and you did. That left you about {n:money} more than the house PA would have.",
+        PERSON_SAID_OFF: "{friend} said to pay {person}. The house PA would have left you about {n:money} more.",
+        PERSON_OTHER_GOOD: "{friend} said to pay {person}. You used the house PA, and that left you about {n:money} more.",
+        PERSON_OTHER_OFF: "{friend} said to pay {person}. You used the house PA, and paying {person} would have left you about {n:money} more.",
+        PERSON_SAID_SAME: "{friend} said to pay {person}, and you did. The house PA would have come out about the same.",
+        PERSON_OTHER_SAME: "{friend} said to pay {person} and you used the house PA. The money came out about the same either way.",
+        PERSON_NEITHER: "{friend} said to pay {person}. You went another way on sound, so there's nothing to compare it to."
+      }
     },
     /* After the guided show (or a skipped one): one text from {outgoing} the first time each hard thing happens, so a
      * new player (a twelve-year-old, say) hears what happened, why, and what to try. Shown once each, by js/ui/story.js
@@ -301,7 +373,7 @@ SB.Content.story = {
         { who: "outgoing", say: "The show's how you find out how all of that went. The people who heard about it are the ones who'll come." },
         { who: "outgoing", say: "You're the door. Count everybody who comes in, because that count is what everybody gets paid from." } ] },
       { art: "HANDS_TIN", caption: "Still: touring band > venue > locals > flyer > word out > SHOW.", lines: [
-        { who: "outgoing", say: "At the end of the night you do the envelope. Pay the room, then {sound}, then {touring}, then decide what the locals get." },
+        { who: "outgoing", say: "At the end of the night you do the envelope. Pay the room, then {soundThen}{touring}, then decide what the locals get." },
         { who: "outgoing", say: "Whatever's left over is yours. {touring} get paid before the locals because they drive tomorrow. Open the doors on {dow}." } ] }
     ] }
   },
@@ -942,12 +1014,12 @@ SB.Content.story = {
     SECOND_TO_LAST:       { name: "SECOND TO LAST", card: "Ten bills with the touring band second to last and your draw closing. The room stayed full.", hint: "Touring band second to last, your draw last. Ten times." },
     OUT_OF_STATE:         { name: "OUT OF STATE", card: "A band crossed a state line to play your show.", hint: "Put on a touring band." },
     THEY_CAME_BACK:       { name: "THEY CAME BACK", card: "A touring band played for you a second time. They didn't have to.", hint: "Get a touring band to come back." },
-    ASK_FOR_YOU:          { name: "SAY TO ASK FOR YOU", card: "A band wrote because somebody told them to ask for you. Not for {outgoing}. You.", hint: "Get a band to find you on their own." },
+    ASK_FOR_YOU:          { name: "SAY TO ASK FOR YOU", card: "A band wrote because somebody told them to ask for you by name. Not for the last booker. You.", hint: "Get a band to find you on their own." },
     PACKED:               { name: "PACKED", card: "The room was full and you turned people away at the door. You wrote down how many.", hint: "Fill a room to the walls." },
     ON_THE_WALL:          { name: "ON THE WALL", card: "People tell this one to people who weren't there. They get the count wrong.", hint: "Have a night people keep telling." },
     FOUR_PEOPLE:          { name: "FOUR PEOPLE AND THE BAND", card: "Five paid or fewer. The band played the whole set anyway.", hint: "Not every night is full." },
-    OUT_OF_POCKET:        { name: "OUT OF POCKET", card: "You paid the guarantee out of your own money. {outgoing} told you not to promise one you couldn't.", hint: "A promise is a promise." },
-    DONE_BY_1030:         { name: "DONE BY 10:30", card: "Ten carport shows and none of them ran past curfew. {host} noticed.", hint: "Ten carport shows, none over curfew." },
+    OUT_OF_POCKET:        { name: "OUT OF POCKET", card: "You paid the guarantee out of your own money. You were told not to promise one you couldn't.", hint: "A promise is a promise." },
+    DONE_BY_1030:         { name: "DONE BY 10:30", card: "Ten carport shows and none of them ran past curfew. The host noticed.", hint: "Ten carport shows, none over curfew." },
     MONDAY_NIGHT:         { name: "MONDAY NIGHT", card: "A good show on a Monday. Nobody believes you.", hint: "Have a good night on a Monday." },
     WEEKEND_PICK:         { name: "WEEKEND PICK", card: "A band picked your Saturday over another booker's.", hint: "Get picked for a Saturday." },
     SWAP:                 { name: "SWAP", card: "Your band on their bill, their band on yours. Two towns, one handshake.", hint: "Trade shows with another town's booker." },
@@ -962,7 +1034,7 @@ SB.Content.story = {
     COUCH:                { name: "COUCH", card: "You lost your place. The tin lives under somebody else's cushion now. You still booked the Thursday.", hint: "Some months are worse than others." },
     ROOM_TOWN_DIDNT_HAVE: { name: "THE ROOM THE TOWN DIDN'T HAVE", card: "The all-ages room lasted a year. Kids who were fifteen at the first show are sixteen now.", hint: "Keep an all-ages room open for a year." },
     SHOWS_50:             { name: "50 SHOWS", card: "Fifty shows. You've stopped counting them, except at the door.", hint: "Play 50 shows." },
-    SHOWS_100:            { name: "100 SHOWS", card: "A hundred shows. You still owe {sound} for a cable.", hint: "Play 100 shows." },
+    SHOWS_100:            { name: "100 SHOWS", card: "A hundred shows. You still owe the sound person for a cable.", hint: "Play 100 shows." },
     SHOWS_250:            { name: "250 SHOWS", card: "Two hundred and fifty. Somebody asked how you started, and you told them about the tin.", hint: "Play 250 shows." },
     TEN_YEARS:            { name: "TEN YEARS", card: "Ten years of answering bands. You've written the letter in your head a few times.", hint: "Book for ten years." }
   }

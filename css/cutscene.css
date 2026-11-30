@@ -70,6 +70,10 @@
 .cs-strip { --paper: var(--cs-paper); --edge: var(--edge-cut-2); --ring: calc(var(--p) * 1.5); --drop: calc(var(--p) * 3);
   display: inline-flex; align-items: center; gap: calc(var(--p) * 12); padding: calc(var(--p) * 6) calc(var(--p) * 12) calc(var(--p) * 5); transform: rotate(.8deg); }
 .cs-count { font: 400 calc(var(--fs) * 16)/1 var(--f-mono); color: var(--toner); }
+.cs-pips { display: inline-flex; align-items: center; gap: calc(var(--p) * 5); }
+.cs-pip { display: block; width: calc(var(--p) * 9); height: calc(var(--p) * 9); border: calc(var(--p) * 2) solid var(--toner); background: transparent; transform: rotate(8deg); }
+.cs-pip.is-done { background: var(--toner); }
+.cs-pip.is-here { transform: rotate(-6deg) scale(1.25); }
 .cs-hint { font: 400 calc(var(--fs) * 15)/1 var(--f-type); letter-spacing: .06em; color: var(--toner-mid); text-transform: uppercase; }
 .cs-btn {
   font: 400 calc(var(--fs) * 15) var(--cs-type); text-transform: uppercase; letter-spacing: .08em; color: var(--cs-ink); background: var(--cs-tape);

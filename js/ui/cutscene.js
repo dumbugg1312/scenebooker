@@ -320,12 +320,15 @@ SB.module('Cutscene', function (SB) {
     var bar = el('div', 'cs-bar', box);
     var strip = el('span', 'cs-strip pz-paper', bar);
     var count = el('span', 'cs-count', strip);
+    /* one pip a press, the ones pressed through filled in: how many are left is on the strip, not guessed (round 4 recheck) */
+    var pips = el('span', 'cs-pips', strip), pipEls = [];
+    pips.setAttribute('aria-hidden', 'true');
     var hint = el('span', 'cs-hint', strip, 'click or space');
     void hint;
     var nextBtn = el('button', 'cs-btn cs-next pz-hl', bar, 'next');
     nextBtn.type = 'button';
     if (!skipBtn) skipBtn = el('button', 'cs-btn cs-skip pz-hl', box, 'skip');
-    skipBtn.type = 'button'; skipBtn.setAttribute('aria-label', asking ? 'Skip this question and take the usual answer' : 'Skip this cutscene');
+    skipBtn.type = 'button'; skipBtn.setAttribute('aria-label', asking ? 'Skip this scene' : 'Skip this cutscene');
     /* opts.back: { label, on }: a way out before the questions are answered (the way in goes back to the map) */
     var backBtn = opts.back ? el('button', 'cs-btn cs-back pz-hl', box, opts.back.label || 'back') : null;
     if (backBtn) backBtn.type = 'button';
@@ -370,6 +373,7 @@ SB.module('Cutscene', function (SB) {
         return t + 700;
       }
       waiting = idx; nextBtn.hidden = true; hint.textContent = 'pick an answer';
+      skipBtn.setAttribute('aria-label', 'Skip this question and take the usual answer');
       skipBtn.disabled = false;
       if (a.options && a.options.length) skipBtn.title = 'Take the usual answer'; else skipBtn.title = 'Type a name first';
       wrap = el('div', 'cs-ask' + (a.kind ? ' cs-ask-' + a.kind : ''), into);
@@ -432,7 +436,7 @@ SB.module('Cutscene', function (SB) {
       answers[a.id] = v;
       if (a.toggle) { answers[a.toggle.id] = a.toggle.id in toggles ? toggles[a.toggle.id] : !!a.toggle.def; Array.prototype.forEach.call(box.querySelectorAll('.cs-toggle'), function (c) { c.disabled = true; }); }
       if (typeof opts.onAnswer === 'function') try { opts.onAnswer(a.id, v, slots); } catch (e) { /* the answer is kept anyway */ }
-      waiting = null; advancing = true; nextBtn.hidden = false; skipBtn.disabled = false; skipBtn.removeAttribute('title'); hint.textContent = 'click or space';
+      waiting = null; advancing = true; nextBtn.hidden = false; skipBtn.disabled = false; skipBtn.removeAttribute('title'); hint.textContent = restHint(); skipBtn.setAttribute('aria-label', 'Skip this scene');
       if (btn && btn.parentNode) {
         Array.prototype.forEach.call(btn.parentNode.children, function (c) { c.disabled = true; if (c !== btn) c.classList.add('is-dropped'); });
         btn.classList.add('is-picked');
@@ -577,9 +581,22 @@ SB.module('Cutscene', function (SB) {
       if (kind === 'SCENE') showScene(f, x); else if (kind === 'DROP') showDrop(f, x); else showPanel(f, x);
       if (SB.CutsceneAudio) SB.CutsceneAudio.frame(i, f, x, kind);                   // the paper, the bed, the moment
       else if (SB.Sfx) SB.Sfx.play(kind === 'DROP' ? 'place' : 'slide', { gap: 120 });
-      count.textContent = (i + 1) + ' / ' + frames.length;
-      nextBtn.textContent = i + 1 >= frames.length ? 'done' : 'next';
+      progress(i);
       announce(f);
+    }
+    /* where you are: "2 of 3" and a pip each, the last press reads DONE, and the hint says it is the last (a press only ever
+       turns one frame, so the count and the presses left are the same number) */
+    function restHint() { return idx + 1 >= frames.length ? 'last one' : 'click or space'; }
+    function progress(i) {
+      var n = frames.length, k, last = i + 1 >= n;
+      count.textContent = (i + 1) + ' of ' + n;
+      if (n <= 14) {
+        if (!pipEls.length) for (k = 0; k < n; k++) pipEls.push(el('i', 'cs-pip', pips));
+        for (k = 0; k < n; k++) { pipEls[k].classList.toggle('is-done', k <= i); pipEls[k].classList.toggle('is-here', k === i); }
+      }
+      nextBtn.textContent = last ? 'done' : 'next';
+      nextBtn.setAttribute('aria-label', last ? 'Done: that was the last one' : 'Next: ' + (i + 1) + ' of ' + n + ', ' + (n - i - 1) + ' more after this');
+      if (waiting === null) hint.textContent = restHint();
     }
     function next() { if (started && waiting === null && !advancing) go(idx + 1); }
     function onKey(e) {

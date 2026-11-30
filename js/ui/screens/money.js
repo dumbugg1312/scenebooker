@@ -65,9 +65,15 @@
     wages: 'this month {amount}',
     change: 'Change from next month',
     gear: 'Gear',
-    gearSay: 'Bought once and kept.',
+    gearSay: 'Bought once and kept. Gear comes out of the cash box, and the cash box is what your shows make.',
     gearBuy: 'Buy, {amount}',
     gearYours: 'yours',
+    /* bigger moves (B6): each piece shows how much of it the cash box already has, and the box saves for one piece at a time */
+    gearHave: '{have} of {cost}',
+    gearSaving: 'SAVING FOR THIS', gearSave: 'SAVE FOR THIS', gearSaveSay: 'Save the cash box for {label}',
+    gearNo: 'That didn\'t go through.',
+    fundFor: 'show money',
+    bankFor: 'the day job, rent and bills',
     bookingPaid: 'Over the last three months, booking paid you about {amount} a month. Your bills are {bills} a month.',
     bookingCovers: 'That would cover them.',
     bookingShort: 'That would not cover them yet.',
@@ -142,7 +148,7 @@
   }
 
   function mount(root) {
-    var cat = '', showId = '', allSlips = false, lastOwed = null, animed = false, lastKey = '';
+    var cat = '', showId = '', allSlips = false, lastOwed = null, animed = false, lastKey = '', refused = {};      // refused: a piece of gear whose buy was turned down, and the engine's why
 
     function act(fn) { return SB.UI.act(fn); }
     /* G18: move a bill from one pile to the other. The engine says no to 0, to more than the pile holds, and to the same pile twice;
@@ -227,7 +233,7 @@
     /* ---------------- the pieces: flat copy paper, typed in Courier, no texture under a figure ---------------- */
     function KT() { return SB.UI.Kit; }
     function card(paper, cls, kids, tape, seed) { return KT().card({ paper: paper, cls: 'p2m-card ' + (cls || ''), tape: tape || [], seed: seed || cls }, kids); }
-    function tag(text, cls) { return KT().label(text, undefined, { cls: cls }); }
+    function tag(text, cls, sub) { return KT().label(text, sub, { cls: cls }); }
     function type(text, cls, tagName) { return h(tagName || 'p', { class: 'p2m-t ' + (cls || ''), text: text }); }
     function big(text, size, cls) { return KT().headline(text, { size: size, tag: 'p', cls: cls }); }
 
@@ -248,7 +254,7 @@
       for (i = 0; i < b.coins; i++) out += coinArt(70 + i * 26, 274 - (i % 2) * 8, 11, 'ec' + i);
       return h('div', { class: 'p2-envelope p2m-env', data: { drop: 'FUND' }, role: 'img', aria: { label: L('fundSay', { amount: money(fund) }) + (prev !== null && prev !== fund ? ', ' + L('was', { amount: money(prev) }) : '') } }, [
         artP(out, W, H, 'p2m-envart'),
-        tag(word('pot.FUND', 'cash box'), 'p2m-envtag'),
+        tag(word('pot.FUND', 'cash box'), 'p2m-envtag', L('fundFor')),
         h('div', { class: 'p2m-fig pz-paper' }, [
           prev !== null && prev !== fund ? h('span', { class: 'p2m-old', text: mm(prev) }) : null,
           h('span', { class: 'p2m-now', text: mm(fund) }),
@@ -273,7 +279,7 @@
             ]);
           }))
         ], ['tl'], 'stmt'),
-        tag(word('pot.BANK', 'your account'), 'p2m-envtag')
+        tag(word('pot.BANK', 'your account'), 'p2m-envtag', L('bankFor'))
       ]);
     }
 
@@ -423,6 +429,14 @@
     }
 
     /* ---------------- gear: things bought once and kept ---------------- */
+    /* how much of the piece the cash box already has: a bar and "{have} of {cost}" */
+    function haveBar(v) {
+      var cost = num(v.cost) ? v.cost : 0, have = num(v.have) ? v.have : 0, pct = cost > 0 ? Math.max(0, Math.min(100, Math.round(have / cost * 100))) : 100;
+      return h('div', { class: 'p2m-gearhave', role: 'img', aria: { label: L('gearHave', { have: money(have), cost: money(cost) }) } }, [
+        h('span', { class: 'p2m-geartrack', aria: { hidden: 'true' } }, [h('span', { class: 'p2m-gearfill', style: { width: pct + '%' } })]),
+        h('span', { class: 'p2m-t p2m-gearn', text: L('gearHave', { have: money(have), cost: money(cost) }) })
+      ]);
+    }
     function gear(s) {
       var list = safe(function () { return SB.Gear && SB.Gear.list ? SB.Gear.list(s) : null; }, null);
       if (!list || !list.length) return null;
@@ -431,18 +445,26 @@
           tag(L('gear'), 'p2m-head'),
           type(L('gearSay'), 'p2m-help kt-strip kt-pencil'),
           h('ul', { class: 'p2m-gearlist' }, list.map(function (v) {
-            return h('li', { class: 'p2m-gearrow' + (v.owned ? ' is-owned' : '') }, [
+            var why = refused[v.id] || (!v.owned && !v.ok && v.why ? String(v.why) : '');
+            return h('li', { class: 'p2m-gearrow' + (v.owned ? ' is-owned' : '') + (v.goal && !v.owned ? ' is-goal' : ''), data: { gear: v.id } }, [
               h('div', { class: 'p2m-geartext' }, [
                 type(String(v.label || ''), 'p2m-gearname'),
                 v.blurb ? type(String(v.blurb), 'p2m-gearblurb') : null,
-                !v.owned && !v.ok && v.why ? type(String(v.why), 'p2m-gearwhy') : null
+                !v.owned ? haveBar(v) : null,
+                why ? type(why, 'p2m-gearwhy') : null
               ]),
               v.owned ? h('span', { class: 'p2m-gearyours', text: L('gearYours').toUpperCase() })
-                : KT().button({ label: L('gearBuy', { amount: money(v.cost) }), fk: 'gear-' + v.id, disabled: !v.ok, cls: 'p2m-gearbtn',
+                : h('div', { class: 'p2m-gearbtns' }, [
+                  KT().button({ label: L('gearBuy', { amount: money(v.cost) }), fk: 'gear-' + v.id, disabled: !v.ok, cls: 'p2m-gearbtn',
                                 on: function () {
                                   var r = act(function (x) { return SB.Gear.buy(x, v.id); });
-                                  if (r && r.ok !== false && r.text) safe(function () { SB.UI.toast(r.text, 'info'); });
-                                } })
+                                  if (r && r.ok !== false) { delete refused[v.id]; if (r.text) safe(function () { SB.UI.toast(r.text, 'info'); }); }
+                                  else { refused[v.id] = (r && r.why) || L('gearNo'); keepFocus(render); }
+                                } }),
+                  v.goal ? h('span', { class: 'p2m-gearsaving', data: { saving: v.id }, text: L('gearSaving') })
+                    : KT().button({ label: L('gearSave'), say: L('gearSaveSay', { label: String(v.label || '') }), fk: 'goal-' + v.id, cls: 'p2m-gearsave',
+                                    on: function () { var r = act(function (x) { return SB.Gear.setGoal(x, v.id); }); if (!r || r.ok === false) { refused[v.id] = (r && r.why) || L('gearNo'); keepFocus(render); } } })
+                ])
             ]);
           }))
         ], ['tr'], 'gear')

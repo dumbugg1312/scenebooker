@@ -59,10 +59,15 @@
     stepExtraTouring: 'extra gas money',
     lessTends: 'Paying a band less than it expects tends to cost you: they remember it when you ask them back.',
     nothingTends: 'Paying a band nothing when it expected something tends to cost you the next yes.',
-    leftForYou: 'What is left for you',
+    leftForYou: 'What\'s left is yours',
     payAll: 'Pay everybody',
     payAllCost: 'Pay everybody',
     sheetShort: 'The door does not cover what was agreed. Pick how you cover it.',
+    /* round 4 bigger moves (B3): the box is counted before anybody is paid, and the rows are numbered in the order the money goes out */
+    sheetGap: 'The door is {door}. You promised {promised}. {gap} comes from you.',
+    sheetCovered: 'The box covers everybody you promised.',
+    rowNo: '{n}.',
+    paidStamp: 'PAID',
     payFailed: 'That did not go through.',
     turnedAway: '{n} turned away at the door',
     squeezed: '{n} squeezed in',
@@ -1131,12 +1136,14 @@
         }
         /* a band with two lines (its promise, then its share) says its piece once, on the first */
         lines.forEach(function (l, i) { if (l.toId && firstOf[l.toId] === undefined) firstOf[l.toId] = i; });
+        var stampN = 0;      // round 4 bigger moves (B3): once the night is paid out, each line is stamped PAID in the order the money went out
         kids.push(h('ol', { class: 'nt-env-lines' }, lines.map(function (l, i) {
-          var fresh = i >= seenLines;
+          var fresh = i >= seenLines, stampIt = done && l.k !== 'YOU' && l.k !== 'DEPOSIT';
           var shortL = num(l.owed) && num(l.paid) && l.paid < l.owed, said = done && firstOf[l.toId] === i ? bandSaid(l) : '';     // paid less than agreed: say both
           return h('li', { class: 'nt-env-line' + (l.k === 'YOU' ? ' is-you' : '') + (shortL ? ' is-short' : '') + (fresh ? ' mv-slap' : ''), style: { '--i': String(Math.max(0, i - seenLines)) }, data: { tut: ({ ROOM: 'settle-pay-room', SOUND: 'settle-pay-sound', SHARE: 'settle-pay-touring', LOCAL: 'settle-pay-local' })[l.k] || null, 'tut-ref': showId || null } }, [
             h('span', { class: 'cb-typed nt-env-label' }, [l.label || '', shortL ? h('span', { class: 'nt-env-owed', text: L('owedPaid', { owed: money(l.owed), paid: money(l.paid) }) }) : null]),
             h('span', { class: 'nt-fig', text: num(l.amount) ? (l.k === 'DEPOSIT' ? '+' : '') + money(l.amount) : '' }),
+            stampIt ? h('span', { class: 'nt-env-paid mv-stamp', style: { '--i': String(stampN++) }, aria: { hidden: 'true' }, text: L('paidStamp') }) : null,
             said ? h('span', { class: 'cb-typed nt-env-say', text: '\u201c' + said + '\u201d' }) : null
           ]);
         })));
@@ -1214,11 +1221,18 @@
         kids.push(D().word(L('sheetName'), 26, { cls: 'nt-env-h' }));
         doorTop(v, rc, !rcb).forEach(function (n) { kids.push(n); });
         if (rcb) kids.push(rcb.el);
+        /* round 4 bigger moves (B3): the box counted before anybody is paid. "The door is $105. You promised $200. $95 comes from you."
+           when it falls short, "The box covers everybody you promised." when it does not. The figures are the settle's own: the door is the
+           box's total, and what was promised is the door and the gap together (what is owed from the box tonight, the rows other than yours). */
+        var doorT = v.door && num(v.door.total) ? v.door.total : (rc ? rc.door : 0), gapN = gap ? v.gap : 0;
+        kids.push(h('p', { class: 'cb-typed nt-env-door fn-count' + (gap ? ' is-short' : ' is-covered'),
+                           text: gap ? L('sheetGap', { door: money(Math.round(doorT)), promised: money(Math.round(doorT + gapN)), gap: money(Math.round(gapN)) }) : L('sheetCovered') }));
         kids.push(h('p', { class: 'cb-typed nt-env-door', text: L('sheetOrder') }));
+        var rowN = 0;
         list = h('ol', { class: 'fn-rows' }, rows.map(function (r) {
           var isBand = r.who === 'LOCAL' || r.who === 'TOURING', canStep = !gap && isBand && r.max > r.min, up = num(r.upfront) ? r.upfront : 0, body = [], c = null, e = r.expects, amtEl, sumT;
           pays[r.id] = r.pay;
-          body.push(h('span', { class: 'fn-row-who' }, [h('strong', { class: 'cb-typed fn-row-name', text: rowName(r) }), r.who === 'LOCAL' || r.who === 'TOURING' ? h('span', { class: 'fn-row-kind', text: r.who === 'TOURING' ? L('rowTouring') : L('rowLocal') }) : null]));
+          body.push(h('span', { class: 'fn-row-who' }, [r.who === 'YOU' ? null : h('span', { class: 'nt-fig fn-row-n', aria: { hidden: 'true' }, text: L('rowNo', { n: ++rowN }) }), h('strong', { class: 'cb-typed fn-row-name', text: rowName(r) }), r.who === 'LOCAL' || r.who === 'TOURING' ? h('span', { class: 'fn-row-kind', text: r.who === 'TOURING' ? L('rowTouring') : L('rowLocal') }) : null]));
           if (r.who === 'YOU') {
             youEl = h('strong', { class: 'nt-fig fn-row-amt', text: money(r.pay) });
             return h('li', { class: 'fn-row is-you', data: { row: r.id } }, [body[0], h('span', { class: 'cb-typed fn-row-why', text: L('leftForYou') }), youEl]);

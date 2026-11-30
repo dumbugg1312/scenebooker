@@ -36,7 +36,7 @@ function cases(env) {
   /* a show of ours, twenty days out unless said, with a bill of two and the room settled; `made`: the flyer is made, printed, and the walk picked */
   function setup(out2, made) {
     var s = S(), r = SB.Shows.create(s, { own: true, day: s.clock.day + out2 }), show = s.shows[r.showId], rooms = Object.keys(s.rooms).map(function (k) { return s.rooms[k]; }),
-        room = rooms.filter(function (x) { return x.kind === 'HALL' || x.kind === 'BAR'; })[0] || rooms[0], bands = SB.Bands.list(s, { local: true, active: true }).slice(0, 2);
+        room = rooms.filter(function (x) { return x.kind === 'HALL' || x.kind === 'BAR'; })[0] || rooms[0], bands = SB.Bands.list(s, { local: true, active: true }).sort(function (a, b) { return (s.bands[b.id || b].followers || 0) - (s.bands[a.id || a].followers || 0); }).slice(0, 2);   // the two biggest locals: the town's own shows thin the crowd, and the biggest names still leave the walk a whole person to add
     show.roomId = room.id; show.status = 'CONFIRMED'; show.confirmedDay = s.clock.day; show.label = 'NORMAL';
     show.bill.slots = bands.map(function (b) { return { bandId: typeof b === 'string' ? b : b.id, role: 'LOCAL', minutes: 30, pay: 'FREE', fee: 0, askId: null, confirmed: true }; });
     SB.Jobs.ensure(s, show.id);

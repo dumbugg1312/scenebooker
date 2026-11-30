@@ -6,6 +6,14 @@ SB.module('People', function (SB) {
   'use strict';
   var E = SB.Enums, C = SB.Config, U = SB.util;
   var HELPER_ROLES = ['RUNNER', 'ARTIST', 'FLOOR', 'LODGING'];
+  /* B2, the favours (design/playtest/round4/bigger/build-calls.md). Move to config.
+   * payDays: how long after the show they ask for it back; hours: what HELP and RIDE take of tonight; noTrust and
+   * yesTrust: trust (of 100) for saying no and yes; lapseDays: an ask not answered this long after it was due lapses
+   * quietly; soundSkill: the mix a friend's PA gets when they have no sound skill of their own. */
+  var FAVOUR = { payDays: [10, 24], hours: { HELP: 3, RIDE: 2 }, noTrust: -4, yesTrust: 3, lapseDays: 60, soundSkill: .45 };
+  var BILL_MAX = 4;                       // bands on a bill, the same four the bill page allows
+  var PAYBACK_AHEAD = 5;                  // a SLOT goes on a show at least this many days out
+  var OFFER_KIND = [['SOUND', 'SOUND'], ['LODGING', 'FLOOR'], ['MUSICIAN', 'BAND']];
 
   /* ---------------- small helpers ---------------- */
 
@@ -126,6 +134,7 @@ SB.module('People', function (SB) {
 
   function card(state, personId) {
     var p = person(state, personId, 'People.card'), where = '', origin = null, owedText = '', z, r;
+    reconcile(state, p);
     if (p.zoneId && state.zones && state.zones[p.zoneId]) where = state.zones[p.zoneId].name || '';
     else if (p.place) where = p.place.name + (p.place.state ? ', ' + p.place.state : '');
     if (p.originShowId) {
@@ -140,7 +149,8 @@ SB.module('People', function (SB) {
       bands: (p.bands || []).map(function (b) { return { bandId: b, name: bandName(state, b) }; }),
       rel: rel(state, personId), taste: p.taste ? U.copy(p.taste) : null, wants: p.wants || null, rate: p.rate || 0,
       owed: { favors: p.favors || 0, text: owedText }, last: (p.lastOutcomes || []).slice(), lastReport: p.lastReport || null,
-      origin: origin, listed: !!p.listed, where: where
+      origin: origin, listed: !!p.listed, where: where,
+      offer: p.offer ? U.copy(p.offer) : null, payback: p.payback ? U.copy(p.payback) : null
     };
   }
 
@@ -303,6 +313,265 @@ SB.module('People', function (SB) {
     return { outcome: outcome, effect: effect, text: text };
   }
 
+  /* ---------------- B2: favours (one offer a person, one payback for it) ---------------- */
+
+  function L(k, slots, fb) { return SB.text.has('strings.' + k) ? SB.text.label(k, slots || {}) : (fb || ''); }
+  function offerOf(p) { return p && p.offer && typeof p.offer === 'object' ? p.offer : null; }
+  function payOf(p) { return p && p.payback && typeof p.payback === 'object' ? p.payback : null; }
+  function bandOf(state, id) { return id && state.bands ? state.bands[id] || null : null; }
+  function hasTouring(show) { return ((show.bill && show.bill.slots) || []).some(function (s) { return s.role === E.BILL_ROLE.TOURING; }); }
+  function touringName(state, show) {
+    var sl = ((show.bill && show.bill.slots) || []).filter(function (s) { return s.role === E.BILL_ROLE.TOURING; })[0];
+    return sl ? bandName(state, sl.bandId) : '';
+  }
+  function sortedPeople(state) { return Object.keys(state.people || {}).sort(); }
+
+  /* the local band this person plays in (or is the contact of), not the player's own and not one that ended */
+  function bandOfPerson(state, p) {
+    var ids = (p.bands || []).slice(), k, b;
+    for (k in (state.bands || {})) { b = state.bands[k]; if (b && b.contactId === p.id && ids.indexOf(k) < 0) ids.push(k); }
+    ids.sort();
+    for (k = 0; k < ids.length; k++) {
+      b = bandOf(state, ids[k]);
+      if (b && b.local && !b.isPlayer && (b.endedWeek === null || b.endedWeek === undefined)) return b;
+    }
+    return null;
+  }
+
+  function offer(state, personId) {
+    var p = person(state, personId, 'People.offer'), roles = p.roles || [], kind = 'DOOR', i;
+    if (offerOf(p)) return p.offer;                                     // one offer a person, ever
+    for (i = 0; i < OFFER_KIND.length; i++) if (roles.indexOf(OFFER_KIND[i][0]) >= 0) { kind = OFFER_KIND[i][1]; break; }
+    p.offer = { kind: kind, day: today(state), state: 'OPEN', showId: null, bandId: null };
+    return p.offer;
+  }
+
+  function offerLine(state, p, kind) {
+    var path = 'people.favour.' + kind + '.OFFER';
+    return SB.text.has(path) ? SB.text.line(path, { name: fullName(p), person: p.first }, SB.rng.make(state.seed + ':offer:' + p.id)) : '';
+  }
+
+  /* put the offer back to OPEN: the show went, or the job went to someone else */
+  function reopen(state, p) {
+    var o = offerOf(p), show = o && o.showId && state.shows ? state.shows[o.showId] : null, j;
+    if (!o) return;
+    if (o.kind === 'SOUND' && typeof o.rateWas === 'number') { p.rate = o.rateWas; delete o.rateWas; }
+    if (o.kind === 'FLOOR' && o.food && show && show.prep && show.status !== E.SHOW.PLAYED) {
+      show.prep.food = null;
+      (show.jobs || []).forEach(function (id) {
+        j = state.jobs && state.jobs[id];
+        if (j && j.type === 'FOOD' && j.id === o.food) { j.status = 'PROMISED'; j.doneDay = null; j.timing = null; j.by = null; }
+      });
+    }
+    delete o.food;
+    if (o.state === 'TAKEN') favor(state, p.id, 1);
+    o.state = 'OPEN'; o.showId = null;
+  }
+
+  /* is the person still doing what they said for that show? */
+  function stillOn(p, show, o) {
+    var c = show.crew || {};
+    if (o.kind === 'DOOR') return c.floor === p.id;
+    if (o.kind === 'SOUND') return c.sound === p.id;
+    if (o.kind === 'FLOOR') return c.lodging === p.id;
+    return ((show.bill && show.bill.slots) || []).some(function (s) { return s.bandId === o.bandId; });
+  }
+
+  /* lazily: a taken offer whose show was cancelled, or whose job went to someone else, goes back to OPEN */
+  function reconcile(state, p) {
+    var o = offerOf(p), show;
+    if (!o || o.state !== 'TAKEN') return;
+    show = o.showId && state.shows ? state.shows[o.showId] : null;
+    if (!show || show.status === E.SHOW.CANCELLED || (show.status !== E.SHOW.PLAYED && !stillOn(p, show, o))) reopen(state, p);
+  }
+
+  function crewAskOpen(state, show, role) {
+    var k, a;
+    for (k in (state.asks || {})) {
+      a = state.asks[k];
+      if (a.kind === 'CREW' && a.showId === show.id && a.payload && String(a.payload.role || '').toLowerCase() === role &&
+          (a.status === 'QUEUED' || a.status === 'SENT' || a.status === 'YES')) return true;
+    }
+    return false;
+  }
+
+  /* can this person's offer be taken up for this show?  -> { ok, code, why } */
+  function canTake(state, p, show) {
+    var o = offerOf(p), c, slots, b, k, no = function (code, key, slots2) { return { ok: false, code: code, why: L('favour.why.' + key, slots2 || { name: p.first }) }; };
+    if (!o || o.state === 'DONE') return no(E.REFUSE.INVALID, 'NONE');
+    if (o.state === 'TAKEN') return no(E.REFUSE.ALREADY, 'TAKEN');
+    if (!show || !liveShow(show) || show.night || (typeof show.day === 'number' && show.day < today(state))) return no(E.REFUSE.LOCKED, 'LIVE');
+    if (busyOn(state, p.id, show.day, show.id)) return no(E.REFUSE.BUSY, 'BUSY');
+    c = show.crew || {};
+    slots = (show.bill && show.bill.slots) || [];
+    if (o.kind === 'DOOR') {
+      if (c.floor && c.floor !== 'player') return no(E.REFUSE.TAKEN, 'DOOR');
+    } else if (o.kind === 'SOUND') {
+      if (c.sound || crewAskOpen(state, show, 'sound')) return no(E.REFUSE.TAKEN, 'SOUND');
+    } else if (o.kind === 'FLOOR') {
+      if (!hasTouring(show)) return no(E.REFUSE.INVALID, 'FLOOR');
+      if (c.lodging && c.lodging !== 'player') return no(E.REFUSE.TAKEN, 'FLOOR_TAKEN');
+    } else if (o.kind === 'BAND') {
+      if (show.bill && show.bill.locked) return no(E.REFUSE.LOCKED, 'BILL_LOCKED');
+      if (slots.length >= BILL_MAX) return no(E.REFUSE.TOO_MANY, 'FULL');
+      b = bandOfPerson(state, p);
+      if (b) {
+        for (k = 0; k < slots.length; k++) if (slots[k].bandId === b.id) return no(E.REFUSE.ALREADY, 'ON_BILL');
+        if (SB.Bands && SB.Bands.isFree && !SB.Bands.isFree(state, b.id, show.day)) return no(E.REFUSE.BUSY, 'BAND_BUSY');
+      }
+    }
+    return { ok: true, code: null, why: '' };
+  }
+
+  function offers(state, showId) {
+    var show = showId && state.shows ? state.shows[showId] || null : null, out = [];
+    sortedPeople(state).forEach(function (id) {
+      var p = state.people[id], o, can;
+      if (!p || !isActive(p) || !offerOf(p)) return;
+      reconcile(state, p);
+      o = p.offer;
+      if (o.state === 'OPEN' || (o.state === 'TAKEN' && showId && o.showId === showId)) {
+        can = show && o.state === 'OPEN' ? canTake(state, p, show) : { ok: false, why: '' };
+        out.push({ personId: id, name: fullName(p), kind: o.kind, line: offerLine(state, p, o.kind), day: o.day, state: o.state, showId: o.showId,
+                   can: !!can.ok, why: can.ok ? '' : can.why });
+      }
+    });
+    return out.sort(function (a, b) { return a.day - b.day || (a.personId < b.personId ? -1 : 1); });
+  }
+
+  function takeUp(state, personId, showId) {
+    var p = person(state, personId, 'People.takeUp'), o = offerOf(p), show = showId && state.shows ? state.shows[showId] : null, chk, band = null, bid = null, extra = {}, fed = null;
+    if (!o || o.state === 'DONE') return U.no(E.REFUSE.INVALID, L('favour.why.NONE', { name: p.first }));
+    reconcile(state, p);
+    if (!show) return U.no(E.REFUSE.INVALID, L('favour.why.LIVE', { name: p.first }));
+    chk = canTake(state, p, show);
+    if (!chk.ok) return U.no(chk.code, chk.why);
+    if (o.kind === 'DOOR') SB.Shows.assignCrew(state, showId, 'floor', p.id);
+    else if (o.kind === 'SOUND') {
+      /* a friend's PA is free for this one night: the settle prices sound from the person's rate (crewPay), so the rate
+       * is put to 0 until the show is played (afterShow gives it back) */
+      if (typeof p.rate === 'number' && p.rate > 0) { o.rateWas = p.rate; p.rate = 0; }
+      if (!p.hid) p.hid = {};
+      if (!p.hid.skill) p.hid.skill = {};
+      if (typeof p.hid.skill.SOUND !== 'number') p.hid.skill.SOUND = FAVOUR.soundSkill;
+      SB.Shows.assignCrew(state, showId, 'sound', p.id);
+    } else if (o.kind === 'FLOOR') {
+      SB.Shows.assignCrew(state, showId, 'lodging', p.id);
+      if (show.deal && show.deal.meal && show.prep && (show.prep.food === null || show.prep.food === undefined)) {
+        show.prep.food = today(state);
+        (show.jobs || []).forEach(function (id) {
+          var j = state.jobs && state.jobs[id];
+          if (j && j.type === 'FOOD' && (j.status === 'TODO' || j.status === 'PLANNED' || j.status === 'PROMISED' || j.status === 'WAITING')) {
+            j.status = 'DONE'; j.doneDay = today(state); j.timing = 'ON_TIME'; j.by = p.id; fed = j.id;
+          }
+        });
+        o.food = fed || true;
+      }
+      extra.band = touringName(state, show);
+    } else if (o.kind === 'BAND') {
+      band = bandOfPerson(state, p);
+      if (!band && o.bandId) band = bandOf(state, o.bandId);
+      if (!band && SB.WorldGen && typeof SB.WorldGen.band === 'function') {
+        bid = SB.WorldGen.band(state, { memberIds: [p.id], zoneId: 'city', tier: 0, stage: 'NEW', how: '' });
+        band = bandOf(state, bid);
+      }
+      if (!band) return U.no(E.REFUSE.INVALID, L('favour.why.BAND_BUSY', { name: p.first }));
+      SB.Shows.addBand(state, showId, band.id, { role: 'LOCAL', pay: 'FREE', fee: 0, want: 'OPEN' });     // not an ask: the yes rates stay as they are
+      o.bandId = band.id; extra.band = band.name;
+    }
+    o.state = 'TAKEN'; o.showId = showId; o.taken = today(state);
+    favor(state, p.id, -1);
+    return U.yes({ records: [], kind: o.kind, bandId: o.bandId || null,
+                   text: say(state, 'people.favour.' + o.kind + '.TAKEN', slotsFor(state, p, show, extra)) });
+  }
+
+  /* which of the player's shows a band could be put on: at least PAYBACK_AHEAD days out, room on the bill, band free that night */
+  function slotShow(state, bandId) {
+    var best = null, d = today(state) + PAYBACK_AHEAD;
+    Object.keys(state.shows || {}).sort().forEach(function (id) {
+      var s = state.shows[id], sl = (s.bill && s.bill.slots) || [], i;
+      if (!liveShow(s) || s.night || s.day < d || (s.bill && s.bill.locked) || sl.length >= BILL_MAX) return;
+      for (i = 0; i < sl.length; i++) if (sl[i].bandId === bandId) return;
+      if (SB.Bands && SB.Bands.isFree && !SB.Bands.isFree(state, bandId, s.day)) return;
+      if (!best || s.day < best.day) best = s;
+    });
+    return best;
+  }
+
+  /* lapse what was never asked for, quietly */
+  function lapse(state, p, day) {
+    var q = payOf(p);
+    if (q && q.state === 'DUE' && day - q.due > FAVOUR.lapseDays) { q.state = 'LAPSED'; favor(state, p.id, 1); }
+  }
+
+  function paybackDue(state, day) {
+    var out = [];
+    if (typeof day !== 'number') day = today(state);
+    sortedPeople(state).forEach(function (id) {
+      var p = state.people[id], q = payOf(p), b;
+      if (!q || !isActive(p)) return;
+      lapse(state, p, day);
+      if (q.state !== 'DUE' || q.due > day) return;
+      if (q.kind === 'SLOT' && !slotShow(state, q.bandId)) return;      // it waits for a show with room
+      b = bandOf(state, q.bandId);
+      out.push({ personId: id, name: fullName(p), kind: q.kind, due: q.due, bandId: q.bandId || null, band: b ? b.name : '', hours: FAVOUR.hours[q.kind] || 0 });
+    });
+    return out.sort(function (a, b) { return a.due - b.due || (a.personId < b.personId ? -1 : 1); });
+  }
+
+  function paybackCan(state, personId) {
+    var p = person(state, personId, 'People.paybackCan'), q = payOf(p), h, fit;
+    if (!q || q.state !== 'DUE') return { ok: false, hours: 0, why: L('favour.why.NONE', { name: p.first }) };
+    if (q.kind === 'SLOT') return slotShow(state, q.bandId) ? { ok: true, hours: 0, why: '' } : { ok: false, hours: 0, why: L('favour.why.NO_ROOM', { name: p.first }) };
+    h = FAVOUR.hours[q.kind] || 0;
+    fit = SB.Week && typeof SB.Week.fits === 'function' ? SB.Week.fits(state, h) : { ok: true };
+    return { ok: fit.ok !== false, hours: h, why: fit.ok === false ? (fit.why || fit.text || L('favour.why.NO_TIME', { name: p.first })) : '' };
+  }
+
+  function payback(state, personId, yes) {
+    var p = person(state, personId, 'People.payback'), q = payOf(p), recs = [], show = null, r, h, b, slots;
+    if (!q || q.state !== 'DUE') return U.no(E.REFUSE.INVALID, L('favour.why.NONE', { name: p.first }));
+    b = bandOf(state, q.bandId);
+    if (yes) {
+      if (q.kind === 'SLOT') {
+        show = slotShow(state, q.bandId);
+        if (!show) return U.no(E.REFUSE.INVALID, L('favour.why.NO_ROOM', { name: p.first }));
+        SB.Shows.addBand(state, show.id, q.bandId, { role: 'LOCAL', pay: 'SHARE', fee: 0 });
+      } else {
+        h = FAVOUR.hours[q.kind] || 0;
+        r = SB.Week.spend(state, h);
+        if (!r || r.ok === false) return r || U.no(E.REFUSE.NO_TIME, L('favour.why.NO_TIME', { name: p.first }));
+        recs = recs.concat(r.records || []);
+      }
+      favor(state, p.id, 1);
+      recs.push(adjust(state, p.id, FAVOUR.yesTrust, 'FAVOUR'));
+      q.state = 'PAID'; q.paid = today(state);
+    } else {
+      favor(state, p.id, 1);                                      // the count is cleared, and so is the debt
+      recs.push(adjust(state, p.id, FAVOUR.noTrust, 'FAVOUR_NO'));
+      q.state = 'REFUSED'; q.paid = today(state);
+    }
+    slots = slotsFor(state, p, show, { hours: FAVOUR.hours[q.kind] || 0, band: b ? b.name : '' });
+    return U.yes({ records: recs, kind: q.kind, text: say(state, 'people.payback.' + q.kind + '.' + (yes ? 'YES' : 'NO'), slots) });
+  }
+
+  /* after the show: each favour taken up for it is done, and they will ask for something back */
+  function settleFavours(state, show) {
+    sortedPeople(state).forEach(function (id) {
+      var p = state.people[id], o = offerOf(p), r, bid = null, own;
+      if (!o || o.state !== 'TAKEN' || o.showId !== show.id) return;
+      reconcile(state, p);
+      if (o.state !== 'TAKEN') return;
+      if (o.kind === 'SOUND' && typeof o.rateWas === 'number') { p.rate = o.rateWas; delete o.rateWas; }
+      o.state = 'DONE'; o.done = today(state);
+      own = bandOfPerson(state, p);
+      if (o.kind === 'FLOOR' && own) bid = own.id;
+      r = rng(state);
+      p.payback = { kind: o.kind === 'DOOR' ? 'RIDE' : (o.kind === 'FLOOR' && bid ? 'SLOT' : 'HELP'), due: show.day + r.int(FAVOUR.payDays[0], FAVOUR.payDays[1]),
+                    state: 'DUE', bandId: bid, from: o.kind, showId: show.id };
+    });
+  }
+
   function afterShow(state, show, outcome) {
     if (!show || typeof show !== 'object') SB.fail('People.afterShow', 'show must be a Show');
     var out = [], seen = {}, c = show.crew || {};
@@ -330,6 +599,7 @@ SB.module('People', function (SB) {
       if (!p || !isActive(p) || (p.met !== null && p.met !== undefined)) return;
       if (g && p.taste && (p.taste.loves || []).indexOf(g) >= 0) out.push(meet(state, id, show.id));
     });
+    settleFavours(state, show);
     return out;
   }
 
@@ -337,6 +607,8 @@ SB.module('People', function (SB) {
     var w = week(state), out = [], monthTurns = SB.time.billsDue(w), oddMonth = SB.time.month(w * 7 + 13) % 2 === 1;
     Object.keys(state.people || {}).forEach(function (id) {
       var p = state.people[id], before, recent, i, d;
+      reconcile(state, p);
+      lapse(state, p, today(state));
       if (!isActive(p) || p.rel === null || p.rel === undefined) return;
       if ((p.favors || 0) < -C.HELP.favorsOwedMax) {
         before = bump(state, p, -C.HELP.favorsOwedCost, 'FAVORS_OWED');
@@ -428,6 +700,8 @@ SB.module('People', function (SB) {
   return {
     get: get, card: card, rel: rel, adjust: adjust, stage: stage, crew: crew, circle: circle, favor: favor, meet: meet,
     answerAsk: answerAsk, perform: perform, afterShow: afterShow, weekly: weekly,
+    /* B2: favours */
+    offer: offer, offers: offers, takeUp: takeUp, paybackDue: paybackDue, paybackCan: paybackCan, payback: payback, FAVOUR: FAVOUR,
     /* extras (not in the manifest) */
     trim: trim, refsTo: refsTo, drop: drop
   };

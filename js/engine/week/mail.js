@@ -335,7 +335,7 @@ SB.module('Mail', function (SB) {
   /* ------------------------------------------------------------------ */
 
   function ask(state, kind, toId, payload) {
-    var a, id, k, o, show = null, req = null, flags, records = [], counterOf = null, job;
+    var a, id, k, o, show = null, req = null, flags, records = [], counterOf = null, job, c;
     if (over(state)) return no('OVER');
     if (!E.ASK[kind]) SB.fail('Mail.ask', 'unknown ask kind "' + kind + '"');
     payload = U.copy(payload || {});
@@ -371,6 +371,10 @@ SB.module('Mail', function (SB) {
     if (payload.acceptCounter) {
       counterOf = getAsk(state, payload.acceptCounter, 'Mail.ask');
       if (counterOf.status !== 'COUNTER') return no('INVALID');
+      /* taking a counter takes what the band wrote back (its deal and its date), not the offer that was sent */
+      c = counterOf.answer && counterOf.answer.counter;
+      if (c && c.deal) payload.deal = U.copy(c.deal);
+      if (c && c.date != null) payload.date = c.date;
     }
     if ((payload.inPerson || (kind === 'BAND_PLAY' && payload.call)) && burnt(state, today(state))) return no('BURNT_OUT');
     /* a phone call to a band (payload.call) takes an hour of tonight, not a half hour, and is answered on the spot */

@@ -70,7 +70,7 @@ SB.module('Chapters', function (SB) {
   /* ---------------- every slot and flag js/content/story.js uses (WIRING) ----------------
    * slots(state, key): key is a cutscene key ('GOING_AWAY_open', 'DANA_BRIDGE', ...) or 'tutorial'. Reads only.
    * Filled from real state, each with a fallback so a line never renders with a hole in it:
-   *   touring, touringHome, local, kids, date, dow, soundRate   the walkthrough's show (or the request it starts from)
+   *   touring, touringHome, local, kids, date, dow, soundRate, soundThen the walkthrough's show (or the request it starts from)
    *   band1, band2, band2Home, band3, bands                     the going-away bill
    *   band, paid, regular, referrer, peer, peerTown, newRoom    from the chapter's own refs and the records
    *   kept, SOLD, POLICE, BEHAVIOR                              flags; at most one cause flag is set */
@@ -143,6 +143,9 @@ SB.module('Chapters', function (SB) {
     o.kids = kids ? kids.name : 'the kids';
     o.date = day !== null ? SB.time.fmt(day, 'md') : 'that night';
     o.dow = day !== null ? SB.time.fmt(day, 'dow') : 'that night';
+    /* the door scene's pay order (B4): the house PA (crew.sound 'player') is nobody to pay, so the sound person drops out */
+    sp = w.show && w.show.crew ? w.show.crew.sound : null;
+    o.soundThen = sp === 'player' ? '' : (((sp && person(state, sp)) || o.sound) ? ((sp && person(state, sp)) || o.sound) + ', then ' : '');
     /* the name on the request's message, as the phone lists it */
     m = null;
     if (q && state.mail && isArr(state.mail.messages)) state.mail.messages.forEach(function (x) { if (x && (x.id === q.messageId || (x.refs && x.refs.requestId === q.id)) && x.fromName) m = x; });
@@ -528,6 +531,26 @@ SB.module('Chapters', function (SB) {
     story.setup = 'ASK';
     return true;
   }
+  /* The first name on offer that passes the rule, picked from the game's own seed: what a skipped name question takes. */
+  function usualName(state) {
+    var B = SB.Content && SB.Content.names && SB.Content.names.booking, list = (B && B.whole) || [], ok = list.filter(function (n) {
+      return !(SB.text && SB.text.blocked && SB.text.blocked(n));
+    });
+    return ok.length ? SB.rng.make('bookingName:' + (state.seed || '')).pick(ok) : '';
+  }
+  /* skipSetup(state): a skip sticks (round 4 recheck: the opening was skipped, and the questions came back in week 2). While the setup
+   * is still to come ('LATER'), a skipped opening settles it on the usual answers: how to play stays as the game was made
+   * (Settings has it), the day job stays on, no band, and a booking name that is still blank takes the usual one. The scene is
+   * never queued. Once it is queued ('ASK') or played, nothing here changes. -> { ok, changed } */
+  function skipSetup(state) {
+    var story = ensure(state), i, nm;
+    if (story.setup !== 'LATER') return { ok: true, changed: false };
+    story.setup = 'DONE';
+    for (i = story.cutscenes.length - 1; i >= 0; i--) if (story.cutscenes[i] && story.cutscenes[i].key === SETUP) story.cutscenes.splice(i, 1);
+    if (story.seen.indexOf(SETUP) < 0) story.seen.push(SETUP);
+    if (state.player && state.player.bookingName === '' && SB.Game && SB.Game.setBookingName) { nm = usualName(state); if (nm) SB.Game.setBookingName(state, nm); }
+    return { ok: true, changed: true };
+  }
   /* -> 'LATER' | 'ASK' | 'DONE' | null (reads only) */
   function setup(state) { var s = story0(state); return (s && s.setup) || null; }
 
@@ -611,5 +634,5 @@ SB.module('Chapters', function (SB) {
   return { check: check, nextCutscene: nextCutscene, markSeen: markSeen, list: list, aim: aim,
            /* beyond the manifest */
            /* beyond the manifest */
-           blank: blank, ensure: ensure, slots: slots, setup: setup, walk: walk, billOrder: billOrder, drops: drops, IDS: IDS, DROP_IDS: DROP_IDS };
+           blank: blank, ensure: ensure, slots: slots, setup: setup, skipSetup: skipSetup, usualName: usualName, walk: walk, billOrder: billOrder, drops: drops, IDS: IDS, DROP_IDS: DROP_IDS };
 });

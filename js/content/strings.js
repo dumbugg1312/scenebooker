@@ -359,7 +359,7 @@ SB.Content.strings = {
            BILLS: 'bills', FEE: 'fees', LOAN: 'loan', MOVE: 'moved between pots', EVENT: 'something came up', OTHER: 'other', GEAR: 'gear' },
   /* Gear (SB.Gear): what each piece is and what it does, in plain words */
   gear: {
-    have: 'You already have this.', short: 'You\'re {amount} short.', bought: '{what}: yours for {amount}.',
+    have: 'You already have this.', short: 'You\'re {amount} short.', shortBox: 'The cash box is {amount} short. Gear comes out of show money.', bought: '{what}: yours for {amount}.',
     PA:       { label: 'A better PA', blurb: 'Powered speakers and a small mixer. Houses, DIY spaces and outdoor shows sound better, because you bring the sound there.' },
     MICS:     { label: 'Mics, stands and cables', blurb: 'Three mics that work and spare cables. The sound holds up where you bring it.' },
     MONITOR:  { label: 'A monitor wedge', blurb: 'The band can hear themselves, so they play better where you bring the sound.' },
@@ -369,6 +369,27 @@ SB.Content.strings = {
     MATTRESS: { label: 'Air mattresses', blurb: 'A band on your floor sleeps fine, and having them over wears on you less.' },
     PRINTER:  { label: 'A used printer and a long stapler', blurb: 'Flyer runs cost half.' }
   },
+  /* B2: what a person offered, what they ask for back, and why an offer cannot be taken up for a show (SB.People) */
+  favour: {
+    DOOR: 'sit your door', SOUND: 'bring a PA and run sound', FLOOR: 'a floor and food for the touring band', BAND: 'their band opens',
+    why: {
+      NONE: '{name} has nothing on offer now.',
+      TAKEN: 'You took {name} up on it already.',
+      LIVE: 'That show is already played or called off.',
+      BUSY: '{name} is busy that night.',
+      DOOR: 'You already have someone on the door.',
+      SOUND: 'You already have sound lined up.',
+      FLOOR: 'No touring band is coming for that show.',
+      FLOOR_TAKEN: 'The touring band has a place to sleep already.',
+      BILL_LOCKED: 'The bill is locked.',
+      FULL: 'The bill has four bands already.',
+      ON_BILL: 'Their band is on the bill already.',
+      BAND_BUSY: 'Their band is playing that week.',
+      NO_ROOM: 'None of your shows has a spot for them yet.',
+      NO_TIME: 'It does not fit in tonight.'
+    }
+  },
+  payback: { HELP: 'help at their show', RIDE: 'a ride', SLOT: 'a spot for their band' },
   bill: { RENT: 'rent', UTILITIES: 'lights and water', CAR: 'the car', FOOD: 'groceries' },
   ladder: {
     OVERDRAFT:   { name: 'overdraft', says: 'The bank covers it and charges you for it.' },
@@ -459,9 +480,13 @@ SB.Content.strings = {
                  nothing: 'Nothing new turned up tonight.' },
     STICKERS:  { label: 'Make stickers or a zine', benefit: 'About {cost}. A little word of mouth, a regular now and then, a little more cred. Once a week.',
                  done: 'You left a stack of stickers and a zine around town, and people are talking about them.', memo: 'stickers and a zine' },
-    SHOW:      { label: 'Go to the show at {room}', benefit: 'See how the bands draw, meet whoever booked it, unwind, and raise your cred a little.',
-                 done: 'You went to {what}. You saw how the bands drew, and it took your mind off things.',
-                 any: { label: 'Go to a show in town' } },
+    SHOW:      { label: 'Go see {band} at {room}', benefit: 'Watch {band} and the rest of the bill, see how they draw, meet whoever booked it, unwind, and raise your cred a little.',
+                 benefitPlain: 'See how the bands draw, meet whoever booked it, unwind, and raise your cred a little.',
+                 done: 'You went to see {band} at {room}. You saw how the bands drew, and it took your mind off things.',
+                 doneRoom: 'You went to the show at {room}. You saw how the bands drew, and it took your mind off things.',
+                 doneAny: 'You went to a show in town. You saw how the bands drew, and it took your mind off things.',
+                 nobill: { label: 'Go to the show at {room}' },
+                 any: { label: 'Go to a show in town', band: 'Go see {band} at a show in town' } },
     OPEN_MIC:  { label: 'Go to the open mic', benefit: 'Nothing else is on tonight. A regular now and then, maybe someone new, a little less stress and a little more cred.',
                  met: 'You got talking to {name} between songs. "I come every week," {name} said. "Put something on a Thursday and I\'ll bring people."',
                  done: 'Somebody got through two songs on one guitar string and the whole room clapped like he had won something. You went home with a few new faces and a head clear of the phone.' },

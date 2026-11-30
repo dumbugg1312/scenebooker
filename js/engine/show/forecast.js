@@ -967,8 +967,16 @@ SB.module('Forecast', function (SB) {
    *   lo, hi the Call's range for the night as it would be with these choices
    *   hat    true when the door is a hat passed round: nobody is promised a number
    *   split  on a door deal, at the middle of the guess: { at, offTop, band, you } (at = paying people), else null */
+  /* B3: the bad night a player could really have: half the low end of the crowd guess, to the nearest 5 and never under 5
+   * (a low guess under 10 is halved, rounded, and never under 1). move to config */
+  var FEW = { ofLow: .5, round: 5, min: 5 };
+  function fewAt(lo) {
+    lo = Math.max(0, num(lo, 0));
+    if (lo < 10) return Math.max(1, Math.round(lo * FEW.ofLow));
+    return Math.max(FEW.min, Math.round(lo * FEW.ofLow / FEW.round) * FEW.round);
+  }
   function breakEven(state, showId, over) {
-    var show, s = {}, k, door, deal, c, hat, price, shape, f, lo, hi, mid, even = null, owed = 0, split = null, at, changed = false, X, stX, gs = null, none = null, bc = null;
+    var show, s = {}, k, door, deal, c, hat, price, shape, f, lo, hi, mid, even = null, owed = 0, split = null, at, changed = false, X, stX, gs = null, none = null, bc = null, few, ff;
     over = over || {};
     /* a bill given (a list of band ids) is read as the one Forecast.guess reads, so the crowd is the same number everywhere */
     if (Array.isArray(over.bill)) { bc = callFor(state, showId, over.bill); show = bc.show; }
@@ -989,7 +997,7 @@ SB.module('Forecast', function (SB) {
     /* the guess moves with the price, so a previewed price is forecast afresh; anything else reads the show's Call */
     c = changed && show.status !== 'PLAYED' && show.status !== 'CANCELLED' ? callOf(state, s) : (bc ? bc.c : call(state, showId));
     if (!ready(state, s) || !SB.Night || typeof SB.Night.figureAt !== 'function') {
-      return { even: null, price: price, owed: 0, lo: c.lo, hi: c.hi, shape: shape, hat: hat, split: null, guess: null, nobody: null, extras: [] };
+      return { even: null, price: price, owed: 0, lo: c.lo, hi: c.hi, shape: shape, hat: hat, split: null, guess: null, nobody: null, extras: [], few: null };
     }
     /* what is still to come that the settle cannot see yet (planned costs, usual sound): counted here so the line holds to the real receipt.
      * With nobody on sound, the usual person is put on the night in a view of the state that has them; nothing real is changed. */
@@ -1024,7 +1032,10 @@ SB.module('Forecast', function (SB) {
     gs = { at: at, offTop: f.offTop, touring: f.touring, locals: f.locals, band: f.touring, keep: f.keep, you: f.net - X.extra, door: f.door };
     if (shape === 'DOOR' && !hat) split = { at: at, offTop: f.offTop, band: f.touring + f.locals, you: f.net - X.extra };
     none = fig(0);
-    return { even: even, price: price, owed: owed, lo: c.lo, hi: c.hi, shape: shape, hat: hat, split: split, guess: gs, nobody: -(none.offTop + none.touring + none.locals + none.costs + X.extra), extras: X.list };
+    few = fewAt(c.lo);
+    ff = fig(few);
+    return { even: even, price: price, owed: owed, lo: c.lo, hi: c.hi, shape: shape, hat: hat, split: split, guess: gs, nobody: -(none.offTop + none.touring + none.locals + none.costs + X.extra), extras: X.list,
+             few: { at: few, cover: Math.max(0, -(ff.net - X.extra)) } };
   }
 
   /* dealOptions(state, showId, ask, over) -> [{ shape, guarantee, pct, band, you, nobody, even, asked }]: the deals worth putting to the touring band.
@@ -1042,7 +1053,7 @@ SB.module('Forecast', function (SB) {
       r = breakEven(state, showId, o);
       if (!r || !r.guess) return null;
       return { shape: shp, guarantee: guarantee, pct: share, band: r.guess.band, you: r.guess.you, nobody: r.nobody, even: r.even, at: r.guess.at, asked: !!asked, hat: r.hat,
-               lo: r.lo, hi: r.hi, door: r.guess.door, offTop: r.guess.offTop };
+               lo: r.lo, hi: r.hi, door: r.guess.door, offTop: r.guess.offTop, few: r.few };
     }
     function ceil5(x) { return Math.max(5, Math.ceil(x / 5) * 5); }
     /* the smallest share, in fives of a percent, that pays `floor` out of `pool`; over 100 percent means it cannot */
@@ -1073,6 +1084,12 @@ SB.module('Forecast', function (SB) {
     return out.filter(Boolean);
   }
 
+  /* worstCase(state, showId, over) -> { at, cover, price } | null: what the player covers from their own pocket if only `at` people pay (breakEven's few, with the door price) */
+  function worstCase(state, showId, over) {
+    var r = breakEven(state, showId, over);
+    return r && r.few ? { at: r.few.at, cover: r.few.cover, price: r.price } : null;
+  }
+
   /* the floor a guarantee can be lowered to without paying the band less than their ask at the guess, in dollars (fives) */
   function guaranteeFloor(state, showId, ask, shape, over) {
     var opts = dealOptions(state, showId, ask, over), i;
@@ -1081,6 +1098,6 @@ SB.module('Forecast', function (SB) {
   }
 
   return { lens: lens, usual: usual, par: par, call: call, ablate: ablate, card: card, what: what, reachStrip: reachStrip, jobLoss: jobLoss,
-           reference: reference, parOf: parOf, callOf: callOf, breakEven: breakEven, dealOptions: dealOptions, guaranteeFloor: guaranteeFloor, plannedCosts: plannedCosts,
+           reference: reference, parOf: parOf, callOf: callOf, breakEven: breakEven, worstCase: worstCase, dealOptions: dealOptions, guaranteeFloor: guaranteeFloor, plannedCosts: plannedCosts,
            promoEffects: promoEffects, flyerEfforts: flyerEfforts, nobodyCall: nobodyCall, guess: guess, owe: owe, shortNotice: shortNotice };
 });
