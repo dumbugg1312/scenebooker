@@ -680,7 +680,23 @@ SB.module('Notebook', function (SB) {
 
   function recordCall(state, rec) {
     var n = nb(state);
-    n.calls.push({ showId: rec.showId, lo: rec.lo, hi: rec.hi, heads: rec.heads, inside: !!rec.inside, week: typeof rec.week === 'number' ? rec.week : week(state) });
+    var c = { showId: rec.showId, lo: rec.lo, hi: rec.hi, heads: rec.heads, inside: !!rec.inside, week: typeof rec.week === 'number' ? rec.week : week(state) };
+    /* round 3 (Q7): the player's own call of the night at the doors (LIGHT, ABOUT or PACKED) and whether it was right; a show
+     * with no call, and every record from before the call existed, has neither field */
+    if (typeof rec.said === 'string' && rec.said) { c.said = rec.said; c.right = !!rec.right; }
+    n.calls.push(c);
+  }
+
+  /* callTally(state, n) -> { right, of }: how many of the player's last n door calls were right (n defaults to 5). Only shows
+   * where the player made a call count. Reads only. */
+  function callTally(state, n) {
+    var calls = (state && state.notebook && state.notebook.calls) || EMPTY, max = typeof n === 'number' && n > 0 ? Math.floor(n) : 5, right = 0, of = 0, i, c;
+    for (i = calls.length - 1; i >= 0 && of < max; i--) {
+      c = calls[i];
+      if (!c || typeof c.said !== 'string' || !c.said) continue;
+      of++; if (c.right) right++;
+    }
+    return { right: right, of: of };
   }
 
   function tally(state, year) {
@@ -740,6 +756,6 @@ SB.module('Notebook', function (SB) {
 
   return { init: init, est: est, range: range, narrow: narrow, reopen: reopen, learnFromShow: learnFromShow, scout: scout,
            knowledge: knowledge, mark: mark, addNote: addNote, seeTerm: seeTerm, pages: pages, entry: entry, tally: tally, weekly: weekly,
-           key: key, truth: truth, pub: pub, inPlay: inPlay, recordCall: recordCall,
+           key: key, truth: truth, pub: pub, inPlay: inPlay, recordCall: recordCall, callTally: callTally,
            knowBeef: knowBeef, beefKnown: beefKnown, knownBeefs: knownBeefs, sched: sched, setSched: setSched };
 });

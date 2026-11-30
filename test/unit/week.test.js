@@ -7,6 +7,8 @@
 //   * a new week plays by itself (no PLAN stop), and a decision handed to Week.raise during nextWeek is the first stop on Monday;
 //   * after a show played through Night.begin, next and settle (not auto), state.week.log holds NIGHT_START, SET_START and SET_END, SETTLE_LINE,
 //     SHOW_RESULT, LEARNED and TRUST records exactly once each, and Week.close reports `learned` and `people` from them;
+//   * the week's close reports the stress the frame shows (to) and the stress the desk showed before it closed (from), and the next room up
+//     has a card to show on a week with a show, with real numbers;
 //   * the scripted opening: the guided first show's first date is day 11 (the walkthrough); skipped, it is day 18 and every job of that show can be on time for a player who acts in week 0,
 //     and the Checklist bot reaches a PLAYED show by week 4 with a verdict against Par of ABOUT or better in 80 percent of seeds.
 // It needs the whole week machinery, so it runs when every module it names is a real file.
@@ -34,13 +36,13 @@ module.exports = function (t) {
 
   /* ---- the scripted opening ---- */
   H.section(t, 'opening', () => {
-    /* walked through (the default): Dana's first show is a week and a half out, and the band waits for an answer */
+    /* walked through (the default): Dana's first show is a week out, and the band waits for an answer */
     const guided = fresh(), gq = openingRequest(guided);
     t.ok(!!gq, 'a guided week 0 has the first show\'s request');
     if (gq) {
-      t.eq(gq.dates[0], 11, 'the guided first show\'s first date is day 11, a Friday');
-      t.eq(SB.time.fmt(11, 'dow'), 'Friday', 'day 11 is a Friday');
-      t.ok(gq.replyBy >= 10, 'the guided first show\'s band waits for an answer until the night before (reply by day ' + gq.replyBy + ')');
+      t.eq(gq.dates[0], 7, 'the guided first show\'s first date is day 7, a Monday, a week out');
+      t.eq(SB.time.fmt(7, 'dow'), 'Monday', 'day 7 is a Monday');
+      t.ok(gq.replyBy >= 6, 'the guided first show\'s band waits for an answer until the night before (reply by day ' + gq.replyBy + ')');
     }
     /* "I've done this before": the month-out first show, every job of it on time for a player who acts in week 0 */
     const state = H.newGame(SB, { seed: 'week-1', tutorial: false });
@@ -117,6 +119,92 @@ module.exports = function (t) {
     t.eq(SB.Week.check(state).issues.filter(i => i.jobId && SB.Jobs.get(state, i.jobId).optional).length, 0, 'the check never names an optional job as late');
   });
 
+  /* ---- the post on the day (round 4, G34; round 3's F21 came back) ----
+   * Checked first, before the fix: with the announcement made and the post ticked (PROMISED), Week.endNight on the show's own
+   * evening marked the post SKIPPED (settleShowNight skipped every open job, promises included), so RUN_SHOW found nothing
+   * to keep and the night said "No posts on the day". Now a ticked promise that rides on the night is kept on the spot. */
+  if (H.needs(t, ['Night', 'Forecast', 'Feedback', 'Rooms'], 'the post on the day')) H.section(t, 'the post on the day goes up', () => {
+    /* a confirmed show of the player's on day 2, played to its own evening. opts: announce (the announcement is made),
+       tick (the post is left ticked) */
+    function showEvening(seed, opts) {
+      const state = H.newGame(SB, { seed: seed, tutorial: false });
+      const d = draftShow(state); if (!d) return null;
+      const show = state.shows[d.showId];
+      SB.Shows.onConfirmed(state, show.id, state.clock.day);
+      show.day = 2;
+      if (!show.roomId) { const rid = Object.keys(state.rooms).filter(k => state.rooms[k].open !== false)[0]; show.roomId = rid; show.zoneId = state.rooms[rid].zoneId || 'city'; }
+      const band = SB.Bands.list(state, { local: true, active: true })[0];
+      if (band) SB.Shows.addBand(state, show.id, band.id || band, { role: 'OPEN' });
+      SB.Jobs.refreshAll(state);
+      const jobOf = type => show.jobs.map(id => state.jobs[id]).filter(j => j && j.type === type)[0] || null;
+      if (opts.announce) { const a = jobOf('ANNOUNCE'); if (a) { a.status = 'DONE'; a.doneDay = 0; } }
+      let st = null;
+      for (let g = 0; g < 200 && state.clock.day <= 2; g++) {
+        st = toEvening(state);
+        if (!st || st.kind !== 'EVENING' || state.clock.day >= 2) break;
+        SB.Week.endNight(state);
+      }
+      if (!st || st.kind !== 'EVENING' || state.clock.day !== 2) return null;
+      const post = jobOf('DAY_OF_POST');
+      if (!post) return null;
+      if (opts.tick === false) SB.Jobs.promise(state, post.id, false);
+      else if (post.status !== 'PROMISED') SB.Jobs.promise(state, post.id, true);
+      return { state: state, show: show, post: post, jobOf: jobOf };
+    }
+    function playNight(f) {
+      let stop = null;
+      for (let g = 0; g < 6 && !stop; g++) { const s = SB.Week.step(f.state); if (s.stop) stop = s.stop; }
+      if (stop && stop.kind === 'SHOW_NIGHT') SB.Night.auto(f.state, stop.showId, { settle: 'FAIR' });
+      return stop;
+    }
+
+    /* ticked, the announcement made: it goes up */
+    const f = showEvening('week-dayof', { announce: true });
+    if (!f) { t.fail('no show evening to test the post on'); return; }
+    t.eq(f.post.status, 'PROMISED', 'on the show\'s evening the post is ticked');
+    t.eq(SB.Jobs.dayOf(f.state, f.show.id).done, true, 'and the clock reads it as on');
+    const food = f.jobOf('FOOD'), fund = f.state.money.fund;
+    const r = SB.Week.endNight(f.state);
+    t.ok(ok(r), 'the night is called (' + (r && r.code) + ')');
+    t.eq(f.post.status, 'DONE', 'calling the night keeps the ticked post: it is DONE, not SKIPPED');
+    t.eq(!!(f.show.promo && f.show.promo.dayOf), true, 'show.promo.dayOf is set before the doors open');
+    t.ok(Array.isArray(r.settled) && Array.isArray(r.records), 'endNight gives the lines of what was left undone and the records of what was kept');
+    t.eq(r.records.filter(x => x.t === 'JOB_DONE' && x.type === 'DAY_OF_POST').length, 1, 'the post is one JOB_DONE record');
+    t.eq(f.state.week.log.filter(x => x.t === 'JOB_DONE' && x.type === 'DAY_OF_POST').length, 1, 'in the week\'s log once');
+    const spent = fund - f.state.money.fund;
+    if (food && food.status === 'DONE') t.ok(spent >= 0, 'the band\'s food, ticked too, is bought on the spot ($' + spent + ')');
+    const stop = playNight(f);
+    t.ok(stop && stop.kind === 'SHOW_NIGHT', 'the next step opens the doors');
+    t.eq(f.show.status, 'PLAYED', 'the night plays');
+    t.eq(f.post.status, 'DONE', 'and the post ends DONE');
+    t.eq(!!f.show.promo.dayOf, true, 'with show.promo.dayOf true');
+    t.eq(f.state.week.log.filter(x => x.t === 'JOB_DONE' && x.type === 'DAY_OF_POST').length, 1, 'RUN_SHOW does not put it up a second time');
+    if (food && food.status === 'DONE') t.eq(f.state.week.log.filter(x => x.t === 'JOB_DONE' && x.type === 'FOOD').length, 1, 'and the food is bought once');
+
+    /* unticked: left off, at the cost it always had */
+    const u = showEvening('week-dayof', { announce: true, tick: false });
+    if (u) {
+      t.eq(u.post.status, 'TODO', 'an unticked post reads TODO');
+      SB.Week.endNight(u.state);
+      t.eq(u.post.status, 'SKIPPED', 'calling the night leaves an unticked post off (SKIPPED), as before');
+      playNight(u);
+      t.eq([u.post.status, !!(u.show.promo && u.show.promo.dayOf)], ['SKIPPED', false], 'and it stays off through the night: what leaving it costs is unchanged');
+    }
+
+    /* ticked, but never announced: there is nothing to post about */
+    const n = showEvening('week-dayof', { announce: false });
+    if (n) {
+      t.eq(SB.Jobs.dayOf(n.state, n.show.id).why, 'NEEDS', 'with no announcement the post cannot go up');
+      const rn = SB.Week.endNight(n.state);
+      t.eq(n.post.status, 'SKIPPED', 'so the night skips it');
+      t.ok(rn.records.some(x => x.t === 'JOB_BLOCKED' && x.type === 'DAY_OF_POST' && x.code === 'NEEDS'), 'and says it was blocked by what it needed');
+      t.eq(!!(n.show.promo && n.show.promo.dayOf), false, 'show.promo.dayOf stays unset');
+    }
+    /* every job of the show is settled by the press, as before (clockpress.test) */
+    const open = Object.keys(f.state.jobs).filter(id => f.state.jobs[id].showId === f.show.id && ['TODO', 'PLANNED', 'PROMISED'].indexOf(f.state.jobs[id].status) >= 0 && !/^(RUN_SHOW|GO_TO_SHOW|THANKS|DEBRIEF)$/.test(f.state.jobs[id].type) && !C.JOBS[f.state.jobs[id].type].optional);
+    t.eq(open.map(id => f.state.jobs[id].type), [], 'no job of the show is left open after the night');
+  });
+
   /* ---- step ---- */
   H.section(t, 'step', () => {
     const state = fresh('week-step');
@@ -190,6 +278,47 @@ module.exports = function (t) {
     SB.Week.decide(state, 'dtest', 'REST');
     const ev = toEvening(state);
     t.ok(ev && ev.kind === 'EVENING' && ev.day === 7, 'then Monday reaches its evening without anybody pressing play');
+  });
+
+  /* ---- the close: the stress both screens show, and the next room up ---- */
+  H.section(t, 'close stress', () => {
+    const state = fresh('week-close-stress');
+    state.player.stress = 20;
+    let g = 0; while (g++ < 60) { const st = toEvening(state); if (!st || st.kind === 'END_OF_WEEK') break; SB.Week.endNight(state); }
+    t.eq(state.clock.stop && state.clock.stop.kind, 'END_OF_WEEK', 'the week reached its end');
+    const before = Math.round(state.player.stress), report = SB.Week.close(state);
+    t.eq(report.stress.from, before, 'the close reports the stress the desk showed before it closed (' + before + ')');
+    t.eq(report.stress.to, Math.round(state.player.stress), 'and the stress after the close: what the frame shows from now on');
+    t.eq(SB.Game.strip(state).stress.value, report.stress.to, 'the frame (Game.strip) and the close-out agree on the stress');
+    t.ok(report.stress.to < report.stress.from, 'a week with nothing in it takes stress off (' + report.stress.from + ' to ' + report.stress.to + '), which is why the two screens differ by a close');
+  });
+
+  if (H.needs(t, ['Night', 'Forecast', 'Feedback', 'Legacy', 'Rooms'], 'a week with a show')) H.section(t, 'close next room up', () => {
+    const checklist = require('../bots/checklist.js'), lib = require('../bots/lib.js');
+    let found = null, ranTo = 0;
+    const bot = checklist.make({ name: 'checklist-close', onNight: function (state, sb, showId) { lib.playNight(state, sb, showId, 'FAIR'); } });
+    for (let seed = 1; seed <= 6 && !found; seed++) {
+      const run = require('../bots/run.js').runGame({
+        sb: H.fresh({ packs: ['pensacola'] }), seed: 'close-room-' + seed, bot: bot, weeks: 8, city: 'pensacola',
+        hooks: { afterClose: (state, S, report) => {
+          if (found || !(report.shows || []).length) return;
+          found = { phase: state.clock.phase, report, up: S.Rooms.nextUp(state), strip: S.Game.strip(state), stress: Math.round(state.player.stress) };
+        } }
+      });
+      ranTo = seed;
+      if (!run.ok) { t.fail('a game threw: ' + run.error.message); return; }
+    }
+    if (!found) { t.fail('no show week was closed in 8 weeks by six seeds (' + ranTo + ' tried)'); return; }
+    t.eq(found.phase, 'CLOSE', 'the show week is closed');
+    t.eq(found.report.stress.to, found.stress, 'the close reports the stress the frame shows');
+    t.eq(found.strip.stress.value, found.stress, 'and so does the frame');
+    const up = found.up;
+    t.ok(!!up, 'a week with a show has a next room up for the close-out card (the first show is often at a house outside the city, whose own town has no bigger room)');
+    if (!up) return;
+    t.ok(up.name && up.cap > 0 && up.who, 'the card has a room, its size and a person: ' + up.name + ', ' + up.cap + ', ' + up.who);
+    const fill = up.wants.filter(w => w.k === 'FILL')[0];
+    t.ok(fill && typeof fill.have === 'number' && typeof fill.need === 'number' && fill.need > 0, 'the crowd it wants is real numbers (' + (fill && fill.have) + ' of ' + (fill && fill.need) + ')');
+    t.ok(up.wants.every(w => w.text && !/[{}]|undefined|NaN|null/.test(w.text + w.action)), 'every line reads clean: no hole, no NaN');
   });
 
   const NIGHT = ['Night', 'Forecast', 'Feedback', 'Legacy'];

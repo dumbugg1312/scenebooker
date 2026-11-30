@@ -52,3 +52,33 @@
 .ev-card:has(> .tr-again) .ev-title { padding-right: calc(var(--p) * 228); }
 .sb-card .ev-card { max-height: 76vh; }
 .sb-card-frame:has(.ev-card) { padding-top: 2vh; box-sizing: border-box; }
+
+/* round 3 loose ends: the word-out sheet's ticked note, the flyer-effort hint, the day-of post button on the clock */
+.wo-ticked { margin: 0 0 var(--s2); font: 700 var(--t-dense)/var(--lh-dense) var(--f-type); color: var(--ink); }
+.td-hint { margin: 2px 0 0; font: 400 var(--t-dense)/var(--lh-dense) var(--f-type); color: var(--ink); }
+.ck-daypost { font-size: inherit; text-align: center; }
+
+/* round 4 (Q5, G6, G29): the one PUT UP FLYERS row with a tick for each route, the flyer row's two buttons, the warning before a long job */
+.td-routes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--p) * 3); }
+.td-route { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--s1); }
+.td-rt { all: unset; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; gap: var(--s0); min-width: 0; padding: calc(var(--p) * 3) calc(var(--p) * 6);
+  font: 400 var(--t-body)/var(--lh-body) var(--f-type); color: var(--ink); }
+.td-rt:hover, .td-rt:focus-visible { background: var(--hl-solid, #f2d93b); color: var(--toner); }
+.td-rt:focus-visible { outline: calc(var(--p) * 3) solid var(--focus); outline-offset: calc(var(--p) * 1); }
+.td-box { display: grid; place-items: center; flex: 0 0 auto; width: calc(var(--p) * 22); height: calc(var(--p) * 22); border: calc(var(--p) * 2.5) solid var(--toner);
+  background: var(--pp-white); font: 700 calc(var(--fs) * 18)/1 var(--f-type); color: var(--toner); }
+.td-rt.is-on .td-box { background: var(--toner); color: var(--pp-bond); }
+.td-rt-name { font-weight: 700; }
+.td-rt-hrs { font: 400 var(--t-dense)/1 var(--f-mono); color: var(--ink-2); white-space: nowrap; text-transform: uppercase; }
+.td-rt[disabled], .td-rt.is-cant { cursor: default; color: var(--ink-2); }
+.td-rt[disabled]:hover { background: transparent; }
+.td-walked { flex-direction: row; flex-wrap: wrap; }
+.td-walked .td-name { text-decoration: none; color: var(--ink); font-weight: 700; }
+.td-walk-lines { flex: 1 1 100%; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--p) * 3); }
+.td-walk-lines .td-line { flex: 0 0 auto; }
+/* the flyer row: the craft mat first, the quick layout smaller beside it */
+.td-mat { margin-right: var(--s0); }
+.td-lay { font-size: calc(var(--fs) * 13); padding: calc(var(--p) * 5) calc(var(--p) * 11); background: var(--pp-bond); color: var(--toner); box-shadow: inset 0 0 0 calc(var(--p) * 2) var(--toner); }
+.td-lay:hover, .td-lay:focus-visible { background: var(--hl-solid, #f2d93b); }
+.td-lay[disabled], .td-lay.is-cant { background: #cfc9b8; color: var(--ink-2); box-shadow: none; }
+.td-over { margin: 0; font: 700 var(--t-dense)/var(--lh-dense) var(--f-type); color: var(--hot, #b42318); }

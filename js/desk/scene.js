@@ -33,7 +33,7 @@
     pause: 'PAUSE', pauseSay: 'Pause: sound, saves and settings',
     state: {
       phoneNone: 'QUIET', phone: '{n} NEED YOU', tonight: '{left} LEFT TONIGHT', new: 'NEW',
-      tin: '{total}', tinBank: 'BANK {bank}', tinDue: '{what} IN {n} DAYS', tinToday: '{what} DUE TODAY'
+      tin: '{total}', tinBank: 'CASH {bank}', tinDue: '{what} IN {n} DAYS', tinToday: '{what} DUE TODAY'
     },
     /* the first line of each thing's hover slip and its spoken name */
     tag: {
@@ -45,7 +45,7 @@
       tonightNone: 'nothing is due', tonightNext: 'next due: {what}', tonightLeft: '{left} left tonight. Next due: {what}',
       drawer: '{shows} played [?oneShow: show | shows] and {lessons} [?oneLesson: lesson | lessons] filed',
       wallNone: 'no shows coming up yet', wall: '{n} [?one: show | shows] coming up, the next {when}',
-      tin: 'fund {fund}, bank {bank}', tinBank: 'You have {bank} in the bank.', tinDue: 'fund {fund}, {what} due {when}'
+      tin: 'fund {fund}, bank {bank}', tinBank: 'You have {bank} in the cash box and the bank.', tinDue: 'fund {fund}, {what} due {when}'
     },
     /* the hover slip (js/ui/tooltip.js): what each thing on the desk is for */
     tip: {
@@ -238,7 +238,8 @@
       /* the to-do list: every job with hours on it, soonest due first */
       v.todo = [];
       (safe(function () { return SB.Jobs.todo(s); }, []) || []).forEach(function (g) {
-        (g.jobs || []).forEach(function (j) { v.todo.push({ id: j.id, showId: g.showId, label: j.label || '', due: j.due, dueLabel: j.dueLabel || '' }); });
+        /* nothing is listed as due before it is possible: a job still waiting on another (the flyer on the bill) stays off the notes */
+        (g.jobs || []).forEach(function (j) { if (j.waiting) return; v.todo.push({ id: j.id, showId: g.showId, label: j.label || '', due: j.due, dueLabel: j.dueLabel || '' }); });
       });
       v.todo.sort(function (a, b) { var da = a.due == null ? 1e9 : a.due, db = b.due == null ? 1e9 : b.due; return da - db || (a.id < b.id ? -1 : 1); });
       /* things for yourself tonight, for the to-do's spare notes */
@@ -686,8 +687,8 @@
       add('tonight', !next ? L('tag.tonightNone') : eve ? L('tag.tonightLeft', { left: left, what: next.label }) : L('tag.tonightNext', { what: next.label }),
           eve ? L('state.tonight', { left: left.toUpperCase() }) : '', eve, null);
       /* the bank is shown from night one (1.17); the fund and the bills grow in at rung 3. Drawn by the frame, bottom right */
-      add('tin', v.moneyEarly ? L('tag.tinBank', { bank: money(st.bank || 0) }) : billsNear(v) ? L('tag.tinDue', { fund: money(st.fund), what: due.label || 'bills', when: md(due.day) }) : L('tag.tin', { fund: money(st.fund), bank: money(st.bank || 0) }),
-          v.moneyEarly ? L('state.tinBank', { bank: money(st.bank || 0) }) : billsNear(v) ? (dd <= 0 ? L('state.tinToday', { what: what }) : L('state.tinDue', { what: what, n: dd })) : L('state.tin', { total: money((st.fund || 0) + (st.bank || 0)) }),
+      add('tin', v.moneyEarly ? L('tag.tinBank', { bank: money((st.bank || 0) + (st.fund || 0)) }) : billsNear(v) ? L('tag.tinDue', { fund: money(st.fund), what: due.label || 'bills', when: md(due.day) }) : L('tag.tin', { fund: money(st.fund), bank: money(st.bank || 0) }),
+          v.moneyEarly ? L('state.tinBank', { bank: money((st.bank || 0) + (st.fund || 0)) }) : billsNear(v) ? (dd <= 0 ? L('state.tinToday', { what: what }) : L('state.tinDue', { what: what, n: dd })) : L('state.tin', { total: money((st.fund || 0) + (st.bank || 0)) }),
           !v.moneyEarly && billsNear(v), 'money', {}, { hidden: true });
       return fit(quiet(ladder(list, v.s)));
     }

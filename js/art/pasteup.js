@@ -81,7 +81,7 @@
       ages: 'With no ages on it some under-age kids show up and get turned away at the door.',
       rules: 'With no house line somebody is likelier to disrespect the space.'
     },
-    doors: 'DOORS {t}', music: 'MUSIC {t}', from: 'FROM {home}', fromBand: '{name} FROM {home}', presents: '{name} PRESENTS',
+    doors: 'DOORS {t}', music: 'MUSIC {t}', from: 'FROM {home}', fromBand: '{name} FROM {home}', fromOne: '{name}, FROM {home}', presents: '{name} PRESENTS',
     allAges: 'ALL AGES', noOne: 'NO ONE TURNED AWAY', date: '{dow} {mon} {d}',
     rules: ['RESPECT THE SPACE', 'BE COOL TO THE NEIGHBORS', 'KEEP IT DOWN OUTSIDE', 'NO DRINKS OUT FRONT'],
     face: { marker: 'Marker', block: 'Block letters', stencil: 'Stencil', bubble: 'Bubble letters', drip: 'Drippy', nib: 'Pen nib',
@@ -329,16 +329,17 @@
     var out = [], bill = (spec && spec.billing) || [], tour = touring(spec), d = spec && spec.date, doors, music, need = {};
     needs(spec).forEach(function (k) { need[k] = true; });
     function add(key, role, text, o) { if (!String(text || '').trim()) return; out.push(Object.assign({ key: key, role: role, text: String(text).slice(0, MAX_TEXT), needed: !!need[role] }, o || {})); }
-    if (spec && spec.presenter) add('presenter', 'presenter', fill(WORDS.presents, { name: up(spec.presenter) }), { needed: false });
+    if (spec && spec.presenter) add('presenter', 'presenter', /\bpresents\s*$/i.test(String(spec.presenter).trim()) ? up(String(spec.presenter).trim()) : fill(WORDS.presents, { name: up(spec.presenter) }), { needed: false });
     if (bill.length) add('bands', 'bands', bill.map(function (b) { return up(b.name); }).join('\n'), { stack: true });
     if (bill.length > 1) bill.forEach(function (b, i) { add('band' + i, 'bands', up(b.name), { band: i, needed: false }); });
     tour.forEach(function (b, i) {
       if (!b.home) return;
-      add('from' + i, 'from', tour.length > 1 ? fill(WORDS.fromBand, { name: up(b.name), home: up(b.home) }) : fill(WORDS.from, { home: up(b.home) }));
+      add('from' + i, 'from', fill(tour.length > 1 ? WORDS.fromBand : WORDS.fromOne, { name: up(b.name), home: up(b.home) }));
     });
     if (spec && spec.room && spec.room.name) add('venue', 'venue', up(spec.room.name) + (spec.room.address ? '\n' + up(spec.room.address) : ''));
     if (d) add('date', 'date', fill(WORDS.date, { dow: d.dow, mon: d.mon, d: d.d }));
-    doors = spec && spec.doors ? spec.doors : '7';
+    /* the doors time comes from the show (the field the night reads), then the spec, and only then a plain 7 */
+    doors = show && show.bill && typeof show.bill.doors === 'number' && isFinite(show.bill.doors) && SB.time && SB.time.clock ? SB.time.clock(show.bill.doors) : (spec && spec.doors ? spec.doors : '7');
     add('doors', 'doors', fill(WORDS.doors, { t: doors }));
     /* the first set's time comes from the spec alone (no show), so the tray and LAY IT OUT FOR ME always say the same time */
     music = spec && spec.times && spec.times.length ? spec.times[0] : halfPast(spec && spec.doors);
@@ -499,10 +500,38 @@
   /* largest letters per role when laid out (so the doors time is never as big as the band) */
   var MAXSIZE = { bands: 210, date: 120, venue: 64, from: 46, doors: 50, music: 50, price: 54, ages: 54, rules: 34, presenter: 34, free: 56 };
 
-  function fitText(p, r, align) {
-    var t = Object.assign({}, p, { size: 100 }), b = box(t), a = Math.abs(num(p.rot, 0)) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a),
-        bw = b.w * c + b.h * s, bh = b.w * s + b.h * c, k = Math.min(r.w / bw, r.h / bh) * 0.96;
-    p.size = Math.max(4, Math.floor(Math.min(100 * k, MAXSIZE[p.role] || 80) * 10) / 10);
+  /** the text of a piece split over `n` lines of about the same length, breaking between words (G38: a long "from" line wraps rather than shrinks) */
+  function wrapTo(text, n) {
+    var words = String(text || '').replace(/\s+/g, ' ').trim().split(' '), total = words.join(' ').length, out = [], cur = '', i, goal;
+    if (n < 2 || words.length < n) return words.join(' ');
+    for (i = 0; i < words.length; i++) {
+      goal = total * (out.length + 1) / n;
+      if (cur && out.length < n - 1 && (cur + ' ' + words[i]).length > goal && (words.length - i) >= (n - out.length - 1)) { out.push(cur); cur = words[i]; }
+      else cur = cur ? cur + ' ' + words[i] : words[i];
+    }
+    out.push(cur);
+    return out.join('\n');
+  }
+  /* the size a laid-out line may drop to before it is wrapped on a second line: a little over what can be read */
+  var WRAP_BELOW = MIN_READ + 6;   // move to config
+  function fitText(p, r, align, wrap) {
+    var t, b, a = Math.abs(num(p.rot, 0)) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), bw, bh, k, best, n, txt0 = p.text;
+    function size() {
+      t = Object.assign({}, p, { size: 100 }); b = box(t); bw = b.w * c + b.h * s; bh = b.w * s + b.h * c; k = Math.min(r.w / bw, r.h / bh) * 0.96;
+      return Math.max(4, Math.floor(Math.min(100 * k, MAXSIZE[p.role] || 80) * 10) / 10);
+    }
+    p.size = size();
+    /* laid out by the game (never the player's own words): a line that would come out too small to read goes onto more lines instead */
+    if (wrap && p.size < WRAP_BELOW && String(p.text || '').indexOf('\n') < 0) {
+      best = { size: p.size, text: txt0 };
+      for (n = 2; n <= 4 && best.size < WRAP_BELOW; n++) {
+        p.text = wrapTo(txt0, n);
+        if (p.text.indexOf('\n') < 0) break;
+        k = size();
+        if (k > best.size) best = { size: k, text: p.text };
+      }
+      p.text = best.text; p.size = best.size;
+    }
     b = box(p); bw = b.w * c + b.h * s;
     p.x = align === 'l' ? r.x + bw / 2 : align === 'r' ? r.x + r.w - bw / 2 : r.x + r.w / 2;
     p.y = r.y + r.h / 2;
@@ -521,6 +550,16 @@
     return L[hash(((spec && spec.seed) || 'pu') + ':' + n) % L.length].id;
   }
 
+  /** G38: a sheet whose ink does not show on its paper gets an ink that does, so LAY IT OUT FOR ME never prints words nobody can read.
+   *  The ink the player picked stays when it reads; the first of these that reads takes its place when it does not. */
+  var SAFE_INKS = ['toner', 'ballpointBlue', 'fireRed', 'brick', 'bayouTeal', 'oliveDrab', 'copyGray'];
+  function readableSheet(sheet) {
+    var i;
+    if (inks(sheet).ok) return sheet;
+    for (i = 0; i < SAFE_INKS.length; i++) if (colors().inks[SAFE_INKS[i]] && inkOk(SAFE_INKS[i], sheet.paper)) { sheet.ink = SAFE_INKS[i]; return sheet; }
+    return sheet;
+  }
+
   /** autoLayout(paste, spec, n): a new sheet with every needed scrap laid out sanely (n: which arrangement) */
   function autoLayout(paste, spec, n) {
     n = Math.max(0, Math.floor(num(n, 0)));
@@ -530,8 +569,17 @@
     for (k = 1; k < 4; k++) { alt = layoutOnce(paste, spec, n + k); if (whole(alt)) return alt; }
     return first;
   }
+  /** openSheet(saved, made, spec, paper, ink): the sheet the craft mat opens on. The saved sheet when there is one; for a
+   *  flyer that was made without one (laid out from the to-do list) the laid-out sheet, never an empty one (round 4
+   *  recheck R3); a plain empty sheet only when no flyer was made yet. */
+  function openSheet(saved, made, spec, paper, ink) {
+    var base;
+    if (saved) return clean(saved);
+    base = empty(paper, ink);
+    return made && spec ? autoLayout(base, spec, 0) : base;
+  }
   function layoutOnce(paste, spec, n) {
-    var base = empty(paste && paste.paper, paste && paste.ink), sc = scraps(spec, null), by = {}, bill = (spec && spec.billing) || [], hf = headFace(spec),
+    var base = readableSheet(empty(paste && paste.paper, paste && paste.ink)), sc = scraps(spec, null), by = {}, bill = (spec && spec.billing) || [], hf = headFace(spec),
         oldCut = list(paste).filter(function (p) { return p.type === 'cut'; })[0], frees = list(paste).filter(function (p) { return p.type === 'text' && p.role === 'free'; }),
         cells = [], need = {}, picId, texts = [], pics = [], tapes = [];
     needs(spec).forEach(function (k) { need[k] = true; });
@@ -623,7 +671,7 @@
       if (!sc0) return;
       p = piece(sc0, spec, { font: nd.font || (sc0.role === 'bands' ? hf : null), style: nd.style, rot: nd.rot });
       if (nd.style === 'ransom') p.font = hf;
-      texts.push(fitText(p, r, nd.align || null));
+      texts.push(fitText(p, r, nd.align || null, true));
     });
     pics.forEach(function (p) {
       var b = box(p), rr = rng('tape:' + n + ':' + p.cut);
@@ -880,7 +928,7 @@
     MIN_READ: MIN_READ, MAX_PIECES: MAX_PIECES,
     empty: empty, clean: clean, faces: faces, face: face, box: box, corners: corners, aabb: aabb, toLocal: toLocal, toWorld: toWorld,
     fit: fitWidth, hitTest: hitTest, coverage: coverage, readable: readable, needs: needs, info: info, scraps: scraps, piece: piece, add: add, place: place,
-    autoLayout: autoLayout, draw: draw, need: need, fontsOf: fontsOf, inks: inks, inkOk: inkOk, headFace: headFace,
+    autoLayout: autoLayout, openSheet: openSheet, draw: draw, need: need, fontsOf: fontsOf, inks: inks, inkOk: inkOk, headFace: headFace,
     words: function () { return WORDS; }
   };
 })();

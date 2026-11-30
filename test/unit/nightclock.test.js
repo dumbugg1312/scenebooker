@@ -436,7 +436,7 @@ module.exports = function (t) {
       SB.Week.endNight(state);
     }
     if (!n || !n.show) { t.fail('the guided first show never reached its night'); return; }
-    t.eq([n.day, n.off, n.cap], [11, false, 4], 'the first show is on Friday the 11th, after work');
+    t.eq([n.day, n.off, n.cap], [7, false, 4], 'the first show is on Monday the 7th, after work');
     t.eq([n.reserved, n.left, n.used], [4, 0, 4], 'running the show takes the evening: all four hours, and no more than the day has');
     t.eq(n.stay, { max: 1, used: 0, left: 1 }, 'which is not staying up by itself');
     t.ok(last && last.reserved === 0, 'the night before had nothing reserved');
@@ -489,5 +489,332 @@ module.exports = function (t) {
     const f = SB.Week.fits(state, 0.5), s = SB.Week.spend(state, 0.5);
     t.ok(f.ok === false && f.code === 'PHASE', 'once the night is called nothing fits (' + (f.code || 'ok') + ')');
     t.ok(s.ok === false && s.code === 'PHASE', 'and nothing is spent (' + (s.code || 'ok') + ')');
+  });
+
+  /* ---- the morning mail, the skip's words and the recap card (round 3, lane w2-clock) ---- */
+  const load = require('../load.js');
+  let ui = true;
+  try { load.run('js/ui/components.js'); load.run('js/ui/nightclock.js'); } catch (e) { ui = false; t.fail('the clock\'s screen file loads in Node: ' + e.message); }
+  const NC = ui ? SB.NightClock : null;
+  const E = SB.Enums;
+
+  /* a quiet game on its first evening with a show of the player's own and as many asks as are wanted */
+  function morning(seed, n) {
+    const state = H.newGame(SB, { seed: seed, tutorial: false });
+    toEvening(state);
+    const today = state.clock.day, ids = Object.keys(state.bands).slice(0, n || 3), room = Object.keys(state.rooms)[0];
+    const show = { id: 'mm1', status: 'CONFIRMED', by: 'player', day: today + 3, roomId: room, zoneId: state.rooms[room].zoneId,
+                   bill: { slots: [], locked: false }, jobs: [] };
+    state.shows.mm1 = show;
+    return { state, today, show, ids };
+  }
+  function putAsk(state, id, bandId, showId, status, day, text, why) {
+    state.asks[id] = { id, kind: 'BAND_PLAY', toId: bandId, showId, status, payload: {}, answer: { status, day, text: text || '', why: why || null } };
+    return state.asks[id];
+  }
+  // the state the clock took when the night was called: the shows were already confirmed, so only the answers are news
+  const sn = (m, day, reads) => ({ day: day == null ? m.today : day, shows: { mm1: 'CONFIRMED', mm2: 'CONFIRMED' }, reads: reads || {} });
+  const nameOfBand = (state, id) => (state.people[id] && state.people[id].first) || state.bands[id].name;
+
+  H.section(t, 'the morning mail: strings', () => {
+    if (!ui) return;
+    const U = SB.Content.ui.nightclock;
+    ['tally', 'neverWrote', 'guessNow', 'skipTo', 'skipShow', 'skipWeekEnd', 'recapNothing', 'recapShow', 'recapNoShow'].forEach(k => t.ok(typeof U[k] === 'string' && U[k].length > 0, 'ui.nightclock.' + k + ' is there'));
+  });
+
+  H.section(t, 'the morning mail: three overnight yeses are three sheets, and one press puts them all down', () => {
+    if (!ui) return;
+    const m = morning('mail-yes', 3);
+    m.ids.forEach((b, i) => putAsk(m.state, 'ma' + i, b, 'mm1', 'YES', m.today + 1, 'Sure, we can do that night.'));
+    const sheets = NC.sheets(m.state, sn(m));
+    t.eq(sheets.length, 3, 'three answers are three sheets');
+    t.eq(sheets.map(x => x.stamp), ['YES', 'YES', 'YES'], 'each stamped YES');
+    t.eq(sheets.map(x => x.tally), ['1 of 3 in', '2 of 3 in', '3 of 3 in'], 'and the tally counts up as they land');
+    t.ok(sheets.every(x => x.t.indexOf('Sure, we can do that night.') >= 0 && x.t.indexOf(':') > 0), 'each in the sender\'s own words with the sender\'s name');
+    // the landing: the first at once, the rest one at a time; a press puts the rest down at once
+    const log = [], timers = [];
+    const L = NC.landing(3, (i, quick) => log.push([i, !!quick]), { gap: 700, later: (fn, ms) => { timers.push([fn, ms]); return timers.length; }, cancel: h => { timers[h - 1] = null; } });
+    t.eq(log, [[0, false]], 'one sheet lands at once');
+    t.eq(L.left(), 2, 'two are still to come');
+    t.eq(timers.length, 1, 'with the next one on its way');
+    L.press();
+    t.eq(log.map(x => x[0]), [0, 1, 2], 'one press and all three sheets are down');
+    t.eq(log.slice(1).map(x => x[1]), [true, true], 'with no move or sound on the two that were put down');
+    t.eq(L.left(), 0, 'nothing is left to land');
+    t.eq(timers.filter(x => x).length, 0, 'and the timer was cancelled');
+    // by the clock they land one every gap
+    const log2 = [], t2 = [];
+    NC.landing(3, i => log2.push(i), { gap: 700, later: (fn, ms) => { t2.push([fn, ms]); return t2.length; } });
+    t2[0][0]();
+    t.eq([log2.length, t2[0][1]], [2, 700], 'left alone, the second lands a gap later');
+  });
+
+  H.section(t, 'the morning mail: a no, a silence and a change of deal', () => {
+    if (!ui) return;
+    const m = morning('mail-mix', 3), who = i => nameOfBand(m.state, m.ids[i]);
+    putAsk(m.state, 'mb0', m.ids[0], 'mm1', 'YES', m.today + 1, 'Yes, we are free.');
+    putAsk(m.state, 'mb1', m.ids[1], 'mm1', 'NO', m.today + 1, 'We have a gig that night, sorry.');
+    putAsk(m.state, 'mb2', m.ids[2], 'mm1', 'NO', m.today + 1, '', 'NO_ANSWER');
+    const sheets = NC.sheets(m.state, sn(m));
+    t.eq(sheets.length, 3, 'a sheet for each');
+    t.eq([sheets[0].stamp, sheets[0].tally], ['YES', '1 of 3 in'], 'the yes is stamped and counted');
+    t.eq([sheets[1].stamp, sheets[1].tally, sheets[1].hot], ['NO', '1 of 3 in', true], 'a spoken no is stamped NO and not counted');
+    t.eq(sheets[2].t, who(2) + ' never wrote back.', 'a silence that ran out says so');
+    t.eq([sheets[2].k, sheets[2].stamp, sheets[2].tally], ['never', null, '1 of 3 in'], 'with no stamp, but the tally still says where the bill stands');
+    // answers from before the night was called are not on the morning's sheets
+    const old = NC.sheets(m.state, sn(m, m.today + 1));
+    t.eq(old.length, 0, 'what came in an earlier day is not mail again');
+    // a counter has no stamp
+    putAsk(m.state, 'mb3', m.ids[0], 'mm1', 'COUNTER', m.today + 1, 'Could we get more?');
+    t.eq(NC.sheets(m.state, sn(m)).filter(x => x.t.indexOf('Could we get more?') >= 0).map(x => x.stamp), [null], 'a change of deal is not stamped yes or no');
+  });
+
+  H.section(t, 'the morning mail: the tally counts per show', () => {
+    if (!ui) return;
+    const m = morning('mail-two', 3), room = m.show.roomId;
+    m.state.shows.mm2 = { id: 'mm2', status: 'CONFIRMED', by: 'player', day: m.today + 5, roomId: room, zoneId: m.show.zoneId, bill: { slots: [], locked: false }, jobs: [] };
+    putAsk(m.state, 'mc0', m.ids[0], 'mm1', 'YES', m.today + 1, 'Yes.');
+    putAsk(m.state, 'mc1', m.ids[1], 'mm1', 'SENT', null, '');     // out, still unanswered
+    delete m.state.asks.mc1.answer;
+    putAsk(m.state, 'mc2', m.ids[2], 'mm2', 'YES', m.today + 1, 'Yes, that works.');
+    putAsk(m.state, 'mc3', m.ids[0], 'mm2', 'YES', m.today, 'Yes, we can.');     // said yes the day the night was called
+    const sheets = NC.sheets(m.state, sn(m));
+    t.eq(sheets.map(x => x.tally), ['1 of 2 in', '2 of 2 in'], 'one show has two asks, one answered; the other has two asks, both in (one the day before)');
+  });
+
+  H.section(t, 'the morning mail: the last sheet is the show\'s change', () => {
+    if (!ui) return;
+    const m = morning('mail-change', 1), g = SB.Forecast.guess, b = SB.Forecast.breakEven;
+    const was = { lo: 20, hi: 30, even: 31, hat: false, day: m.show.day };
+    try {
+      SB.Forecast.guess = () => ({ lo: 25, hi: 38 });
+      SB.Forecast.breakEven = () => ({ even: 27, hat: false });
+      let sheets = NC.sheets(m.state, sn(m, m.today, { mm1: was }));
+      t.eq(sheets.map(x => x.k), ['change'], 'a guess that moved is a sheet');
+      t.eq(sheets[0].t, 'Crowd guess 20 to 30, now 25 to 38. Break-even 31 paid, now 27.', 'in the words of the card');
+      sheets = NC.sheets(m.state, sn(m, m.today, { mm1: { lo: 25, hi: 38, even: 27, hat: false, day: m.show.day } }));
+      t.eq(sheets.length, 0, 'nothing moved: no sheet');
+      SB.Forecast.breakEven = () => ({ even: null, hat: true });
+      sheets = NC.sheets(m.state, sn(m, m.today, { mm1: was }));
+      t.eq(sheets.length, 0, 'a door by donation has no break-even: no sheet');
+      SB.Forecast.breakEven = () => ({ even: 27, hat: false });
+      m.state.shows.mm1.door = { donation: true, suggested: 5 };
+      t.eq(NC.sheets(m.state, sn(m, m.today, { mm1: was })).length, 0, 'nor on a show whose door is by donation');
+    } finally { SB.Forecast.guess = g; SB.Forecast.breakEven = b; }
+  });
+
+  H.section(t, 'the morning mail: the tally is on every sheet about a show, the touring band and the sound person included', () => {
+    if (!ui) return;
+    const m = morning('mail-all', 3), person = Object.keys(m.state.people)[0];
+    // the touring band's terms, a local, the sound person: three answers, one show
+    m.state.asks.mt0 = { id: 'mt0', kind: 'TERMS', toId: m.ids[0], showId: 'mm1', requestId: 'rq', status: 'YES', payload: {}, answer: { status: 'YES', day: m.today + 1, text: 'We are in.' } };
+    putAsk(m.state, 'mt1', m.ids[1], 'mm1', 'YES', m.today + 1, 'Yes, we can play.');
+    putAsk(m.state, 'mt2', m.ids[2], 'mm1', 'NO', m.today + 1, 'We cannot that night.');
+    m.state.asks.mt3 = { id: 'mt3', kind: 'CREW', toId: person, showId: 'mm1', status: 'YES', payload: {}, answer: { status: 'YES', day: m.today + 1, text: 'I will run it.' } };
+    const sheets = NC.sheets(m.state, sn(m));
+    t.eq(sheets.length, 4, 'a sheet for each answer');
+    t.eq(sheets.map(x => x.tally), ['1 of 3 in', '2 of 3 in', '2 of 3 in', '2 of 3 in'], 'every one has the running tally: the touring band\'s yes counts, the no and the sound person do not add to it');
+    t.eq(sheets.map(x => x.stamp), ['YES', 'YES', 'NO', 'YES'], 'and each a YES or a NO stamp');
+  });
+
+  H.section(t, 'the morning mail: a booker\'s word about a band is news, not a yes', () => {
+    if (!ui) return;
+    const m = morning('mail-vet', 1), person = Object.keys(m.state.people)[0];
+    m.state.asks.mv0 = { id: 'mv0', kind: 'CONTACT_VET', toId: person, showId: null, status: 'YES', payload: {}, answer: { status: 'YES', day: m.today + 1, text: 'They were easy. They swept up after.' } };
+    const sheets = NC.sheets(m.state, sn(m));
+    t.eq(sheets.length, 1, 'the answer is a sheet');
+    t.eq([sheets[0].stamp, sheets[0].tally, sheets[0].hot], [null, null, false], 'with no YES stamp, no tally, and not shown as bad news');
+    t.ok(/swept up/.test(sheets[0].t), 'in their words');
+  });
+
+  H.section(t, 'the morning mail: a booker\'s word names the band it is about (round 3 verify c)', () => {
+    if (!ui) return;
+    const m = morning('mail-vet-band', 1), person = Object.keys(m.state.people)[0], band = m.state.bands[m.ids[0]];
+    m.state.requests = m.state.requests || {};
+    m.state.requests.rqv = { id: 'rqv', bandId: m.ids[0], status: 'OPEN' };
+    m.state.asks.mv1 = { id: 'mv1', kind: 'CONTACT_VET', toId: person, showId: null, requestId: 'rqv', status: 'YES', payload: { requestId: 'rqv' }, answer: { status: 'YES', day: m.today + 1, text: 'They cancelled the day of the show. I would not.' } };
+    let sheets = NC.sheets(m.state, sn(m));
+    t.ok(sheets[0].t.indexOf(band.name) >= 0, 'the sheet says which band the answer is about');
+    t.ok(/cancelled the day/.test(sheets[0].t), 'and still has their words');
+    m.state.asks.mv1.answer.text = '';
+    sheets = NC.sheets(m.state, sn(m));
+    t.ok(sheets[0].t.indexOf(band.name) >= 0, 'a booker who wrote nothing still gets the band named');
+  });
+
+  H.section(t, 'the morning mail: every morning since the night was called, the earliest first', () => {
+    if (!ui) return;
+    const m = morning('mail-days', 3), dow = x => SB.time.fmt(x, 'dow');
+    // answers arrived on two mornings (a show night sat between the evenings); the later one was asked first
+    putAsk(m.state, 'md0', m.ids[0], 'mm1', 'YES', m.today + 2, 'Yes, the second morning.');
+    putAsk(m.state, 'md1', m.ids[1], 'mm1', 'YES', m.today + 1, 'Yes, the first morning.');
+    const sheets = NC.sheets(m.state, sn(m));
+    t.eq(sheets.length, 2, 'both mornings\' answers are there');
+    t.ok(/first morning/.test(sheets[0].t) && /second morning/.test(sheets[1].t), 'the earlier morning lands first');
+    t.ok(sheets[0].t.indexOf(dow(m.today + 1) + ': ') === 0 && sheets[1].t.indexOf(dow(m.today + 2) + ': ') === 0, 'each says its weekday when they come from more than one');
+    t.eq(sheets.map(x => x.tally), ['1 of 2 in', '2 of 2 in'], 'and the tally counts up in that order');
+  });
+
+  H.section(t, 'the morning mail: the snapshot waits for a clear evening', () => {
+    if (!ui) return;
+    const m = morning('mail-state', 1), s = m.state, day = m.today;
+    const snap = { seed: s.seed, game: s, day: day - 1 };
+    t.eq(NC.slipState(s, null, { night: true }), 'none', 'no snapshot, nothing waiting');
+    t.eq(NC.slipState(s, snap, { night: true }), 'ready', 'a later evening, open and clear: the sheets go up');
+    t.eq(NC.slipState(s, snap, { night: true, cutscene: true }), 'wait', 'with the lights-out still playing over it: it waits, it is not lost');
+    t.eq(NC.slipState(s, snap, { night: false }), 'early', 'on a screen with no evening: it waits');
+    t.eq(NC.slipState(s, { seed: s.seed, game: s, day: day }, { night: true }), 'early', 'the same evening it was taken on: not yet');
+    // a week closing between the two evenings is not a reason to lose the morning (the page of the close is not an evening)
+    t.eq(NC.slipState(s, { seed: s.seed, game: s, day: day - 1 }, { night: false }), 'early', 'the close page between the two evenings leaves it as it is');
+    t.eq(NC.slipState(s, { seed: 'another', game: s, day: day - 1 }, { night: true }), 'stale', 'another game\'s snapshot is dropped');
+    t.eq(NC.slipState(s, { seed: s.seed, game: {}, day: day - 1 }, { night: true }), 'stale', 'so is one from a game that was loaded over');
+    t.eq(NC.slipState(s, { seed: s.seed, game: s, day: day - 30 }, { night: true }), 'stale', 'and one that is weeks old');
+  });
+
+  H.section(t, 'the skip: its label names where it stops, and the recap says each night', () => {
+    if (!ui) return;
+    const m = morning('mail-skip', 1), d = m.today;
+    const dow = x => SB.time.fmt(x, 'dow');
+    let w = NC.skipWords({ day: d + 3, stopDay: d + 3, why: 'SHOW', showDay: d + 3, nights: 3 });
+    t.eq(w.label, 'Skip to ' + dow(d + 3), 'SKIP TO the stop day');
+    t.eq(w.sub, 'Your show is ' + dow(d + 3) + ' ' + SB.time.fmt(d + 3, 'the'), 'and the second line names the show');
+    w = NC.skipWords({ day: d + 4, stopDay: d + 2, why: 'JOB', showDay: null, nights: 2 });
+    t.eq([w.label, w.sub], ['Skip to ' + dow(d + 2), null], 'a job that opens first is where it says; no show, no second line');
+    w = NC.skipWords({ day: d + 9, stopDay: d + 6, why: 'WEEK_END', showDay: d + 9, nights: 7 });
+    t.eq(w.label, 'Skip to the end of the week', 'a skip that runs to the week\'s close says so');
+    t.ok(w.sub && w.say.indexOf(w.sub) >= 0, 'the show line is on the spoken label too');
+
+    // the recap: a line for each night, then the show
+    m.state.week.log.push({ t: E.REC.ASK_ANSWERED, day: d + 1, kind: 'BAND_PLAY', status: 'YES', toName: 'The Rinds' });
+    m.state.week.log.push({ t: E.REC.ASK_ANSWERED, day: d + 3, kind: 'BAND_PLAY', status: 'NO', toName: 'Soft Hands', silent: true });
+    let rows = NC.recap(m.state, d, d + 3);
+    t.eq(rows.map(r => r.k), ['night', 'night', 'night', 'show'], 'a row for each night, then the show');
+    t.eq(rows[0].t, dow(d + 1) + ': The Rinds said yes.', 'a night with news says what came');
+    t.eq(rows[1].t, dow(d + 2) + ': a quiet night.', 'a night with none says it was quiet, never "nothing"');
+    t.eq(rows[2].t, dow(d + 3) + ': Soft Hands never wrote back.', 'a silence is a line');
+    t.eq(rows[3].t, 'Your show is tonight.', 'the show on the day the skip ends is tonight');
+    rows = NC.recap(m.state, d, d + 2);
+    t.eq(rows[rows.length - 1].t, 'Your show is ' + dow(d + 3) + ', in 1 day.', 'a day out says "in 1 day"');
+    rows = NC.recap(m.state, d, d + 1);
+    t.eq(rows[rows.length - 1].t, 'Your show is ' + dow(d + 3) + ', in 2 days.', 'two days out says "in 2 days"');
+    // the button named a day it did not reach: the card says where it stopped
+    rows = NC.recap(m.state, d, d + 1, { stopDay: d + 3, why: 'SHOW' });
+    t.eq(rows.map(r => r.k), ['night', 'stop', 'show'], 'a stop short of the named day has a line of its own');
+    t.eq(rows[1].t, 'It stopped on ' + dow(d + 1) + ', before ' + dow(d + 3) + ', because something came up.', 'which says both days');
+    rows = NC.recap(m.state, d, d + 3, { stopDay: d + 3, why: 'SHOW' });
+    t.eq(rows.map(r => r.k), ['night', 'night', 'night', 'show'], 'reaching it says nothing more');
+    delete m.state.shows.mm1;
+    rows = NC.recap(m.state, d, d + 1);
+    t.eq(rows[rows.length - 1].t, 'No show on the books.', 'with no show it says so');
+  });
+
+  H.section(t, 'the skip: the nights it plays end where the label says', () => {
+    if (!ui) return;
+    const state = H.newGame(SB, { seed: 'mail-skip-real', tutorial: false });
+    toEvening(state);
+    Object.keys(state.requests || {}).forEach(k => { state.requests[k].status = 'PASSED'; });
+    const today = state.clock.day, bands = Object.keys(state.bands).slice(0, 2), room = Object.keys(state.rooms)[0];
+    state.shows.sk1 = { id: 'sk1', status: 'CONFIRMED', by: 'player', day: today + 3, roomId: room, zoneId: state.rooms[room].zoneId,
+                        bill: { slots: bands.map(b => ({ bandId: b, role: 'LOCAL' })), locked: false }, jobs: [] };
+    SB.Jobs.ensure(state, 'sk1');
+    Object.keys(state.jobs).forEach(k => { if (state.jobs[k].showId === 'sk1') state.jobs[k].status = 'DONE'; });     // everything for the show is done: a quiet evening
+    const plan = SB.Week.skipPlan(state), w = plan && NC.skipWords(plan);
+    if (!plan) { t.fail('a quiet evening with a show three days out has a skip plan'); return; }
+    t.eq(w.label, 'Skip to ' + SB.time.fmt(today + 3, 'dow'), 'the label names the show\'s day');
+    const stopped = NC.playSkip(state, plan);
+    t.eq(stopped, plan.stopDay, 'and that is the day the nights end on');
+    t.eq(state.clock.stop && state.clock.stop.kind, 'EVENING', 'on an evening of its own');
+    t.eq(NC.recap(state, today, state.clock.day, plan).map(r => r.k), ['night', 'night', 'night', 'show'], 'with no "stopped early" line on the card');
+    // something that needs the player on the last evening is news: the skip halts there and the card says so
+    const s2 = H.newGame(SB, { seed: 'mail-skip-news', tutorial: false });
+    toEvening(s2);
+    Object.keys(s2.requests || {}).forEach(k => { s2.requests[k].status = 'PASSED'; });
+    const t2 = s2.clock.day, b2 = Object.keys(s2.bands).slice(0, 2), r2 = Object.keys(s2.rooms)[0];
+    s2.shows.sk2 = { id: 'sk2', status: 'CONFIRMED', by: 'player', day: t2 + 4, roomId: r2, zoneId: s2.rooms[r2].zoneId, bill: { slots: b2.map(b => ({ bandId: b, role: 'LOCAL' })), locked: false }, jobs: [] };
+    SB.Jobs.ensure(s2, 'sk2');
+    Object.keys(s2.jobs).forEach(k => { if (s2.jobs[k].showId === 'sk2') s2.jobs[k].status = 'DONE'; });
+    const p2 = SB.Week.skipPlan(s2);
+    const real = SB.Mail.needsYou;
+    try {
+      SB.Mail.needsYou = st => (s2.clock.day >= t2 + 3 ? [{ id: 'x' }] : real.call(SB.Mail, st));
+      const at = NC.playSkip(s2, p2);
+      t.eq(at, t2 + 3, 'a message that needs an answer on the evening before the named day stops the skip there');
+      t.eq(NC.recap(s2, t2, at, p2).map(r => r.k), ['night', 'night', 'night', 'stop', 'show'], 'and the card says it stopped before the day the button named');
+    } finally { SB.Mail.needsYou = real; }
+  });
+
+  H.section(t, 'a quiet night: the stale nudge only when an ask is out', () => {
+    if (!ui) return;
+    const pool = SB.Content.ui.nightclock.quietLines.mentor, tagged = pool.filter(x => typeof x === 'object');
+    t.eq(tagged.length, 1, 'one mentor line is tagged as needing an ask out');
+    t.eq(tagged[0].needs, 'ASK_OUT', 'with the tag ASK_OUT');
+    const m = morning('mail-quiet', 1);
+    Object.keys(m.state.asks).forEach(k => { m.state.asks[k].answer = m.state.asks[k].answer || { status: 'NO', day: m.today }; });
+    t.eq(NC.asksOut(m.state), false, 'nothing is out');
+    const free = NC.quietPool(pool, m.state);
+    t.eq(free.length, pool.length - 1, 'with nothing out the tagged line is left out of the pool');
+    t.ok(free.every(x => typeof x === 'string'), 'and the pool is plain text');
+    m.state.asks.mq1 = { id: 'mq1', kind: 'BAND_PLAY', toId: m.ids[0], showId: 'mm1', status: 'SENT', payload: {} };
+    t.eq(NC.asksOut(m.state), true, 'an ask with no answer is out');
+    t.eq(NC.quietPool(pool, m.state).length, pool.length, 'and then the whole pool is there');
+    // a taken-back ask is not out
+    m.state.asks.mq1.status = 'WITHDRAWN';
+    t.eq(NC.asksOut(m.state), false, 'an ask taken back is not out');
+    // whatever the day, a quiet night with nothing out never picks it
+    let hit = 0;
+    for (let d = 0; d < 120; d++) { m.state.clock.day = d; const line = NC.quietLine(m.state); if (/written back yet/.test(line)) hit++; }
+    t.eq(hit, 0, 'across 120 quiet nights with nothing out, the nudge never comes up');
+  });
+
+  H.section(t, 'the day-of post: the clock offers it on show day, once', () => {
+    if (!ui || !NC || !NC.dayPost) return;
+    const m = morning('day-post', 1);
+    t.eq(NC.dayPost(m.state), null, 'no show tonight: no button');
+    const real = SB.Jobs.dayOf, hours = SB.Week.canDoNow;
+    const sid = Object.keys(m.state.shows)[0];
+    if (!sid) return;
+    const sh = m.state.shows[sid]; sh.status = 'CONFIRMED'; sh.day = m.state.clock.day;
+    try {
+      SB.Jobs.dayOf = () => ({ jobId: 'j-x', done: false, can: true, hours: 0 });
+      SB.Week.canDoNow = () => ({ ok: true, hours: 0.5 });
+      const p = NC.dayPost(m.state);
+      t.ok(p && p.jobId === 'j-x' && p.showId === sid && p.hours === 0.5, 'when it is not done and can be done, the clock offers it with its time');
+      SB.Jobs.dayOf = () => ({ jobId: 'j-x', done: true, can: true, hours: 0 });
+      t.eq(NC.dayPost(m.state), null, 'done: the button goes');
+      SB.Jobs.dayOf = () => ({ jobId: 'j-x', done: false, can: false, hours: 0 });
+      t.eq(NC.dayPost(m.state), null, 'cannot be done yet: no button');
+    } finally { SB.Jobs.dayOf = real; SB.Week.canDoNow = hours; }
+  });
+
+  /* round 4 (Q8, G2): with a skip on offer, CALL IT A NIGHT and the skip are side by side in one row, the call first */
+  H.section(t, 'the clock: the skip sits beside the call', () => {
+    if (!ui || !NC || !NC.group) return;
+    const node = (tag, attrs, kids) => ({ tag, attrs: attrs || {}, kids: [].concat(kids === undefined || kids === null ? [] : kids).filter(Boolean) });
+    const all = (n, out) => { out = out || []; out.push(n); (n.kids || []).forEach(k => k && typeof k === 'object' && all(k, out)); return out; };
+    const fkOf = n => n.attrs && n.attrs.data && n.attrs.data.fk;
+    const realH = SB.UI.h, realGame = SB.UI.game, realLamp = SB.UI.lamp;
+    try {
+      SB.UI.h = node;
+      const state = H.newGame(SB, { seed: 'clock-pair', tutorial: false });
+      toEvening(state);
+      Object.keys(state.requests || {}).forEach(k => { state.requests[k].status = 'PASSED'; });
+      const today = state.clock.day, bands = Object.keys(state.bands).slice(0, 2), room = Object.keys(state.rooms)[0];
+      state.shows.sk1 = { id: 'sk1', status: 'CONFIRMED', by: 'player', day: today + 3, roomId: room, zoneId: state.rooms[room].zoneId,
+                          bill: { slots: bands.map(b => ({ bandId: b, role: 'LOCAL' })), locked: false }, jobs: [] };
+      SB.Jobs.ensure(state, 'sk1');
+      Object.keys(state.jobs).forEach(k => { if (state.jobs[k].showId === 'sk1') state.jobs[k].status = 'DONE'; });
+      SB.UI.game = () => state;
+      SB.UI.lamp = { label: () => ({ key: 'night', text: 'call it a night' }) };
+      const plan = SB.Week.skipPlan(state);
+      if (!plan) { t.fail('a quiet evening with a show three days out has a skip plan'); return; }
+      const g = NC.group(SB.Week.tonight(state)), nodes = all(g);
+      const rows = nodes.filter(n => n.attrs && n.attrs.class === 'ck-pair');
+      t.eq(rows.length, 1, 'one row holds the pair');
+      t.eq((rows[0].kids || []).map(fkOf), ['callnight', 'skip'], 'the call first, the skip beside it, both with their keys');
+      t.eq(nodes.filter(n => fkOf(n) === 'callnight').length, 1, 'and there is only one CALL IT A NIGHT');
+      // no skip on offer: the call stands alone
+      const real = SB.Week.skipPlan;
+      try { SB.Week.skipPlan = () => null; const solo = NC.group(SB.Week.tonight(state)); t.eq([fkOf(solo), all(solo).filter(n => n.attrs && n.attrs.class === 'ck-pair').length], ['callnight', 0], 'with no skip the call is alone'); }
+      finally { SB.Week.skipPlan = real; }
+    } finally { SB.UI.h = realH; SB.UI.game = realGame; SB.UI.lamp = realLamp; }
   });
 };

@@ -81,6 +81,7 @@
   function scrollbar(el) {
     var bar, thumb, drag = null, ro = null;
     if (!D || !el || !el.parentNode) return null;
+    if (el._pzBar) { el._pzBar.place(); return el._pzBar; }   // already has one: just put it right
     el.classList.add('pz-scroll');
     thumb = D.createElement('div'); thumb.className = 'pz-sb-thumb';
     bar = D.createElement('div'); bar.className = 'pz-sb'; bar.setAttribute('aria-hidden', 'true'); bar.appendChild(thumb);
@@ -119,7 +120,34 @@
     });
     place();
     setTimeout(place, 60); setTimeout(place, 400);
-    return { place: place };
+    el._pzBar = { place: place };
+    return el._pzBar;
+  }
+
+  /* any box in the game that really scrolls up and down and has no drawn bar yet gets one; the browser's own bars are
+     hidden game-wide in css/finish.css. Looked for after the page changes, at most a few times a second. */
+  var sweepT = null;
+  function sweep() {
+    sweepT = null;
+    var root = D && D.querySelector('main') || (D && D.body), els, i, el, cs;
+    if (!root) return;
+    els = root.querySelectorAll('*');
+    for (i = 0; i < els.length; i++) {
+      el = els[i];
+      if (el._pzBar || el.scrollHeight <= el.clientHeight + 2 || !el.clientHeight) continue;
+      cs = getComputedStyle(el);
+      if (!/(auto|scroll)/.test(cs.overflowY)) continue;
+      try { scrollbar(el); } catch (e) { /* fine */ }
+    }
+  }
+  function soon() { if (!sweepT) sweepT = setTimeout(sweep, 250); }
+  if (D && W && typeof MutationObserver === 'function') {
+    var go = function () {
+      try { new MutationObserver(soon).observe(D.body, { childList: true, subtree: true }); } catch (e) { /* fine */ }
+      W.addEventListener('resize', soon);
+      soon();
+    };
+    if (D.body) go(); else D.addEventListener('DOMContentLoaded', go);
   }
 
   /* ---------------- job 5: every screen leaves with a move ---------------- */

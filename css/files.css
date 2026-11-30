@@ -60,3 +60,4 @@
 .fl-patch-name { font: 400 calc(var(--fs) * 16)/1.1 var(--f-gothic); letter-spacing: .06em; }
 .fl-patch.is-faint .fl-patch-cloth { background: transparent; color: rgba(0, 0, 0, .45); border-color: rgba(0, 0, 0, .4); outline: none; box-shadow: none; }
 .fl-patch-hint { font-style: italic; opacity: .75; max-width: 16em; }
+.fl-calls { margin: 0 0 calc(var(--p) * 10); }

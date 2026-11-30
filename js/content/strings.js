@@ -102,6 +102,8 @@ SB.Content.strings = {
       TALKED: ['This one\'s going to come up again.', 'People were still out front an hour after.'],
       PACKED: ['Packed. You turned away {turned} people at the door. That\'s a room you\'ve outgrown, or a door price you could raise.',
                'The room was full and {turned} more couldn\'t get in. Next time that\'s either a bigger room or a higher door.'],
+      PACKED_IN: ['The room was over full and you let everybody in, so it was shoulder to shoulder by the last band.',
+                  'Packed. You let everyone in past what the room holds, and it was shoulder to shoulder.'],
       EMPTY:  ['Hardly anyone came. It happens to every booker, and it usually tells you something about the date or the word of mouth.']
     },
     word: { ROUGH: 'rough', THIN: 'thin', HELD: 'held', GOOD: 'good', TALKED: 'talked-about', WALL: 'talked-about' }
@@ -238,6 +240,37 @@ SB.Content.strings = {
     challenge: 'Somebody wants a date you\'re holding. Answer them before you play.',
     replyBy: '{band|A band} needs an answer by {dow}, and your phone is off that day.'
   },
+  /* round 3 (B3, Q8): the next room up card, the nearest patches, what the gear buys */
+  nextUp: {
+    stage: { SOUR: 'someone to keep an eye on', STRANGER: 'someone worth a try', WORKING: 'someone who shows up', TRUSTED: 'someone they can count on', ALLY: 'a friend' },
+    FILL:  { text: '{who} wants to see you fill a room past {need}. Your best is {have}.',
+             action: 'Book a bill that fills a room like {best}.' },
+    SHOWS: { text: '{who} wants to see {need} nights from you that went well. You have {have}.',
+             action: 'Book another night in town and make it a good one.' },
+    RENT:  { text: '{room} wants {need:money} up front. You have {have:money}.',
+             action: 'Put away {gap:money} more before you ask.' },
+    TRUST: { text: '{who} still sees you as {have}. They will book you once they see you as {need}.',
+             action: 'Run a night that goes fine and pay everyone what you promised.',
+             done: '{who} knows you well enough.' }
+  },
+  joinShow: {
+    joined: '{band} are on the bill for {night}.',
+    full: 'There are four bands on that bill already.',
+    gone: 'That request is closed.'
+  },
+  patchNear: {
+    YOU_ARE_THE_DOOR: 'WORK THE DOOR: {have} of {need} shows',
+    ANSWER_EVERYONE: 'ANSWER EVERYONE: {have} of {need} weeks',
+    FLYER_SAME_DAY: 'FLYER THE DAY YOU CONFIRM: {have} of {need} shows',
+    SECOND_TO_LAST: 'TOURING BAND SECOND TO LAST: {have} of {need} shows',
+    DONE_BY_1030: 'DONE BY 10:30: {have} of {need} shows',
+    SAME_ROOM_25: 'SAME ROOM: {have} of {need} shows',
+    SHOWS_50: '50 SHOWS: {have} of {need}',
+    SHOWS_100: '100 SHOWS: {have} of {need}',
+    SHOWS_250: '250 SHOWS: {have} of {need}',
+    TEN_YEARS: 'TEN YEARS: {have} of {need} weeks'
+  },
+
   refuse: {
     NOT_VETTED: 'Look into them first. Nobody gets booked until you have.',
     PHASE: 'Not now.',
@@ -250,7 +283,7 @@ SB.Content.strings = {
     LOCKED: 'That\'s already set. Changing it now costs more than it\'s worth.',
     LOCKED_PAID: 'That was paid for when the date was confirmed, and it can\'t be taken back now.',
     STAGE: 'Nobody\'s offering that to you yet.',
-    RELATIONSHIP: 'They don\'t know you well enough to say yes to that.',
+    RELATIONSHIP: 'They don\'t know you well enough yet. After a show or two that goes fine, they\'ll talk.',
     NO_MONEY: 'There isn\'t enough money for that.',
     ALREADY: 'That\'s already done.',
     FIRST_SHOW: 'Do the first show first.',
@@ -273,7 +306,7 @@ SB.Content.strings = {
     early: 'Too early for that. It opens {day}.',
     nightOver: 'You called it a night. That waits for tomorrow.',
     atWork: 'You\'re at work. That waits till you\'re home tonight.',
-    stayedUp: 'You stayed up {hours} past your night. Tomorrow starts {hours} short.',
+    stayedUp: 'That ran {hours} past your night. Tomorrow starts {hours} short.',
     half: 'half an hour', one: 'an hour', many: '{n} hours'
   },
 
@@ -628,6 +661,11 @@ SB.Content.strings = {
     strangerContact: { term: 'a stranger', short: 'Someone you have not worked with yet.',
                        long: 'They do not know you, so they want a clear offer and a clear date.', example: '' },
     callItANight: { term: 'call it a night', short: 'End tonight and go to sleep. This is how time moves.',
-                    long: 'Answers to your texts come in overnight. Nothing changes until you call it a night.', example: '' }
+                    long: 'Answers to your texts come in overnight. Nothing changes until you call it a night.', example: '' },
+    /* round 4 (G40): the two words on the YOU page of the ratings that had no plain words yet */
+    wordInTown: { term: 'word in town', short: 'How much people around town are talking about your shows right now.',
+                  long: 'It goes up after a good night people tell their friends about, and it drifts back down in a week or two with no show.', example: '' },
+    vibe: { term: 'the vibe', short: 'How the room felt toward you while you ran the night.',
+            long: 'Keeping things calm and speaking up when somebody is being rude raises it. Letting things slide lowers it, and a good one makes trouble less likely.', example: '' }
   }
 };

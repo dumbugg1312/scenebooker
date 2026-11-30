@@ -63,17 +63,15 @@ SB.Content.story = {
      * 25 words at most. '<stage>_OFF' is said in place of the stage's line on the first day off (the ten hours). */
     steps: {
       TIME: {
-        text: "Booking is mostly waiting on people and finding the hours to do your part. The clock is how you see both.",
+        text: "Booking is mostly waiting on people and finding the hours to do your part. The clock shows both, and the show date keeps coming.",
         stages: {
-          B1: "Before anything else, look at the clock down here. You play this one night at a time, after work.",
-          B2: "Everything you do costs time. A text takes half an hour, and a flyer run can take two. The clock shows what's left.",
-          B3: "A work night gives you four hours after your shift. A day off gives you ten, so save the big stuff for those.",
-          B4: "Nobody answers right away. Bands and rooms write back overnight or later, so send things early and then call it a night.",
-          B5: "The show date keeps coming whether you're ready or not. A flyer that goes up early gets you more people. Okay, your phone."
+          B1: "Look at the clock down here. You play one night at a time, after work, and everything you do costs time.",
+          /* names both ways out of the lesson (round 4, G3): GOT IT, or calling the night (SB.Week.endNight tells SB.Tutorial) */
+          B2: "Work nights are four hours and days off are ten. Bands answer overnight, so send things early. Press GOT IT, or call it a night."
         }
       },
       REQUEST: {
-        text: "Most shows start with a band asking you for a night. {touring} are from {touringHome}, and a week and a half is doable.",
+        text: "Most shows start with a band asking you for a night. {touring} are from {touringHome}, and a week out is enough time.",
         nudge: "hey, you there? {touring} wrote you about {dow}. pick up the phone and read it",
         stages: {
           READ: "{touring} wrote you asking for {dow}, {date}. Pick up the phone and open their message."
@@ -86,7 +84,7 @@ SB.Content.story = {
           LISTEN: "Before you say anything back, listen to {touring}. You should know what you're putting your name on.",
           PAGE: "Now look at their page and their old flyers. You're checking how they talk about people, not only where they've played.",
           AROUND: "Ask around about {touring}. Somebody in {touringHome} knows them and will tell you straight. The answer comes in the morning.",
-          WAIT: "You've done what you can about {touring} tonight. The answer comes in the morning, so call it a night."
+          WAIT: "The answer comes in the morning. Use your hours on the to-do list, or call it a night."
         }
       },
       ROOM: {
@@ -94,12 +92,13 @@ SB.Content.story = {
         nudge: "still no room? text {host} about {dow} before you tell {touring} anything",
         stages: {
           ASK: "They came back clean. Text {host} and ask if {room} is free {dow}, since a house has no calendar.",
-          WAIT: "{host} will text you back in the morning. There's nothing else to do for the show tonight, so call it a night."
+          WAIT: "{host} hasn't answered yet. There's nothing else to do for the show tonight, so call it a night."
         }
       },
       TAKE: {
         text: "Once the room says yes, tell the band right away. Then you're done hitting people up for now, and the rest happens in the notebook.",
         nudge: "{host} said yes. take the night and tell {touring} before somebody else grabs it",
+        nudges: { TELL: "the night's yours. tell {touring} it's on before they book somewhere else" },
         stages: {
           TAKE: "{host} says {dow} is open. Take it. When the room says yes, the night is yours, no more back and forth.",
           TELL: "The night's yours. Now tell {touring} it's on. Send their own ask as the deal, it's a fair one.",
@@ -107,24 +106,25 @@ SB.Content.story = {
         }
       },
       DRAFT: {
-        text: "Build the bill before you ask anybody. Kids bring friends early, {touring} play to a full room, {local} keep people there.",
-        nudge: "how's the bill? {kids} first, {touring} second, {local} last, in your notebook",
+        text: "Build the bill before you ask anybody. The usual order is smaller locals first, the touring band second to last and the biggest local closing.",
+        nudge: "how's the bill? {kids} first, {touring} second to last, {local} closing, in your notebook",
         wrong: "That order sends half the room home early. Play {kids}, then {touring}, then {local}.",
         wrongSHORT: "Three bands make a night. With two, people show up late and leave early. Put a third band on the bill next time.",
         stages: {
-          DRAFT: "In your notebook, put {kids} first, {touring} second and {local} last.",
-          ORDER: "Fix the order: {kids}, then {touring}, then {local}. Moving bands costs nothing."
+          DRAFT: "In your notebook, put {kids} first, {touring} second to last and {local} closing, the usual order.",
+          ORDER: "Fix the order: smaller local first, {touring} second to last, biggest local closing. Moving bands costs nothing."
         }
       },
       ASKS: {
         text: "Ask the locals once the bill makes sense. Checking their schedule first saves you an ask on a band that's already busy.",
         nudge: "did you ask {local} and {kids} yet? and somebody still has to run sound",
+        nudges: { SOUND: "the bands are asked. somebody still has to run sound, so text {sound}" },
         stages: {
           LOCAL: "Ask {local} to close. People come out for them any night, and they're happy with a cut of the door.",
           KIDS: "Ask {kids} to open. Their friends come early, so the room's already full for {touring}.",
           BAND: "Ask the rest of the bill. Every band you put on the page has to say yes before the flyer goes up.",
           SOUND: "Somebody has to bring the PA and run it. Text {sound}. It's {soundRate:money} a night, and {sound} has never missed a show.",
-          WAIT: "Everybody's asked. Answers come tomorrow or the day after, so there's nothing to do but call it a night."
+          WAIT: "Everybody's asked. Answers come tomorrow or the day after, so call it a night."
         }
       },
       FLYER: {
@@ -144,6 +144,8 @@ SB.Content.story = {
         nudge: "the flyer won't do anything sitting on your desk. get the word out early, people make plans",
         stages: {
           PICK: "These are the ways to spread the flyer. The ones that fit this show are ticked, so untick any you won't do, then press DONE.",
+          /* the same step while that sheet is not on screen: say how to open it, never "press DONE" at nothing */
+          PICK_SHUT: "The flyer's made. Open the to-do list and press HOW YOU GET THE WORD OUT to pick the ways to spread it.",
           FIRST: "Open the to-do list and get the word out early, because people make plans. Do whatever's due soonest tonight.",
           MORE: "Do one more tonight if it fits. Every job says how long it takes and the day it should be done by.",
           FOR_YOU: "That's the show taken care of for tonight. If you've got hours left, pick something for yourself off the list.",
@@ -157,8 +159,10 @@ SB.Content.story = {
         nudge: "you've still got mail you haven't answered. even a no is better than nothing",
         stages: {
           JOBS: "There's still word to get out, and it fits tonight. Open the to-do list and do what's due soonest.",
-          PLAY: "Nothing left to book until the show. Answer any mail that comes in, then skip ahead on the clock or call it a night.",
-          PLAY_OFF: "Days off you get ten hours. Answer any mail that came in, and the rest of the night is yours.",
+          PLAY: "Nothing's left to book yet. Use the evening on the to-do list, or skip ahead on the clock or call it a night.",
+          /* the same stage when the clock has no skip button tonight (something is still open or on its way) */
+          PLAY_CALL: "Nothing's left to book yet. Use the evening on the to-do list, or call it a night.",
+          PLAY_OFF: "You've got ten hours today. Answer any mail that came in, and use the rest on the to-do list.",
           EVE: "The show's tomorrow. Do whatever's still open tonight, then call it a night."
         }
       },
@@ -229,21 +233,25 @@ SB.Content.story = {
       WORD_MORE: "done tonight's job for getting the word out",
       WAIT_JOBS: "done tonight's job for getting the word out"
     },
-    /* The one line on a greyed desk object during the walkthrough (SB.Tutorial.deskWhy): when it opens. `later` is for
-     * everything that comes out after the first show. */
+    /* The one line on a greyed desk object during the walkthrough (SB.Tutorial.deskWhy): when it opens, and what to press
+     * to open it (round 4, Q2: a lock names its key). `later` is for everything that comes out after the first show. */
     deskWhy: {
-      phone: "Opens once you've got the hang of the clock.",
-      notebook: "Opens once the room says yes and the band knows.",
-      paper: "Opens once every band on the bill says yes.",
-      tonight: "Opens once the flyer is printed.",
-      drawer: "Opens after the show, once you've filed a lesson.",
+      phone: "Opens when you press GOT IT on the clock note, or when you call it a night.",
+      notebook: "Opens once a room has said yes and you've told the band it's on. Both happen on the phone.",
+      paper: "Opens once every band on the bill has said yes. You ask them in the notebook.",
+      tonight: "Opens once you've started looking into the band. Open their message on the phone.",
+      drawer: "Opens after your first show, once you keep a lesson from the feed or the ratings.",
       later: "Comes out after your first show."
     },
     /* After the guided show (or a skipped one): one text from {outgoing} the first time each hard thing happens, so a
      * new player (a twelve-year-old, say) hears what happened, why, and what to try. Shown once each, by js/ui/story.js
      * (firsts()). First line says what to do; the color comes after. Asked for 2026-11-21. */
     after: {
-      LATE: "Your {date} show is {n} days out and it's still {missing}. Do that tonight before anything else. When you let a show slide like that, fewer people come.",
+      LATE: "Your {date} show is {n} days out and it still {missing}. Do that tonight before anything else. When you let a show slide like that, fewer people come.",
+      /* the same warning when tonight cannot fix it: an answer is out, the hours are gone, or a room is too late to ask */
+      LATE_WAIT: "Your {date} show is {n} days out and it still {missing}. Somebody has to answer you first, so there's nothing to do about it tonight. Call it a night and check your phone in the morning.",
+      LATE_HOURS: "Your {date} show is {n} days out and it still {missing}. You're out of hours tonight, so do that first thing tomorrow before anything else.",
+      LATE_SOON: "Your {date} show is {n} days out and it still has no room. That's too late to ask for one, because a show needs at least {min} days to come together. Pick a later night for the next one.",
       LOSS: "You lost {amount} on {date}. That happens to everybody, I promise. Not enough people came to cover what the night cost. Next time you could try a door deal instead of a guarantee, add a band people here already like, or spend a few more nights getting the word out.",
       NO_ROOM: "{name} said no to the room. You can ask a different room, or ask {name} about another night. Places usually say no because they're already booked or they don't know you yet.",
       NO_BAND: "{name} said no. That happens a lot, so don't take it personally. Their text usually says why: they're busy that night, it's too soon, the money's too low, or they just don't know you yet. Ask another band tonight.",

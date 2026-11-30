@@ -307,21 +307,63 @@ SB.module('Bands', function (SB) {
   }
 
   /* How a yes looks, in a word for the ask row (fix list 2.19): LIKELY, GOOD, EVEN or LONG; BOOKED when they are out
-   * that night; OWN for the player's own band. No numbers leave here. */
+   * that night; OWN for the player's own band. No numbers leave here.
+   * Round 3 (F3, F27): the word reads the short-notice slope, and `why` gives the one or two real reasons under it:
+   * [{ k, text, dir }] with dir -1 for what hurts and 1 for what helps, the biggest hurt first; when nothing hurts,
+   * the single strongest help. The lines are SB.Content.card.read (js/content/events-card.js). */
+  var SLOT_SAY = { OPEN: 'open', MIDDLE: 'play the middle', CLOSE: 'close' };
+  var SLOT_HAVE = { OPEN: 'opening', MIDDLE: 'in the middle', CLOSE: 'closing' };
+  var PAID_OVER_WEEKS = 26;                      // how long "you paid them over last time" stays on the roster
+  var HURTS = 0.05;                              // a part under -HURTS is a reason; smaller is noise
+  var READ_OF = { short: 'SHORT_NOTICE', bill: 'BILL_MISMATCH', slot: 'SLOT', busy: 'PLAYING_LOTS', worn: 'PLAYED_OUT',
+                  stiffed: 'STIFFED', tours: 'ON_THE_ROAD', money: 'MONEY', room: 'ROOM' };
+
+  function paidOver(state, b) {
+    var p = b.hid ? b.hid.paidOver : null;
+    return !!(p && typeof p === 'object' && typeof p.week === 'number' && week(state) - p.week < PAID_OVER_WEEKS);
+  }
+
+  function readLine(state, b, show, j, key) {
+    var slots = bandSlots(state, b, show, { want: SLOT_SAY[j.want] || '', asked: SLOT_HAVE[j.asked] || '' });
+    if (!slots.touring) slots.touring = j.topName || 'the rest of the bill';
+    return { k: key, text: say(state, 'card.read.' + key, slots), dir: (key === 'PAID_OVER' || key === 'BILL_FIT' || key === 'ROOM_GOOD' || key === 'KNOWS_YOU') ? 1 : -1 };
+  }
+
+  /* the reasons under the word: what hurts (most first, at most two), else the one thing that helps most */
+  function reasons(state, b, show, j) {
+    var P = j.parts || {}, hurt = [], help = [], out;
+    Object.keys(READ_OF).forEach(function (k) {
+      var v = P[k] || 0;
+      /* a slot they did not ask for costs them the slot bonus even when it is no insult: say so, so moving them shows */
+      if (k === 'slot' && j.asked !== j.want) v = Math.min(v, 0) - (C.YES.slot || 0);
+      if (v < -HURTS) hurt.push({ k: READ_OF[k], v: v });
+    });
+    hurt.sort(function (x, y) { return x.v - y.v || (x.k < y.k ? -1 : 1); });
+    out = hurt.slice(0, 2).map(function (h) { return readLine(state, b, show, j, h.k); });
+    if (out.length >= 2) return out;
+    if (paidOver(state, b)) { out.push(readLine(state, b, show, j, 'PAID_OVER')); return out; }
+    if (out.length) return out;
+    if ((P.bill || 0) > HURTS) help.push({ k: 'BILL_FIT', v: P.bill });
+    if ((P.room || 0) > 0) help.push({ k: 'ROOM_GOOD', v: P.room });
+    if ((P.trust || 0) > HURTS) help.push({ k: 'KNOWS_YOU', v: P.trust });
+    help.sort(function (x, y) { return y.v - x.v || (x.k < y.k ? -1 : 1); });
+    return help.slice(0, 1).map(function (h) { return readLine(state, b, show, j, h.k); });
+  }
+
   function yesWords(state, bandId, showId, slot) {
     var b = getBand(state, bandId, 'Bands.yesWords'), show = showId && state.shows ? state.shows[showId] : null, f, j, tv, k;
-    if (b.isPlayer) return { k: 'OWN', yes: 1 };
+    if (b.isPlayer) return { k: 'OWN', yes: 1, why: [] };
     if (!show) return null;
-    if (!isFreeExcept(state, b, show.day, show.id)) return { k: 'BOOKED', yes: 0 };
+    if (!isFreeExcept(state, b, show.day, show.id)) return { k: 'BOOKED', yes: 0, why: [] };
     /* the guided first show: a band the texts name will say yes (SB.Tutorial.rig), so the row does not call it a long shot */
-    if (SB.Tutorial && SB.Tutorial.rig && SB.Tutorial.rig(state, { kind: 'BAND_PLAY', toId: bandId, showId: showId })) return { k: 'LIKELY', yes: 1 };
+    if (SB.Tutorial && SB.Tutorial.rig && SB.Tutorial.rig(state, { kind: 'BAND_PLAY', toId: bandId, showId: showId })) return { k: 'LIKELY', yes: 1, why: [] };
     f = fee(state, bandId, showId);
     j = judge(state, b, { payload: { showId: showId, wantSlot: slot || wantedSlot(state, b), fee: f ? f.amount : 0 } });
     tv = j.trust;
-    if (j.room < 0) return { k: 'LONG', yes: 0.05 };
+    if (j.room < 0) return { k: 'LONG', yes: 0.05, why: [readLine(state, b, show, j, 'ROOM')] };
     k = j.yes >= 0.7 ? 'LIKELY' : (j.yes >= 0.5 ? 'GOOD' : (j.yes >= 0.3 ? 'EVEN' : 'LONG'));
     if (tv < C.TRUST_AT.noAnswer && k !== 'LONG') k = 'EVEN';
-    return { k: k, yes: Math.round(j.yes * 100) / 100 };
+    return { k: k, yes: Math.round(j.yes * 100) / 100, why: reasons(state, b, show, j) };
   }
 
   /* The text a local band gets when you asked several of them for one slot and somebody else said yes first. */
@@ -447,7 +489,7 @@ SB.module('Bands', function (SB) {
       if (sl.role === 'TOURING') { if (!best || best.role !== 'TOURING') best = { band: o, role: 'TOURING' }; return; }
       if (!best || (best.role !== 'TOURING' && o.tierPublic > best.band.tierPublic)) best = { band: o, role: sl.role };
     });
-    return best ? best.band : null;
+    return best;                                  // { band, role } (role TOURING when a touring band tops the bill) or null
   }
 
   function playedRoomWell(state, b, roomId) {
@@ -465,7 +507,8 @@ SB.module('Bands', function (SB) {
    * that close to this show), whether it is a band that tours, and whether the player stiffed it at a settle. */
   var BUSY_DAYS = 30;
   function playsLately(state, b, showDay, exceptShowId) {
-    var day = today(state), n = 0;
+    /* round 3 (Q2): counted back from the show day when there is one, so last month's shows do not weigh on a night seven weeks off */
+    var day = typeof showDay === 'number' ? showDay : today(state), n = 0;
     (b.plays || []).forEach(function (p) { if (p <= day && day - p <= BUSY_DAYS) n++; });
     if (typeof showDay === 'number') {
       Object.keys(state.shows || {}).forEach(function (sid) {
@@ -493,44 +536,73 @@ SB.module('Bands', function (SB) {
     return week(state) - s < (W.weeks || 26);
   }
 
+  /* judge(state, b, ask): how a local band weighs an ask. Round 3 (F3, F4, Q2):
+   *  - "played lately" (worn) is counted back from the show day, not from tonight;
+   *  - under a touring band the bill term is genre fit alone (a local does not turn a show down for a small touring
+   *    draw), weighted by C.YES.billTouring; under a local top band it keeps the fit-and-size formula and C.YES.bill;
+   *  - the in-person bonus is for a face, not a phone call;
+   *  - short notice is a slope: inside C.YES.shortDays a band that does not know you is multiplied down, to
+   *    C.YES.shortFloor at C.YES.lastDays or less, never to nothing.
+   * parts is the signed size of each term in the yes, so a no and the roster word can name the real reason. */
   function judge(state, b, ask) {
     var pl = ask.payload || {}, show = state.shows && state.shows[pl.showId], day = today(state);
-    var tv = trust(state, b.id).value, myTier = tier(state, b, 'city');
+    var tv = trust(state, b.id).value, myTier = tier(state, b, 'city'), showDay = show ? show.day : day;
     var Y = C.YES, lots = playsLately(state, b, show ? show.day : null, show ? show.id : null);
     var busyLots = lots >= (Y.busyPlays || 3), onRoad = tours(state, b), wasStiffed = stiffed(state, b);
-    var top = topOther(state, show, b.id), billS = 0, slotS = 0, moneyS, roomS = 0, worn = false;
-    if (top) {
-      billS = U.clamp(2 * affinity(state, b.genre, top.genre, 1) - 1 + 0.25 * (tier(state, top, 'city') - myTier), -1, 1);
+    var top = topOther(state, show, b.id), billS = 0, billW = Y.bill, slotS = 0, moneyS, roomS = 0, worn = false;
+    if (top && top.role === 'TOURING') {
+      billS = U.clamp(2 * affinity(state, b.genre, top.band.genre, 1) - 1, -1, 1);
+      billW = typeof Y.billTouring === 'number' ? Y.billTouring : .25;
+    } else if (top) {
+      billS = U.clamp(2 * affinity(state, b.genre, top.band.genre, 1) - 1 + 0.25 * (tier(state, top.band, 'city') - myTier), -1, 1);
     }
     var want = wantedSlot(state, b), asked = pl.wantSlot || 'MIDDLE';
     if (asked === want) slotS = 1;
     else if (myTier >= 2 && SLOT_RANK[asked] < SLOT_RANK[want]) slotS = -1;
     var f = feeOf(state, b, show ? show.zoneId : null, show ? (show.roomId || null) : undefined);
-    moneyS = U.clamp(((pl.fee || 0) - f.amount) / Math.max(f.amount, C.YES.moneyFloor), -1, 1);
+    moneyS = U.clamp(((pl.fee || 0) - f.amount) / Math.max(f.amount, Y.moneyFloor), -1, 1);
     if (show && playedRoomWell(state, b, show.roomId)) roomS = 1;
     if (refusesRoom(state, b, show)) roomS = -1;
-    (b.plays || []).forEach(function (p) { if (p <= day && day - p <= C.YES.wornDays) worn = true; });
-    var yes = C.YES.base + C.YES.perTrust * (tv - 30) + C.YES.bill * billS + C.YES.slot * slotS + C.YES.money * moneyS +
-              C.YES.room * roomS + (worn ? C.YES.worn : 0) + (pl.inPerson ? C.WAIT.LOCAL_BAND.inPersonYes : 0);
+    (b.plays || []).forEach(function (p) { if (showDay - p >= 0 && showDay - p <= Y.wornDays) worn = true; });
+    var parts = { trust: Y.perTrust * (tv - 30), bill: billW * billS, slot: Y.slot * slotS, money: Y.money * moneyS, room: Y.room * roomS,
+                  worn: worn ? Y.worn : 0, busy: 0, tours: 0, stiffed: 0, short: 0 };
+    var yes = Y.base + parts.trust + parts.bill + parts.slot + parts.money + parts.room + parts.worn +
+              (pl.inPerson && !pl.call ? C.WAIT.LOCAL_BAND.inPersonYes : 0);
     /* spec 15 section 5: popular, busy and touring bands say no more; a band you stiffed remembers */
     if (!b.isPlayer) {
-      yes += (Y.perTier || 0) * Math.max(0, myTier - (Y.tierFree || 0)) + (busyLots ? (Y.busy || 0) : 0) + (onRoad ? (Y.tours || 0) : 0) +
-             (wasStiffed && C.SETTLE && C.SETTLE.stiffed ? (C.SETTLE.stiffed.yes || 0) : 0);
+      parts.busy = busyLots ? (Y.busy || 0) : 0;
+      parts.tours = onRoad ? (Y.tours || 0) : 0;
+      parts.stiffed = wasStiffed && C.SETTLE && C.SETTLE.stiffed ? (C.SETTLE.stiffed.yes || 0) : 0;
+      yes += (Y.perTier || 0) * Math.max(0, myTier - (Y.tierFree || 0)) + parts.busy + parts.tours + parts.stiffed;
     }
-    return { yes: U.clamp(yes, C.YES.min, C.YES.max), trust: tv, bill: billS, money: moneyS, room: roomS, worn: worn, fee: f,
-             show: show, daysOut: show ? show.day - day : 99, busy: busyLots, plays: lots, tours: onRoad, stiffed: wasStiffed, tier: myTier };
+    yes = U.clamp(yes, Y.min, Y.max);
+    /* short notice: a slope from 1 at shortDays down to shortFloor at lastDays or less */
+    var daysOut = show ? show.day - day : 99, floorMul = typeof Y.shortFloor === 'number' ? Y.shortFloor : .25, shortMul = 1;
+    var short = (daysOut < Y.shortDays && tv < C.TRUST_AT.shortNotice) || (daysOut < Y.lastDays && tv < C.TRUST_AT.solid);
+    if (short) {
+      shortMul = floorMul + (1 - floorMul) * U.clamp((daysOut - Y.lastDays) / Math.max(1, Y.shortDays - Y.lastDays), 0, 1);
+      parts.short = yes * (shortMul - 1);
+      yes = yes * shortMul;
+    }
+    Object.keys(parts).forEach(function (k) { parts[k] = Math.round(parts[k] * 1000) / 1000; });
+    return { yes: yes, trust: tv, bill: billS, money: moneyS, room: roomS, worn: worn, fee: f,
+             show: show, daysOut: daysOut, busy: busyLots, plays: lots, tours: onRoad, stiffed: wasStiffed, tier: myTier,
+             short: short, shortMul: shortMul, slot: slotS, want: want, asked: asked,
+             topRole: top ? top.role : null, topName: top ? top.band.name : '', parts: parts };
   }
 
-  /** Why a band said no, as the content key of people.band. */
+  /** Why a band said no, as a content key (people.band.ASK_NO_*, or card.no.*). Round 3 (F4): the reason is the true
+   *  one. Only a band that is not free that night says it is busy; a room it will not play is the room; otherwise the
+   *  part of the yes that hurt most; and when nothing hurt, the dice simply failed and the no is a plain one. */
+  var NO_OF = { worn: 'ASK_NO_PLAYED_OUT', busy: 'PLAYING_LOTS', bill: 'ASK_NO_BILL', short: 'ASK_NO_SHORT', stiffed: 'STIFFED',
+                tours: 'ON_THE_ROAD', slot: 'ASK_NO_SLOT', money: 'ASK_NO_MONEY' };
+  var NO_ORDER = ['worn', 'busy', 'bill', 'short', 'stiffed', 'tours', 'slot', 'money'];   // ties go to the earlier one
   function noKey(state, b, j, free) {
+    var P = j.parts || {}, worst = null, v = -HURTS;
     if (!free) return 'ASK_NO_BUSY';
     if (j.room < 0) return 'ASK_NO_ROOM';
-    if (j.worn) return 'ASK_NO_PLAYED_OUT';
-    if (j.busy) return 'PLAYING_LOTS';             // spec 15: a band that has been playing a lot says so plainly
-    if (j.bill < 0) return 'ASK_NO_BILL';
-    if (j.stiffed) return 'STIFFED';
-    if (j.tours) return 'ON_THE_ROAD';
-    return 'ASK_NO_BUSY';
+    NO_ORDER.forEach(function (k) { if ((P[k] || 0) < v) { v = P[k]; worst = k; } });
+    return worst ? NO_OF[worst] : 'ASK_NO_PLAIN';
   }
 
   /* The no of spec 15 (content in js/content/events-card.js, SB.Content.card.no): playing a lot, on the road, stiffed. */
@@ -538,7 +610,7 @@ SB.module('Bands', function (SB) {
     var g = contactGen(state, b), path = 'card.no.' + key;
     if (SB.text.has(path + '.' + g)) return say(state, path + '.' + g, slots);
     if (SB.text.has(path)) return say(state, path, slots);
-    return lineFor(state, b, 'ASK_NO_BUSY', slots);
+    return lineFor(state, b, 'ASK_NO_PLAIN', slots);
   }
 
   /* Money up front (spec 15 section 4, C.CARD.UPFRONT): a band of that tier wants part of its money when it says yes.
@@ -563,8 +635,15 @@ SB.module('Bands', function (SB) {
 
   function bandSlots(state, b, show, extra) {
     var room = show && state.rooms[show.roomId], top = topOther(state, show, b.id);
-    var s = { band: b.name, room: room ? room.name : '', touring: top ? top.name : '',
-              date: show ? SB.time.date(show.day).d : '', dow: show ? SB.time.fmt(show.day, 'dow') : '' };
+    var s = { band: b.name, room: room ? room.name : '', touring: top ? top.band.name : '',
+              date: show ? SB.time.date(show.day).d : '', dow: show ? SB.time.fmt(show.day, 'dow') : '',
+              /* round 3 (F4): "that weekend" only for a Friday, Saturday or Sunday show; the true count of their shows; the days left */
+              when: show && SB.time.dow(show.day) >= 4 ? 'that weekend' : 'that night',
+              n: playsLately(state, b, show ? show.day : null, show ? show.id : null),
+              days: show ? Math.max(0, show.day - today(state)) : 0 };
+    /* for the short-notice lines: tonight or tomorrow is said in a word, and "we haven't met" only by a band that hasn't */
+    s.soon = s.days <= 1; s.soonWord = s.days <= 0 ? 'tonight' : 'tomorrow';
+    s.known = !b.isPlayer && trust(state, b.id).value >= C.TRUST_AT.shortNotice;
     if (extra) Object.keys(extra).forEach(function (k) { s[k] = extra[k]; });
     return s;
   }
@@ -589,11 +668,11 @@ SB.module('Bands', function (SB) {
       var days = waitDays(tv) * r.range(0.7, 1.3), will, counter = null;
       var free = show ? isFreeExcept(state, b, show.day, show.id) : active(b);
       b.hid.lastContact = week(state);
+      /* round 3 (F3): short notice is in j.yes as a slope (judge), no longer a wall of NO-or-silence here; and on a
+       * call or face to face nobody goes silent, the roll decides */
       if (!free || j.room < 0) will = 'NO';
-      else if (tv < C.TRUST_AT.noAnswer) will = 'SILENT';
-      else if ((j.daysOut < C.YES.lastDays && tv < C.TRUST_AT.solid) || (j.daysOut < C.YES.shortDays && tv < C.TRUST_AT.shortNotice)) {
-        will = r.chance(0.5) ? 'NO' : 'SILENT';
-      } else if (r.chance(W.silent * Math.pow(1 - tv / 100, W.silentExp))) will = 'SILENT';
+      else if (!pl.inPerson && tv < C.TRUST_AT.noAnswer) will = 'SILENT';
+      else if (!pl.inPerson && r.chance(W.silent * Math.pow(1 - tv / 100, W.silentExp))) will = 'SILENT';
       else if (r.chance(j.yes)) will = 'YES';
       else if (j.money < -0.3 && b.motive !== 'FUN' && r.chance(0.5)) {
         will = 'COUNTER';
@@ -603,11 +682,12 @@ SB.module('Bands', function (SB) {
       return { days: Math.round(days * 10) / 10, will: will, counter: counter };
     }
     if (phase === 'DELIVER') {
-      var will0 = (ask.hid && ask.hid.will) || 'NO', status = will0, text, counter0 = null, j2 = judge(state, b, ask);
+      var will0 = (ask.hid && ask.hid.will) || 'NO', status = will0, text, counter0 = null, j2 = judge(state, b, ask), nk = null;
       var free0 = show ? isFreeExcept(state, b, show.day, show.id) : active(b);
       if ((status === 'YES' || status === 'COUNTER') && (!free0 || ended(b))) status = 'NO';
       if (status === 'YES') {
-        text = lineFor(state, b, 'ASK_YES', bandSlots(state, b, show, { fee: pl.fee }));
+        /* round 3 (B5): a band paid over in the last PAID_OVER_WEEKS says so in its yes (text only, the odds are untouched) */
+        text = lineFor(state, b, paidOver(state, b) && SB.text.has('people.band.ASK_YES_OVER.' + contactGen(state, b)) ? 'ASK_YES_OVER' : 'ASK_YES', bandSlots(state, b, show, { fee: pl.fee }));
         var up = chargeUpfront(state, b, ask, show);
         if (up && SB.text.has('card.upfrontPaid')) text += ' ' + say(state, 'card.upfrontPaid', bandSlots(state, b, show, { amount: up }));
       }
@@ -616,10 +696,16 @@ SB.module('Bands', function (SB) {
         counter0.fee = j2.fee.amount; counter0.pay = j2.fee.pay;
         text = lineFor(state, b, 'WANTS_MONEY', bandSlots(state, b, show, { fee: j2.fee.amount }));
       } else if (status === 'NO') {
-        var nk = noKey(state, b, j2, free0);
-        text = nk.indexOf('ASK_NO_') === 0 ? lineFor(state, b, nk, bandSlots(state, b, show)) : cardNo(state, b, nk, bandSlots(state, b, show));
+        nk = noKey(state, b, j2, free0);
+        var ns = bandSlots(state, b, show, { want: SLOT_SAY[j2.want] || '', asked: SLOT_HAVE[j2.asked] || '' });
+        text = nk.indexOf('ASK_NO_') === 0 ? lineFor(state, b, nk, ns) : cardNo(state, b, nk, ns);
+        text = withMemory(state, b, show, status, text);
+        /* round 3 (F4): a no carries its reason (why) and whether asking again could ever change it (again): a band
+         * that is not free that night, or will not play the room, says the same thing however often it is asked */
+        return { status: status, text: text, counter: counter0, records: [], why: nk, again: !!free0 && j2.room >= 0 };
       }
       else text = '';
+      if (status === 'YES' || status === 'COUNTER') text = withMemory(state, b, show, status, text);
       return { status: status, text: text, counter: counter0, records: [] };
     }
     return SB.fail('Bands.answerAsk', 'unknown phase ' + phase);
@@ -633,8 +719,11 @@ SB.module('Bands', function (SB) {
     return rec(state, 'NEWS', { k: k, refs: refs, text: say(state, path, slots) });
   }
 
-  function history(state, b, k, path, slots, showId) {
-    b.history.push({ week: week(state), k: k, showId: showId || null, text: say(state, path, slots) });
+  /* rng (optional): a fixed generator, so a line picked from a seed draws nothing from the TEXT stream */
+  function history(state, b, k, path, slots, showId, rng) {
+    var text = rng ? (SB.text.off || !SB.text.has(path) ? '' : SB.text.line(path, slots || {}, rng)) : say(state, path, slots);
+    if (!Array.isArray(b.history)) b.history = [];
+    b.history.push({ week: week(state), k: k, showId: showId || null, text: text });
   }
 
   /* SPEC?: person.bands and pastBands belong to E4 People, but no People function records a lineup change;
@@ -756,19 +845,35 @@ SB.module('Bands', function (SB) {
     return s + ((show.mods && show.mods.soundAdd) || 0);
   }
 
+  function accountsOf(show) { return (show.result && show.result.accounts) || (show.night && show.night.accounts) || null; }
+  /* what the band was promised before the night (a touring band's guarantee, a local's fee) and what the accounts say it got (null: not known) */
+  function promisedOf(show, sl) { return sl.role === 'TOURING' ? ((show.deal && show.deal.guarantee) || 0) : (sl.fee || 0); }
+  /* a band whose whole deal is a share of the door (a touring band on DOOR, HAT or VERSUS; a local paid SHARE or DOOR): what it
+   * gets at the end is the deal, so it is never "more than we talked about" */
+  function shareIsDeal(show, sl) {
+    var shape = show && show.deal && show.deal.shape;
+    if (sl.role === 'TOURING') return shape === 'DOOR' || shape === 'HAT' || shape === 'VERSUS';
+    return sl.pay === 'SHARE' || sl.pay === 'DOOR';
+  }
+  function paidOf(acc, sl) {
+    var paid = null;
+    if (!acc) return null;
+    if (sl.role === 'TOURING') return (acc.guarantee || 0) + (acc.touringShare || 0);
+    if (acc.locals) acc.locals.forEach(function (x) { if (x.bandId === sl.bandId) paid = (paid || 0) + (x.amount || 0); });
+    return paid;
+  }
+
   function paidRecord(state, show, sl) {
-    var acc = (show.result && show.result.accounts) || (show.night && show.night.accounts) || null, agreed, paid = null;
-    if (sl.role === 'TOURING') {
-      agreed = (show.deal && show.deal.guarantee) || 0;
-      if (acc) paid = (acc.guarantee || 0) + (acc.touringShare || 0);
-    } else {
-      agreed = sl.fee || 0;
-      if (acc && acc.locals) acc.locals.forEach(function (x) { if (x.bandId === sl.bandId) paid = (paid || 0) + (x.amount || 0); });
-    }
-    if (agreed <= 0 && sl.role !== 'TOURING') return null;
+    var acc = accountsOf(show), agreed = promisedOf(show, sl), paid = paidOf(acc, sl);
+    /* round 3 (B1): PAID_MORE only when the player chose to give more than the usual split (accounts.overBy: dollars
+     * given beyond the usual split, written by the night; 0 or missing on an old save). Over the promise only through
+     * the normal share of the door is PAID_SHARE, worth what paying as agreed is worth. */
+    var chose = !!(acc && acc.overBy > 0);
+    if (agreed <= 0 && sl.role !== 'TOURING') return chose && paid > 0 ? { k: null, over: true } : null;   // nothing agreed: the settle gives the trust (SB.Night)
     if (paid === null) return { k: 'PAID_AGREED', scale: 0.5 };
     if (paid + 0.5 < agreed) return { k: 'PAID_SHORT', scale: U.clamp(1 - paid / Math.max(1, agreed), 0, 1) };
-    if (paid > agreed * 1.1 + 5) return { k: 'PAID_MORE', scale: 0.5 };
+    if (chose && paid > agreed + 0.5) return { k: 'PAID_MORE', scale: 0.5, over: true };
+    if (paid > agreed * 1.1 + 5 && !shareIsDeal(show, sl)) return { k: 'PAID_SHARE', scale: 0.5 };
     return { k: 'PAID_AGREED', scale: 0.5 };
   }
 
@@ -784,7 +889,7 @@ SB.module('Bands', function (SB) {
     sets.forEach(function (st, i) { if (st.peak) peakIdx = i; });
     slots.forEach(function (sl) { if (sl.role === 'TOURING' && state.bands[sl.bandId]) touring = state.bands[sl.bandId]; });
     if (demand && demand.reach) reach = U.mean(demand.reach);
-    var zoneKind = state.zones[show.zoneId] ? state.zones[show.zoneId].kind : 'CITY';
+    var zoneKind = state.zones[show.zoneId] ? state.zones[show.zoneId].kind : 'CITY', nightKinds = nightMemories(show, outcome);
     /* RUB (spec 15 section 4): a small band on a bill with a much bigger one grows faster when the room fills */
     var growth = {}, roomCap = state.rooms[show.roomId] ? (state.rooms[show.roomId].cap || 0) : 0;
     if (SB.Card && SB.Card.factors && C.CARD && C.CARD.RUB && roomCap > 0 && heads / roomCap >= C.CARD.RUB.fill) {
@@ -827,7 +932,9 @@ SB.module('Bands', function (SB) {
       /* trust events (7.13) */
       var ctx = { showId: show.id };
       var pr = paidRecord(state, show, sl);
-      if (pr) out.push(addTrust(state, b.id, pr.k, { showId: show.id, scale: pr.scale }));
+      if (pr && pr.k) out.push(addTrust(state, b.id, pr.k, { showId: show.id, scale: pr.scale }));
+      /* paid over on purpose: remembered for the roster's "You paid them over last time." (yesWords). It is not in the yes. */
+      if (pr && pr.over) b.hid.paidOver = { week: wk, showId: show.id };
       if (b.local && slotName(i, slots.length) === wantedSlot(state, b)) out.push(addTrust(state, b.id, 'GOOD_SLOT', ctx));
       if (q >= 60) out.push(addTrust(state, b.id, 'GOOD_NIGHT', { showId: show.id, scale: U.clamp((q - 60) / 30, 0, 1) }));
       if (fill < 0.2 && reach < 0.8) out.push(addTrust(state, b.id, 'EMPTY_ROOM', ctx));
@@ -845,8 +952,145 @@ SB.module('Bands', function (SB) {
                 { band: b.name, slot: slotName(i, slots.length).toLowerCase(), dow: SB.time.fmt(show.day, 'dow'),
                   room: room ? room.name : '', month: SB.time.fmt(show.day, 'month'), count: Math.round(cameFor) }, show.id);
       }
+      /* round 3 (B5): a night worth remembering leaves a line on the band's page, and in its next answer */
+      remember(state, b, show, nightKinds, stampFor(show, b.id, set));
     });
     return out;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* round 3 (B5): bands remember                                        */
+  /* ------------------------------------------------------------------ */
+  /* Every line here is picked with a generator made from the seed and the show and band (SB.rng.make), so it is the same
+   * each time a screen redraws and draws nothing from the game's streams (the yes odds and the night are untouched).
+   *
+   * Save fields (all read with defaults, old saves load):
+   *   band.memory = [{ week, showId, k, text, told }]   k is a MEMORY_ORDER key; told once it was said in an answer
+   *   band.vet.who / whoName / quote / detail            the ask-around answer (SB.Vet), read by nightDetail
+   */
+  var MEMORY_ORDER = ['COPS', 'PA_DIED', 'FIGHT', 'PA_SQUEAL', 'PACKED', 'HOT', 'KILLED', 'NOBODY'];
+  var MEMORY_EVENT = { KNOCK_AT_THE_DOOR: 'COPS', PA_DIED: 'PA_DIED', A_FIGHT: 'FIGHT', PA_SQUEAL: 'PA_SQUEAL', NO_AIR: 'HOT',
+                       DOORS_FULL: 'PACKED', LINE_DOWN_THE_BLOCK: 'PACKED', OVER_THE_NUMBER: 'PACKED' };
+  var MEMORY_INCIDENT = { NOISE: 'COPS', PA_FAIL: 'PA_DIED', FIGHT: 'FIGHT', OVER_CAP: 'PACKED' };
+  var MEMORY_KEEP = 12;                          // memories kept per band (move to config)
+  var DETAILS = ['LATE', 'LOUD', 'COUSINS', 'GEAR', 'TIGHT', 'EARLY', 'MERCH', 'SWEEP'];
+
+  function fixedRng(state, tag) { return SB.rng.make(String(state.seed) + ':' + tag); }
+  /* a band line by the contact's generation (as lineFor), picked from the seed and tag */
+  function fixedLine(state, b, key, slots, tag) {
+    var g = contactGen(state, b), path = 'people.band.' + key;
+    if (SB.text.off) return '';
+    if (SB.text.has(path + '.' + g)) path += '.' + g;
+    else if (!SB.text.has(path)) return '';
+    return SB.text.line(path, slots || {}, fixedRng(state, tag));
+  }
+  function slotOf(show, bandId) {
+    var out = null;
+    ((show && show.bill && show.bill.slots) || []).forEach(function (s) { if (s.bandId === bandId) out = s; });
+    return out;
+  }
+
+  /* round 4 (G13): what the band was given up front for this show (the slot's upfront, as the settle reads it) */
+  function slotUpfront(sl) { return sl && isFinite(Number(sl.upfront)) ? Math.max(0, Math.round(Number(sl.upfront))) : 0; }
+
+  /* settleKind(state, showId, bandId, { paid, agreed }) -> 'SHORT' | 'AGREED' | 'SHARE' | 'OVER' | null.
+   * paid: what the band's row was paid tonight, to which the money given up front is added (else the accounts, which hold both). agreed: what the settle says it was owed (the screen's
+   * owed, which on a door deal includes the share). SHORT: under the promise or under what it was owed. OVER: the player
+   * chose to give more (accounts.overBy, per band accounts.overByBand). SHARE: over the promise through the normal share
+   * of the door (the same test as PAID_SHARE). null for the player's own band, a band not on the bill, or a band that
+   * was promised nothing and got nothing. */
+  function settleKind(state, showId, bandId, opts) {
+    var show = state.shows && state.shows[showId], b = state.bands && state.bands[bandId], sl, acc, promised, paid, owed, overB;
+    if (!show || !b || b.isPlayer || b.playerBand) return null;
+    sl = slotOf(show, bandId);
+    if (!sl) return null;
+    opts = opts || {};
+    acc = accountsOf(show);
+    promised = promisedOf(show, sl);
+    paid = typeof opts.paid === 'number' ? opts.paid + slotUpfront(sl) : paidOf(acc, sl);   // round 4 (G13): tonight's pay plus what they were given up front
+    if (paid === null || paid === undefined) paid = promised;
+    owed = typeof opts.agreed === 'number' ? opts.agreed : null;
+    if (paid <= 0 && promised <= 0 && !(owed > 0)) return null;
+    if (paid + 0.5 < promised || (owed !== null && paid + 0.5 < owed)) return 'SHORT';
+    overB = acc && acc.overByBand && typeof acc.overByBand === 'object' ? (Number(acc.overByBand[bandId]) || 0) : null;   // no per-band split on the accounts: over the promise counts
+    if (acc && acc.overBy > 0 && (overB === null ? paid > promised + 0.5 : overB > 0.5)) return 'OVER';
+    if (paid > promised * 1.1 + 5 && !shareIsDeal(show, sl)) return 'SHARE';   // on a share deal the sum is the deal, not a surprise
+    return 'AGREED';
+  }
+
+  /* settleLine(state, showId, bandId, { paid, agreed }) -> string: what the band's person says as its row is paid
+   * ('' for the player's own band and when there is nothing to say). Same line on every redraw. */
+  function settleLine(state, showId, bandId, opts) {
+    var k = settleKind(state, showId, bandId, opts), show, b, sl, room, promised, paid;
+    if (!k) return '';
+    show = state.shows[showId]; b = state.bands[bandId]; sl = slotOf(show, bandId); room = state.rooms && state.rooms[show.roomId];
+    promised = promisedOf(show, sl);
+    paid = opts && typeof opts.paid === 'number' ? opts.paid + slotUpfront(sl) : paidOf(accountsOf(show), sl);   // round 4 (G13): the money up front counts
+    return fixedLine(state, b, 'SETTLE.' + k, {
+      band: b.name, room: room ? room.name : '', dow: SB.time.fmt(show.day, 'dow'),
+      paid: Math.max(0, Math.round(paid === null || paid === undefined ? promised : paid)),
+      agreed: Math.max(0, Math.round(Math.max(promised, opts && typeof opts.agreed === 'number' ? opts.agreed : 0)))
+    }, 'settle:' + showId + ':' + bandId);
+  }
+
+  /* the show-wide things a night can be remembered by: { COPS, PA_DIED, FIGHT, PA_SQUEAL, PACKED, HOT: true } */
+  function nightMemories(show, outcome) {
+    var n = show.night || {}, r = show.result || {}, ev = {};
+    (n.choices || r.choices || []).forEach(function (c) { var k = c && MEMORY_EVENT[c.eventId]; if (k) ev[k] = true; });
+    (n.incidents || r.incidents || []).forEach(function (x) { var k = x && MEMORY_INCIDENT[x.kind]; if (k) ev[k] = true; });
+    if (n.overCap || r.overCap || ((outcome && outcome.turnedAway) || 0) > 0) ev.PACKED = true;
+    return ev;
+  }
+  /* the band's set stamp tonight ('KILLED' | 'GOOD' | 'NOBODY' | null) as the night kept it */
+  function stampFor(show, bandId, set) {
+    var n = show.night || {}, r = show.result || {}, k = n.setStamps && n.setStamps[bandId], out = k && k.stamp ? k.stamp : null;
+    if (!out && Array.isArray(r.setStamps)) r.setStamps.forEach(function (x) { if (x && x.bandId === bandId && x.stamp) out = x.stamp; });
+    if (!out && set && SB.Night && typeof SB.Night.stampOf === 'function') out = SB.Night.stampOf(set);
+    return out || null;
+  }
+  /* one memory per band per show, the most memorable thing first (MEMORY_ORDER); written to the band's page (history) */
+  function remember(state, b, show, kinds, stamp) {
+    var k = null, i, room, text, h;
+    if (b.isPlayer || b.playerBand) return null;
+    if (!Array.isArray(b.memory)) b.memory = [];
+    for (i = 0; i < b.memory.length; i++) if (b.memory[i] && b.memory[i].showId === show.id) return null;
+    for (i = 0; i < MEMORY_ORDER.length && !k; i++) {
+      if (kinds[MEMORY_ORDER[i]] || (MEMORY_ORDER[i] === 'KILLED' && stamp === 'KILLED') || (MEMORY_ORDER[i] === 'NOBODY' && stamp === 'NOBODY')) k = MEMORY_ORDER[i];
+    }
+    if (!k) return null;
+    room = state.rooms && state.rooms[show.roomId];
+    history(state, b, 'MEMORY', 'people.band.MEMORY.' + k,
+            { band: b.name, room: room ? room.name : '', dow: SB.time.fmt(show.day, 'dow'), month: SB.time.fmt(show.day, 'month'), date: SB.time.date(show.day).d },
+            show.id, fixedRng(state, 'memory:' + show.id + ':' + b.id));
+    h = b.history[b.history.length - 1];
+    text = h ? h.text : '';
+    b.memory.push({ week: week(state), showId: show.id, k: k, text: text, told: false });
+    if (b.memory.length > MEMORY_KEEP) b.memory = b.memory.slice(-MEMORY_KEEP);
+    return k;
+  }
+  /* the newest memory not yet told, said once in the band's next answer (marked told) */
+  function withMemory(state, b, show, status, text) {
+    var list = Array.isArray(b.memory) ? b.memory : [], m = null, i, past, room, said;
+    for (i = list.length - 1; i >= 0 && !m; i--) if (list[i] && !list[i].told && list[i].k && (!show || list[i].showId !== show.id)) m = list[i];
+    if (!m) return text;
+    m.told = true; m.toldDay = today(state);
+    past = state.shows && state.shows[m.showId];
+    room = past && state.rooms ? state.rooms[past.roomId] : null;
+    if (!room) return text;
+    said = fixedLine(state, b, 'MEMORY_SAYS.' + m.k, { band: b.name, room: room.name, same: !!(show && show.roomId && show.roomId === past.roomId),
+                                                     yes: status === 'YES' }, 'memsay:' + m.showId + ':' + b.id);
+    return said ? (text ? text + ' ' + said : said) : text;
+  }
+
+  /* nightDetail(state, showId, bandId) -> { text, detail } | null: the one thing asking around said about the band,
+   * as it turned up on the night (band.vet.detail, from SB.Vet). Text only: the night's numbers do not read it. */
+  function nightDetail(state, showId, bandId) {
+    var show = state.shows && state.shows[showId], b = state.bands && state.bands[bandId], d = b && b.vet ? b.vet.detail : null, room, text;
+    if (!show || !b || b.isPlayer || b.playerBand || !d || DETAILS.indexOf(d) < 0 || !slotOf(show, bandId)) return null;
+    room = state.rooms && state.rooms[show.roomId];
+    text = SB.text.off || !SB.text.has('people.band.NIGHT_DETAIL.' + d) ? ''
+         : SB.text.line('people.band.NIGHT_DETAIL.' + d, { band: b.name, room: room ? room.name : '' }, fixedRng(state, 'detail:' + showId + ':' + bandId));
+    return text ? { text: text, detail: d } : null;
   }
 
   /* ------------------------------------------------------------------ */
@@ -1186,6 +1430,8 @@ SB.module('Bands', function (SB) {
     get: get, list: list, card: card, tier: tier, publicDraw: publicDraw, fresh: fresh, isFree: isFree, fee: fee,
     replyWindow: replyWindow, yesWords: yesWords, filledLine: filledLine, cancelLine: cancelLine, ensurePlayerBand: ensurePlayerBand, answerAsk: answerAsk, addTrust: addTrust, trust: trust, removeMember: removeMember,
     afterShow: afterShow, weekly: weekly,
+    /* round 3 (B5): bands remember */
+    settleLine: settleLine, settleKind: settleKind, nightDetail: nightDetail, DETAILS: DETAILS, MEMORY_ORDER: MEMORY_ORDER,
     /* spec 15: what judge reads besides trust (for the show page), and the share a band wants up front */
     playsLately: function (state, bandId, showId) {
       var b = getBand(state, bandId, 'Bands.playsLately'), s = showId && state.shows ? state.shows[showId] : null;

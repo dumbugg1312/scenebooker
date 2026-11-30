@@ -1,13 +1,21 @@
 /* Scene Booker — js/content/tours.js
- * SB.Content.tours: the words of the tours (design/spec/15-show-flow.md section 14.4), read by js/ui/tour.js.
- * The first time a screen or a part of a screen is in front of the player, the real screen is dimmed and one part at a
- * time is lit, with a card beside it: what it is and how you use it (body, 35 words at most), what it costs in time or
- * money (cost, only when it costs something) and why it matters when you book a real show (why).
- *   order   the thirteen tours, in the order HOW THINGS WORK lists them
+ * SB.Content.tours: the words of the tours (design/spec/15-show-flow.md section 14.4, cut down in round 3), read by
+ * js/ui/tour.js. A tour is at most three cards (C.TOURS.maxCards). A tour starts the first time one of its parts is on
+ * screen, plays the cards whose parts are up, and then the whole tour is seen: it never comes back by itself (PLAY IT in
+ * HOW THINGS WORK plays every card again). Nothing comes up in front of the night, the settle or the ratings: their one
+ * card (aftershow) plays on the desk once the show is over. One part at a time is ringed in highlighter, with a card in
+ * the advice corner: what it is and how you use it (body, 35 words at most), what it costs in time or money (cost, only
+ * when it costs something) and why it matters when you book a real show (why). The screen under a card stays live (round
+ * 4): nothing here may say the screen is waiting on NEXT, and a press on the ringed part moves the tour on by itself.
+ *   order   the tours, in the order HOW THINGS WORK lists them
  *   list    each tour: name, where (the settings line), when (said when it can't be played from settings right now),
- *           go (where PLAY IT takes you: a desk object id, or a route with params), then (a tour that carries straight
- *           on after this one: the desk's frame, then its six things), steps
+ *           go (where PLAY IT takes you: a desk object id, or a route with params), after (optional: a list of selectors,
+ *           the tour is not due until one of them is on screen), steps
  *   step    sel (a CSS selector, or a list tried in order: the first one on screen is lit), title, body, cost, why
+ * The desk has one tour for its frame (hours, call it a night, the NEXT strip) and one one-card tour for each thing on
+ * it (thing-phone, thing-notebook, thing-mat, thing-todo, thing-board, thing-folder): each plays the first time that
+ * thing is open on the desk, one for each visit to the desk. The to-do list and the folder have their own tours on the
+ * screen, so their desk cards do not come up by themselves (PLAY IT still plays them): one intro, not two.
  * Hours said here follow js/core/config.js (texts and checks half an hour, a repost a quarter hour, the settle's
  * steppers five dollars). Data only.
  */
@@ -17,6 +25,8 @@ SB.Content.tours = {
     done: 'GOT IT',
     back: 'BACK',
     skip: 'SKIP THE TOUR',
+    noMore: 'NO MORE TOURS',
+    noMoreSay: 'Turn every tour off. You can turn them back on in PAUSE.',
     nextSay: 'Next part',
     doneSay: 'That’s the last part. Close the tour',
     backSay: 'The part before',
@@ -27,26 +37,36 @@ SB.Content.tours = {
     label: 'How this works: {name}',
     again: '?',
     againSay: 'How this works: play the tour of this again',
-    keys: 'Enter or the right arrow goes on, the left arrow goes back, Escape skips.',
+    keys: 'The screen still works while this card is up. Escape skips it. Click the card and the arrow keys go on and back.',
     heading: 'How things work',
-    intro: 'Every part of the desk explains itself the first time you see it. Play any of them again here.',
+    intro: 'Each part explains itself the first time it matters, in three cards at most. Play any of them again here.',
+    switchLabel: 'tours',
+    switchOn: 'on',
+    switchOff: 'off',
+    switchHint: 'Off, no tour comes up by itself. PLAY IT below still works.',
     play: 'PLAY IT',
     playSay: 'Play the tour of {name}',
     fresh: 'not seen yet',
-    later: 'It will play by itself the next time it’s on screen.'
+    later: 'It will play by itself the next time it’s on screen.',
+    turnOn: 'TURN TOURS BACK ON',
+    turnOff: 'TURN TOURS OFF',
+    turnOnSay: 'Turn the tours back on. Each one comes up by itself again, the first time its part matters',
+    turnOffSay: 'Turn every tour off. No tour comes up by itself, and PLAY IT still works',
+    stateOn: 'Tours are on.',
+    stateOff: 'Tours are off.'
   },
 
-  order: ['desk', 'phone', 'thread', 'rooms', 'show', 'dates', 'mat', 'todo', 'door', 'pay', 'ratings', 'feed', 'folder'],
+  order: ['desk', 'thing-phone', 'thing-notebook', 'thing-mat', 'thing-todo', 'thing-board', 'thing-folder',
+          'phone', 'thread', 'rooms', 'show', 'dates', 'mat', 'todo', 'aftershow', 'feed', 'folder'],
 
   list: {
 
-    /* ---------------- the desk: the frame first, then the six things ---------------- */
+    /* ---------------- the desk: the frame ---------------- */
     desk: {
       name: 'The desk',
-      where: 'Your hours, stress and cred, the cash envelope, the advice strip and the six things on the desk.',
+      where: 'Tonight’s hours, calling it a night and the advice strip.',
       when: 'Go back to the desk and it plays.',
       go: { route: 'desk' },
-      then: 'things',
       steps: [
         { sel: ['#nightclock .ck-ruler', '#nightclock'],
           title: 'Tonight’s hours',
@@ -58,14 +78,6 @@ SB.Content.tours = {
           body: 'When the hours are gone or there’s nothing left to do tonight, press it. People answer your texts overnight, and the next evening starts with whatever came back.',
           cost: 'You can stay up one more hour, but tomorrow starts more tired.',
           why: 'Nobody answers while you stare at the phone. Calling it a night is how the days move toward the show.' },
-        { sel: ['.fr-you'],
-          title: 'Stress and cred',
-          body: 'Stress climbs with late nights, money trouble and shows that go wrong, and rest brings it down. Cred is what the town thinks of you. Good shows and going to other people’s raise it.',
-          why: 'Burned-out bookers make bad calls and quit. Cred decides who answers your texts and how many people trust a flyer with your name on it.' },
-        { sel: ['.fr-cash'],
-          title: 'The cash envelope',
-          body: 'Your money. Press it to see what’s in there. Owed is money you already promised to a room, a sound person or a band that hasn’t left the envelope yet.',
-          why: 'Count owed money as spent. The worst night in this is promising a touring band money that isn’t there at the end.' },
         { sel: ['.sy-strip'],
           title: 'What to do next',
           body: 'This strip always says the next thing to do. On your first show it walks you through one press at a time. After that it reminds you what’s waiting on you.',
@@ -73,41 +85,77 @@ SB.Content.tours = {
       ]
     },
 
-    things: {
-      name: 'The desk',
-      where: 'The six things on the desk.',
+    /* ---------------- the desk: one card for each thing, the first time it is open ---------------- */
+    'thing-phone': {
+      name: 'The phone on the desk',
+      where: 'The phone, the first time it’s open.',
       when: 'Go back to the desk and it plays.',
       go: { route: 'desk' },
-      part: 'desk',
       steps: [
-        { sel: ['.dk-hit[data-obj="phone"]'],
+        { sel: ['.dk-hit[data-obj="phone"]:not(.is-locked)', '.dk-hit[data-obj="phone"]'],
           title: 'The phone',
           body: 'Bands asking for dates, rooms answering, locals saying yes or no. You look into bands here, ask rooms about nights and read the feed. The number on it is how many messages need you.',
-          why: 'Almost every show starts with a text. Answer a band inside a day or two or they find somebody else.' },
-        { sel: ['.dk-hit[data-obj="notebook"]'],
+          why: 'Almost every show starts with a text. Answer a band inside a day or two or they find somebody else.' }
+      ]
+    },
+    'thing-notebook': {
+      name: 'The notebook on the desk',
+      where: 'The notebook, the first time it’s open.',
+      when: 'Go back to the desk and it plays.',
+      go: { route: 'desk' },
+      steps: [
+        { sel: ['.dk-hit[data-obj="notebook"]:not(.is-locked)', '.dk-hit[data-obj="notebook"]'],
           title: 'The notebook',
           body: 'Your shows live here: the bill, the asks to the locals and the math. DATES has the whole month, and WHAT YOU KNOW keeps what you learn about crowds, bands and rooms.',
-          why: 'Writing it down is the job. Booking from memory is how two bands get told the same night.' },
-        { sel: ['.dk-hit[data-obj="paper"]'],
+          why: 'Writing it down is the job. Booking from memory is how two bands get told the same night.' }
+      ]
+    },
+    'thing-mat': {
+      name: 'The craft mat on the desk',
+      where: 'The craft mat, the first time it’s open.',
+      when: 'Go back to the desk and it plays.',
+      go: { route: 'desk' },
+      steps: [
+        { sel: ['.dk-hit[data-obj="paper"]:not(.is-locked)', '.dk-hit[data-obj="paper"]'],
           title: 'The craft mat',
           body: 'Where you paste up the flyer: words, cut-out pictures, paper and ink. A checklist beside the sheet says which facts still have to go on it.',
-          why: 'A flyer missing the date, the room or the price loses people. A good one gets passed around and pinned up.' },
-        { sel: ['.dk-hit[data-obj="tonight"]'],
+          why: 'A flyer missing the date, the room or the price loses people. A good one gets passed around and pinned up.' }
+      ]
+    },
+    'thing-todo': {
+      name: 'The to-do list on the desk',
+      where: 'The to-do list, the first time it’s open.',
+      when: 'Go back to the desk and it plays.',
+      go: { route: 'desk' },
+      steps: [
+        { sel: ['.dk-hit[data-obj="tonight"]:not(.is-locked)', '.dk-hit[data-obj="tonight"]'],
           title: 'The to-do list',
           body: 'What to do with tonight’s hours. The jobs for your shows come first, each with the day it’s due. Under them are things for yourself, like going to a show or resting.',
-          why: 'Getting the word out runs on a calendar. A post the night before reaches far fewer people than a flyer run a week out.' },
-        { sel: ['.dk-hit[data-obj="wall"]'],
+          why: 'Getting the word out runs on a calendar. A post the night before reaches far fewer people than a flyer run a week out.' }
+      ]
+    },
+    'thing-board': {
+      name: 'The flyer board',
+      where: 'The flyer board, the first time it’s open.',
+      when: 'Go back to the desk and it plays.',
+      go: { route: 'desk' },
+      steps: [
+        { sel: ['.dk-hit[data-obj="wall"]:not(.is-locked)', '.dk-hit[data-obj="wall"]'],
           title: 'The flyer board',
           body: 'Every show you have coming up. The flyer goes up once it’s printed; until then a card says the night and the band. Press it for the list of shows.',
-          why: 'One look tells you what’s coming and which shows still need a flyer.' },
-        { sel: ['.dk-hit[data-obj="drawer"]'],
+          why: 'One look tells you what’s coming and which shows still need a flyer.' }
+      ]
+    },
+    'thing-folder': {
+      name: 'The manila folder on the desk',
+      where: 'The manila folder, the first time it’s open.',
+      when: 'Go back to the desk and it plays.',
+      go: { route: 'desk' },
+      steps: [
+        { sel: ['.dk-hit[data-obj="drawer"]:not(.is-locked)', '.dk-hit[data-obj="drawer"]'],
           title: 'The manila folder',
           body: 'Every show you’ve played, with its flyer, the numbers and where the money went. The lessons you kept from the feed and the patches you’ve earned are in here too.',
-          why: 'Your last show is the best guide to the next one. Look back before you guess a crowd.' },
-        { sel: ['[data-fk="pause"]'],
-          title: 'Pause',
-          body: 'Sound, text size, your saves and the settings, and HOW THINGS WORK, where you can play any of these tours again.',
-          why: 'Export a save now and then. Losing a scene you spent months building is the worst.' }
+          why: 'Your last show is the best guide to the next one. Look back before you guess a crowd.' }
       ]
     },
 
@@ -127,10 +175,6 @@ SB.Content.tours = {
           body: 'Each row is one band, room or person. A band asking for a date shows what they asked. Open it to read the whole thing and look into them.',
           cost: 'Reading is free. Every text you send back is half an hour of tonight.',
           why: 'Read the whole ask. Their nights, what they want paid and how far they’re driving decide whether it can work here.' },
-        { sel: ['[data-tut="inbox-answer-filter"]', '.ph-fringe--filters'],
-          title: 'Sorting the pile',
-          body: 'These cut the list down: what needs an answer, what you’re waiting on, tours, local bands, rooms and the scene.',
-          why: 'When it gets busy, work the answer pile first and leave the scene talk for a slow night.' },
         { sel: ['.fp-panes', '[data-tut="tab-messages"]'],
           title: 'Messages and the feed',
           body: 'MESSAGES is where the booking happens. THE FEED is what people post about shows, yours and everybody else’s. A dot on it means there are new posts.',
@@ -148,59 +192,30 @@ SB.Content.tours = {
           title: 'What they’re asking',
           body: 'Who they are, where they’re from, the nights they can play and what they want paid. Read the ask before you press anything.',
           why: 'Their nights and their ask decide which rooms make sense. A band wanting two hundred dollars doesn’t fit a basement that holds forty.' },
-        { sel: ['[data-tut="req-dates"]'],
-          title: 'Their nights',
-          body: 'The nights they can do. Pick the ones you want to ask rooms about.',
-          why: 'Touring bands route by the map. If none of their nights work here, pass kindly and they’ll ask again next tour.' },
-        { sel: ['[data-tut="req-guess"]', '.ph-crowd'],
-          title: 'How many they might bring',
-          body: 'Your guess at how many people come out for them here. It gets sharper the more you learn about the band and the town.',
-          why: 'Guess low. Putting a band that brings ten people in a big room is how you end up paying out of your own pocket.' },
-        { sel: ['[data-tut="vet"]', '.fp-vet'],
+        { sel: ['[data-tut="vet"]', '.fp-vet', '[data-tut="vet-LISTEN"]', '[data-tut="vet-PAGE"]', '[data-tut="vet-AROUND"]', '.fp-check-go'],
           title: 'Look into them',
-          body: 'Every band gets looked into before you book them, no exceptions. You can’t take a night for them until the checks are done.',
-          why: 'Ask around every time. It’s how you keep somebody dangerous out of your room and away from the people who trust your shows.' },
-        { sel: ['[data-tut="vet-LISTEN"]', '[data-tut="vet-PAGE"]', '[data-tut="vet-AROUND"]', '.fp-check-go'],
-          title: 'The three checks',
-          body: 'LISTEN puts their record on. LOOK AT THEIR PAGE goes through their posts and old flyers. ASK AROUND texts people who have booked them, and that answer comes the next day.',
+          body: 'Every band gets looked into before you book them. LISTEN puts their record on, LOOK AT THEIR PAGE goes through their posts, and ASK AROUND texts people who booked them. That answer comes tomorrow.',
           cost: 'Each check is half an hour of tonight.',
-          why: 'The lyrics, who they play with and what other bookers say each catch different trouble. One check on its own misses things.' },
+          why: 'Ask around every time. It’s how you keep somebody dangerous out of your room and away from the people who trust your shows.' },
         { sel: ['.fp-dock', '.ph-dock'],
           title: 'Your answer',
           body: 'The buttons at the bottom are what you can do next: find a room, tell them it’s on, open the notebook or pass. They change as the booking moves along.',
           cost: 'Every text is half an hour of tonight.',
-          why: 'Passing is fine. A kind no today keeps the door open for their next tour. Leaving them hanging doesn’t.' },
-        { sel: ['[data-tut="req-tabs"]'],
-          title: 'Their page and the chat',
-          body: 'Flip between their page, with the facts and the checks, and the chat, where every text between you is kept.',
-          why: 'When something gets fuzzy later, the chat is the record of what you promised them.' }
+          why: 'Passing is fine. A kind no today keeps the door open for their next tour. Leaving them hanging doesn’t.' }
       ]
     },
 
     rooms: {
       name: 'The room list',
-      where: 'How big a room is, what it costs, who you text, calendars and asking about nights.',
+      where: 'How big a room is, what it costs, asking about nights and waiting for an offer.',
       when: 'Press FIND A ROOM on a band’s page and it plays.',
       go: { obj: 'phone', route: 'inbox' },
       steps: [
-        { sel: ['[data-tut="room-row"]', '.fp-room'],
-          title: 'A room',
-          body: 'Each card is a place you could put the show: a bar, a hall, a house, a practice space. A greyed one can’t take this show and says why.',
-          why: 'The room sets the ceiling. Pick one the crowd can fill, not one you hope they will.' },
         { sel: ['.fp-room-meta'],
           title: 'Size and cost',
           body: 'How many people it holds, and what it costs: a flat rent, a cut of the door or nothing at all. Sound and a door person can be extra.',
           cost: 'What the room takes comes out at the end of the night, before the bands get paid.',
           why: 'A half-empty room feels dead and a packed one feels like an event. Forty people in a basement beats forty in a hall.' },
-        { sel: ['.fp-room-who'],
-          title: 'Who you text',
-          body: 'The person who answers for the room. Sometimes it’s the booker at a bar, sometimes it’s whoever lives in the house.',
-          why: 'You’re building something with this person. Pay them right and leave the place clean, and they say yes next time.' },
-        { sel: ['.fp-chip'],
-          title: 'The calendar',
-          body: 'Official rooms post a calendar. Open it to see which of the band’s nights are already taken before you ask.',
-          cost: 'Reading it is free.',
-          why: 'Asking a bar for a night it already gave away wastes a text and a day.' },
         { sel: ['[data-tut="room-ask"]', '.fp-ask'],
           title: 'Asking about the nights',
           body: 'Sends the room the nights you picked. They answer overnight or in a couple of days. If they offer a night and you take it, the night is yours.',
@@ -216,19 +231,10 @@ SB.Content.tours = {
     /* ---------------- the notebook ---------------- */
     show: {
       name: 'A show’s page',
-      where: 'Where the show stands, NEXT, the roster, the bill, the math, the asks and the details.',
+      where: 'The roster, the bill and the math.',
       when: 'Open a show in the notebook and it plays.',
       go: { obj: 'notebook', route: 'shows' },
       steps: [
-        { sel: ['.fs-stages', '[data-tut="stage"]'],
-          title: 'Where it stands',
-          body: 'The six parts of a show: touring band, venue, locals, flyer, word out, show. A stamped step is done, and the first one without a stamp is where you are.',
-          why: 'Shows fall apart in the gaps between steps. One look here tells you which one you skipped.' },
-        { sel: ['[data-tut="next-go"]', '.fs-next'],
-          title: 'NEXT',
-          body: 'The one thing to do for this show right now, with a button that does it. When it says you’re waiting on people, call it a night.',
-          cost: 'The button shows its hours before you press it.',
-          why: 'There’s always one thing holding a show up. Do that first and the rest gets easier.' },
         { sel: ['[data-tut="roster-band"]', '.fs-roster'],
           title: 'The roster',
           body: 'Every band you could put on. A sticker shows the kind of music, about how many people they pull, what they want paid, and any warning you should read first.',
@@ -240,22 +246,13 @@ SB.Content.tours = {
         { sel: ['.fs-math'],
           title: 'The math',
           body: 'What each choice does to the night: how the bands sound together, the room, the order. Up arrows help and down arrows hurt. It also shows what’s owed and what you have.',
-          why: 'This is where you catch a bad pairing, before the asks go out and long before the door.' },
-        { sel: ['.fs-asks'],
-          title: 'The asks',
-          body: 'Ask each local to play and a sound person to run it. If you’re not sure, check a band’s schedule or ask about bad blood first. Answers come overnight.',
-          cost: 'Each ask is half an hour, and so is each check.',
-          why: 'Locals drop out. Asking early leaves you days to find somebody else instead of hours.' },
-        { sel: ['.fs-details'],
-          title: 'The details',
-          body: 'The price, when doors open, the ages and the rest. Each one changes who comes and has to go on the flyer.',
-          why: 'Five dollars at the door gets more people in than ten. All ages brings the kids, and the kids keep a scene going.' }
+          why: 'This is where you catch a bad pairing, before the asks go out and long before the door.' }
       ]
     },
 
     dates: {
       name: 'The notebook’s dates',
-      where: 'The month: tonight, show nights, due days, work nights and days off.',
+      where: 'The month, the days things are due, work nights and days off.',
       when: 'Open DATES in the notebook and it plays.',
       go: { route: 'notebook', params: { tab: 'dates' } },
       steps: [
@@ -263,14 +260,6 @@ SB.Content.tours = {
           title: 'The month',
           body: 'One month on a page. It’s for reading, not doing. The jobs themselves are done from the to-do list.',
           why: 'Seeing the month keeps you from booking two shows the same weekend, or a show the night after a double shift.' },
-        { sel: ['[data-tut="dates-today"]'],
-          title: 'Tonight',
-          body: 'The marked day is tonight. Everything before it has happened. Everything after it is still yours to change.',
-          why: 'Most of booking is knowing how many days you have left.' },
-        { sel: ['[data-tut="dates-show"]'],
-          title: 'Show nights',
-          body: 'A show’s night is marked with the band’s name. Press it to open that show’s page.',
-          why: 'Count the days between tonight and the show. That number decides what you still have time to do.' },
         { sel: ['[data-tut="dates-due"]'],
           title: 'Due days',
           body: 'The days things are due: the flyer, the posts, the flyer run. Each one is the last good day to do it.',
@@ -285,22 +274,14 @@ SB.Content.tours = {
     /* ---------------- the craft mat ---------------- */
     mat: {
       name: 'The craft mat',
-      where: 'The tray, the sheet, the tools, the checklist and how long you spend.',
+      where: 'The tray and the sheet, the checklist and LAY IT OUT FOR ME.',
       when: 'Pick up the craft mat once a show has its bill and it plays.',
       go: { obj: 'paper', route: 'flyerdesk' },
       steps: [
-        { sel: ['[data-tut="paste-tray"]', '.pu-tray'],
-          title: 'The tray',
-          body: 'Everything you can put on the flyer: the words for each fact, cut-out pictures, bits like tape and bursts, the paper and the ink. Drag a piece onto the sheet.',
-          why: 'Every scrap is either a fact or a look. The facts matter more than the pictures.' },
-        { sel: ['[data-tut="paste-sheet"]', '.pu-sheet'],
-          title: 'The sheet',
-          body: 'Your flyer. Drag a piece to move it. Press a piece to pick it up and work on it.',
+        { sel: ['[data-tut="paste-tray"]', '.pu-tray', '[data-tut="paste-sheet"]', '.pu-sheet'],
+          title: 'The tray and the sheet',
+          body: 'The tray holds everything you can put on the flyer: words, cut-out pictures, tape, paper and ink. Drag a piece onto the sheet, drag it to move it, and press it to work on it.',
           why: 'People read a flyer from across the room for two seconds. The bands and the date should be the biggest things on it.' },
-        { sel: ['.pu-tools'],
-          title: 'The tools',
-          body: 'With a piece picked up, change its words, its size, how it’s turned, the type and which piece sits on top. Undo is always there.',
-          why: 'Crooked is fine, and so is a little ugly. Hard to read is not.' },
         { sel: ['[data-tut="checklist"]', '.pu-check'],
           title: 'The checklist',
           body: 'The facts this flyer still needs: the bands, the date, the room, the price, doors and ages. A tick means it’s on the sheet.',
@@ -308,19 +289,14 @@ SB.Content.tours = {
         { sel: ['[data-tut="layout-auto"]', '.pu-auto'],
           title: 'Lay it out',
           body: 'Puts everything on the checklist onto the sheet in a plain layout, so you can fix it up by hand after.',
-          why: 'A plain flyer with every fact beats a beautiful one with the date missing.' },
-        { sel: ['[data-tut="print"]', '.pu-efforts'],
-          title: 'How long you spend',
-          body: 'Pick how much of tonight goes into it. More time makes a sharper flyer that more people stop to read.',
-          cost: 'The hours are on each choice and come off tonight.',
-          why: 'A quick flyer that’s up on time beats a perfect one that’s up late.' }
+          why: 'A plain flyer with every fact beats a beautiful one with the date missing.' }
       ]
     },
 
     /* ---------------- the to-do list ---------------- */
     todo: {
       name: 'The to-do list',
-      where: 'A job for a show, who it reaches, the day it’s due, DO IT, things for yourself and tonight’s hours.',
+      where: 'A job for a show, the day it’s due and things for yourself.',
       when: 'Open the to-do list on the desk and it plays.',
       go: { todo: true, route: 'desk' },
       steps: [
@@ -328,132 +304,43 @@ SB.Content.tours = {
           title: 'A job for the show',
           body: 'Each row is one way of getting the word out for a show: a post, a flyer run, a listing in the zine, a spot on the radio.',
           why: 'No one thing fills a room. It’s the posts, the flyers and people telling their friends, stacked up.' },
-        { sel: ['.td-reach'],
-          title: 'Who it reaches',
-          body: 'Who this job gets to: the kids, the regulars, the older heads, or people who don’t go to shows yet. Different jobs reach different people.',
-          why: 'If all your work reaches the same twenty people, the same twenty people come.' },
         { sel: ['.td-by'],
           title: 'The day it’s due',
           body: 'The last good day to do it. LATE means the best window has passed. It still helps, just less.',
           why: 'Lead time is everything. A zine needs about two weeks, the radio about five days, and a post works the week of.' },
-        { sel: ['[data-tut="todo-do"]', '.td-do'],
-          title: 'Do it',
-          body: 'Does the job right now and takes its hours off tonight. A greyed one can’t be done tonight and says why.',
-          cost: 'The hours are on the button.',
-          why: 'The bands share the flyer, but you’re the one who carries the show. These only get done if you do them.' },
         { sel: ['[data-tut="todo-activity"]', '.ev-item'],
           title: 'Things for yourself',
           body: 'Going to someone else’s show, practicing, resting, seeing friends. Each one takes hours and gives something back, like less stress, more cred or new people who know you.',
-          why: 'Go to other people’s shows and they come to yours. Rest, or you burn out.' },
-        { sel: ['.ev-left'],
-          title: 'Tonight’s hours',
-          body: 'How much of tonight is left. When it runs out, call it a night from the clock.',
-          why: 'Pick the one or two things that matter most tonight. There’s always tomorrow.' }
+          why: 'Go to other people’s shows and they come to yours. Rest, or you burn out.' }
       ]
     },
 
-    /* ---------------- show night ---------------- */
-    door: {
-      name: 'The door',
-      where: 'The clicker, who’s in the room, the set list, the cash box and the calls you make.',
-      when: 'It plays at the door on your next show night.',
+    /* ---------------- after a show: nothing in front of the door, the settle or the ratings ----------------
+     * The night, the settle and the ratings have no tour of their own. One card comes at the end, on the desk, once the
+     * show is over and the player is back (design/playtest/round3/build-calls.md, Tours). It lights the manila folder,
+     * where every played show ends up. */
+    aftershow: {
+      name: 'After a show',
+      where: 'The door, the settle and the ratings, in one card. It plays on the desk once a show is over.',
+      when: 'Go back to the desk and it plays.',
+      go: { route: 'desk' },
       steps: [
-        { sel: ['.nc-clicker', '.nt-counter'],
-          title: 'The clicker',
-          body: 'Everybody who comes through the door gets clicked. That number is the night’s whole count.',
-          why: 'The count is the truth. It’s what you tell the room and the bands, and what you go by next time you guess.' },
-        { sel: ['[data-tut="door-room"]', '.fn-room'],
-          title: 'In the room now',
-          body: 'How many people are inside right now. People come and go between sets.',
-          why: 'Watch who leaves after which band. That tells you who people really came for.' },
-        { sel: ['.nt-at--setlist', '.nt-stage-list'],
-          title: 'The set list',
-          body: 'Who plays when, with the band that’s on right now marked.',
-          why: 'Running late eats the last band’s set and the neighbors’ patience.' },
-        { sel: ['.nt-cash', '.nc-tin'],
-          title: 'The cash box',
-          body: 'What the door has taken so far. Everybody gets paid out of this at the end of the night.',
-          why: 'Keep it on you. Count it once, with somebody watching, after the last band is done.' },
-        { sel: ['.fn-slip', '.nt-tabs', '.nt-note'],
-          title: 'A call to make',
-          body: 'Things come up during the night: somebody short on money, a noise complaint, a band running late. Pick what you’d do.',
-          why: 'There isn’t a right answer every time. How you treat people at the door is what they remember.' }
-      ]
-    },
-
-    pay: {
-      name: 'Settling up',
-      where: 'What the door took, what was agreed, the steppers, what a band expects and what you keep.',
-      when: 'It plays when you settle up after your next show.',
-      steps: [
-        { sel: ['.fn-door-total', '[data-tut="settle-sheet"]'],
-          title: 'What the door took',
-          body: 'Everything that came in tonight. This is all the money there is to pay everyone.',
-          why: 'Pay from what came in. Anything you promised past that comes out of your own pocket.' },
-        { sel: ['.fn-row:not(.has-step):not(.is-you)', '[data-tut="settle-pay-room"]'],
-          title: 'What was agreed',
-          body: 'The room, the sound person and the deal you made with the touring band. These are set, and they get paid in this order.',
-          why: 'Pay the room and the touring band what you promised, every time. That’s your whole reputation.' },
-        { sel: ['[data-tut="settle-step"]', '[data-tut="settle-step-touring"]', '.fn-step'],
-          title: 'The steppers',
-          body: 'Minus and plus move a band’s pay five dollars at a time. The locals get what you decide out of what’s left.',
-          why: 'Never pay a band less than you promised. Paying a little over after a good night is how locals keep saying yes.' },
-        { sel: ['.fn-row-expects'],
-          title: 'What a band expects',
-          body: 'What this band thinks it’s getting, if you know. A question mark means the money never came up.',
-          why: 'Surprises at the end of the night burn bridges. Next time, talk money when you ask them to play.' },
-        { sel: ['.fn-row.is-you'],
-          title: 'What you keep',
-          body: 'Whatever is left after everybody else is paid.',
-          why: 'Most bookers keep little or nothing. If you walk out with the most money, the bands will notice.' },
-        { sel: ['[data-tut="settle-pay"]', '.fn-pay'],
-          title: 'Pay everyone',
-          body: 'Hands out the envelope the way it stands right now. It can’t be taken back.',
-          why: 'Count twice and pay once.' }
-      ]
-    },
-
-    ratings: {
-      name: 'How the show went',
-      where: 'The count, the verdict, the money and the screens after a show.',
-      when: 'It plays after your next show.',
-      steps: [
-        { sel: ['.rt-heads', '.rt-fig'],
-          title: 'How many came',
-          body: 'The night’s count, next to what a night like this usually does here and what you guessed.',
-          why: 'Holding your guess up to the count is how the next guess gets better.' },
-        { sel: ['.rt-verdict'],
-          title: 'The verdict',
-          body: 'One stamp for the whole night, from a rough night up to one that went on the wall.',
-          why: 'Not every show has to be a big one. A run of steady good nights is what builds a scene.' },
-        { sel: ['.rt-money-ls', '.rt-money-fig'],
-          title: 'The money',
-          body: 'What you kept or lost after everybody was paid.',
-          why: 'Losing a little on a great night is fine. Losing every time means something in the booking is off.' },
-        { sel: ['.rt-count'],
-          title: 'Six screens',
-          body: 'The night, how you booked it, what went right, what needs work, the bands, and you.',
-          why: 'What went right and what needs work are the useful ones. They say what would have changed the night.' },
-        { sel: ['[data-tut="rate-next"]'],
-          title: 'Go on',
-          body: 'Goes to the next screen. After the last one, the feed opens.',
-          why: 'Read them all once, then go see what people posted.' }
+        { sel: ['.dk-hit[data-obj="drawer"]:not(.is-locked)', '.dk-hit[data-obj="drawer"]'],
+          title: 'After a show',
+          body: 'The clicker counts the door and the cash box holds what it took. You pay everybody out of it, then a few screens say how the night went and the feed shows what people posted.',
+          why: 'Every show ends up in the manila folder. Look back at it before you guess your next crowd.' }
       ]
     },
 
     feed: {
       name: 'The feed',
-      where: 'A post, the paper clip, KEEP THIS, REPOST and likes.',
-      when: 'Open THE FEED on the phone once people have posted, and it plays.',
+      where: 'A post, KEEP THIS and REPOST.',
+      when: 'Open THE FEED on the phone once people have posted, and it plays. It never comes up in front of the feed that follows a show.',
       go: { obj: 'phone', route: 'inbox', params: { tab: 'feed' } },
       steps: [
-        { sel: ['[data-tut="feed-post"]', '.fd-post'],
+        { sel: ['[data-tut="feed-post"]'],
           title: 'A post',
-          body: 'Somebody in the scene talking about a show: who they are, when they posted and what they said. Press it to open it.',
-          why: 'This is word of mouth. What people post after a show decides who comes to the next one.' },
-        { sel: ['.fd-clip'],
-          title: 'The paper clip',
-          body: 'A post with a clip on it teaches something about booking. Open it to read the lesson.',
+          body: 'What people said about your shows, in their own words. A post with a paper clip on it teaches something about booking. Press one to open it.',
           why: 'The scene tells you what you got wrong, if you listen.' },
         { sel: ['[data-tut="feed-file"]'],
           title: 'Keep this',
@@ -463,11 +350,7 @@ SB.Content.tours = {
           title: 'Repost',
           body: 'Shares a post about your show. A few more people follow you, and your next show reaches a little further.',
           cost: 'A quarter of an hour of tonight.',
-          why: 'People trust what somebody else said about your show more than anything you say yourself.' },
-        { sel: ['.fd-likes'],
-          title: 'Likes',
-          body: 'How many people liked the post.',
-          why: 'A post with a lot of likes moved more people than one with none. Pay attention to what they liked.' }
+          why: 'People trust what somebody else said about your show more than anything you say yourself.' }
       ]
     },
 
@@ -486,10 +369,6 @@ SB.Content.tours = {
           title: 'A played show',
           body: 'Its flyer, how many came, what the door took and the verdict. Press it for the whole record and where the money went.',
           why: 'Before you guess a crowd, find the last show like it and look at what really happened.' },
-        { sel: ['[data-tut="fold-tab"][data-tut-ref="lessons"]', '.fl-tab:nth-child(2)'],
-          title: 'Lessons',
-          body: 'Every lesson you kept from the feed, under the part of booking it belongs to.',
-          why: 'Read the ones under a step before you do that step again.' },
         { sel: ['[data-tut="fold-tab"][data-tut-ref="patches"]', '.fl-tab:nth-child(3)'],
           title: 'Patches',
           body: 'The patches on your jacket and what earns the ones you don’t have yet.',

@@ -131,6 +131,7 @@
 .cc-rc-l { display: flex; justify-content: space-between; gap: calc(var(--p) * 6); }
 .cc-rc-l.is-bal { margin-top: calc(var(--p) * 4); padding-top: calc(var(--p) * 6); border-top: calc(var(--p) * 1) dashed var(--toner); font-size: calc(var(--fs) * 12.5); }
 .cc-rc-l.is-bal b { font-size: calc(var(--fs) * 14); }
+.cc-rc-parts { display: block; font-size: calc(var(--fs) * 10.5); opacity: .8; line-height: 1.3; margin: calc(var(--p) * 1) 0 calc(var(--p) * 2); text-align: right; }
 .cc-rc-bar { height: calc(var(--p) * 22); margin-top: calc(var(--p) * 8); background: repeating-linear-gradient(to right, var(--toner) 0 calc(var(--p) * 2), transparent calc(var(--p) * 2) calc(var(--p) * 4), var(--toner) calc(var(--p) * 4) calc(var(--p) * 5), transparent calc(var(--p) * 5) calc(var(--p) * 8), var(--toner) calc(var(--p) * 8) calc(var(--p) * 11), transparent calc(var(--p) * 11) calc(var(--p) * 13)); opacity: .85; }
 .cc-net { grid-area: net; position: relative; flex-direction: row; align-items: center; gap: 0; color: var(--toner); }
 .cc-net canvas, .cc-net .cc-pic { flex: 0 0 auto; transform: rotate(-6deg); filter: drop-shadow(var(--sh-m) 0 rgba(0, 0, 0, .7)); }
@@ -181,3 +182,26 @@
 
 /* the coming flyer's pin and tilt stand clear of the COMING UP heading above it */
 .cc-close .cc-coming { margin-top: calc(var(--p) * 14); }
+
+/* ---------------- one receipt, the next room up, the short week ---------------- */
+.cc-close .cc-rcpt { margin: calc(var(--p) * 6) 0 calc(var(--p) * 8); padding: calc(var(--p) * 6) 0; border-top: calc(var(--p) * 2) dashed var(--toner); border-bottom: calc(var(--p) * 2) dashed var(--toner); font: 400 calc(var(--fs) * 14) var(--f-type); }
+.cc-close .cc-rc-row { display: flex; justify-content: space-between; gap: calc(var(--p) * 16); margin: calc(var(--p) * 3) 0; }
+.cc-close .cc-rc-made { margin: calc(var(--p) * 8) 0 0; font-weight: 700; font-size: calc(var(--fs) * 17); }
+.cc-close .cc-rc-made.is-lost { text-decoration: underline wavy var(--hot); }
+
+.cc-close .cc-nextroom { position: relative; z-index: 1; margin: 0 0 calc(var(--p) * 30); padding: calc(var(--p) * 18) calc(var(--p) * 22); max-width: calc(var(--p) * 760); transform: rotate(.4deg); color: var(--toner); }
+.cc-close .cc-nextroom > .cc-sec-k { color: var(--toner); position: relative; margin: 0 0 calc(var(--p) * 6); }
+.cc-close .cc-nr-name { position: relative; margin: 0 0 calc(var(--p) * 8); font: 400 calc(var(--fs) * 16) var(--f-type); }
+.cc-close .cc-nr-list { position: relative; margin: 0; padding: 0; list-style: none; font: 400 calc(var(--fs) * 14) var(--f-type); }
+.cc-close .cc-nr-list li { margin: calc(var(--p) * 5) 0; }
+.cc-close .cc-nr-list li.is-met .cc-nr-t { opacity: .75; }
+.cc-close .cc-nr-tick { font-weight: 700; }
+.cc-close .cc-nr-head { position: relative; margin: calc(var(--p) * 8) 0 calc(var(--p) * 2); font: 700 calc(var(--fs) * 11) var(--f-type); letter-spacing: .08em; }
+.cc-close .cc-nr-a { font-weight: 700; }
+.cc-close .cc-nr-ready { position: relative; margin: 0; font: 700 calc(var(--fs) * 15) var(--f-type); }
+
+.cc-close--short .cc-close-head--short { display: block; margin-bottom: calc(var(--p) * 20); }
+.cc-close--short .cc-short { position: relative; z-index: 1; max-width: calc(var(--p) * 640); margin: 0 0 calc(var(--p) * 22); padding: calc(var(--p) * 16) calc(var(--p) * 20); color: var(--toner); }
+.cc-close--short .cc-say { margin: calc(var(--p) * 4) 0; font: 400 calc(var(--fs) * 15) var(--f-type); }
+.cc-close--short .cc-say--ahead { font-weight: 700; }
+.cc-close--short .cc-go--short { padding-top: 0; }

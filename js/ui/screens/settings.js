@@ -209,6 +209,13 @@
       var TR = SB.UI.tour, TU = (SB.Content.tours && SB.Content.tours.ui) || {}, rows = TR && TR.list ? safe(function () { return TR.list(); }, []) : [];
       return [Kt().card({ tag: 'section', paper: 'white', tape: ['tl', 'tr'], rot: -0.3, seed: 'sf-how', cls: 'sf-form tr-how' }, formHead(5, TU.heading || L('tabs.how'), true).concat([
         h('p', { class: 'kt-type tr-how-note', text: TU.intro || '' }),
+        /* every tour on or off (state.story.noTours; NO MORE TOURS on a card does the same): a plain button says what it does
+           and presses on the spot; PLAY IT below works either way */
+        TR && TR.setOff ? h('p', { class: 'kt-type tr-how-state', text: TR.off && TR.off() ? (TU.stateOff || '') : (TU.stateOn || '') }) : null,
+        TR && TR.setOff ? h('div', { class: 'tr-how-switch' }, [Kt().button({ label: TR.off && TR.off() ? (TU.turnOn || 'TURN TOURS BACK ON') : (TU.turnOff || 'TURN TOURS OFF'),
+          say: TR.off && TR.off() ? TU.turnOnSay : TU.turnOffSay, fk: 'tours-switch', paper: 'white', cls: 'tr-how-flip',
+          on: function () { TR.setOff(!(TR.off && TR.off())); render(); } })]) : null,
+        TR && TR.setOff ? h('p', { class: 'kt-pencil tr-how-where', text: TU.switchHint || '' }) : null,
         rows.length ? h('ol', { class: 'tr-how-list' }, rows.map(function (x) {
           return h('li', { class: 'tr-how-row' + (x.seen ? '' : ' is-fresh') }, [
             h('div', { class: 'tr-how-text' }, [

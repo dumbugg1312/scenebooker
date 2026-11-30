@@ -75,8 +75,9 @@
 }
 
 /* a drawn scrollbar: a pencil line with a strip of black tape riding it; the native one is hidden */
-.pz-scroll { scrollbar-width: none; }
-.pz-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
+/* the browser's own scrollbars never show anywhere in the game: boxes that scroll get the drawn one (js/ui/finish.js) */
+.pz-scroll, .pz, .pz * { scrollbar-width: none; }
+.pz-scroll::-webkit-scrollbar, .pz::-webkit-scrollbar, .pz *::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .pz-sb { position: absolute; z-index: 5; width: calc(var(--u) * 16); touch-action: none; }
 .pz-sb[hidden] { display: none; }
 .pz-sb::before { content: ""; position: absolute; left: calc(50% - var(--u) * 1); top: calc(var(--u) * 4); bottom: calc(var(--u) * 4); border-left: calc(var(--u) * 2) dashed var(--toner-soft); }

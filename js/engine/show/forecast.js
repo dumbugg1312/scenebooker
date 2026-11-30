@@ -293,7 +293,9 @@ SB.module('Forecast', function (SB) {
       if (DIRECT[j.type] && !scaled(state, show, j.type)) continue;
       if (C.JOBS[j.type] && C.JOBS[j.type].optional && planned[j.id] === undefined) continue;
       ideal = show.day - jobDays(j.type, kind, 'ideal');
-      if (mode === 'PLAN') day = planned[j.id] !== undefined ? planned[j.id] : (today <= ideal ? ideal : null);
+      /* a job whose ideal day has passed but can still be done today counts as done today (the player can still do it; round 3: a show
+         booked a week out has every word-out job past its ideal day, and the guess read "about 0 people" until the first one was done) */
+      if (mode === 'PLAN') day = planned[j.id] !== undefined ? planned[j.id] : (today <= ideal ? ideal : (today < show.day - jobDays(j.type, kind, 'missed') ? today : null));
       else day = today <= ideal ? ideal : (today < show.day - jobDays(j.type, kind, 'missed') ? today : null);
       if (day === null || day > show.day) continue;
       applyJob(state, show, p, j.type, j.key, day, opts[j.id] || j.opt);
@@ -655,7 +657,8 @@ SB.module('Forecast', function (SB) {
              unknownPairs: ok ? unknownPairs(state, show) : [], flow: ok && !played ? flowOf(state, show) : null };
   }
 
-  function what(state, showId, change) {
+  /* the show as it would stand with `change` (what()'s change object): the drafted show, ready to forecast. A view; the real show is untouched. */
+  function whatShow(state, showId, change) {
     var show = showOf(state, showId, 'Forecast.what'), s = copy(show), room, slots, i, b, at, order, next;
     change = change || {};
     s.night = null; s.result = null;
@@ -705,7 +708,11 @@ SB.module('Forecast', function (SB) {
       slots.forEach(function (x) { if (next.indexOf(x) < 0) next.push(x); });
       s.bill.slots = next;
     }
-    s = assumeBill(state, s);
+    return assumeBill(state, s);
+  }
+
+  function what(state, showId, change) {
+    var s = whatShow(state, showId, change);
     /* The Call is some forty runs of the model and Par is one; a caller weighing many candidates (rooms, nights, bands)
      * often reads only Par. The Call is therefore made when it is first read, from the state as it is then, and kept.
      * Read it before changing the state, as with any view. */
@@ -714,6 +721,176 @@ SB.module('Forecast', function (SB) {
       get: function () { if (made === null) made = callOf(state, s); return made; },
       set: function (v) { made = v; } });
     return out;
+  }
+
+  /* ---------------- one crowd guess (round 3, F10) ---------------- */
+
+  function bandIdsOf(show) { return ((show.bill && show.bill.slots) || EMPTY).map(function (x) { return x.bandId; }); }
+  function sameIds(a, b) { return a.length === b.length && a.every(function (x, i) { return x === b[i]; }); }
+
+  /* The Call for a bill. ids (band ids in running order), or null for the bill as booked. -> { show, c, ids }: the drafted show,
+   * its Call and the ids counted. The booked bill (or the same ids in the same order) reads Forecast.call, so the guess, the toast and
+   * the break-even all show one number. */
+  function callFor(state, showId, ids) {
+    var show = showOf(state, showId, 'Forecast.guess'), s, seen = {}, booked = bandIdsOf(show);
+    if (Array.isArray(ids)) ids = ids.filter(function (id) { if (!id || seen[id] || !state.bands || !state.bands[id]) return false; seen[id] = true; return true; });
+    else ids = null;
+    if (!ids || sameIds(ids, booked)) { s = assumeBill(state, show); return { show: s, c: call(state, showId), ids: bandIdsOf(s) }; }
+    s = whatShow(state, showId, { bill: ids });
+    return { show: s, c: callOf(state, s), ids: bandIdsOf(s) };
+  }
+
+  /* the bill as drafted on the show card (SB.Card.draft), or null when nothing is drafted: the booked bill */
+  function draftIds(state, show) {
+    var d = show.bill && show.bill.draft;
+    if (!(d && d.length) || !SB.Card || typeof SB.Card.draft !== 'function') return null;
+    try { return SB.Card.draft(state, show.id); } catch (e) { return null; }
+  }
+
+  function centreHeads(state, show, promo) {
+    var s2 = withPromo(show, promo), L = lens(state, 'CALL', null), r;
+    L.lite = true;
+    r = SB.Model.resolve(state, s2, L, s2.mods || {});
+    return num(r.night.exact, r.night.heads);
+  }
+
+  function shallow(show, over) {
+    var s = {}, k;
+    for (k in show) if (Object.prototype.hasOwnProperty.call(show, k)) s[k] = show[k];
+    for (k in over) if (Object.prototype.hasOwnProperty.call(over, k)) s[k] = over[k];
+    return s;
+  }
+
+  function mixDown(state, show, ids) {
+    var st = state.rng && state.rng.streams, key = E.STREAM.TEXT, was = st && st[key] ? st[key].slice() : null, f = null, i, x;
+    if (!SB.Card || typeof SB.Card.factors !== 'function') return null;
+    try { f = SB.Card.factors(state, show, { bill: ids }); } catch (e) { f = null; }
+    finally { if (st) { if (was) st[key] = was; else delete st[key]; } }
+    if (!f || !f.list) return null;
+    for (i = 0; i < f.list.length; i++) { x = f.list[i]; if (x.id === 'MIX' && x.known !== false && x.mul > 0 && x.mul < 1) return x.mul; }
+    return null;
+  }
+
+  /* The top reason a guess sits far below what the bands would draw on their own: { k, n } or null.
+   * k is SHORT_NOTICE (the word went out late), WEEKNIGHT (Monday to Wednesday), NO_FLYER (no flyer made or planned) or BILL
+   * (bands whose crowds do not mix); n is the people it costs. Each is the same show with that one thing put right. */
+  function underOf(state, show, ids) {
+    var room = roomOf(state, show), kind = room ? room.kind : 'HALL', p = assumed(state, show, 'PLAN', null), base = centreHeads(state, show, p), c = [], n, origin, lead, s0, s1, ideal, q, mul, dow, to, best = null, i;
+    if (!(base > 0)) return null;
+    origin = typeof show.origin === 'number' ? show.origin : (typeof show.confirmedDay === 'number' ? show.confirmedDay : null);
+    lead = origin === null ? null : show.day - origin;
+    s0 = shallow(show, { origin: null });
+    if (lead !== null && lead < C.SHORT_NOTICE_DAYS && !(SB.Tutorial && SB.Tutorial.guiding && SB.Tutorial.guiding(state, show.id))) {
+      s1 = shallow(show, { origin: origin });
+      n = centreHeads(state, show, usual(state, s0)) - centreHeads(state, show, usual(state, s1));
+      c.push({ k: 'SHORT_NOTICE', n: n });
+    }
+    if (!p.flyer) {
+      ideal = usual(state, s0); q = copy(p);
+      q.flyer = ideal.flyer; if (typeof q.announce !== 'number') q.announce = ideal.announce; q.announceHadFlyer = true;
+      if (q.flyer) c.push({ k: 'NO_FLYER', n: centreHeads(state, show, q) - base });
+    }
+    dow = SB.time && typeof SB.time.dow === 'function' ? SB.time.dow(show.day) : ((show.day % 7) + 7) % 7;
+    if (dow <= 2) {
+      to = shallow(show, { day: show.day + (4 - dow), night: null, result: null });
+      c.push({ k: 'WEEKNIGHT', n: centreHeads(state, to, p) - base });
+    }
+    mul = mixDown(state, show, ids);
+    if (mul !== null) c.push({ k: 'BILL', n: base / mul - base });
+    for (i = 0; i < c.length; i++) if (c[i].n > 0 && (!best || c[i].n > best.n)) best = c[i];
+    return best && best.n >= Math.max(4, base * 0.2) ? { k: best.k, n: Math.round(best.n) } : null;
+  }
+
+  /* guess(state, showId, opts) -> { lo, hi, bands, cap, over, under }. The one crowd guess ("about lo to hi people"), the same everywhere.
+   *   opts.bill  band ids to count, in running order (default: the bill as drafted on the card, else the bill as booked)
+   *   bands      the ids counted
+   *   cap        the room's capacity, or null when there is no room yet
+   *   over       true when hi is more than the room holds: expect a line at the door
+   *   under      null, or { k, n }: the top reason the guess sits far below the bands' own draw (see underOf)
+   * Reads only; stores nothing. */
+  function guess(state, showId, opts) {
+    var show = showOf(state, showId, 'Forecast.guess'), ids = opts && Array.isArray(opts.bill) ? opts.bill : draftIds(state, show), r, room, cap, c, out;
+    room = roomOf(state, show);
+    cap = room && num(room.cap, 0) > 0 ? Math.round(room.cap) : null;
+    if (!room || !show.bill || !show.bill.slots) return { lo: 0, hi: 0, bands: Array.isArray(ids) ? ids.slice() : bandIdsOf(show), cap: cap, over: false, under: null };
+    r = callFor(state, showId, ids); c = r.c;
+    out = { lo: c.lo, hi: c.hi, bands: r.ids, cap: cap, over: !!(cap !== null && (c.full || c.hi > cap || (c.wanted && c.wanted.hi > cap))), under: null };
+    if (show.status !== 'PLAYED' && show.status !== 'CANCELLED') {
+      try { out.under = underOf(state, r.show, r.ids); } catch (e) { out.under = null; }
+    }
+    return out;
+  }
+
+  /* owe(state, showId, opts) -> { promised, ifAll, parts }: what the player owes at the end of the night.
+   *   promised  owed for sure, even if nobody comes (SB.Money.exposure's total)
+   *   ifAll     promised, plus the flat or gas fee of each band drafted that has not said yes yet
+   *   paid      money already spent on the show (printing and the like), left out of promised
+   *   parts     [{ label, amount, promised, paid?, bandId? }]: every line, the promised ones first, the paid ones marked paid
+   * opts.bill as guess's. Reads only. */
+  /* ledger categories Money.exposure counts from the room's terms and the bill, not from what was spent */
+  var PAID_COUNTED = { ROOM: 1, DEPOSIT: 1, SOUND: 1, SECURITY: 1, HOST: 1, TOURING: 1, LOCAL: 1 };
+  function owe(state, showId, opts) {
+    var show = showOf(state, showId, 'Forecast.owe'), ex = null, parts = [], promised = 0, extra = 0, ids = opts && Array.isArray(opts.bill) ? opts.bill : draftIds(state, show), on = {}, drop = {}, ask = {}, k, a;
+    var terms = null, guessed = [], lines, i, g, at, paid = 0;
+    if (SB.Money && typeof SB.Money.exposure === 'function') { try { ex = SB.Money.exposure(state, showId); } catch (e) { ex = null; } }
+    lines = ((ex && ex.lines) || EMPTY).filter(function (l) { return !l.back && l.amount > 0; });
+    promised = ex ? num(ex.total, 0) : 0;
+    /* Money.exposure also adds up what was already spent on the show (printing, pushes, food, helpers, art, read from the ledger).
+     * That money is gone, not promised: it leaves "promised so far" and comes back as a plain "already paid" part. */
+    try {
+      ((state.money && state.money.ledger) || EMPTY).forEach(function (l) {
+        var at = -1;
+        if (!l || l.showId !== showId || !(l.amount < 0) || PAID_COUNTED[l.cat]) return;
+        lines.forEach(function (x, n) { if (at < 0 && x.cat === l.cat && x.amount === -l.amount) at = n; });
+        if (at < 0) return;
+        promised -= lines[at].amount; paid += lines[at].amount;
+        parts.push({ label: lines[at].label, amount: lines[at].amount, promised: false, paid: true, cat: l.cat });
+        lines.splice(at, 1);
+      });
+    } catch (e) { /* the ledger cannot be read: the lines stand */ }
+    /* Money.exposure counts what the settle will still add that nobody has chosen yet: the usual sound person when none is hired, the
+     * usual print run, a meal with no touring band on the bill (plannedCosts, flagged guess). Those are not promises: they come out of
+     * "promised so far" and out of the parts. What stays is named for where it came from: the room's own terms, or a hire. */
+    if (show.status !== 'PLAYED' && show.status !== 'CANCELLED') {
+      try { guessed = plannedCosts(state, show, null).list.filter(function (x) { return x.guess; }); } catch (e) { guessed = []; }
+      for (i = 0; i < guessed.length; i++) {
+        g = guessed[i]; at = -1;
+        lines.forEach(function (l, n) { if (l.cat === E.MONEY[g.k] && l.amount === g.amount) at = n; });
+        if (at >= 0) { promised -= lines[at].amount; lines.splice(at, 1); }
+      }
+    }
+    try { if (show.roomId) terms = SB.Rooms.terms(state, show.roomId, showId); } catch (e) { terms = null; }
+    lines.forEach(function (l) {
+      var p = { label: l.label, amount: l.amount, promised: true, cat: l.cat };
+      if (terms && (l.cat === E.MONEY.ROOM || l.cat === E.MONEY.HOST || (l.cat === E.MONEY.SOUND && num(terms.soundFee, 0) > 0 && l.amount === Math.round(terms.soundFee)))) p.why = 'TERMS';
+      parts.push(p);
+    });
+    promised = Math.max(0, promised);
+    if (show.status === 'PLAYED' || show.status === 'CANCELLED') return { promised: promised, ifAll: promised, paid: paid, parts: parts };
+    ((show.bill && show.bill.slots) || EMPTY).forEach(function (sl) { if (sl && sl.bandId) on[sl.bandId] = true; });
+    ((show.bill && show.bill.dropped) || EMPTY).forEach(function (d) { if (d && d.bandId) drop[d.bandId] = true; });
+    for (k in (state.asks || {})) { a = state.asks[k]; if (a && a.showId === showId && a.kind === 'BAND_PLAY') ask[a.toId] = a; }
+    (ids || EMPTY).forEach(function (id) {
+      var b = state.bands && state.bands[id], x = ask[id], f = null;
+      if (!b || on[id] || drop[id] || !b.local || b.isPlayer) return;
+      if (x && (x.status === 'NO' || x.status === 'SILENT' || x.status === 'WITHDRAWN')) return;
+      try { f = SB.Bands.fee(state, id, showId); } catch (e) { f = null; }
+      if (f && (f.pay === 'FLAT' || f.pay === 'GAS') && f.amount > 0) { extra += f.amount; parts.push({ label: b.name, amount: f.amount, promised: false, bandId: id }); }
+    });
+    return { promised: promised, ifAll: promised + extra, paid: paid, parts: parts };
+  }
+
+  /* shortNotice(state, showId, bandId) -> { days, stranger, short }: is this show short notice for this band (the same test Bands.judge slows the yes by)?
+   *   days      days from today to the show
+   *   stranger  inside C.YES.shortDays and the band's trust under C.TRUST_AT.shortNotice: "doesn't know you"
+   *   short     stranger, or inside C.YES.lastDays and under C.TRUST_AT.solid ("doesn't know you well")
+   * The ask row says it in words. Reads only. */
+  function shortNotice(state, showId, bandId) {
+    var show = showOf(state, showId, 'Forecast.shortNotice'), Y = C.YES || {}, T = C.TRUST_AT || {}, tv = null, days = show.day - num(state.clock && state.clock.day, 0), stranger;
+    try { tv = SB.Bands.trust(state, bandId).value; } catch (e) { tv = null; }
+    if (typeof tv !== 'number') return { days: days, stranger: false, short: false };
+    stranger = days < Y.shortDays && tv < T.shortNotice;
+    return { days: days, stranger: stranger, short: stranger || (days < Y.lastDays && tv < T.solid) };
   }
 
   /* ---------------- the break-even line (13-real-booking, part 3) ---------------- */
@@ -772,11 +949,12 @@ SB.module('Forecast', function (SB) {
     /* a print run still to do and not on the plan yet: the usual run */
     for (i = 0; i < ids.length; i++) {
       j = state.jobs && state.jobs[ids[i]];
-      if (j && j.type === 'PRINT' && OPEN_STATUS[j.status] && !planned[j.id] && !(C.JOBS.PRINT && C.JOBS.PRINT.optional)) add('PRINT', C.FLYER.PRINT[C.USUAL.print].cost * pi);
+      if (j && j.type === 'PRINT' && OPEN_STATUS[j.status] && !planned[j.id] && !(C.JOBS.PRINT && C.JOBS.PRINT.optional)) add('PRINT', C.FLYER.PRINT[C.USUAL.print].cost * pi, true);
     }
     meal = over && typeof over.meal === 'boolean' ? over.meal : !!(show.deal && show.deal.meal);
     for (i = 0; i < led.length; i++) if (led[i].showId === show.id && led[i].cat === 'FOOD' && led[i].amount < 0) spent = true;
-    if (meal && !spent && C.JOBS.FOOD) add('FOOD', (C.JOBS.FOOD.cost[0] + C.JOBS.FOOD.cost[1]) / 2 * pi);
+    /* a meal is owed to a touring band that is on the bill; with nobody touring on it the line is only a guess */
+    if (meal && !spent && C.JOBS.FOOD) add('FOOD', (C.JOBS.FOOD.cost[0] + C.JOBS.FOOD.cost[1]) / 2 * pi, !((show.bill && show.bill.slots) || EMPTY).some(function (x) { return x && x.role === 'TOURING'; }));
     return out;
   }
 
@@ -790,8 +968,11 @@ SB.module('Forecast', function (SB) {
    *   hat    true when the door is a hat passed round: nobody is promised a number
    *   split  on a door deal, at the middle of the guess: { at, offTop, band, you } (at = paying people), else null */
   function breakEven(state, showId, over) {
-    var show = assumeBill(state, showOf(state, showId, 'Forecast.breakEven')), s = {}, k, door, deal, c, hat, price, shape, f, lo, hi, mid, even = null, owed = 0, split = null, at, changed = false, X, stX, gs = null, none = null;
+    var show, s = {}, k, door, deal, c, hat, price, shape, f, lo, hi, mid, even = null, owed = 0, split = null, at, changed = false, X, stX, gs = null, none = null, bc = null;
     over = over || {};
+    /* a bill given (a list of band ids) is read as the one Forecast.guess reads, so the crowd is the same number everywhere */
+    if (Array.isArray(over.bill)) { bc = callFor(state, showId, over.bill); show = bc.show; }
+    else show = assumeBill(state, showOf(state, showId, 'Forecast.breakEven'));
     for (k in show) if (Object.prototype.hasOwnProperty.call(show, k)) s[k] = show[k];
     door = s.door = copy(show.door || {}); deal = s.deal = copy(show.deal || {});
     if (typeof over.price === 'number' && over.price >= 0) {
@@ -806,7 +987,7 @@ SB.module('Forecast', function (SB) {
     hat = !!door.donation || shape === 'HAT';
     price = door.donation ? num(door.suggested, 0) : num(door.price, 0);
     /* the guess moves with the price, so a previewed price is forecast afresh; anything else reads the show's Call */
-    c = changed && show.status !== 'PLAYED' && show.status !== 'CANCELLED' ? callOf(state, s) : call(state, showId);
+    c = changed && show.status !== 'PLAYED' && show.status !== 'CANCELLED' ? callOf(state, s) : (bc ? bc.c : call(state, showId));
     if (!ready(state, s) || !SB.Night || typeof SB.Night.figureAt !== 'function') {
       return { even: null, price: price, owed: 0, lo: c.lo, hi: c.hi, shape: shape, hat: hat, split: null, guess: null, nobody: null, extras: [] };
     }
@@ -901,5 +1082,5 @@ SB.module('Forecast', function (SB) {
 
   return { lens: lens, usual: usual, par: par, call: call, ablate: ablate, card: card, what: what, reachStrip: reachStrip, jobLoss: jobLoss,
            reference: reference, parOf: parOf, callOf: callOf, breakEven: breakEven, dealOptions: dealOptions, guaranteeFloor: guaranteeFloor, plannedCosts: plannedCosts,
-           promoEffects: promoEffects, flyerEfforts: flyerEfforts, nobodyCall: nobodyCall };
+           promoEffects: promoEffects, flyerEfforts: flyerEfforts, nobodyCall: nobodyCall, guess: guess, owe: owe, shortNotice: shortNotice };
 });

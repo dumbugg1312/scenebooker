@@ -30,14 +30,14 @@ SB.Content.people = {
       OLD:    ['Yes, as long as we\'re done by 11. A couple of us work Saturday mornings.', 'We\'ll do it if there\'s somewhere to park the van close to the door. My back isn\'t what it was.']
     },
     ASK_NO_BUSY: {
-      KIDS:   ['we can\'t that weekend, our singer has a family thing out of town. ask us next time though', 'sorry, we can\'t that week. it\'s finals and none of us are allowed out'],
-      MIDDLE: ['We can\'t, our bassist is out of town that whole week. Ask us for the next one?', 'Sorry, we\'re already playing out of town that weekend and we can\'t do both.'],
-      OLD:    ['Can\'t do that night, I\'m working.', 'We can\'t make that weekend. Try us for the next one, though.']
+      KIDS:   ['we can\'t {when}, our singer has a family thing out of town. ask us next time though', 'sorry, we can\'t that week. it\'s finals and none of us are allowed out'],
+      MIDDLE: ['We can\'t, our bassist is out of town that whole week. Ask us for the next one?', 'Sorry, we\'re already playing out of town {when} and we can\'t do both.'],
+      OLD:    ['Can\'t do that night, I\'m working.', 'We can\'t make {when}. Try us for the next one, though.']
     },
     ASK_NO_PLAYED_OUT: {
-      KIDS:   ['we\'ve played four times this month already and we should probably take a break before people get sick of us', 'we\'ve played that same room so much lately. maybe ask us again in a month or two'],
-      MIDDLE: ['We\'ve played a lot lately, and people are going to stop coming out if we\'re on every bill in town.', 'We\'re going to sit this one out. We\'re already on three bills this month.'],
-      OLD:    ['We\'ve played too much lately. People need to miss us a little before we do another one.', 'We\'ll pass this time. We just played a couple of weeks ago.']
+      KIDS:   ['we just played, and we should probably take a break before people get sick of us', 'that\'s really close to the show we just played. maybe ask us again in a month or two'],
+      MIDDLE: ['We just played, and people are going to stop coming out if we\'re on every bill in town.', 'We\'re going to sit this one out. It\'s too close to the show we just played.'],
+      OLD:    ['We just played. People need to miss us a little before we do another one.', 'We\'ll pass this time. We only just played, and that\'s too soon for another one.']
     },
     ASK_NO_BILL: {
       KIDS:   ['i don\'t know if we fit with {touring}. they\'re kind of a different thing and their crowd won\'t know who we are', 'honestly we\'d be the weird band on that bill, everybody else sounds nothing like us'],
@@ -48,6 +48,30 @@ SB.Content.people = {
       KIDS:   ['we can\'t do {room}, it\'s 21+ and two of us are 18', 'we can\'t, our drummer\'s parents won\'t let them go to {room}. they heard something about it once'],
       MIDDLE: ['We don\'t play {room} anymore. It\'s a long story and it\'s nothing to do with you.', 'Not at {room}, sorry. Anywhere else and we\'d say yes.'],
       OLD:    ['We stopped playing {room} a few years ago.', 'Not that room.']
+    },
+    /* Round 3 (F4): the nos that say the true reason. PLAIN: nothing weighed against the show, they just said no.
+     * SHORT: too little notice ({days} days; soon/soonWord when it is tonight or tomorrow; known when they have worked
+     * with the player). SLOT: they would rather play later ({want}: open / play the middle / close). MONEY: the offer
+     * is under what they take. */
+    ASK_NO_PLAIN: {
+      KIDS:   ['we talked about it and we\'re going to pass on this one. it\'s nothing you did, so ask us again', 'it\'s a no this time, sorry. that happens a lot with us, so don\'t take it personally'],
+      MIDDLE: ['We talked it over and we\'re going to pass on this one. That happens a lot, so don\'t take it personally.', 'It\'s a no this time, and I don\'t have a better reason than that. Ask us for the next one.'],
+      OLD:    ['We\'re going to pass on this one. It\'s nothing against you or the show.', 'No on this one, but ask us for the next one.']
+    },
+    ASK_NO_SHORT: {
+      KIDS:   ['that\'s [?soon: {soonWord} | ?!soon: in {days} days] and we can\'t get everybody off work and school that fast (?!known: for somebody we haven\'t met yet). ask us earlier next time', 'we\'d need more warning than that. two of us have to ask for the night off, and {dow} is too close'],
+      MIDDLE: ['That\'s [?soon: {soonWord} | ?!soon: {days} days out], and I can\'t get everybody off work that fast (?!known: for somebody we haven\'t met). Ask us with a couple of weeks\' notice.', '{dow} is too soon for us. (?!known: We don\'t know you yet, and nobody\'s) (?known: Nobody\'s) going to trade a shift on that little notice.'],
+      OLD:    ['That\'s too short notice. We\'ve all got jobs(?!known:, and we haven\'t worked with you before).', 'We can\'t pull it together [?soon: by {soonWord} | ?!soon: in {days} days] (?!known: for someone we don\'t know). Give us two weeks next time.']
+    },
+    ASK_NO_SLOT: {
+      KIDS:   ['we\'d rather not go on that early. the people who come for us mostly show up later, so we\'ll pass on that spot', 'could we play later? we\'d want to {want}, so we\'ll pass if that\'s the only spot you have'],
+      MIDDLE: ['We\'d rather not play that early in the night. Most of the people who come for us don\'t get there until later, so we\'ll pass on that spot.', 'We\'d want to {want} if we\'re on it. Ask us again if that spot opens up.'],
+      OLD:    ['We\'d rather play later in the night than that. Our crowd doesn\'t get there early.', 'That\'s too early in the night for us. If you can move us later, ask me again.']
+    },
+    ASK_NO_MONEY: {
+      KIDS:   ['we can\'t do it for that, sorry. it costs us gas just to get there and none of us have any money', 'we\'d need a little more than that to say yes. we\'re still paying for the practice space'],
+      MIDDLE: ['We can\'t do it for that. By the time we split it and pay for gas we\'d be losing money on the night.', 'That\'s under what we usually get, so we\'re going to pass on this one.'],
+      OLD:    ['We don\'t go out for that little anymore. Thanks for asking, though.', 'That\'s less than we take these days, so we\'ll pass.']
     },
     ASK_NO_LIST: {
       KIDS:   ['sorry, we can\'t play that one. it\'s not about you and i\'d rather not get into it', 'we\'re going to pass on that bill, sorry. ask us for something else'],
@@ -106,6 +130,158 @@ SB.Content.people = {
       KIDS:   ['we\'re home! the van\'s going to smell like a gas station forever. thank you for helping with the tour', 'we made forty dollars each and it was the best week of our lives'],
       MIDDLE: ['We just got back from {town}. They put us second to last on a Friday, which never happens for us. Thank you.', 'Tour\'s done. We made gas money and some friends, which is more than we expected. Thank you for routing it.'],
       OLD:    ['We\'re back. It was a good run, and the {town} night was the best one.', 'We\'re home. Thank you for setting it up.']
+    },
+    /* Round 3 (B5): bands remember. Every line here is picked from the seed and the show and band, so it stays the same
+     * on a redraw. */
+    /* A paid over band says yes and says why (band.hid.paidOver in the last 26 weeks). Slots as ASK_YES. */
+    ASK_YES_OVER: {
+      KIDS:   ['yes! you were really good to us last time, and we\'re still using the amp we got fixed with that money', 'yes, for sure. after how you paid us last time everybody said yes before i even finished asking'],
+      MIDDLE: ['We\'re in. You took care of us last time, and the guys still bring it up when we\'re loading the van.', 'Yes. After last time I didn\'t even have to ask the others, they just said to tell you yes.'],
+      OLD:    ['We\'ll do it. You did right by us last time, and I haven\'t forgotten it.', 'Yes. You were generous with us last time, so just tell me when you want us there.']
+    },
+    /* What the band's person says as their envelope is handed over, by what they got against what they were promised.
+     * SHORT: less than agreed (hurt or flat, never nasty). AGREED: what was agreed. SHARE: that plus a share of a good
+     * door. OVER: the player chose to give more (one concrete thing it is for). Slots: band, room, dow, paid, agreed. */
+    SETTLE: {
+      SHORT: {
+        KIDS:   ['oh. ok. we thought it was going to be {agreed:money}, but we get it if the door was slow. we\'ll figure out the gas somehow',
+                 'that\'s less than you said, but it\'s fine. i guess we\'ll just tell everybody it was a slow night',
+                 'we were kind of counting on the whole {agreed:money} for gas, but ok. thanks for putting us on anyway'],
+        MIDDLE: ['That\'s {paid:money}. We were told {agreed:money}, so I\'m going to have to explain that to everybody in the van.',
+                 'Okay. That\'s short of what we said, and I know the door was slow, but our drummer took the night off work for this.',
+                 'I\'ll take it. I won\'t pretend it doesn\'t sting a little, since we turned down another show that weekend for this one.'],
+        OLD:    ['That\'s not what we agreed on. I\'m not going to make a thing of it, but I wish you\'d told me before we loaded in.',
+                 'All right. We\'ve all had slow nights. I\'d have liked to hear it from you before we went on, that\'s all.',
+                 'We said {agreed:money}. I\'ll split what\'s here, but it\'s going to be on my mind the next time you call.']
+      },
+      AGREED: {
+        KIDS:   ['thank you! that\'s exactly what you said. we\'re going to put it toward a new snare head',
+                 'thanks, that\'s the first time anybody\'s paid us what they said they would without us having to ask',
+                 'we got it, thank you. our singer is already planning to spend his part on fries on the way home'],
+        MIDDLE: ['That\'s what we said. Thanks for having it counted out before we\'d even finished loading the van.',
+                 'Perfect, thank you. That covers the gas and our part of the practice space this month.',
+                 'Thanks. It\'s nice when the number at the end of the night is the one we talked about on the phone.'],
+        OLD:    ['That\'s the number. Thanks for not making us stand around waiting for it.',
+                 'Thank you. That\'s what we agreed on, and you had it in an envelope with our name on it.',
+                 'Appreciate it. We\'ll split it up in the parking lot like we always do.']
+      },
+      SHARE: {
+        KIDS:   ['wait, this is more than you said. the door was that good? we\'re going to split it four ways right now',
+                 'is this all ours? that\'s more than we\'ve ever made at one show',
+                 'we got some of the door too? my mom is not going to believe this when i get home'],
+        MIDDLE: ['That\'s more than we talked about. I didn\'t know the door went that well, so thanks for passing some of it on.',
+                 'Oh, there\'s a share of the door on top? Good night for everybody, then. Thanks for splitting it up fair.',
+                 'That\'s {paid:money}. The extra is going straight into the van fund, which right now is mostly a jar on my dresser.'],
+        OLD:    ['That\'s more than I expected. Good door tonight, then, and thanks for sharing it out instead of keeping quiet about it.',
+                 'We got a cut of the door too? We haven\'t seen that since the old hall closed down.',
+                 'Thank you. That\'ll cover new strings for both guitars and a round for the guys before we drive home.']
+      },
+      OVER: {
+        KIDS:   ['are you sure? this is way more than you said. ok, this pays for our bass player\'s amp repair, he\'s been borrowing one for two months',
+                 'thank you so much. this means we can drive ourselves to the out of town show next weekend instead of begging everybody\'s parents for rides',
+                 'you didn\'t have to do that. we\'re putting it toward recording, we\'ve been saving up since spring'],
+        MIDDLE: ['You didn\'t have to do that. That\'s gas to the next town and then some, and we were going to be cutting it close.',
+                 'This is more than we agreed. It\'s going to pay the drummer\'s sitter, which is the only reason he could come out tonight.',
+                 'Thank you, really. The van needs a tire, and this means we don\'t have to wait for the next paycheck to get it.'],
+        OLD:    ['That\'s more than we agreed on. I\'m going to give the extra to our guitar player, his hours got cut at work last month.',
+                 'You\'re overpaying us, and I\'m going to let you. That fixes the bass amp that\'s been buzzing since last winter.',
+                 'Thank you. That\'s a motel room in the next town, so nobody has to sleep in the van tonight.']
+      }
+    },
+    /* A night worth remembering, as it reads on the band's page (band.history k MEMORY), one per band per show. Slots:
+     * band, room, dow, month, date. */
+    MEMORY: {
+      COPS:      ['The night the police knocked at {room} during their set, {month} {date:ord}.'],
+      PA_DIED:   ['The night the PA died at {room}, {month} {date:ord}.', 'Played {room} on {dow} the {date:ord}, and the PA cut out in the middle of a song.'],
+      FIGHT:     ['The night a fight broke out by the door at {room}, {month} {date:ord}.'],
+      PA_SQUEAL: ['The night the house PA kept squealing at {room}, {month} {date:ord}.'],
+      PACKED:    ['Packed {room} on {dow} the {date:ord}, with a line still waiting outside.', 'The night {room} was full and people were still trying to get in, {month} {date:ord}.'],
+      HOT:       ['The hot night at {room}, {month} {date:ord}, with people standing in the doorway to breathe.'],
+      KILLED:    ['Their set at {room} on {dow} the {date:ord} was the one people talked about after.', 'The night they had the whole room at {room}, {month} {date:ord}.'],
+      NOBODY:    ['Played {room} on {dow} the {date:ord} to almost nobody.']
+    },
+    /* The remembering sentence added once to the band's next answer after that night. Slots: band, room (where it
+     * happened); flags: same (the new show is in that room), yes (they said yes this time). */
+    MEMORY_SAYS: {
+      COPS: {
+        KIDS:   ['my mom heard about the police coming to {room} and almost didn\'t let me play anymore. (?yes: i told her this one will be fine)'],
+        MIDDLE: ['Our bass player still tells people about the night the police came to {room} in the middle of our set.'],
+        OLD:    ['We\'ve had the police stop by shows before, and the night at {room} was a polite one as those go.']
+      },
+      PA_DIED: {
+        KIDS:   ['[?same: is {room} the place where the PA died on us? | ?!same: we still talk about the night the PA died at {room}.] (?yes: we\'ll bring our own vocal mic this time just in case)'],
+        MIDDLE: ['[?same: Is {room} the place where the PA died halfway through our set? | ?!same: We still bring up the night the PA died halfway through our set at {room}.] (?yes: We\'ll bring our own vocal mic this time.)'],
+        OLD:    ['[?same: The last time we were at {room} the PA gave out on us. | ?!same: I haven\'t forgotten the PA giving out on us at {room}.] (?yes: I\'ll put a spare mic and a cable in the car.)']
+      },
+      FIGHT: {
+        KIDS:   ['that fight at {room} was really scary. (?yes: is somebody going to be watching the door this time?)'],
+        MIDDLE: ['Last time at {room} there was that fight by the door right in the middle of our set. (?yes: I hope it\'s a calmer crowd this time.)'],
+        OLD:    ['I still think about the fight by the door at {room}. Nobody got hurt, at least.']
+      },
+      PA_SQUEAL: {
+        KIDS:   ['our singer still flinches when a mic feeds back, ever since that night at {room}. (?yes: we\'ll stand further back from the speakers this time)'],
+        MIDDLE: ['That squeal at {room} is still in my ears. (?yes: If it\'s the same PA, could somebody run sound this time?)'],
+        OLD:    ['The last time we played {room} the PA squealed every time I stepped up to sing. (?yes: Somebody on the board this time would help.)']
+      },
+      PACKED: {
+        KIDS:   ['people at school still ask about the night {room} was so full they couldn\'t get in'],
+        MIDDLE: ['We still hear about that night at {room} when the line went out the door. (?yes: Maybe get the door person there early.)'],
+        OLD:    ['I hadn\'t seen a line outside {room} in years. People still bring it up when they see me.']
+      },
+      HOT: {
+        KIDS:   ['our drummer almost passed out from the heat that night at {room}. (?yes: we\'re bringing a box fan this time)'],
+        MIDDLE: ['Our drummer still talks about how hot it got at {room} that night. (?yes: We\'ll bring water for the whole band this time.)'],
+        OLD:    ['I sweated through two shirts that night at {room}. (?yes: I\'ll bring a third this time.)']
+      },
+      KILLED: {
+        KIDS:   ['people still come up to us about our set at {room}. that was the best we\'ve ever played'],
+        MIDDLE: ['That set at {room} is still the one people bring up when they see us. (?yes: We\'ll try to live up to it.)'],
+        OLD:    ['People still mention our set at {room} to me at work.']
+      },
+      NOBODY: {
+        KIDS:   ['last time at {room} it was mostly just the other bands watching us. (?yes: we\'re going to make our own flyers this time and hand them out at school)'],
+        MIDDLE: ['Last time at {room} we played to about six people and the sound guy. (?yes: We\'ll bring more of our friends out this time.)'],
+        OLD:    ['The last one at {room} was a quiet night for us, and that happens. (?yes: I\'ll call a few of the old crowd this time.)']
+      }
+    },
+    /* The ask-around answer: who wrote back (who) and the one thing they know (the detail, SB.Vet DETAILS). The whole
+     * sentence, said by a person in town. Slots: band, who, home, genrePlain. */
+    AROUND: {
+      LATE:    ['{who} wrote back: "{band} are nice people, but they\'re always late. Tell them load-in is an hour before it really is."',
+                '{who} wrote back: "I had {band} last year and they showed up halfway through the first band. They played great once they got there."'],
+      LOUD:    ['{who} wrote back: "{band} are good, and they\'re loud. If it\'s a house, somebody should warn the neighbors."',
+                '{who} wrote back: "I did sound for {band} once. Their guitar player turns his amp back up every time you look away."'],
+      COUSINS: ['{who} wrote back: "{band} bring their whole family. Last time an aunt and two cousins stood right at the front."',
+                '{who} wrote back: "Half the people who come out for {band} are related to them, but they all pay and they all stay."'],
+      GEAR:    ['{who} wrote back: "{band} are sweet, but they never have all their own gear. Expect somebody to ask to borrow a snare."',
+                '{who} wrote back: "{band} borrowed my bass amp last spring. I got it back, but it took two weeks of asking."'],
+      TIGHT:   ['{who} wrote back: "{band} practice three nights a week and you can tell. They start on time and they don\'t stop between songs."',
+                '{who} wrote back: "I saw {band} at a house show and they were tighter than half the touring bands I\'ve seen."'],
+      EARLY:   ['{who} wrote back: "{band} show up early every time. They were standing outside my place before I\'d gotten home from work."',
+                '{who} wrote back: "However early you tell {band} to come, they\'ll be there half an hour before that with the drums already out of the car."'],
+      MERCH:   ['{who} wrote back: "{band} sell a lot of shirts. Give them a table near the door and they\'ll do fine."',
+                '{who} wrote back: "Their merch table made more than the door the night I had {band}. People really like those shirts."'],
+      SWEEP:   ['{who} wrote back: "{band} swept my floor after their show without anybody asking. I\'d have them back anytime."',
+                '{who} wrote back: "When the night\'s over, {band} are the ones stacking chairs and carrying the trash out."']
+    },
+    /* That same detail, as it turned up on the night: the line under their set (SB.Bands.nightDetail). Slots: band, room. */
+    NIGHT_DETAIL: {
+      LATE:    ['They pulled up after doors, still apologizing, and set up faster than anybody expected.',
+                '{band} got there late, the way you were told they would, and went on as soon as the drums were in.'],
+      LOUD:    ['The guitar amp went up a notch every song, and the people by the speakers backed up a few feet.',
+                'You could hear {band} from the parking lot, and a few people walked in because of it.'],
+      COUSINS: ['An aunt, two cousins and somebody\'s grandmother stood right at the front for the whole set.',
+                'Half the room seemed to be the singer\'s family, and they cheered every song like it was the last one.'],
+      GEAR:    ['They borrowed the snare and a bass cab from the first band, and gave both back before the next set.',
+                'Their singer asked around for a guitar cable right before they started, and somebody had one in their car.'],
+      TIGHT:   ['They went from song to song without stopping, and the set ran exactly as long as they said it would.',
+                'Not one false start all set. {band} had clearly played these songs a lot.'],
+      EARLY:   ['They were loading in before you\'d unlocked the side door.',
+                '{band} were set up and line-checked before the first person came through the door.'],
+      MERCH:   ['Their merch table had a line after the set, and the singer was making change out of a cigar box.',
+                'People walked out wearing {band} shirts over whatever they came in.'],
+      SWEEP:   ['When their set was done they were the ones sweeping up cups and stacking chairs.',
+                '{band} carried the trash out to the curb before anybody asked.']
     }
   },
 
@@ -133,7 +309,7 @@ SB.Content.people = {
       HOLD_YES:      ['You can have the {date:ord}. Tell your bands the back lot is for the delivery trucks till 9, and I mean it this time.', '{dow}\'s yours. Have them load in through the side door so they\'re not dragging amps past people eating.'],
       HOLD_NO:       ['[?date: {dow} the {date:ord} is a private party. Somebody rented the whole place. | That night is a private party. Somebody rented the whole place.]', 'Not that night, I\'ve already got a band in.'],
       HOLD_SECOND:   ['{booker} has a hold on that night. If it falls through I\'ll let you know.', 'You\'re second on the {date:ord}. Somebody got to me first.'],
-      CONFIRM_YES:   ['Okay, you\'re confirmed. Doors at 9.', 'You\'re on the calendar for the {date:ord}.'],
+      CONFIRM_YES:   ['Okay, you\'re confirmed. Send me your times when you have them.', 'You\'re on the calendar for the {date:ord}.'],
       CONFIRM_NEEDS: ['Who\'s the touring band and who\'s local? I need both before I put it up.', 'Get a local band on it and it\'s confirmed. Out-of-town bands don\'t bring anybody in here on their own.'],
       AFTER_GOOD:    ['Bar did well. You can have any Thursday you want, just call me first.', 'Nobody fought and the bar did fine, so you can have another one.'],
       AFTER_BAD:     ['The bar did nothing all night. I paid two bartenders to stand there, and I can\'t do another one of those.', 'Somebody got in a fight out in the lot. I don\'t need the cops coming by here, I\'ve got a license to think about.'],
@@ -376,7 +552,7 @@ SB.Content.people = {
     SWAP_FAILED:    ['I couldn\'t get your band on after all. The room fell through. I owe you.', 'Sorry, I lost the night your band was on. I\'ll make it right.'],
     TREND_TIP:      ['Everybody up here is into the slow heavy stuff now. Give it a few months and it\'ll be you.', 'I\'ve had six bands with two drummers come through this month. You\'ll start seeing it down there.'],
     SHARE_YES:      ['I shared it, so my people will see it.', 'Posted it. A few of mine said they\'d drive down.'],
-    TOUR_YES:       ['Yes, I\'ll put them on the {date:ord}. It\'s a door deal and they can sleep on my floor.', 'I\'ll take them. Tell them to be here by 7.'],
+    TOUR_YES:       ['Yes, I\'ll put them on the {date:ord}. It\'s a door deal and they can sleep on my floor.', 'I\'ll take them. Tell them to get here before doors.'],
     TOUR_NO:        ['I can\'t that night. Next time, though.', 'I don\'t have a room that week. Sorry.'],
     OUTGOING: {
       SETTLING: ['It\'s bigger up here and nobody answers anybody. I miss your shows.', 'I\'m doing the door at a bar up here now. It\'s fine, it\'s just a lot of people every night.'],

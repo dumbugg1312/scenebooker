@@ -82,11 +82,22 @@ SB.module('Flyer', function (SB) {
 
   function copy(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  /* G38: FIX IT on "the date is small" enlarges the date, price and ages. big is true (the template's own bump) or the number of
+     times the plain size; BIG_STEPS are the sizes a press tries, smallest first, until the warning is gone. move to config */
+  var BIG_MAX = 3, BIG_STEPS = [1.25, 1.5, 1.8, 2.2, 2.6, 3];
+  function bigK(big, dflt) { return typeof big === 'number' ? big : (big ? dflt : 1); }
   function has(list, x) { return !!list && list.indexOf(x) >= 0; }
   function draw(name) { return SB.Draw && typeof SB.Draw[name] === 'function' ? SB.Draw[name] : null; }
   function lab(key, ctx, fb) {
     try { if (SB.text && SB.text.has && SB.text.has('strings.' + key)) return SB.text.label(key, ctx || {}); } catch (e) { /* fall through */ }
     return fb;
+  }
+  /* "{name} presents", but never twice: a booking name that already ends in "presents" is used as it is (F25) */
+  function presentsLine(name) {
+    var n = String(name || '').trim();
+    if (!n) return '';
+    if (/\bpresents\s*$/i.test(n)) return n;
+    return lab('flyer.presents', { name: n }, n + ' presents');
   }
   function uiLabel(key, fb) {
     var u = SB.Content && SB.Content.ui && SB.Content.ui.flyerdesk;
@@ -289,7 +300,7 @@ SB.module('Flyer', function (SB) {
     R.layoutSeed = (spec.seed || 'flyer') + ':layoutitems:' + ((recipe.roll && recipe.roll.layout) || 0) + ':' + t + ':' + R.v;
     R.extrasSeed = (spec.seed || 'flyer') + ':extras:' + ((recipe.roll && recipe.roll.extras) || 0);
     R.dateStyle = t === 'T3' ? 'friday_11_20' : (t === 'T5' && R.v !== 0) ? 'LONG' : (st.dateStyle && st.dateStyle !== 'LONG' ? st.dateStyle : 'FRI_NOV_20');
-    R.big = !!o.big;
+    R.big = typeof o.big === 'number' && o.big > 0 ? clamp(o.big, 1, BIG_MAX) : !!o.big;   /* true: the template's own bump; a number: that many times the plain size (G38) */
     R.got = { inks: [R.main, R.acc], paper: R.paper, treatment: R.treat, picture: R.picture, motif: R.motif, grit: R.grit, cut: R.cutFig || R.cutPrint || null };
     return R;
   }
@@ -334,7 +345,8 @@ SB.module('Flyer', function (SB) {
   function infoOf(spec, recipe, R) {
     var S = flags(recipe, R.t), I = {};
     /* no booking name yet (a first-timer before the first flyer's name sheet): no line at all, never a bare "presents" */
-    I.presenter = spec.presenter ? lab('flyer.presents', { name: spec.presenter }, spec.presenter + ' presents') : '';
+    I.presenter = presentsLine(spec.presenter);
+    /* the headline band is the first of spec.billing, the same order SB.Jobs.showName reads for the to-do title: one name for a show (F28) */
     I.bands = (spec.billing || []).map(function (b) {
       return { name: String(b.name || '') + (b.unconfirmed ? '?' : ''), home: b.touring && b.home ? '(' + b.home + ')' : '',
                one: b.oneLiner || '', touring: !!b.touring, bandId: b.bandId };
@@ -543,7 +555,7 @@ SB.module('Flyer', function (SB) {
     /* The info lines. o: merge (price and ages on one line), upper, k (size factor), treat, font. */
     B.infoLines = function (I, o) {
       o = o || {};
-      var U = function (s) { return o.upper === false ? s : String(s).toUpperCase(); }, kk = o.k || 1, big = R.big ? 1.25 : 1, L = [], dt;
+      var U = function (s) { return o.upper === false ? s : String(s).toUpperCase(); }, kk = o.k || 1, big = bigK(R.big, 1.25), L = [], dt;
       L.push({ field: 'date', text: U(o.dateText || I.date), size: 52 * kk * big, min: 30 });
       dt = [I.doors, I.times].filter(Boolean).join(' · ');
       if (dt) L.push({ field: 'doors', text: U(dt), size: 28 * kk, min: 18 });
@@ -846,7 +858,7 @@ SB.module('Flyer', function (SB) {
     mid.sort(function (a, b) { return (a.idx == null ? 99 : a.idx) - (b.idx == null ? 99 : b.idx); });
     B.stack(mid, x0 + 8, y0 + rh * 4.75, y0 + rh * 7 - 6, rot != null ? cw * 5 - 16 : cw * 6 - 16, {});
     if (rot != null) B.text(Object.assign({}, bands[rot], { x: x0 + cw * 5 + 70, y: y0 + rh * 7 - 8, w: rh * 4 - 30, size: 50, min: 26, rot: -Math.PI / 2, anchor: 'base' }));
-    var y7 = y0 + rh * 7, big = R.big ? 1.2 : 1;
+    var y7 = y0 + rh * 7, big = bigK(R.big, 1.2);
     B.text({ field: 'date', text: I.dateShort, x: x0 + 8, y: y7 + 46, w: cw * 2 - 16, size: 36 * big, min: 30, font: 'heavy' });
     var dt = [I.doors, I.times].filter(Boolean).join(' · ');
     if (dt) B.text({ field: 'doors', text: dt.toUpperCase(), x: x0 + 8, y: y7 + 92, w: cw * 2 - 16, size: 22, min: 14, font: 'ui' });
@@ -1714,7 +1726,7 @@ SB.module('Flyer', function (SB) {
       return String(b.name || '') + (b.unconfirmed ? '?' : '') + (b.touring && b.home ? ' (' + b.home + ')' : '');
     });
     if (spec.tba) bands.push(lab('flyer.tba', {}, '+ more TBA'));
-    parts.push((spec.presenter ? lab('flyer.presents', { name: spec.presenter }, spec.presenter + ' presents') + ': ' : '') + bands.join(', ') + '.');
+    parts.push((spec.presenter ? presentsLine(spec.presenter) + ': ' : '') + bands.join(', ') + '.');
     when = d ? (d.dowLong || d.dow || '') + ' ' + (d.monthLong || d.mon || '') + ' ' + d.d : '';
     if (spec.doors) when += ', ' + lab('flyer.doors', { t: spec.doors }, 'doors ' + spec.doors);
     if (when) parts.push(when + '.');
@@ -1758,6 +1770,33 @@ SB.module('Flyer', function (SB) {
     if (n > 5) soft.push({ k: 'crowded', text: SOFT.crowded, fix: null });
     hard = hard.filter(function (h, i) { return hard.indexOf(h) === i; });
     return { ok: hard.length === 0, hard: hard, soft: soft, sizes: { date: seen.date ? seen.date.size : 0, price: seen.price ? seen.price.size : 0, ages: seen.ages ? seen.ages.size : 0 } };
+  }
+
+  /* The settle a FIX IT press runs. A sheet that asked for bigger date and ages (over.big) keeps growing them, step by step, until
+     check no longer says they are small, so one press clears the warning whenever the sheet can show it at all. */
+  function settleRec(rec, spec) {
+    var r = copy(rec), i, c, small;
+    r.over = r.over || {}; r.lock = r.lock || [];
+    r.got = resolve(r, spec).got;
+    r = legible(r, spec);
+    function smallNow() { return check(r, spec).soft.some(function (w) { return w.k === 'dateSmall' || w.k === 'agesSmall'; }); }
+    if (r.over && r.over.big) {
+      small = smallNow();
+      for (i = 0; small && i < BIG_STEPS.length; i++) {
+        if (BIG_STEPS[i] <= bigK(r.over.big, 1)) continue;
+        r.over.big = BIG_STEPS[i]; r.got = resolve(r, spec).got; r = legible(r, spec);
+        small = smallNow();
+      }
+      /* this template's columns cannot hold it any bigger: the plain sheet (T9), which has the room, takes the same press */
+      if (small && r.template !== 'T9') {
+        r.template = 'T9'; r.variant = 0;
+        for (i = 0; small && i < BIG_STEPS.length; i++) {
+          r.over.big = BIG_STEPS[i]; r.got = resolve(r, spec).got; r = legible(r, spec);
+          small = smallNow();
+        }
+      }
+    }
+    return r;
   }
 
   function learn(houseStyle, rec) {
@@ -1875,7 +1914,7 @@ SB.module('Flyer', function (SB) {
   return { recipe: recipe, roll: roll, render: render, need: need, cuts: cuts, thumb: thumb, text: text, check: check, learn: learn, sample: sample,
            options: options,
            /* Recompute what a hand-edited recipe resolves to (the desk's knobs set `over`), keeping it legible. */
-           settle: function (rec, spec) { var r = copy(rec); r.over = r.over || {}; r.lock = r.lock || []; r.got = resolve(r, spec).got; return legible(r, spec); },
+           settle: function (rec, spec) { return settleRec(rec, spec); },
            plan: function (rec, spec) { return plan(rec || recipe(spec), spec, measurer()); },
            colors: function () { return { inks: copy(INK), papers: copy(PAPER) }; }, RENDERER: RENDERER,
            _clash: function (rec, spec, off) { NOCLASH = !!off; try { return clashes(plan(rec, spec, measurer())); } finally { NOCLASH = false; } } };

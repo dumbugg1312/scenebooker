@@ -53,13 +53,19 @@ module.exports = function (t) {
     t.eq(state.asks[r.askId].payload.days, [d, d + 1], 'the band\'s dates are the nights asked about');
     t.eq(SB.Rooms.askDates(state, house, { requestId: q.id }).code, 'ALREADY', 'the same room is not asked twice for one show');
     const a = answer(state, r.askId);
-    t.ok(a.hid.answerDay >= state.clock.day + 1, 'the answer comes the next morning at the earliest');
+    t.eq(a.hid.answerDay, state.clock.day, 'a house host answers the same night (C.WAIT.HOST is 0 days)');
     t.eq(a.status, 'YES', 'the room has nights');
     t.eq(a.offer.open, [d, d + 1], 'it lists the open nights');
     t.eq(a.offer.until, state.clock.day + C.VENUE.offerDays, 'and the offer stands C.VENUE.offerDays');
     const msg = state.mail.messages.filter(m => m.refs.askId === a.id)[0];
     t.ok(msg && msg.needs && msg.body.length > 0, 'it is a message that wants an answer');
     t.eq(SB.Rooms.offers(state, r.showId).length, 1, 'Rooms.offers lists it');
+    /* a bar or a hall still answers the next morning at the earliest */
+    const bar = friendly(state, byKind(state, 'BAR')[0]), r2 = SB.Rooms.askDates(state, bar, { showId: r.showId });
+    if (r2 && r2.ok !== false) {
+      const a2 = answer(state, r2.askId);
+      t.ok(a2.hid.answerDay >= state.clock.day + 1, 'a bar answers the next morning at the earliest');
+    }
   });
 
   H.section(t, 'refusals', () => {
@@ -184,5 +190,32 @@ module.exports = function (t) {
     const normal = outs.filter(x => x >= C.LEAD.BANDS.NORMAL[0] && x <= C.LEAD.BANDS.NORMAL[1]).length / outs.length;
     t.ok(normal > 0.3 && normal < 0.7, 'about half are NORMAL (' + normal.toFixed(2) + ')');
     t.ok(rescues.every(x => x >= C.LEAD.BANDS.SHORT[0] && x <= C.LEAD.BANDS.SHORT[1]), 'rescues are always SHORT');
+  });
+
+  /* round 3 fix lane "phone": a request never offers a night inside the minimum lead, even with a scripted short lead */
+  H.section(t, 'a scripted short lead is held to the minimum lead', () => {
+    const state = game('rd-minlead');
+    const specs = [{ kind: 'RESCUE', lead: [5, 6] }, { kind: 'COLD', lead: [3, 4] }, { kind: 'COLD', lead: [5, 6], calendar: 'ANY' }, { kind: 'COLD', lead: [6, 9], calendar: 'ANY' }];
+    let bad = null, n = 0;
+    for (let i = 0; i < 40; i++) specs.forEach(sp => {
+      const day = state.clock.day + (i % 9), r = SB.Requests.create(state, Object.assign({ day: day }, sp)), q = SB.Requests.get(state, r.requestId);
+      n++;
+      if (q.dates[0] - day < C.VENUE.minLead && !bad) bad = { spec: sp, day: day, dates: q.dates };
+    });
+    t.ok(!bad, 'no scripted lead puts a night under C.VENUE.minLead days out (' + n + ' made)' + (bad ? ' ' + JSON.stringify(bad) : ''));
+  });
+
+  H.section(t, 'a night too soon to ask about is marked, and the phone is told the first night', () => {
+    const state = game('rd-soon'), d = state.clock.day + 14, q = request(state, [d, d + 1, d + 2]);
+    const v0 = SB.Requests.view(state, q.id);
+    t.eq(v0.earliest, Math.max(state.clock.day + 2, q.day + C.VENUE.minLead), 'the view says the first night a room can be asked about');
+    t.ok(v0.dates.every(x => x.soon === false), 'nothing is too soon a fortnight out');
+    state.clock.day = d - 1;
+    const v1 = SB.Requests.view(state, q.id);
+    t.eq([v1.earliest, v1.dates.map(x => x.soon)], [d + 1, [true, false, false]], 'the day before their first night, that night is marked too soon and the later ones are not');
+    t.eq(SB.Requests.earliest(state, null), state.clock.day + C.VENUE.minLead, 'a show of your own needs the whole minimum lead');
+    state.clock.day = d - 10;
+    const house = friendly(state, byKind(state, 'HOUSE')[0]);
+    t.ok(SB.Rooms.askDates(state, house, { requestId: q.id, days: [d] }).ok, 'a night the view does not mark is one the room accepts');
   });
 };

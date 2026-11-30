@@ -10,6 +10,9 @@
  *                aroundReq: requestId|null, result: 'CLEAR'|'FLAG'|null, flag: { kind, text }|null, known: bool,
  *                anyway: day|null, warned: day|null }
  *   band.hid.bad = { kind: 'HATE'|'CREEP'|'VIOLENT'|'THIEF', via: 'PAGE'|'AROUND' } | null   (rolled once)
+ *   round 3 (B5), set when the ask-around answer comes back (null on an old save or before the answer):
+ *   band.vet.who = personId|null (who answered; the mentor when nobody else in town would know them), whoName,
+ *   quote = what they said ('' with the text off; null for a band found to be bad news), detail = one of DETAILS
  *
  * The narrowing of the notebook ranges is the old Requests.vet (LISTEN -> LISTEN, PAGE -> CLIP and HISTORY,
  * AROUND -> ASK_AROUND), so q.vetted and q.revealed stay right for older code. A band with no request (a local)
@@ -30,6 +33,10 @@ SB.module('Vet', function (SB) {
   var DRAWS_LESS_AT = 1.3, SLOW_UNDER = 0.45;
   var TWO53 = 9007199254740992;
   var OPEN_REQ = { NEW: true, REPLIED: true, NEGOTIATING: true };
+  /* round 3 (B5): the one thing asking around turns up, and who in town would be the one to say it (move to config) */
+  var DETAILS = ['LATE', 'LOUD', 'COUSINS', 'GEAR', 'TIGHT', 'EARLY', 'MERCH', 'SWEEP'];
+  var WHO_ROLES = { SOUND: 3, BOOKER: 3, MUSICIAN: 2, OWNER: 1.5, FLOOR: 1, RUNNER: 1 };
+  var LOUD_GENRES = { hardcore: 1, crust: 1, metal: 1, noise: 1, 'street-punk': 1, garage: 1 };
   var VET_KEYS = { live: function (b) { return 'live:' + b; }, cross: function (b) { return 'cross:' + b; },
                    draw: function (b) { return 'draw:' + b + ':city'; }, honest: function (b) { return 'honest:' + b; },
                    rel: function (b) { return 'rel:' + b; } };
@@ -147,7 +154,7 @@ SB.module('Vet', function (SB) {
     }
     v = b.vet;
     CHECKS.forEach(function (c) { if (v[c] === undefined) v[c] = null; });
-    ['aroundDue', 'aroundBack', 'aroundReq', 'result', 'flag', 'anyway', 'warned'].forEach(function (k) { if (v[k] === undefined) v[k] = null; });
+    ['aroundDue', 'aroundBack', 'aroundReq', 'result', 'flag', 'anyway', 'warned', 'who', 'whoName', 'quote', 'detail'].forEach(function (k) { if (v[k] === undefined) v[k] = null; });
     if (typeof v.known !== 'boolean') v.known = !!v.known;
     known = knownNow(state, b);
     rollBad(state, b, known);
@@ -198,7 +205,8 @@ SB.module('Vet', function (SB) {
       done: { LISTEN: v.LISTEN, PAGE: v.PAGE, AROUND: v.AROUND }, waiting: waiting, aroundDue: v.aroundDue,
       vetted: vetted, clear: vetted && !v.flag, flag: v.flag ? { kind: v.flag.kind, text: v.flag.text } : null,
       left: known ? [] : CHECKS.filter(function (c) { return v[c] == null; }), known: known,
-      result: v.result, anyway: v.anyway, warned: v.warned, hours: V.hours
+      result: v.result, anyway: v.anyway, warned: v.warned, hours: V.hours,
+      around: around(state, bandId)
     };
   }
 
@@ -268,13 +276,34 @@ SB.module('Vet', function (SB) {
     return out;
   }
 
+  /* round 4 (G16): the clean LISTEN and PAGE lines are picked from the band's own seed, not from the shared TEXT stream, so
+   * one band always reads the same and the stream is not drawn from. {about} is one phrase from vet.about, from the same seed. */
+  function seeded(state, b, check, slots) {
+    var bank = SB.Content.vet && SB.Content.vet.about, sl = slots, k;
+    if (SB.text.off || !SB.text.has('vet.result.' + check)) return '';
+    if (check === 'LISTEN' && bank && bank.length) {
+      sl = {};
+      for (k in slots) if (Object.prototype.hasOwnProperty.call(slots, k)) sl[k] = slots[k];
+      sl.about = bank[Math.floor(u01(state, 'about', b.id) * bank.length) % bank.length];
+    }
+    return SB.text.line('vet.result.' + check, sl, SB.rng.make(String(state.seed) + ':vet:line:' + check + ':' + b.id));
+  }
+
   function cleanText(state, b, check, reqId) {
-    var h = b.hid || {}, sl = slotsFor(state, b, reqId), parts = [line(state, 'vet.result.' + check, sl)];
+    var h = b.hid || {}, sl = slotsFor(state, b, reqId), parts = [check === 'AROUND' ? line(state, 'vet.result.' + check, sl) : seeded(state, b, check, sl)];
     if (check === 'PAGE' && (h.oversell || 1) >= DRAWS_LESS_AT) parts.push(line(state, 'vet.truth.DRAWS_LESS', sl));
     if (check === 'AROUND') {
       if (typeof h.rel === 'number' && h.rel < SLOW_UNDER) parts.push(line(state, 'vet.truth.SLOW', sl));
       if ((h.knownHere || 1) > 1) parts.push(line(state, 'vet.truth.KNOWN_HERE', sl));
     }
+    return parts.filter(Boolean).join(' ');
+  }
+
+  /* the clean ask-around answer: the result line, then the person's own words, then the honest truths */
+  function aroundText(state, b, reqId) {
+    var h = b.hid || {}, sl = slotsFor(state, b, reqId), v = b.vet, parts = [line(state, 'vet.result.AROUND', sl), v && v.quote ? v.quote : ''];
+    if (typeof h.rel === 'number' && h.rel < SLOW_UNDER) parts.push(line(state, 'vet.truth.SLOW', sl));
+    if ((h.knownHere || 1) > 1) parts.push(line(state, 'vet.truth.KNOWN_HERE', sl));
     return parts.filter(Boolean).join(' ');
   }
 
@@ -307,6 +336,80 @@ SB.module('Vet', function (SB) {
     return U.yes({ records: records, text: text, flag: v.flag ? { kind: v.flag.kind, text: v.flag.text } : null, status: status(state, bandId) });
   }
 
+  /* ------------------------------------------------------------------ */
+  /* round 3 (B5): who answered the ask-around, what they said, the detail  */
+  /* ------------------------------------------------------------------ */
+
+  function mentorId(state) {
+    var id = null;
+    try { id = SB.Rungs && SB.Rungs.mentor ? SB.Rungs.mentor(state) : null; } catch (e) { id = null; }
+    if (!id && state.director && state.director.cast) id = state.director.cast.outgoing || null;
+    return id && state.people && state.people[id] ? id : null;
+  }
+  function nameOf(p) { return p ? (p.nick || p.first || '') : ''; }
+  /* someone in the band's town (a local) or in the city (a band from away) whose work means they would know bands:
+   * sound, other bookers, musicians, owners, door and floor help. Somebody the player has met counts double. Picked from
+   * the seed and the band, so the same person answers on a reload. Nobody: the mentor. */
+  function whoKnows(state, b) {
+    var zone = b.local ? (b.zoneId || 'city') : 'city', mine = {}, pool = [], wts = [];
+    (b.members || []).forEach(function (m) { mine[m.personId] = true; });
+    Object.keys(state.people || {}).sort().forEach(function (pid) {
+      var p = state.people[pid], w = 0;
+      if (!p || p.state !== 'ACTIVE' || mine[pid] || p.listed || (p.bands || []).indexOf(b.id) >= 0) return;
+      if ((p.zoneId || 'city') !== zone) return;
+      (p.roles || []).forEach(function (ro) { w = Math.max(w, WHO_ROLES[ro] || 0); });
+      if (!w) return;
+      if (p.met !== null && p.met !== undefined) w *= 2;
+      pool.push(pid); wts.push(w);
+    });
+    return (pool.length ? SB.rng.make(String(state.seed) + ':vet:who:' + b.id).weighted(pool, wts) : null) || mentorId(state);
+  }
+  /* the detail: from the band's hidden traits where one fits, else a seeded pick among the ones its traits do not rule out */
+  function detailOf(state, b) {
+    var h = b.hid || {}, rel = typeof h.rel === 'number' ? h.rel : 0.7, live = typeof h.live === 'number' ? h.live : 60;
+    var promo = typeof h.promo === 'number' ? h.promo : 0.5, honest = typeof h.honest === 'number' ? h.honest : 0.6;
+    var kid = h.gen === 0, loud = !!LOUD_GENRES[b.genre], can;
+    if (rel < SLOW_UNDER) return 'LATE';
+    if (live >= 78) return 'TIGHT';
+    if (rel >= 0.9) return 'EARLY';
+    if (promo >= 0.9) return 'MERCH';
+    if (loud && live >= 65) return 'LOUD';
+    if (kid && ((h.needs || []).indexOf('ALL_AGES') >= 0)) return 'COUSINS';
+    if (honest >= 0.92) return 'SWEEP';
+    can = DETAILS.filter(function (d) {
+      if (d === 'LATE') return rel < 0.6;
+      if (d === 'EARLY') return rel >= 0.75;
+      if (d === 'TIGHT') return live >= 65;
+      if (d === 'LOUD') return loud;
+      if (d === 'MERCH') return promo >= 0.6;
+      if (d === 'COUSINS') return b.local;
+      if (d === 'SWEEP') return honest >= 0.6;
+      return true;                                    // GEAR: anybody might borrow a snare
+    });
+    if (!can.length) can = ['GEAR'];
+    return can[Math.floor(u01(state, 'detail', b.id) * can.length) % can.length];
+  }
+  /* sets v.who, v.whoName, v.detail and v.quote (once; the answer is the same on a reload) */
+  function aroundAnswer(state, b, flagged) {
+    var v = b.vet, p, slots;
+    if (v.detail && DETAILS.indexOf(v.detail) >= 0 && v.quote !== null && v.quote !== undefined) return v;
+    if (!v.who) v.who = whoKnows(state, b);
+    p = v.who && state.people ? state.people[v.who] : null;
+    v.whoName = nameOf(p) || null;
+    if (!v.detail || DETAILS.indexOf(v.detail) < 0) v.detail = detailOf(state, b);
+    slots = slotsFor(state, b, v.aroundReq);
+    slots.who = v.whoName || line(state, 'vet.around.from', {}) || 'A friend';
+    v.quote = flagged ? null : (SB.text.off || !SB.text.has('people.band.AROUND.' + v.detail) ? ''
+            : SB.text.line('people.band.AROUND.' + v.detail, slots, SB.rng.make(String(state.seed) + ':vet:quote:' + b.id)));
+    return v;
+  }
+  /* around(state, bandId) -> { who, whoName, quote, detail } | null (null until the ask-around answer is back) */
+  function around(state, bandId) {
+    var b = bandId && state.bands ? state.bands[bandId] : null, v = b && b.vet;
+    if (!v || !v.detail) return null;
+    return { who: v.who || null, whoName: v.whoName || null, quote: typeof v.quote === 'string' ? v.quote : null, detail: v.detail };
+  }
+
   /* the morning: ask-around answers come back as messages (called from Requests.daily) */
   function daily(state, day) {
     var records = [], d = typeof day === 'number' ? day : today(state);
@@ -318,9 +421,13 @@ SB.module('Vet', function (SB) {
       v.aroundDue = null;
       v.aroundBack = d;
       f = reveal(state, b, 'AROUND', reqId);
-      text = f ? [line(state, 'vet.found', slotsFor(state, b, reqId)), f.text].filter(Boolean).join(' ') : cleanText(state, b, 'AROUND', reqId);
+      /* round 3 (B5): a named person answers, with one thing they know about the band (a band found bad gets no quote) */
+      aroundAnswer(state, b, !!f);
+      text = f ? [line(state, 'vet.found', slotsFor(state, b, reqId)), f.text].filter(Boolean).join(' ') : aroundText(state, b, reqId);
       settle(state, b);
-      name = line(state, 'vet.around.from', {});
+      if (!v.said) v.said = {};
+      v.said.AROUND = text;
+      name = v.whoName || line(state, 'vet.around.from', {});
       if (SB.Mail && SB.Mail.post) {
         mid = SB.Mail.post(state, { kind: 'SCENE', fromId: null, fromName: name, subject: line(state, 'vet.around.subject', slotsFor(state, b, reqId)),
                                     body: text, day: d, needs: false,
@@ -383,6 +490,8 @@ SB.module('Vet', function (SB) {
     ensure: ensure, status: status, can: can, run: run, isVetted: isVetted, daily: daily, warn: warn,
     /* beyond spec 15's list */
     gate: gate, started: started, markKnown: markKnown, flagOf: flagOf, weight: weight, anywayRisk: anywayRisk,
+    /* round 3 (B5): who answered the ask-around and what they said */
+    around: around, DETAILS: DETAILS,
     CHECKS: CHECKS
   };
 });

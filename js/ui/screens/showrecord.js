@@ -23,7 +23,8 @@
     stop: 'The music had to stop by {t}.',
     door: 'Through the door',
     expects: 'Most {dow}s there draw about {par}.',
-    call: 'You guessed {lo} to {hi}.',
+    call: 'The notebook guessed {lo} to {hi}.',
+    paidOf: '{n} of them paid.',
     holds: 'The room holds about {n}.',
     squeezed: '{n} squeezed in.',
     envelope: 'The envelope',
@@ -181,7 +182,7 @@
     var cap = room ? room.cap : null, over = num(cap) && num(r.heads) && r.heads > cap, w = r.vsPar ? word('vsPar.' + r.vsPar, lower(r.vsPar)) : '',
         lo = r.call && r.call.lo, hi = r.call && r.call.hi, par = r.par && r.par.heads, n = NS(), g = Array.isArray(r.byGen) ? r.byGen : null, aria, el;
     aria = [num(lo) && num(hi) ? R('call', { lo: lo, hi: hi }) : null, num(par) ? R('expects', { par: par, dow: safe(function () { return SB.time.fmt(show.day, 'dow'); }, 'night') }) : null,
-            num(r.heads) ? r.heads + ' ' + U('actual') : null, over ? U('overCap') : null, w || null].filter(Boolean).join(', ');
+            num(r.heads) ? r.heads + ' ' + U('actual') : null, num(r.paidHeads) ? R('paidOf', { n: r.paidHeads }) : null, over ? U('overCap') : null, w || null].filter(Boolean).join(', ');
     el = h('section', { class: 'rc-piece rc-paper rc-tally', role: 'img', aria: { label: aria } });
     paper(el, 'pink', 'tl' + show.id, 'rb'); turn(el, -2.4);
     el.appendChild(h('p', { class: 'rc-type rc-k', text: R('door').toUpperCase() }));
@@ -195,6 +196,7 @@
     el.appendChild(h('dl', { class: 'rc-tl-facts' }, [
       num(par) ? h('dt', { class: 'rc-type', style: { gridColumn: '1 / -1' }, text: R('expects', { par: par, dow: safe(function () { return SB.time.fmt(show.day, 'dow'); }, 'night') }) }) : null,
       num(lo) && num(hi) ? h('dt', { class: 'rc-type', style: { gridColumn: '1 / -1' }, text: R('call', { lo: lo, hi: hi }) }) : null,
+      num(r.paidHeads) ? h('dt', { class: 'rc-type', style: { gridColumn: '1 / -1' }, text: R('paidOf', { n: r.paidHeads }) }) : null,
       num(cap) ? h('dt', { class: 'rc-type', style: { gridColumn: '1 / -1' }, text: R('holds', { n: cap }) + (over ? ' ' + R('squeezed', { n: r.heads }) : '') }) : null
     ]));
     if (g) el.appendChild(h('ul', { class: 'rc-gens' }, g.map(function (a, i) {

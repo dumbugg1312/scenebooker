@@ -111,7 +111,7 @@ SB.Content.jobs = {
   VET_ASK_AROUND: {
     label: 'Ask around about them',
     verb: 'Ask around',
-    card: 'Ask the old heads, the regulars and your bands about {band}. {hours:words:cap} hour. Rumors, mostly.',
+    card: 'Ask the old heads (people who\'ve gone to shows for twenty years), regulars and bands about {band}. {hours:words:cap} hour. Rumors, mostly.',
     why: 'If people here already know a band, they\'ll come. If someone has a warning, this is where you hear it.',
     ON_TIME: [
       'You asked around about {band} before you said yes.',
@@ -793,8 +793,8 @@ SB.Content.jobs = {
   },
 
   DEBRIEF: {
-    label: 'Debrief',
-    verb: 'Debrief',
+    label: 'Talk the night over',
+    verb: 'Talk it over',
     card: 'Sit down with sound and one band and ask what they saw. {hours:words:cap} hour. Optional.',
     why: 'The people who were there saw things you didn\'t. Asking turns a guess in your notebook into something you know.',
     ON_TIME: [
@@ -1017,7 +1017,7 @@ SB.Content.jobs = {
   },
   reach: {
     MAKE_FLYER: 'Everything else that spreads the word starts from it.',
-    ANNOUNCE: 'The old heads who plan ahead, and anyone who follows the room.',
+    ANNOUNCE: 'The old heads who plan ahead (people who\'ve been coming to shows for twenty years), and anyone who follows the room.',
     BANDS_SHARE: 'Each band\'s own friends, once they post it.',
     PRINT: 'Paper for the walls. Nothing goes up without it.',
     FLYER_RUN: 'The old heads and the people who walk past that route, a handful at a time.',

@@ -160,6 +160,75 @@ module.exports = function (t) {
     t.ok(q2.status === 'IGNORED' || q2.status === 'LAPSED', 'for C.VETTING.graceDays days');
   });
 
+  /* round 3 fix lane "phone": ASK A BOOKER is an ask to a booker in another town (C.WAIT.CONTACT: a day to six, or never).
+   * Its silence ends as NO ANSWER, and asking again goes to somebody else; ASK AROUND keeps its promise of the next morning. */
+  H.section(t, 'ask a booker: the real window, silence, and someone else', () => {
+    const bookerOf = (state, q) => SB.Requests.view(state, q.id).vet.filter(x => x.action === 'ASK_BOOKER')[0];
+    /* a game whose request has a booker to ask and (when wanted) a second one after the first goes quiet */
+    let pick = null, fallback = null;
+    for (let i = 0; i < 80 && !pick; i++) {
+      const state = game('vet-booker' + i), q = request(state), v = bookerOf(state, q);
+      if (!v.available.ok) continue;
+      const first = v.available.contactId, m = SB.Mail.ask(state, 'CONTACT_VET', first, { requestId: q.id }), a = state.asks[m.askId];
+      SB.Mail.flush(state, state.clock.day, 'NIGHT');
+      a.hid.will = 'SILENT';
+      const mid = bookerOf(state, q);
+      SB.Mail.deliver(state, a.sentDay + Math.ceil(a.window.hi), 'DAY');
+      const waiting = a.status;
+      SB.Mail.deliver(state, a.sentDay + Math.ceil(a.window.hi) + 1, 'DAY');
+      const rec = { state, q, first, m, a, mid, waiting, v2: bookerOf(state, q) };
+      if (rec.v2.available.ok) pick = rec; else if (!fallback) fallback = rec;
+    }
+    const g = pick || fallback;
+    if (!g) { t.note('no contact on their route in 80 tries'); return; }
+    t.ok(g.m.ok, 'a booker on their route can be asked');
+    t.eq([g.a.window.lo, g.a.window.hi], C.WAIT.CONTACT.days, 'the ask carries the real window (the phone prints its long end)');
+    t.ok(!g.mid.available.ok || g.mid.available.contactId !== g.first, 'while one ask is out, the view never offers the same person again');
+    t.eq(g.waiting, 'SENT', 'inside the window it is still waiting');
+    t.eq([g.a.status, g.a.answer.why], ['NO', 'NO_ANSWER'], 'when the window runs out it is a NO ANSWER');
+    const msg = g.state.mail.messages.filter(x => x.refs && x.refs.askId === g.a.id)[0];
+    t.ok(msg && msg.noAnswer === true, 'with a message the phone reads as "never wrote back"');
+    t.ok(!g.v2.available.ok || g.v2.available.contactId !== g.first, 'ASK SOMEONE ELSE never goes to the person who did not answer');
+    if (g.v2.available.ok) {
+      const m2 = SB.Mail.ask(g.state, 'CONTACT_VET', g.v2.available.contactId, { requestId: g.q.id });
+      t.ok(m2.ok && g.state.asks[m2.askId].toId !== g.first, 'and the second ask goes to a different person');
+    } else t.note('nobody else near their route in any of the games tried');
+    /* ASK AROUND: the promise of the morning is kept through the real clock */
+    const s3 = game('vet-morning'), q3 = request(s3);
+    SB.Vet.run(s3, q3.bandId, 'AROUND', { requestId: q3.id });
+    const due = s3.bands[q3.bandId].vet.aroundDue;
+    for (let n = 0; n < 40 && s3.bands[q3.bandId].vet.aroundDue != null; n++) {
+      if (s3.clock.stop && s3.clock.stop.kind === 'EVENING') SB.Week.endNight(s3);
+      if (SB.Week.step(s3).ok === false) break;
+    }
+    t.eq([s3.bands[q3.bandId].vet.aroundDue, s3.bands[q3.bandId].vet.aroundBack], [null, due], 'ask around is answered the next morning, as promised');
+  });
+
+  /* round 4 (G16): a clean LISTEN or PAGE reads differently for different bands, the same for one band */
+  H.section(t, 'the clean listen is not the same line for every band', () => {
+    const state = game('vet-lines'), lines = [], pages = [], ids = [];
+    SB.Week.fits = () => ({ ok: true }); SB.Week.spend = () => ({ ok: true });   // this test is about words, not hours
+    for (let i = 0; i < 30; i++) {
+      const q = request(state), r = SB.Vet.run(state, q.bandId, 'LISTEN', { requestId: q.id }), p = SB.Vet.run(state, q.bandId, 'PAGE', { requestId: q.id });
+      t.ok(r.ok && p.ok, 'band ' + i + ' was listened to and looked up');
+      lines.push(r.text); pages.push(p.text); ids.push(q.bandId);
+    }
+    t.ok(new Set(lines).size >= 6, 'thirty clean bands: ' + new Set(lines).size + ' different listen lines (at least six)');
+    t.ok(new Set(pages).size >= 3, 'and ' + new Set(pages).size + ' different page lines');
+    t.ok(lines.every(x => !/the usual things/i.test(x) && !/[{}]/.test(x)), 'none says "the usual things" or leaves a slot open');
+    t.ok(lines.every(x => /about /.test(x)), 'each one says what the songs are about');
+    t.ok(lines.every(x => /nothing|none of it|didn't|did not|gave you pause|worr|wince|uneasy|ugly/i.test(x)), 'and each says plainly that nothing worrying turned up');
+    let same = 0; for (let i = 1; i < lines.length; i++) if (lines[i] === lines[i - 1]) same++;
+    t.eq(same, 0, 'two bands in a row never read the same');
+    /* one band, twice: a fresh check of the same band gives the same sentence (it is picked from the band's own seed) */
+    [0, 7, 19].forEach(i => {
+      const b = state.bands[ids[i]];
+      b.vet.LISTEN = null; b.vet.said = {}; Object.keys(state.requests).forEach(k => { if (state.requests[k].bandId === ids[i]) state.requests[k].vetted = {}; });
+      const again = SB.Vet.run(state, ids[i], 'LISTEN'); if (!again.ok) t.note(JSON.stringify(again));
+      t.eq(again.text, lines[i], 'the same band gives the same listen line again (band ' + i + ')');
+    });
+  });
+
   H.section(t, 'an old save', () => {
     const state = game('vet-old'), q = request(state);
     q.status = 'NEGOTIATING';

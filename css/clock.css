@@ -111,6 +111,41 @@ body.nc-on .sy-strip { max-width: calc(var(--u) * 470); }   /* the guide's strip
 .on-list li { margin-bottom: calc(var(--u) * 4); }
 .on-list li.is-hot { color: var(--late); }
 .on-list li.is-more { list-style: none; margin-left: calc(var(--u) * -18); opacity: .75; }
+/* the morning mail (js/ui/nightclock.js, round 3 Q4): one torn sheet for each answer, landing one at a time (mv-slap), a YES or NO stamped
+   on it (mv-stamp) and the show's running tally ("2 of 3 in"); a press puts the rest down at once. The last sheet is the show's change. */
+.on-sheets { list-style: none; margin: 0 0 calc(var(--u) * 8); padding: 0; font: 400 calc(var(--u) * 15)/1.3 var(--f-type); display: flex; flex-direction: column; gap: calc(var(--u) * 7);
+  max-height: calc(var(--u) * 470); overflow-y: auto; padding-right: calc(var(--u) * 6); }
+.on-sheet { --paper: var(--pp-bond); --edge: var(--edge-torn-b); display: flex; align-items: center; gap: calc(var(--u) * 10); margin: 0;
+  padding: calc(var(--u) * 7) calc(var(--u) * 12) calc(var(--u) * 11) calc(var(--u) * 10); transform: rotate(var(--tilt, 0deg)); }
+.on-sheet:nth-child(3n + 2) { --paper: var(--pp-buff); }
+.on-sheet.is-change { --paper: var(--pp-news); }
+.on-said { flex: 1 1 auto; margin: 0; }
+.on-sheet.is-hot .on-said { color: var(--late); }
+.on-side { flex: none; display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 3); min-width: calc(var(--u) * 62); }
+.on-stamp { display: inline-block; padding: calc(var(--u) * 2) calc(var(--u) * 8) calc(var(--u) * 1); border: calc(var(--u) * 2.5) solid var(--toner);
+  font: 400 calc(var(--u) * 20)/1 var(--f-gothic); letter-spacing: .06em; color: var(--toner); transform: rotate(-7deg); }
+.on-stamp.is-no { border-color: var(--late); color: var(--late); transform: rotate(5deg); }
+.on-tally { font: 400 calc(var(--u) * 11)/1 var(--f-mono); text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; color: var(--toner-mid); }
+.on-more { list-style: none; font: 400 calc(var(--u) * 14)/1.3 var(--f-type); opacity: .75; }
+.on-slip .is-wait { visibility: hidden; }
+.on-recap .on-list li.is-show { margin-top: calc(var(--u) * 8); list-style: none; margin-left: calc(var(--u) * -18); font-weight: 700; }
+.on-recap .on-list li.is-night { color: var(--toner); }
+.on-recap .on-list li.is-stop { color: var(--late); }                /* the skip stopped short of the day the button named */
+
+/* a quiet night's lights-out (js/ui/nightfall.js): the screen dims for about a second, in held frames, and comes back */
+.nf-click { position: fixed; inset: 0; z-index: 9500; pointer-events: none; background: #000; opacity: 0; animation: nf-click 1000ms steps(1, end) forwards; }
+@keyframes nf-click { 0% { opacity: 0; } 12% { opacity: .22; } 28% { opacity: .5; } 62% { opacity: .5; } 78% { opacity: .22; } 100% { opacity: 0; } }
+:root[data-motion="reduce"] .nf-click { display: none; }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion="full"]) .nf-click { display: none; } }
+
+/* SKIP TO <day> names where it stops; a second line names the player's show */
+.ck-skip { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--p) * 3); }
+.ck-skip-s { font: 400 calc(var(--fs) * 11)/1.1 var(--f-mono); letter-spacing: .03em; opacity: .85; }
+/* CALL IT A NIGHT and SKIP TO <day> side by side, the call first (round 4, Q8, G2); a narrow clock lets the skip drop under it */
+.ck-pair { display: flex; flex-wrap: wrap; align-items: stretch; gap: calc(var(--p) * 6); }
+.ck-pair > .ck-call { flex: 0 1 auto; }
+.ck-pair > .ck-skip { justify-content: center; }
+
 .on-ok { all: unset; cursor: pointer; float: right; padding: calc(var(--u) * 4) calc(var(--u) * 10); background: var(--toner); color: var(--pp-bond);
   font: 400 calc(var(--u) * 14)/1 var(--f-type); letter-spacing: .06em; }
 .on-ok:hover, .on-ok:focus-visible { background: var(--hl-solid); color: var(--toner); }

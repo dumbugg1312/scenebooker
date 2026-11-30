@@ -29,9 +29,13 @@
     texts: 'Texts from {outgoing}',
     stripOpen: 'Text from {outgoing}: {text} Open the phone.',
     stripSay: 'Text from {outgoing}: {text}',
+    /* the standing reminder is not a text from anybody: its label is "Next:" (round 3, F24) */
+    stripNextOpen: 'Next: {text} Open the phone.',
+    stripNextGo: 'Next: {text}',
     downFirst: 'First close this, top right.',
     closeCard: 'Close the show page for {room} first, top right.',
     closeThing: 'Close {thing} first, top right.',
+    closeWeek: 'Finish the week page first: START NEXT WEEK is at the top.',
     thing: { show: 'the show page', shows: 'your notebook', notebook: 'your notebook', inbox: 'the phone', feed: 'the phone',
              flyerdesk: 'the craft mat', files: 'the folder', settings: 'the settings', close: 'the close-out' },
     leaveFirst: 'First go back to the desk.',
@@ -43,6 +47,7 @@
     tape: 'next',
     cardLabel: 'New for the jacket: {name}',
     sew: 'sew it on',
+    almost: 'ALMOST SEWN ON',
     pin: 'pin it',
     chaptersNone: 'nothing in the box yet.',
     chapterN: '{n}. {title}',
@@ -59,22 +64,38 @@
     nxBill: 'Your {date} show needs a bill. Build it on the show page in the notebook, then ask the bands.',
     nxConfirm: 'Your {date} show at {room} isn\'t booked yet. The room is waiting on something from you, so open its page.',
     nxFlyer: 'Everybody said yes for your {date} show at {room}. Make the flyer on the craft mat.',
+    /* round 4 (G9): some of the bands you drafted are not on the bill: say how many are, and the no when there was one */
+    nxFlyerSome: '{n} bands said yes for your {date} show at {room}. Make the flyer on the craft mat, or ask one more band first.',
+    nxFlyerNo: '{n} bands said yes for your {date} show at {room}, and {band} said no. Make the flyer on the craft mat, or ask another band first.',
+    nxSaidNo: 'Your {date} show: {band} said no. Ask another band on the show page.',
     nxJob: 'Your {date} show: {job}, {hours}, due {due}. It\'s on the to-do list.',
     nxJobAny: 'Your {date} show: {job}, {hours}. It\'s on the to-do list.',
     nxVet: '{band} wrote you about a show. Look into them before you answer: listen, check their page, and ask around.',
-    nxAround: 'You asked around about {band}. The answer comes in the morning, so call it a night.',
+    nxAround: 'You asked around about {band}. The answer comes in the morning. Use the hours on the to-do list, or call it a night.',
     nxOffer: '{room} said yes to {night}. Take it on the phone before the offer runs out.',
     nxTell: 'Your {date} show is booked. Tell {band} it\'s on, it\'s one text on the phone.',
     nxAsk: 'Your {date} show: ask {band} on the show page. Check their schedule first if you\'re not sure.',
     nxTrouble: 'Something came up with a band on your {date} show. Answer it on the phone, then fill the hole on the show page.',
     nxFeed: 'People posted about your last show. Read them on the phone, and tap the useful ones to keep the lesson.',
-    nxNoFit: 'Nothing fits tonight. Call it a night.',
-    nxWaitRoom: 'Waiting on {room} to answer. Call it a night.',
-    nxWaitBands: 'Waiting on the bands. Call it a night.',
+    /* round 4 (Q8, G2): a night with nothing due says so, names the show and the two real choices on the clock. {show} is a
+       sentence or nothing; {tail} is what the clock offers (nxTailSkip when a skip is on it, nxTailCall when only the call is) */
+    nxNoFit: 'Nothing else tonight. {show} {tail}',
+    nxWaitRoom: 'Waiting on {room} to answer. {show} {tail}',
+    nxWaitBands: 'Waiting on {names}. {show} You can call a band from its row in the notebook, or call it a night.',
+    nxWaitBandsNoCall: 'Waiting on {names}. {show} {tail}',
+    nxTailSkip: 'Call it a night, or skip ahead: both are on the clock.',
+    nxTailCall: 'Call it a night on the clock.',
+    /* round 4 recheck (R5): a line that only names the call, said on a night when the clock also has a skip, gets this after it */
+    nxAlsoSkip: 'You can also skip ahead on the clock.',
+    nxShowIn: 'Your show is {showDow}, in {n} nights.', nxShowTonight: 'Your show is tonight.', nxShowTomorrow: 'Your show is tomorrow, {showDow}.',
+    nxNoShowYet: 'Nothing is booked yet.',
+    nxTheBands: 'the bands',
+    nxNames2: '{a} and {b}', nxNames3: '{a}, {b} and {c}', nxNamesMore: '{a}, {b} and {n} more',
     nxTonight: 'Your show is tonight at {room}. Press GO TO THE SHOW on the clock, then open the doors.',
     nxReady: 'Your {date} show at {room} is set. Get the word out, or call it a night.',
+    nxCloseWeek: 'close the week on the clock',
     nxBook: 'Nothing on the books. Say yes to a band that has written you for a night, or start a show of your own on a date you pick.',
-    nxNight: 'Nothing left for the show tonight. Open the to-do list on the desk if you want to do something with the rest of the night, or call it a night on the clock.',
+    nxNight: 'Nothing else tonight. {show} {tail}',
     nxWeekDone: 'The week\'s done. Close the week on the clock.',
     nxAnswer: 'Answer the message on the phone.',
     coachFlyerDesk: 'Drag each piece from the tray onto the sheet until the list beside it is ticked off, then print it.',
@@ -89,13 +110,22 @@
     nxWeekLate: 'Running late: {jobs}. A late job still counts, but it reaches fewer people the longer it waits.',
     nxAnswerHere:'Open the message at the top of the list and answer it.',
     nxShowOn: 'Your show is on tonight. Go to the night screen.',
+    nxSettle: 'The show\'s over. Pay everybody, then see how it went.',
+    nxAfter: 'The show\'s done and paid. Press PLAY ON on the clock to get to tomorrow.',
     nxCalled: 'Night\'s called. Tomorrow opens soon.',
+    /* round 4 (G15): the clock is not on an open evening: the day, the way to your show and what to press */
+    nxCalledPlay: 'It\'s {dow} night and the night is playing out. {show}',
+    nxDayPlay: 'It\'s {dow} and the days are playing on to your next evening. {show}',
+    nxCalledStop: 'It\'s {dow}. Press PLAY ON on the clock to get to the evening. {show}',
+    nxWeekShut: 'The week is closed. Press THE WEEK IS DONE on the clock to go back to its page, where the next week starts. {show}',
     hrsHalf: 'half an hour', hrsOne: 'an hour', hrsMany: '{n} hours'
   };
 
   var NUDGE_MS = 75000;
   var busy = false, pumping = false;
-  var mem = { step: null, key: null, dismissed: null, nudged: null, timer: null, onPhone: null, why: null };
+  var mem = { step: null, key: null, dismissed: null, nudged: null, timer: null, onPhone: null, why: null, visited: {} };
+  /* the route each desk thing opens on: "That's the craft mat" is for the first look, so it is not said once the thing was already opened */
+  var OBJ_ROUTE = { phone: ['inbox', 'feed'], notebook: ['shows', 'show', 'bill'], paper: ['flyerdesk'], drawer: ['files'] };
   var stripEl = null, cardEl = null, cardId = null;
 
   function h(t, a, k) { return SB.UI.h(t, a, k); }
@@ -179,7 +209,7 @@
   function run(s, key, done) {
     var cs = cutscene(key, s), slots;
     if (!cs) { done({ key: key, skipped: true }); return false; }
-    slots = withFlags(s, safe(function () { return SB.Chapters.slots(s, /^TUT_/.test(key) ? 'tutorial' : key); }, {}) || {});
+    slots = withFlags(s, safe(function () { return /^TUT_/.test(key) && SB.Tutorial && SB.Tutorial.slots ? SB.Tutorial.slots(s) : SB.Chapters.slots(s, /^TUT_/.test(key) ? 'tutorial' : key); }, {}) || {});
     try { SB.Cutscene.play(cs, slots, done, { answers: picked(s), seen: seen(s, key) }); }
     catch (e) { SB.log('warn', 'SB.UI.story', 'cutscene ' + key + ': ' + (e && e.message)); done({ key: key, skipped: true }); return false; }
     return true;
@@ -401,15 +431,39 @@
    * nudge, else the stage's own line. The step's text (after a wrong from the step before) is `why`, with `where`, the
    * map of the whole show, under it: one press away on that line, never pushed. */
   function withObj(cur) { var o = {}, k; for (k in cur) o[k] = cur[k]; o.obj = cur.opens; return o; }
+  /* Is the sheet of ways to spread the flyer on screen right now? */
+  function wordSheetUp() { return !!(SB.UI && SB.UI.wordOut && SB.UI.wordOut.isOpen && SB.UI.wordOut.isOpen()); }
+  /* Does the clock offer SKIP TO tonight? (Week.skipPlan is what it draws: nothing open, nothing due, two nights or more to the next thing) */
+  function skipUp(s) {
+    /* the clock's own answer (round 4 recheck, R5): the strip says a skip is there only when the clock draws one */
+    if (SB.NightClock && SB.NightClock.skipOffer) return !!safe(function () { return SB.NightClock.skipOffer(s); }, null);
+    return !!safe(function () { return SB.Week.skipPlan(s); }, null);
+  }
+  /* The step's line must only point at what is on screen (round 3 verify b, 10: "These are the ways to spread the flyer... press
+   * DONE" stayed up for days with no sheet open; verify a: "skip ahead on the clock" with no skip button). When the line would
+   * name a sheet or a button that is not there, the step says how to get to it, or leaves it out. -> cur, or a copy with its line changed */
+  function onScreen(s, cur, sl) {
+    var tx = '', o, k;
+    if (!cur) return cur;
+    if (cur.step === 'WORD' && cur.stage === 'PICK' && !wordSheetUp()) tx = say('story.tutorial.steps.WORD.stages.PICK_SHUT', sl);
+    else if (cur.step === 'WAIT' && cur.stage === 'PLAY' && cur.more === say('story.tutorial.steps.WAIT.stages.PLAY', sl) && !skipUp(s)) tx = say('story.tutorial.steps.WAIT.stages.PLAY_CALL', sl);
+    /* a wait that says to call it a night, on a night the clock also has a skip: say so (round 4 recheck, R5: "nothing to do but call it a night" with SKIP TO beside it) */
+    else if (cur.wait && cur.more && /call it a night/i.test(cur.more) && !/skip/i.test(cur.more) && skipUp(s)) tx = cur.more + ' ' + L('nxAlsoSkip');
+    if (!tx) return cur;
+    o = {}; for (k in cur) o[k] = cur[k];
+    o.more = tx;
+    return o;
+  }
   function messages(s) {
     var t = s && s.story && s.story.tutorial, cur, sl, base, line = null, why = [], steps, i, prev, tx, day, lk, idle, where;
     if (!t) return null;
     cur = safe(function () { return SB.Tutorial.current(s); }, null);
-    sl = withFlags(s, safe(function () { return SB.Chapters.slots(s, 'tutorial'); }, {}) || {});
+    sl = withFlags(s, safe(function () { return SB.Tutorial.slots(s); }, {}) || {});
+    cur = onScreen(s, cur, sl);
     /* the clock lesson (spec 15 section 12, step TIME): one beat at a time, each with a GOT IT on the strip (m.ok) */
     if (cur && cur.step === 'TIME' && cur.more) return { key: 'TIME:' + cur.stage, step: cur.step, cur: cur, from: sl.outgoing || '', list: [{ text: cur.more, kind: 'how' }], why: '', once: null, ok: 'TIME' };
     /* a desk object the step just brought out: its note first, once, with a GOT IT and the tape on it (at the desk only) */
-    if (cur && cur.opens && route() === 'desk' && !seen(s, 'DESKNEW_' + cur.opens) && (tx = say('story.deskNew.' + cur.opens, sl)))
+    if (cur && cur.opens && route() === 'desk' && !seen(s, 'DESKNEW_' + cur.opens) && !mem.visited[cur.opens] && (tx = say('story.deskNew.' + cur.opens, sl)))
       return { key: 'DESKNEW:' + cur.opens, step: cur.step, cur: withObj(cur), from: sl.outgoing || '', list: [{ text: tx, kind: 'text' }], why: '', once: 'DESKNEW_' + cur.opens, ok: 'DESKNEW' };
     if (cur) {
       steps = SB.Tutorial.STEPS; i = steps.indexOf(cur.step); prev = i > 0 ? steps[i - 1] : null;
@@ -422,14 +476,14 @@
       idle = cur.target !== 'lamp';
       if (cur.wrong) { tx = cur.wrong || say(base + cur.step + '.wrong', sl); if (tx) line = { text: tx, kind: 'wrong' }; }
       /* the wait's nudge is about mail: once the phone is answered it goes, even if it was shown before (engine decides) */
-      if (!line && (cur.nudge || (idle && mem.nudged === cur.step && cur.step !== 'WAIT'))) { tx = say(base + cur.step + '.nudge', sl) || cur.nudge; if (tx) line = { text: tx, kind: 'nudge' }; }
+      if (!line && !cur.held && (cur.nudge || (idle && mem.nudged === cur.step && cur.step !== 'WAIT'))) { tx = cur.nudgeLine || say(base + cur.step + '.nudge', sl) || cur.nudge; if (tx) line = { text: tx, kind: 'nudge' }; }
       /* the same line is never said on two nights in a row: the second night it is the nudge, in its own words (fix-list 1.13) */
       day = s.clock && typeof s.clock.day === 'number' ? s.clock.day : 0;
       lk = cur.step + ':' + (cur.stage || '');
       if (!mem.line || mem.line.key !== lk) mem.line = { key: lk, day: day, said: false };
       /* not on the wait: its nudge is about mail, and only the engine knows when mail is waiting (0.4 step 4) */
-      else if (!line && idle && day > mem.line.day && cur.step !== 'WAIT') {
-        tx = say(base + cur.step + '.nudge', sl) || cur.nudge;
+      else if (!line && idle && !cur.held && day > mem.line.day && cur.step !== 'WAIT') {
+        tx = cur.nudgeLine || say(base + cur.step + '.nudge', sl) || cur.nudge;
         if (tx) line = { text: tx, kind: 'nudge' };
       }
       if (!line && cur.more) line = { text: cur.more, kind: 'how' };
@@ -465,6 +519,21 @@
     return '';
   }
   function dateOf(day) { return safe(function () { return SB.time.fmt(day, 'short'); }, ''); }
+  /* Which "your show is coming and ..." line is true tonight (round 3 verify b, 3 and 6): "Do that tonight" only when tonight can do it.
+   * A room that is too late to ask for says so; an answer that is still out, or no hours left, say that instead. -> an after.* key */
+  function lateKey(s, sh, miss) {
+    var day = s.clock && typeof s.clock.day === 'number' ? s.clock.day : 0, tn = safe(function () { return SB.Week.tonight(s); }, null),
+        minLead = (SB.Config && SB.Config.VENUE && SB.Config.VENUE.minLead) || 6, k, a, ask = null;
+    for (k in (s.asks || {})) {
+      a = s.asks[k];
+      if (!a || (a.status !== 'QUEUED' && a.status !== 'SENT') || (a.showId !== sh.id && !(a.payload && a.payload.showId === sh.id))) continue;
+      if (miss === 'has no room' || miss === 'isn\'t confirmed' ? (a.kind === 'ROOM_DATES' || a.kind === 'ROOM_HOLD' || a.kind === 'ROOM_CONFIRM') : (a.kind === 'BAND_PLAY' || a.kind === 'TERMS')) ask = a;
+    }
+    if (miss === 'has no room' && !ask && sh.day - day < minLead) return 'LATE_SOON';          // asking now is "too soon": no night fixes it
+    if (ask) return 'LATE_WAIT';                                                                  // somebody has to answer first
+    if (tn && typeof tn.left === 'number' && tn.left <= 0 && !(tn.stay && tn.stay.left > 0)) return 'LATE_HOURS';
+    return 'LATE';
+  }
   /* -> { id: seen-key, text } for the most pressing first not yet seen, else null. Reads only. */
   function firsts(s, sl) {
     var day = s.clock && typeof s.clock.day === 'number' ? s.clock.day : 0, out = null, k, a, sh, id, miss, net, tn, cr, ctx;
@@ -479,8 +548,10 @@
     for (k in (s.shows || {})) {
       sh = s.shows[k];
       if (!sh || (sh.by && sh.by !== 'player') || (sh.status !== 'DRAFT' && sh.status !== 'CONFIRMED') || sh.day < day || sh.day - day > 3) continue;
+      if (!safe(function () { var w = SB.Week.tonight(s); return !!(w && w.open); }, true)) continue;        // said on an evening, when "tonight" means something
       miss = !sh.roomId ? 'has no room' : sh.status === 'DRAFT' ? 'isn\'t confirmed' : !(sh.bill && sh.bill.slots && sh.bill.slots.length) ? 'has no bands' : !(sh.promo && sh.promo.flyer) ? 'has no flyer' : '';
-      if (miss) offer('LATE', 'HELP_LATE_' + sh.id, { date: dateOf(sh.day), n: safe(function () { return SB.Week.daysTo(s, sh.day); }, sh.day - day), missing: miss });
+      if (miss) offer(lateKey(s, sh, miss), 'HELP_LATE_' + sh.id, { date: dateOf(sh.day), n: safe(function () { return SB.Week.daysTo(s, sh.day); }, sh.day - day), missing: miss,
+                                                                  min: (SB.Config && SB.Config.VENUE && SB.Config.VENUE.minLead) || 6 });
     }
     /* the first night that lost money */
     for (k in (s.shows || {})) {
@@ -540,14 +611,104 @@
     }
     return null;
   }
-  /* the evening is not open: why, as a line -> { t, go } */
-  function closedLine(tn) {
-    var st = tn.stop;
-    if (st === 'END_OF_WEEK') return { t: L('nxWeekDone'), go: null };
-    if (st === 'REPLY') return { t: L('nxAnswer'), go: ['inbox'] };
-    if (st === 'DECISION') return { t: L('nxAnswer'), go: null };
-    if (st === 'SHOW_NIGHT' || st === 'SETTLE') return { t: L('nxShowOn'), go: null };
-    return { t: L('nxCalled'), go: null };
+  /* the player's next show from today on: { day, days } (days from today), or null when none is booked or drafted */
+  function nextShow(s, from) {
+    var list = safe(function () { return SB.Shows.list(s, { status: ['DRAFT', 'CONFIRMED'], fromDay: from }); }, []) || [], i, sh, best = null;
+    for (i = 0; i < list.length; i++) {
+      sh = list[i];
+      if (!sh || (sh.by && sh.by !== 'player') || typeof sh.day !== 'number' || sh.day < from) continue;
+      if (!best || sh.day < best.day) best = { day: sh.day, days: sh.day - from };
+    }
+    return best;
+  }
+  /* one clean sentence out of a template whose slots may be empty (round 4: the strip's second sentences) */
+  function tidy(t) { return String(t || '').replace(/\s+/g, ' ').replace(/\s+([.,])/g, '$1').trim(); }
+  /* where the player's show stands from `day`: "Your show is Friday, in 3 nights." ('tonight', 'tomorrow' for 0 and 1). showDay: the show's
+   * day, or null: then `none` says whether to say that nothing is booked (the closed clock) or to say nothing (a night with nothing due). */
+  function showSaid(showDay, day, none) {
+    var n;
+    if (typeof showDay !== 'number') return none ? L('nxNoShowYet') : '';
+    n = showDay - day;
+    if (n <= 0) return L('nxShowTonight');
+    if (n === 1) return L('nxShowTomorrow', { showDow: SB.time.fmt(showDay, 'dow') });
+    return L('nxShowIn', { showDow: SB.time.fmt(showDay, 'dow'), n: n });
+  }
+  /* what the clock offers on a night with nothing due: the call and, when the week has a quiet stretch to skip, the skip beside it */
+  function clockTail(s) {
+    return L(skipUp(s) ? 'nxTailSkip' : 'nxTailCall');
+  }
+  /* "A", "A and B", "A, B and C", "A, B and 2 more" */
+  function joinNames(list) {
+    if (list.length < 2) return list[0] || '';
+    if (list.length === 2) return L('nxNames2', { a: list[0], b: list[1] });
+    if (list.length === 3) return L('nxNames3', { a: list[0], b: list[1], c: list[2] });
+    return L('nxNamesMore', { a: list[0], b: list[1], n: list.length - 2 });
+  }
+  /* a night with nothing due: nothing else tonight, the show, and the two choices on the clock. showDay: the show's day (null: none) */
+  function quietNight(s, day, showDay) {
+    return tidy(L('nxNight', { show: showSaid(showDay, day, false), tail: clockTail(s) }));
+  }
+  /* the bands this show has asked and not heard back from: names, and whether any of them can be called from its row */
+  function waitingBands(s, showId) {
+    var names = [], call = false, k, a, nm;
+    for (k in (s.asks || {})) {
+      a = s.asks[k];
+      if (!a || (a.kind !== 'BAND_PLAY' && a.kind !== 'TERMS') || (a.status !== 'QUEUED' && a.status !== 'SENT')) continue;
+      if (a.showId !== showId && !(a.payload && a.payload.showId === showId)) continue;
+      nm = nameOf(s, a.toId);
+      if (nm && names.indexOf(nm) < 0) names.push(nm);
+      if (a.kind === 'BAND_PLAY' && !(a.payload && a.payload.call)) call = true;
+    }
+    return { names: names, call: call };
+  }
+  /* the latest BAND_PLAY ask of one show to one band that is over without a yes: NO (an answer, or a silence that ran out), SILENT,
+   * WITHDRAWN. Asks carry no counter of their own, so the latest is the one answered or sent last (ids grow). */
+  var ASK_OVER_NO = { NO: true, SILENT: true, WITHDRAWN: true };
+  function askedNo(s, showId, bandId) {
+    var k, a, last = null, at = -1, d;
+    for (k in (s.asks || {})) {
+      a = s.asks[k];
+      if (!a || a.kind !== 'BAND_PLAY' || a.toId !== bandId || (a.showId !== showId && !(a.payload && a.payload.showId === showId))) continue;
+      d = Math.max(typeof a.queuedDay === 'number' ? a.queuedDay : -1, typeof a.sentDay === 'number' ? a.sentDay : -1, a.answer && typeof a.answer.day === 'number' ? a.answer.day : -1);
+      if (d >= at) { at = d; last = a; }
+    }
+    return !!last && !!ASK_OVER_NO[last.status];
+  }
+  /* The clock stays on SHOW_NIGHT after the show is played, until the next step clears it, so the stop alone cannot say whether
+   * the show is still to play: look at the show it names (round 3 verify b, 8: the folder said "Your show is on tonight" once the
+   * show had been played). -> the label key: nxShowOn (doors still to open), nxSettle (played, nobody paid yet), nxAfter (paid). */
+  function showStopKey(g) {
+    var stop = g && g.clock ? g.clock.stop : null, sh = stop && stop.kind === 'SHOW_NIGHT' && stop.showId && g.shows ? g.shows[stop.showId] : null;
+    if (!sh) return 'nxShowOn';
+    if (sh.status === 'PLAYED' || sh.status === 'CANCELLED') return 'nxAfter';
+    if (sh.night && sh.night.ended) return 'nxSettle';        // the doors are shut and the envelope is waiting (settling plays the show in one step)
+    return 'nxShowOn';
+  }
+  /* the evening is not open: why, as a line -> { t, go, show } (show: { day, days } for the player's next show, else null,
+   * so the show page can say how far off it is). tn is SB.Week.tonight; s the game (the open one when left out). */
+  function closedLine(tn, s) {
+    var st = tn && tn.stop, g = s || (SB.UI && SB.UI.game ? SB.UI.game() : null), day = tn && typeof tn.day === 'number' ? tn.day : (g && g.clock ? g.clock.day || 0 : 0),
+        show = g ? nextShow(g, day) : null, out, key;
+    if (st === 'END_OF_WEEK') out = { t: L('nxWeekDone'), go: null };
+    else if (st === 'REPLY') out = { t: L('nxAnswer'), go: ['inbox'] };
+    else if (st === 'DECISION') out = { t: L('nxAnswer'), go: null };
+    else if (st === 'SHOW_NIGHT') { key = showStopKey(g); out = { t: L(key), go: null, after: key === 'nxAfter' }; }
+    else if (st === 'SETTLE') out = { t: L('nxSettle'), go: null };      // the show is over: pay everybody (it used to say "on tonight")
+    else if (!g) out = { t: L('nxCalled'), go: null };
+    else out = nightWords(tn, g, day, show);
+    out.show = show;
+    return out;
+  }
+  /* Round 4 (G15): the evening is shut with no stop to name (the night plays out after the call, the days stand still waiting for PLAY ON, the
+   * week is closed and its page put away). Says the day, how far off the player's show is and which button to press, off the clock's own
+   * lamp. The line already holds the show's distance (showSaid: true), so a page that adds its own should not. */
+  function nightWords(tn, g, day, show) {
+    var lamp = safe(function () { return SB.UI.lamp.label().key; }, ''), dow = SB.time.fmt(day, 'dow'), key, say;
+    say = showSaid(show ? show.day : null, day, true);
+    if (lamp === 'next') key = 'nxWeekShut';
+    else if (lamp === 'pause' || (tn && tn.called && lamp !== 'resume')) key = tn && tn.called ? 'nxCalledPlay' : 'nxDayPlay';
+    else key = 'nxCalledStop';
+    return { t: tidy(L(key, { dow: dow, show: say })), go: null, showSaid: true };
   }
   /* a request's band: told the deal (TELL THEM IT'S ON went out), or on the bill already */
   function toldBand(s, sh) {
@@ -567,12 +728,17 @@
     if (!v) return { left: (b.shows || []).length || (b.visits || []).length || b.isPlayer || b.playerBand || (b.local && safe(function () { return SB.Bands.inStack(s, bandId); }, true)) ? 0 : 3, waiting: false };
     return { left: ['LISTEN', 'PAGE', 'AROUND'].filter(function (c) { return v[c] == null; }).length, waiting: v.AROUND != null && v.aroundDue != null };
   }
+  /* a PASS on this request is waiting to go out tonight */
+  function passQueued(s, requestId) {
+    return ((s.mail && s.mail.out) || []).some(function (o) { return o && o.requestId === requestId && o.action === 'PASS'; });
+  }
   /* the open requests whose band still has to be looked into, and the ones waiting on an answer about them */
   function vetWork(s) {
     var out = { todo: null, waiting: null }, k, q, v;
     for (k in (s.requests || {})) {
       q = s.requests[k];
       if (!q || !q.bandId || !(q.status === 'NEW' || q.status === 'REPLIED' || q.status === 'NEGOTIATING')) continue;
+      if (passQueued(s, q.id)) continue;        // PASS was pressed: it goes out tonight, so the band is off the line now (round 4, G9)
       v = vetLeft(s, q.bandId);
       if (v.left && !out.todo) out.todo = q;
       else if (!v.left && v.waiting && !out.waiting) out.waiting = q;
@@ -583,8 +749,8 @@
   function showLine(s, sh, tn, day) {
     var v = safe(function () { return SB.Shows.view(s, sh.id); }, null), room = v && v.room ? (v.room.name || '') : '',
         date = safe(function () { return SB.time.fmt(sh.day, 'short'); }, ''), go = ['show', { showId: sh.id }],
-        slots = (sh.bill && sh.bill.slots) || [], a, jobs, fit, noHours, offers, draft, q, tr, i, unasked = null;
-    function wait(key, ctx) { return { t: L(key, ctx), go: null, act: false, idle: true }; }
+        slots = (sh.bill && sh.bill.slots) || [], a, jobs, fit, noHours, offers, draft, q, tr, i, unasked = null, declined = null, w;
+    function wait(key, ctx) { return { t: tidy(L(key, ctx)), go: null, act: false, idle: true }; }
     function act(key, ctx, where) { return { t: L(key, ctx), go: where || go, act: true }; }
     function onBill(id) { return slots.some(function (x) { return x.bandId === id; }); }
     if (sh.status === 'CONFIRMED' && sh.day === day) return { t: L('nxTonight', { room: room || 'the room' }), go: null, act: true, idle: true };
@@ -596,7 +762,7 @@
       offers = safe(function () { return SB.Rooms && SB.Rooms.offers ? SB.Rooms.offers(s, sh.id) : []; }, []) || [];
       offers = offers.filter(function (o) { return o.status === 'OPEN'; });
       if (!sh.roomId && offers.length) return act('nxOffer', { room: offers[0].room || 'The room', night: offers[0].nights || date }, ['inbox']);
-      if (a && (!sh.roomId || slots.length)) return wait('nxWaitRoom', { room: nameOf(s, a.toId) || room || 'the room' });
+      if (a && (!sh.roomId || slots.length)) return wait('nxWaitRoom', { room: nameOf(s, a.toId) || room || 'the room', show: showSaid(sh.day, day, false), tail: clockTail(s) });
       if (!sh.roomId) return act('nxRoom', { date: date });
     }
     /* booked: the touring band hears it's on before anything else */
@@ -604,13 +770,28 @@
     if (sh.status === 'DRAFT') return act('nxConfirm', { date: date, room: room });
     draft = safe(function () { return SB.Card && SB.Card.draft ? SB.Card.draft(s, sh.id) : slots.map(function (x) { return x.bandId; }); }, []) || [];
     if (draft.length < 2 && slots.length < 2) return act('nxBill', { date: date });
-    for (i = 0; i < draft.length && !unasked; i++) if (!onBill(draft[i]) && !toldPending(s, sh.id, draft[i])) unasked = draft[i];
+    /* a band that said no (or never wrote back) is not the band to ask next (round 4, G9) */
+    for (i = 0; i < draft.length; i++) {
+      if (onBill(draft[i]) || toldPending(s, sh.id, draft[i])) continue;
+      if (askedNo(s, sh.id, draft[i])) { if (!declined) declined = draft[i]; continue; }
+      if (!unasked) unasked = draft[i];
+    }
     if (unasked && s.bands[unasked] && s.bands[unasked].local) return act('nxAsk', { date: date, band: nameOf(s, unasked) });
     if (!(safe(function () { return SB.Jobs.billDone(s, sh); }, true))) {
-      if (askOut(s, { BAND_PLAY: true, TERMS: true }, sh.id)) return wait('nxWaitBands');
+      if (askOut(s, { BAND_PLAY: true, TERMS: true }, sh.id)) {
+        w = waitingBands(s, sh.id);
+        return wait(w.call ? 'nxWaitBands' : 'nxWaitBandsNoCall', { names: joinNames(w.names) || L('nxTheBands'), show: showSaid(sh.day, day, false), tail: clockTail(s) });
+      }
       return act('nxBill', { date: date });
     }
-    if (!(sh.promo && sh.promo.flyer)) return act('nxFlyer', { date: date, room: room }, ['flyerdesk', { showId: sh.id }]);
+    /* the one band left said no and the bill is too small for a flyer: say so, and point at the show page where another is asked */
+    if (declined && slots.length < 2 && !(sh.promo && sh.promo.flyer)) return act('nxSaidNo', { date: date, band: nameOf(s, declined) });
+    if (!(sh.promo && sh.promo.flyer)) {
+      /* "Everybody said yes" only when every band you drafted is on the bill (round 4, G9) */
+      if (declined) return act('nxFlyerNo', { n: slots.length, date: date, room: room, band: nameOf(s, declined) }, ['flyerdesk', { showId: sh.id }]);
+      if (draft.some(function (id) { return !onBill(id); })) return slots.length < 2 ? act('nxBill', { date: date }) : act('nxFlyerSome', { n: slots.length, date: date, room: room }, ['flyerdesk', { showId: sh.id }]);
+      return act('nxFlyer', { date: date, room: room }, ['flyerdesk', { showId: sh.id }]);
+    }
     /* jobs open now, soonest due first, then shortest; one that fits tonight first */
     jobs = (v && v.jobs ? v.jobs : []).filter(function (j) {
       return j.status === 'TODO' && !j.optional && !j.hidden && !j.more && !j.covered && !JOB_NOT[j.type] && j.window && JOB_OPEN[j.window.state];
@@ -627,7 +808,7 @@
         r = safe(function () { return SB.Week.canDoNow(s, j.id); }, null);
         return !!r && r.ok !== false;
       })[0];
-      if (!fit) return wait('nxNoFit');
+      if (!fit) return wait('nxNoFit', { show: showSaid(sh.day, day, false), tail: clockTail(s) });
       return act(fit.due == null ? 'nxJobAny' : 'nxJob', { date: date, job: String(fit.label || '').toLowerCase(), hours: hrs(fit.hours),
                                                          due: fit.due == null ? '' : safe(function () { return SB.time.fmt(fit.due, 'short'); }, '') },
                  ['tonight']);
@@ -667,7 +848,11 @@
     var tn = safe(function () { return SB.Week.tonight(s); }, null), day = s.clock && typeof s.clock.day === 'number' ? s.clock.day : 0,
         n = safe(function () { return SB.Mail.needsYou(s).length; }, 0), shows, t, go = ['inbox'], pick = null, first = null, i, x, idle = false, vw;
     vw = safe(function () { return vetWork(s); }, { todo: null, waiting: null }) || { todo: null, waiting: null };
-    if (tn && !tn.open) { x = closedLine(tn); t = x.t; go = x.go; idle = true; }
+    if (tn && !tn.open) {
+      x = closedLine(tn, s); t = x.t; go = x.go; idle = true;
+      /* the show is played and paid: the posts about it come first, then the clock's PLAY ON */
+      if (x.after && safe(function () { return SB.Feed && SB.Feed.fresh ? SB.Feed.fresh(s) : false; }, false)) { t = L('nxFeed'); go = ['inbox', { tab: 'feed' }]; idle = false; }
+    }
     else if (vw.todo) t = L('nxVet', { band: nameOf(s, vw.todo.bandId) || 'A band' });
     else if (n) t = L('nxPhone', { n: n, things: L(n === 1 ? 'nxThing' : 'nxThings'), need: n === 1 ? 'needs' : 'need',
                                     by: safe(function () { var q = SB.Mail.needsYou(s)[0]; return q && typeof q.by === 'number' && q.by >= day ? L('nxBy', { day: SB.time.fmt(q.by, 'dow') }) : ''; }, '') });
@@ -688,7 +873,11 @@
       else if (!shows.length) t = L('nxBook');
       else if (pick) { t = pick.t; go = pick.go; idle = !!pick.idle; }
     }
-    if (!t) { t = L('nxNight'); go = null; idle = true; }
+    if (!t) { t = quietNight(s, day, (nextShow(s, day) || {}).day); go = null; idle = true; }
+    /* a wait that names the call and not the skip, on a night the clock has both (round 4 recheck, R5): the strip says what the clock offers */
+    if (tn && tn.open && idle && /call it a night/i.test(t) && !/skip/i.test(t) && skipUp(s)) t += ' ' + L('nxAlsoSkip');
+    /* the evenings are over and the clock offers CLOSE THE WEEK, not the call (round 4 verify): the strip names that button */
+    if (/call it a night/i.test(t) && safe(function () { var l = SB.UI.lamp.label(); return l ? l.key : ''; }, '') === 'close') t = t.replace(/([Cc])all it a night/, function (m, c) { var w = L('nxCloseWeek'); return c === 'C' ? w.charAt(0).toUpperCase() + w.slice(1) : w; });
     /* the week's open things, with their dates, so nothing lapses unseen (fix-list 4.7) */
     x = safe(function () { return weekLine(s, day, !!n); }, '');
     if (x && !(tn && !tn.open)) t += ' ' + x;
@@ -1093,6 +1282,7 @@
       room = sh && sh.roomId && s.rooms && s.rooms[sh.roomId] ? s.rooms[sh.roomId].name : '';
       return room ? L('closeCard', { room: room }) : L('closeThing', { thing: L('thing.show') });
     }
+    if (r === 'close') return L('closeWeek');
     thing = SB.text.has('ui.story.thing.' + r) ? L('thing.' + r) : '';
     return thing ? L('closeThing', { thing: thing }) : L('downFirst');
   }
@@ -1123,22 +1313,35 @@
     if (go) SB.UI.go(go[0], go[1]); else SB.UI.go('inbox');
   }
   function showStrip(s, m, onDesk) {
-    var d = doc(), w = stripWords(m), sig = m.key + '|' + m.list.length + '|' + w.text + '|' + (onDesk ? 1 : 0), open, x, kids, wb, tip;
+    var d = doc(), w = stripWords(m), sig, open, x, kids, wb, tip, nextK, lblOpen, lblSay, go = m.go, tg = m.cur && m.cur.target;
+    /* the button must open what the line is about, never the phone by default (round 3 recheck: "That's the craft mat. Flyers
+     * get made there. Open the phone."): a note with a GOT IT is only read; a line about the to-do list opens the to-do list;
+     * a line about any other desk thing is only read, its tape shows where it is */
+    if (onDesk && !m.fixed) {
+      if (m.ok) onDesk = false;
+      else if (tg === 'tonight' && !go) go = ['tonight'];
+      else if (tg && tg !== 'phone' && tg !== 'lamp') onDesk = false;
+    }
+    sig = m.key + '|' + m.list.length + '|' + w.text + '|' + (onDesk ? 1 : 0) + '|' + (go ? go[0] : '');
     if (!d || !d.body) return;
     if (stripEl && stripEl.getAttribute('data-sig') === sig && stripEl.parentNode) { band(true); return; }
     hideStrip();
     kids = [h('span', { class: 'sy-strip-from', text: String(m.from || '').toUpperCase() }), h('span', { class: 'sy-strip-text', text: w.text })];
     /* on the desk it is a button that picks up the phone; anywhere else it is only read */
     if (onDesk && m.fixed && !m.go) onDesk = false;
-    open = onDesk ? h('button', { type: 'button', class: 'sy-strip-open pz-hl', aria: { label: L('stripOpen', { outgoing: m.from, text: w.text }) },
-                                  on: { click: function () { goTo(m.go); } } }, kids)
-                  : h('p', { class: 'sy-strip-open sy-strip-say', aria: { label: L('stripSay', { outgoing: m.from, text: w.text }) } }, kids);
+    /* the standing reminder reads "Next: ...", never "Text from next" (round 3, F24): it is nobody's text */
+    nextK = w.kind === 'next';
+    lblOpen = nextK ? (go && go[0] !== 'inbox' ? L('stripNextGo', { text: w.text }) : L('stripNextOpen', { text: w.text })) : (go && go[0] !== 'inbox' ? L('stripSay', { outgoing: m.from, text: w.text }) : L('stripOpen', { outgoing: m.from, text: w.text }));
+    lblSay = nextK ? L('stripNextGo', { text: w.text }) : L('stripSay', { outgoing: m.from, text: w.text });
+    open = onDesk ? h('button', { type: 'button', class: 'sy-strip-open pz-hl', aria: { label: lblOpen },
+                                  on: { click: function () { goTo(go); } } }, kids)
+                  : h('p', { class: 'sy-strip-open sy-strip-say', aria: { label: lblSay } }, kids);
     x = m.fixed ? null : h('button', { type: 'button', class: 'sy-strip-x pz-hl', aria: { label: L('dismiss') }, text: '×', on: { click: function () { putAway(s, m); } } });
     /* the clock lesson is read and then put away with its own GOT IT (or a tap on the clock it points at) */
     if (m.ok) x = h('button', { type: 'button', class: 'sy-strip-ok pz-hl', data: { fk: m.ok === 'TIME' ? 'clock-ok' : 'got-it' }, text: L('gotIt').toUpperCase(), on: { click: function () { ack(m); } } });
     /* hovered, the strip says one short thing it does not already say: what pressing it does (user 2026-11-24: not "the
        same thing in a box", and not "toooo much extra info"; the reasons stay behind "why?"). Read-only, no box. */
-    tip = m.go ? L('stripGoTip') : L('stripPhoneTip');
+    tip = go ? L('stripGoTip') : L('stripPhoneTip');
     if (onDesk) open.setAttribute('data-tip', tip);
     else open.setAttribute('data-no-tip', '');
     stripEl = h('div', { class: 'sy-strip pz-paper sy-strip--' + w.kind + (onDesk ? ' sy-strip--desk' : ''), role: 'status', data: { sig: sig } }, x ? [open, x] : [open]);
@@ -1250,6 +1453,7 @@
         /* the phone's list already shows the texts in full; inside a message it does not */
         dana = r === 'inbox' && d && d.querySelector ? d.querySelector('.sy-dana') : null,
         onPhone = !!(dana && safe(function () { var b = dana.getBoundingClientRect(); return b.height > 0 && b.bottom > 0 && b.top < ((typeof window !== 'undefined' && window.innerHeight) || 800); }, false));
+    if (cur && cur.opens && OBJ_ROUTE[cur.opens] && OBJ_ROUTE[cur.opens].indexOf(r) >= 0) mem.visited[cur.opens] = true;
     if (cur && reached(s, cur, r)) return;
     if (!m) { dropTape(); mem.step = null; mem.key = null; armNudge(null); standing(s, r); return; }
     if (mem.key !== m.key) { mem.key = m.key; mem.dismissed = null; }
@@ -1273,7 +1477,7 @@
   function standing(s, r) {
     var n;
     if (!s || busy || playingCut() || touring() || r === 'night') { hideStrip(); return; }
-    n = safe(function () { return reminder(s); }, null) || { key: 'NEXT:', from: L('nextFrom'), list: [{ text: L('nxNight'), kind: 'next' }], once: null, go: null, fixed: true, idle: true };
+    n = safe(function () { return reminder(s); }, null) || { key: 'NEXT:', from: L('nextFrom'), list: [{ text: s ? quietNight(s, typeof (s.clock || {}).day === 'number' ? s.clock.day : 0, null) : L('nxCalled'), kind: 'next' }], once: null, go: null, fixed: true, idle: true };
     /* on the card itself, "open its card" is already done */
     if (n && (r === 'show' || r === 'bill')) n.list[0].text = n.list[0].text.replace(/ Open its card( and [^.]*)?\./, function (m0, rest) { return rest ? ' ' + rest.slice(5, 6).toUpperCase() + rest.slice(6) + '.' : ''; });
     /* already on the phone: "pick up the phone" and "answer the message on the phone" would only repeat the screen (fix-list 1.13) */
@@ -1304,9 +1508,11 @@
     return safe(function () { return SB.Scenes.patch(p.id, { name: w.name, kind: p.kind, earned: p.earned, hidden: p.hidden, size: Math.round(size * patchRes()), denim: flat ? false : undefined }); }, null);
   }
 
+  var cardOff = null;
   function hideCard(peel) {
     var gone = cardEl, F = SB.Finish;
     cardEl = null; cardId = null;
+    if (cardOff) { cardOff(); cardOff = null; }
     if (!gone || !gone.parentNode) return;
     if (peel && F && F.move && !(F.reduced && F.reduced())) { gone.inert = true; gone.classList.remove('sy-card'); gone.classList.add('sy-card-leaving', 'is-leaving'); F.move(gone, 'peel', { cue: 'tear', cueOpts: { gain: -12 }, done: function () { if (gone.parentNode) gone.parentNode.removeChild(gone); } }); }
     else gone.parentNode.removeChild(gone);
@@ -1314,7 +1520,7 @@
 
   /* -> true when a card is on the desk */
   function showCard(s) {
-    var d = doc(), id = safe(function () { return SB.Patches.nextToast(s); }, null), p, w, cv, btn, r;
+    var d = doc(), id = safe(function () { return SB.Patches.nextToast(s); }, null), p, w, cv, btn, r, near = [];
     if (!id) { hideCard(); return false; }
     if (cardEl && cardId === id && cardEl.parentNode) return true;
     hideCard();
@@ -1322,6 +1528,8 @@
     p = patchInfo(s, id); w = patchWords(id);
     p = { id: id, kind: p.kind, hidden: false, earned: true };
     cv = patchCanvas(p, w, 150); sharp(cv, 150);
+    /* the hand-back after the first show: the two or three patches within reach, so there is something to aim at (round 3, F12) */
+    if (id === 'DOORS_AT_8') near = (safe(function () { return SB.Patches.nearest(s, 3); }, []) || []).filter(function (x) { return x && x.text; }).slice(0, 3);
     r = SB.rng && SB.rng.make ? SB.rng.make('sy-card:' + id) : null;
     btn = h('button', { type: 'button', class: 'sy-card-go pz-paper pz-hl', text: L(p.kind === 'button' ? 'pin' : 'sew'), on: { click: function () {
       hideCard(true);
@@ -1332,6 +1540,7 @@
       h('div', { class: 'sy-card-words' }, [
         h('p', { class: 'sy-card-name', text: w.name }),
         w.card ? h('p', { class: 'sy-card-line', text: w.card }) : null,
+        near.length ? h('div', { class: 'sy-card-near' }, [h('p', { class: 'sy-card-near-h', text: L('almost') })].concat(near.map(function (x) { return h('p', { class: 'sy-card-near-row', text: x.text }); }))) : null,
         btn
       ])
     ]);
@@ -1342,6 +1551,23 @@
     }
     cardId = id;
     d.body.appendChild(cardEl);
+    /* The card is read and left behind, not waited on (round 4 recheck, R4: it stayed up all game over the to-do list). Presses go through it;
+       the first press on anything else, a moment after it lands, files it on the jacket the same as its button. The press itself is not
+       held: this runs after it (capture phase, then a timer). */
+    (function (mine, born) {
+      function away(e) {
+        if (cardEl !== mine) return;
+        if (Date.now() - born < 900) return;
+        if (e && e.target && mine.contains && mine.contains(e.target)) return;
+        if (typeof setTimeout !== 'function') return;
+        setTimeout(function () {
+          if (cardEl !== mine) return;
+          hideCard(true);
+          if (SB.UI.game() === s) SB.UI.act(function (st) { return SB.Patches.toastShown(st, id); });
+        }, 0);
+      }
+      if (d.addEventListener) { d.addEventListener('click', away, true); cardOff = function () { d.removeEventListener('click', away, true); }; }
+    })(cardEl, Date.now());
     if (SB.Finish && SB.Finish.move) {
       SB.Finish.move(cardEl, 'slap', { cue: 'scrap', cueOpts: { gain: -6 } });
       SB.Finish.move(cardEl.querySelector('.sy-card-pic'), 'stamp', { delay: 260, cue: 'stamp', cueAt: 83, cueOpts: { gain: -6 } });
@@ -1444,7 +1670,7 @@
   function clearAll() {
     dropTape(); hideStrip(); hideCard(); armNudge(null);
     mem.step = null; mem.key = null; mem.dismissed = null; mem.nudged = null; mem.stuck = null; mem.onPhone = null; mem.m = null;
-    mem.reached = null; mem.rated = null;
+    mem.reached = null; mem.rated = null; mem.visited = {};
   }
 
   /* pump once the page has settled (a removed overlay, the end of a tour) */
@@ -1459,7 +1685,7 @@
     var s = SB.UI.game(), r = route(), d = doc(), blocked;
     if (preAt) { hideStrip(); hideCard(); armNudge(null); soon(); return; }   // a setup screen is up: its own tape, nothing from a career
     if (!s) { clearAll(); return; }
-    if (s !== memGame) { memGame = s; mem.reached = null; mem.rated = null; }   // a new game or a loaded save
+    if (s !== memGame) { memGame = s; mem.reached = null; mem.rated = null; mem.visited = {}; }   // a new game or a loaded save
     if (pumping) return;
     pumping = true;
     try {
@@ -1476,6 +1702,6 @@
 
   listen();
 
-  SB.UI.extend({ story: { canSkip: canSkip, skipWalk: skipWalk, skipControl: skipControl, outgoing: outgoingName, welcomeBack: welcomeBack, retape: soon, pump: pump, opening: opening, openingAsk: openingAsk, phone: phone, chapters: chapters, rewatch: rewatch, messages: messages, point: point,
+  SB.UI.extend({ story: { closedLine: closedLine, reminder: reminder, quietNight: quietNight, firsts: firsts, canSkip: canSkip, skipWalk: skipWalk, skipControl: skipControl, outgoing: outgoingName, welcomeBack: welcomeBack, retape: soon, pump: pump, opening: opening, openingAsk: openingAsk, phone: phone, chapters: chapters, rewatch: rewatch, messages: messages, point: point,
                           busy: function () { return busy || playingCut(); } } });
 })(SB);

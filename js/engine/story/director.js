@@ -8,15 +8,34 @@ SB.module('Director', function (SB) {
   'use strict';
   var E = SB.Enums, C = SB.Config, U = SB.util, D = C.DIRECTOR;
   var AT_ORDER = ['DOORS', 'SET:1', 'CHANGEOVER', 'SET:PEAK', 'LATE', 'SETTLE'];
-  var RAISED_ELSEWHERE = { DOORS: 1, DOORS_FULL: 1, COUNT: 1, DEAL_DISPUTE: 1, HOLD_CHALLENGED: 1, TOUR_CANCELLED: 1 };
+  var RAISED_ELSEWHERE = { DOORS: 1, DOORS_FULL: 1, COUNT: 1, DEAL_DISPUTE: 1, HOLD_CHALLENGED: 1, TOUR_CANCELLED: 1, OVER_THE_NUMBER: 1, PA_SQUEAL: 1 };
   var TIER_RANK = { GENTLE: 0, REAL: 1, HARD: 2 };
   // SPEC?: a night event with no `risk` has no chance in 03-content 8.1; it comes up with this chance times its weight.
   var NIGHT_P_NO_RISK = 0.1;
   /* spec 15 section 8: trouble a high vibe makes rarer (besides the incidents), and the first show's one sure call */
   var TROUBLE = { DISRESPECT: 1, HARD_CASE: 1, LET_ME_IN: 1, CREW_IN_FREE: 1 };
   var SURE_FIRST = 'FIVE_MINUTES';
+  /* round 3 (playtest fix list B4), kept here until config takes them:
+   *   GUIDED_STOPS: move to config as C.NIGHT_FLOW.stops.guided. The walked-through first show has this many calm calls (events marked calm: true).
+   *   BETS: move to config as C.NIGHT_FLOW.bets (config has them since the round 3 build; these are the fallbacks). moreIn.heads: how
+   *   many more people "a few more" is, and they pay; moreIn.trouble: the chance somebody notices a room let over its number;
+   *   housePA.squeal: the chance a free house PA with nobody on it squeals during the biggest set; housePA.q: what the squeal costs
+   *   the night's q when nothing is done about it (an option's `squeal` is the share of it that answer costs). Both bets from the
+   *   second show on, never on the first. */
+  var GUIDED_STOPS = [2, 3];                                                                    // move to config
+  var BETS = { moreIn: { heads: [3, 8], trouble: 0.25 }, housePA: { squeal: 0.2, q: -6 } };   // move to config
+  var OVER_EVENT = 'OVER_THE_NUMBER', SQUEAL_EVENT = 'PA_SQUEAL';
   // SPEC?: BAND_DROPS is raised "by a band's reliability" with no rate given: (1 - rel) times this, per band per week.
   var BAND_DROP_K = 0.15;
+  /* round 3 (B2 c, d): waiting nights.
+   *   SMALL_CHANCE: move to config as C.SMALL_TEXTS.chance (config has it; this is the fallback). On a night when at least one
+   *   ask is out and nothing waits for the player's answer, one small text (an event marked small: true) comes with this chance.
+   *   SMALL_STREAM: its own random stream, so the week's draw is the same with or without it.
+   * Save fields, all read with defaults: director.smallDay (the last night a small text was rolled for, null), director.smallSeen
+   * ({ eventId: day } of the ones shown, {}), director.walkRequest (the id of the one band request let in while the first show
+   * is walked through, null until then, false when none could be made). */
+  var SMALL_CHANCE = 0.6;                                                                       // move to config
+  var SMALL_STREAM = 'director:small';
 
   /* The scripted first month of 03-content 10, used when SB.Content.legacy.opening.script is absent.
    * While the first show is walked through (walking()) an entry can say where it goes instead: walkDay is the day of its
@@ -228,17 +247,22 @@ SB.module('Director', function (SB) {
     var d = dir(state), id = U.newId(state, 'd'), ctx = { show: bound.showId, bind: bound.bind, night: kind !== E.DECISION.INTERRUPT, extra: extra || null };
     var sl = SB.Effects.slots(state, ctx);
     if (typeof at === 'number') sl.t = SB.time.clock(at);
+    var betShow = bound.showId && state.shows ? state.shows[bound.showId] : null;
     var options = (ev.options || []).map(function (o) {
-      var en = o.needs ? SB.Effects.test(state, o.needs, ctx) : true;
-      return { id: o.id, label: render(o.label, sl, state), likely: render(o.likely || '', sl, state),
-               costs: SB.Effects.preview(state, o.effects || [], ctx), enabled: en,
+      var en = o.needs ? SB.Effects.test(state, o.needs, ctx) : true, v = optionNow(state, betShow, o), view;
+      view = { id: o.id, label: render(v.label, sl, state), likely: render(v.likely || '', sl, state),
+               costs: SB.Effects.preview(state, v.effects || [], ctx), enabled: en,
                why: en ? null : SB.Effects.why(state, o.needs, ctx) };
+      if (v.bet) view.bet = v.bet.k || true;               // a bet tonight (round 3): the screen may mark it, and Night.auto never takes it for the player
+      return view;
     });
     if (options.length && !options.some(function (o) { return o.enabled; })) { options[0].enabled = true; options[0].why = null; }
     d.live[id] = { eventId: ev.id, bind: bound.bind, showId: bound.showId };
-    return { id: id, kind: kind, eventId: ev.id, showId: bound.showId || null, day: day, half: half,
-             at: typeof at === 'number' ? at : null, tier: ev.tier || null,
-             title: render(ev.title, sl, state), body: render(ev.body, sl, state), options: options };
+    var dec = { id: id, kind: kind, eventId: ev.id, showId: bound.showId || null, day: day, half: half,
+                at: typeof at === 'number' ? at : null, tier: ev.tier || null,
+                title: render(ev.title, sl, state), body: render(ev.body, sl, state), options: options };
+    if (ev.small) dec.small = true;                 // a small text (round 3, B2 c): the screen may show it as one
+    return dec;
   }
 
   function resolve(state, decision, optionId) {
@@ -250,12 +274,27 @@ SB.module('Director', function (SB) {
     if (!opt) SB.fail('Director.resolve', 'event ' + ev.id + ' has no option "' + optionId + '"');
     if (live.showId && !(state.shows && state.shows[live.showId])) live.showId = null;
     var ctx = { show: live.showId, bind: live.bind || {}, night: decision.kind !== E.DECISION.INTERRUPT, out: {} };
-    var chips = SB.Effects.preview(state, opt.effects || [], ctx);
-    var records = SB.Effects.apply(state, opt.effects || [], ctx);
+    /* round 3 (B4 c): from the second show on an option may be a bet with its own words and effects (optionNow) */
+    var betShow = live.showId && state.shows ? state.shows[live.showId] : null, now = optionNow(state, betShow, opt);
+    var chips = SB.Effects.preview(state, now.effects || [], ctx);
+    var records = SB.Effects.apply(state, now.effects || [], ctx);
+    if (betShow && betShow.night) {
+      /* more people in than the room holds: the few more pay at the door, and Night asks overCapStop() once whether somebody notices */
+      if (now.bet && now.bet.k === 'MORE_IN') {
+        betShow.night.overCap = true;
+        var more = now.bet.heads ? moreInEffect(state, betShow) : null;
+        if (more) records = records.concat(SB.Effects.apply(state, [more], ctx) || []);
+      }
+      /* something that cost the biggest set some of its energy (the PA squealing through it): read by SB.Night */
+      if (typeof opt.setEnergy === 'number' && opt.setEnergy >= 0) {
+        var hitBand = (slotsOf(betShow)[peakIndex(betShow)] || {}).bandId;
+        if (hitBand) { betShow.night.setHits = betShow.night.setHits || {}; betShow.night.setHits[hitBand] = num(betShow.night.setHits[hitBand], 1) * opt.setEnergy; }
+      }
+    }
     /* spec 15 section 8: how the player handled it sets the vibe (an option's `vibe`: CALL_OUT, QUIET or LET_GO) */
     if (opt.vibe && typeof SB.Effects.vibe === 'function') records = records.concat(SB.Effects.vibe(state, opt.vibe, ctx) || []);
     var sl = SB.Effects.slots(state, ctx);
-    var text = ctx.out.text || render(opt.result || '', sl, state);
+    var text = ctx.out.text || render(now.result || '', sl, state);
     records.push({ t: E.REC.CHOICE, day: today(state), half: (state.clock && state.clock.cursor && state.clock.cursor.half) || 'DAY',
                    showId: live.showId || null, text: SB.text.off ? '' : text,
                    decisionId: decision.id, eventId: ev.id, optionId: optionId, chips: chips });
@@ -533,6 +572,7 @@ SB.module('Director', function (SB) {
     var d = dir(state);
     if (ev.when !== 'WEEK' && ev.when !== 'EITHER') return false;
     if (RAISED_ELSEWHERE[ev.id]) return false;
+    if (ev.small) return false;                     // small texts come only on a waiting night (smallTonight)
     if (tiers.indexOf(ev.tier || 'GENTLE') < 0) return false;
     if (typeof d.used[ev.id] === 'number' && w - d.used[ev.id] < (ev.cooldown || 0)) return false;
     if (d.queue.some(function (q) { return q.eventId === ev.id; })) return false;
@@ -662,7 +702,13 @@ SB.module('Director', function (SB) {
       else if (it.what === 'SCRIPT') { if (e) scriptPost(state, e); }
       else SB.Effects.deliverLater(state, it);
     });
-    if (walk) return null;                          // no forced decisions while the first show is walked through
+    if (walk) {
+      /* round 3 (B2 d): once the guided show's flyer is up, one ordinary band request may come in, so a second show can
+       * start while the first waits. Everything else stays held. */
+      walkRequest(state);
+      /* no forced decisions while the first show is walked through, but a small text when the walkthrough lets it */
+      return smallTonight(state, day, half);
+    }
     d.queue.sort(function (a, b) { return a.day - b.day || (a.half === b.half ? 0 : (a.half === 'DAY' ? -1 : 1)); });
     for (i = 0; i < d.queue.length; i++) {
       q = d.queue[i];
@@ -677,7 +723,79 @@ SB.module('Director', function (SB) {
       if (ev.tier === 'HARD') d.lastHardWeek = week(state);
       return dec;
     }
-    return null;
+    return smallTonight(state, day, half);
+  }
+
+  /* ---------------- round 3: waiting nights (B2 c, d) ---------------- */
+
+  /* SB.Tutorial.lets(state, what): may the walkthrough let this in yet? Missing, or throwing, it is no while walking. */
+  function tutLets(state, what) {
+    try { return !!(SB.Tutorial && typeof SB.Tutorial.lets === 'function' && SB.Tutorial.lets(state, what)); } catch (e) { return false; }
+  }
+  function asksOut(state) {
+    var a = state.asks || {}, k;
+    for (k in a) if (a[k] && a[k].status === 'SENT') return true;
+    return false;
+  }
+  function nothingToAnswer(state) {
+    try { return !(SB.Mail && typeof SB.Mail.needsYou === 'function' && (SB.Mail.needsYou(state) || []).length); } catch (e) { return false; }
+  }
+  function smallChance() { var c = C.SMALL_TEXTS; return c && typeof c.chance === 'number' && c.chance === c.chance ? U.clamp(c.chance, 0, 1) : SMALL_CHANCE; }
+  function smallSeen(d) { if (!d.smallSeen || typeof d.smallSeen !== 'object' || isArr(d.smallSeen)) d.smallSeen = {}; return d.smallSeen; }
+  /* the refs of a small text, from one show only: every band it names is on that show's bill, the room and its host are the
+   * show's own, and {new} is a first name from the small text's own stream. -> { bind, showId } or null */
+  function smallBind(state, ev, show) {
+    var b = refsFromShow(state, show), r = SB.rng.stream(state, SMALL_STREAM), f = SB.Content.names && SB.Content.names.first, l;
+    if (!(ev.bind || []).every(function (ref) { return ref === 'show' || !!b[ref]; })) return null;
+    if (!SB.Effects.test(state, ev.if || {}, { show: show, bind: b })) return null;
+    l = f && isArr(f[E.GEN_KEY[0]]) ? f[E.GEN_KEY[0]] : [];   // {new} is a kid (her mom's text)
+    b.new = l.length ? r.pick(l) : '';
+    return { bind: b, showId: show.id };
+  }
+  /* smallTonight(state, day, half): one small text on an evening when at least one of the player's asks is out and nothing
+   * waits for an answer (SB.Mail.needsYou is empty). Rolled once a night (director.smallDay), with the chance C.SMALL_TEXTS
+   * .chance; a small text shown once is never shown again (director.smallSeen). While the first show is walked through, only
+   * when SB.Tutorial.lets(state, 'SMALL'). -> Decision (an INTERRUPT with small: true) or null */
+  function smallTonight(state, day, half) {
+    var d = dir(state), seen, all, pool = [], r, pick, dec;
+    if (half !== 'NIGHT') return null;
+    if (typeof d.smallDay === 'number' && d.smallDay >= day) return null;
+    if (walking(state) && !tutLets(state, 'SMALL')) return null;
+    if (!asksOut(state) || !nothingToAnswer(state)) return null;
+    d.smallDay = day;
+    r = SB.rng.stream(state, SMALL_STREAM);
+    if (!r.chance(smallChance())) return null;
+    seen = smallSeen(d);
+    all = events(state);
+    all.general.concat(all.city).forEach(function (ev) {
+      if (!ev.small || seen[ev.id] !== undefined) return;
+      var shows = liveShows(state), i, bound;
+      for (i = 0; i < shows.length; i++) { bound = smallBind(state, ev, shows[i]); if (bound) { pool.push({ ev: ev, bound: bound }); return; } }
+    });
+    if (!pool.length) return null;
+    pick = r.pick(pool);
+    seen[pick.ev.id] = day;
+    dec = buildDecision(state, pick.ev, pick.bound, E.DECISION.INTERRUPT, null, day, half);
+    d.used[pick.ev.id] = week(state);
+    return dec;
+  }
+
+  /* walkRequest(state): while the first show is walked through, once SB.Tutorial.lets(state, 'REQUEST') (the guided show's
+   * flyer is up), exactly one ordinary band request comes in, for a night after the guided show. director.walkRequest holds
+   * its id. Nothing else is let through. */
+  function walkRequest(state) {
+    var d = dir(state), g = null, res, spec, lead, min = (C.VENUE && C.VENUE.minLead) || 6;
+    if (d.walkRequest !== undefined && d.walkRequest !== null) return null;
+    if (!tutLets(state, 'REQUEST')) return null;
+    try { g = SB.Tutorial && typeof SB.Tutorial.showOf === 'function' ? SB.Tutorial.showOf(state) : null; } catch (e) { g = null; }
+    spec = { kind: E.REQ_KIND.COLD };
+    if (g && typeof g.day === 'number') {
+      lead = Math.max(min, g.day - today(state) + 7);
+      spec.lead = [lead, lead + 14];
+    }
+    res = SB.Effects.request(state, spec) || {};
+    d.walkRequest = res.requestId || false;
+    return res.requestId || null;
   }
 
   function rebind(state, ev, q) {
@@ -699,6 +817,80 @@ SB.module('Director', function (SB) {
   }
 
   /* ---------------- the night ---------------- */
+
+  /* the set a night peaks on, as atMinutes places SET:PEAK: the touring band's, else the last */
+  function peakIndex(show) {
+    var t = (show.bill && show.bill.times) || [], s = slotsOf(show), i, peak = t.length - 1;
+    for (i = 0; i < s.length; i++) if (s[i].role === E.BILL_ROLE.TOURING) peak = i;
+    return Math.max(0, peak);
+  }
+
+  /* ---------------- round 3: the two bets of a night, from the second show on ---------------- */
+
+  function betsConf() {
+    var c = (C.NIGHT_FLOW && C.NIGHT_FLOW.bets) || {};
+    var h = c.moreIn && isArr(c.moreIn.heads) && c.moreIn.heads.length === 2 ? c.moreIn.heads : BETS.moreIn.heads;
+    return { moreIn: { heads: [Math.min(h[0], h[1]), Math.max(h[0], h[1])], trouble: num(c.moreIn && c.moreIn.trouble, BETS.moreIn.trouble) },
+             housePA: { squeal: num(c.housePA && c.housePA.squeal, BETS.housePA.squeal), q: num(c.housePA && c.housePA.q, BETS.housePA.q) } };
+  }
+  /* is this the show the walkthrough is walking the player through? */
+  function guidedShow(state, show) {
+    var t;
+    if (!show || !walking(state)) return false;
+    t = SB.Tutorial && typeof SB.Tutorial.showOf === 'function' ? SB.Tutorial.showOf(state) : null;
+    return !t || t.id === show.id;
+  }
+  /* bets are for a booker who has a show behind them: never the first show, guided or not */
+  function betsOn(state, show) {
+    return !!show && !firstShow(state, show) && !walking(state) && num(state.player && state.player.showsPlayed, 0) >= 1;
+  }
+  /* An option as it stands tonight: { label, likely, effects, result, bet }. An option may carry `bet: { k, likely, effects,
+   * result, heads }`; when bets are on for this show the bet's own likely line, effects and result stand in for the plain ones.
+   * An option's `squeal` (PA_SQUEAL) is the share of BETS.housePA.q that answer costs the night: it joins the effects here, so
+   * the option's chips and what is applied are the same list. Draws nothing. */
+  function optionNow(state, show, o) {
+    var b = o && o.bet && typeof o.bet === 'object' && betsOn(state, show) ? o.bet : null, effects = (b && b.effects) || o.effects, q;
+    if (typeof o.squeal === 'number' && o.squeal > 0) {
+      q = Math.round(betsConf().housePA.q * o.squeal);
+      if (q) effects = (effects || []).filter(function (f) { return f.op !== 'NOTHING'; }).concat([{ op: 'SHOW_MOD', key: 'qAdd', v: q }]);
+    }
+    return { label: (b && b.label) || o.label, likely: (b && b.likely) || o.likely, effects: effects, result: (b && b.result) || o.result, bet: b };
+  }
+  /* "a few more" let into a full room (the bet): BETS.moreIn.heads more people come through the door and pay, as a wider cap
+   * (the model lets in OVERSELL x cap x capMul). Rolled on the show's own stream. -> the effect to apply, or null */
+  function moreInEffect(state, show) {
+    var room = show.roomId && state.rooms ? state.rooms[show.roomId] : null, B = betsConf(), cap, n;
+    if (!room) return null;
+    cap = Math.max(1, num(room.hid && room.hid.capReal, num(room.cap, 1)) * num(C.OVERSELL, 1));
+    n = SB.rng.stream(state, 'show:' + show.id).int(B.moreIn.heads[0], B.moreIn.heads[1]);
+    return n > 0 ? { op: 'SHOW_MOD', key: 'capMul', v: Math.round((1 + n / cap) * 10000) / 10000 } : null;
+  }
+  /* overCapStop(state, showId, after): a night where more people were let in than the room holds (show.night.overCap). With the
+   * chance BETS.moreIn.trouble somebody notices, and the stop comes late the same night (after the minute `after`). Rolled on
+   * the show's own stream; SB.Night asks once. -> Decision or null */
+  function overCapStop(state, showId, after) {
+    var show = state.shows && state.shows[showId], ev, mins, dec, d = dir(state);
+    if (!show || !show.night || !show.night.overCap || !betsOn(state, show)) return null;
+    if (!SB.rng.stream(state, 'show:' + showId).chance(betsConf().moreIn.trouble)) return null;
+    ev = eventById(state, OVER_EVENT);
+    if (!ev) return null;
+    mins = atMinutes(show, ev.at || 'LATE');
+    if (typeof after === 'number' && mins <= after) mins = after + 20;
+    dec = buildDecision(state, ev, { bind: refsFromShow(state, show), showId: show.id }, E.DECISION.NIGHT_STOP, mins, show.day, 'NIGHT', null);
+    d.used[ev.id] = week(state);
+    return dec;
+  }
+  /* paRisk(state, showId) -> { risk, chance }: a free house PA with nobody on it can squeal during the biggest set. The risk is
+   * there when the room has a PA, charges nothing for sound, nobody but the player is on sound, and the player owns no PA of
+   * their own; never on a first show. Reads only (the show page says so before the night). */
+  function paRisk(state, showId) {
+    var show = state.shows && state.shows[showId], room = show && show.roomId && state.rooms ? state.rooms[show.roomId] : null, no = { risk: false, chance: 0 };
+    if (!show || !room || !(num(room.pa, 0) > 0) || !betsOn(state, show)) return no;
+    if (num(room.soundFee, 0) > 0) return no;                                             // the room's own sound person is paid
+    if (show.crew && show.crew.sound && show.crew.sound !== 'player') return no;          // somebody is on the board
+    if (SB.Gear && typeof SB.Gear.has === 'function' && SB.Gear.has(state, 'PA')) return no;
+    return { risk: true, chance: betsConf().housePA.squeal };
+  }
 
   function atMinutes(show, at) {
     var b = show.bill || {}, t = b.times || [], s = slotsOf(show), i, peak = t.length - 1;
@@ -810,6 +1002,8 @@ SB.module('Director', function (SB) {
     var NF = (C.NIGHT_FLOW && C.NIGHT_FLOW.stops) || { min: D.nightStops.min, max: D.nightStops.max, first: 1 };
     var first = firstShow(state, show) || walking(state);
     var maxN = first ? NF.first : NF.max, minN = first ? NF.first : NF.min, taken = {};
+    /* round 3 (B4 a): the walked-through first show has two or three calm calls (C.NIGHT_FLOW.stops.guided) */
+    var guided = guidedShow(state, show), G = isArr(NF.guided) && NF.guided.length === 2 ? NF.guided : GUIDED_STOPS, pr;
     /* doors */
     var present = null, out = null;
     if (SB.Model && typeof SB.Model.night === 'function' && demand) {
@@ -859,9 +1053,19 @@ SB.module('Director', function (SB) {
     var byP = function (x) { return Math.max(1e-6, x.p); };
     /* the first show that fills the room always meets one gentle stop at the door (a guided first show has no bad-luck turn, so without
      * this nothing could ever slide onto the table) */
-    var fullCap = room && typeof room.cap === 'number' ? room.cap : 0, fullQ = firstShow(state, show) && out && fullCap > 0 && (out.turnedAway > 0 || out.heads > fullCap);
+    /* round 3: the full-room choice comes whenever the room fills, on any show (it was the first show's alone) */
+    var fullCap = room && typeof room.cap === 'number' ? room.cap : 0, fullQ = !!out && fullCap > 0 && (out.turnedAway > 0 || out.heads > fullCap);
     var fullExtra = fullQ ? { cap: Math.round(fullCap), gate: Math.max(5, Math.round(Math.max(out.turnedAway || 0, out.heads - fullCap))) } : null;
-    if (first) {
+    if (guided) {
+      maxN = minN = Math.max(1, r.int(Math.min(G[0], G[1]), Math.max(G[0], G[1])));
+      if (fullQ) forced('DOORS_FULL', fullExtra);
+      if (doorsQ) forced('DOORS');
+      if (countQ) forced('COUNT');
+      /* the sure one (telling the next band they're on), then other calm moments, spread over the night */
+      fired.forEach(function (f) { if (f.ev.id === SURE_FIRST && f.ev.calm) add(f); });
+      drawFrom(fired.filter(function (f) { return f.ev.calm === true && !f.incident && f.ev.tier !== 'HARD'; }), maxN,
+               function (x) { return x.ev.weight ? x.ev.weight : 1; });
+    } else if (first) {
       if (fullQ) forced('DOORS_FULL', fullExtra);
       if (doorsQ) forced('DOORS');
       if (countQ) forced('COUNT');
@@ -873,7 +1077,11 @@ SB.module('Director', function (SB) {
       drawFrom(fired.filter(function (f) { return f.hit && f.incident; }), maxN, byP);
       if (doorsQ) forced('DOORS');
       if (countQ) forced('COUNT');
-      if (fullQ) forced('DOORS_FULL', fullExtra);
+      /* the line down the block is the same choice with the incident behind it: never both on one night */
+      if (fullQ && !picks.some(function (x) { return x.ev.id === 'LINE_DOWN_THE_BLOCK'; })) forced('DOORS_FULL', fullExtra);
+      /* round 3 (B4 c): a free house PA with nobody on it can squeal during the biggest set (rolled only where the risk is there) */
+      pr = paRisk(state, showId);
+      if (pr.risk && r.chance(pr.chance)) forced(SQUEAL_EVENT);
       drawFrom(fired.filter(function (f) { return f.hit && !f.incident; }), maxN, byP);
       /* up to the least the night has: gentle and real moments nobody rolled, never an incident and never a second hard one */
       drawFrom(fired.filter(function (f) { return !f.hit && !f.incident && f.ev.weight !== 0 && f.ev.tier !== 'HARD'; }), minN,
@@ -883,16 +1091,19 @@ SB.module('Director', function (SB) {
     var decisions = picks.map(function (it) {
       var at = atOf(it);
       var kind = it.forced === 'DOORS' ? E.DECISION.DOORS : (it.forced === 'COUNT' ? E.DECISION.COUNT : E.DECISION.NIGHT_STOP);
+      var pk = peakIndex(show);
       /* the doors question comes when the first band is tuned and waiting, with the count the clicker shows at that minute */
       var mins = it.forced === 'DOORS' && out && out.sets && out.sets[0] && typeof out.sets[0].start === 'number' ? out.sets[0].start - 1 : atMinutes(show, at);
       if (it.forced === 'DOORS_FULL' && out && out.sets && out.sets[0] && typeof out.sets[0].start === 'number') mins = out.sets[0].start + 10;
+      /* the squeal comes in the middle of the biggest set */
+      if (it.forced === SQUEAL_EVENT) mins = out && out.sets && out.sets[pk] && typeof out.sets[pk].start === 'number' ? out.sets[pk].start + 8 : mins + 8;
       /* a second call at a changeover goes to the next changeover */
       if (at === 'CHANGEOVER' && out && out.sets && out.sets.length > 1) {
         var k = Math.min(cos, out.sets.length - 2);
         mins = out.sets[k].end + Math.max(1, Math.round(C.SET.changeover / 2));
         cos += 1;
       }
-      var dec = buildDecision(state, it.ev, it.bound, kind, mins, show.day, 'NIGHT', it.forced === 'DOORS' ? { heads: doorsCount(out, present) } : (it.extra || null));
+      var dec = buildDecision(state, it.ev, it.bound, kind, mins, show.day, 'NIGHT', it.forced === 'DOORS' ? { heads: doorsCount(out, present, state, show) } : (it.extra || null));
       dec.atKey = at;
       d.used[it.ev.id] = w;
       return dec;
@@ -911,11 +1122,13 @@ SB.module('Director', function (SB) {
   }
 
   /* the count on the clicker when the first band is ready: what Night's first ARRIVALS record carries */
-  function doorsCount(out, present) {
-    var s0 = out && out.sets && out.sets[0], g, n = 0;
+  function doorsCount(out, present, state, show) {
+    var s0 = out && out.sets && out.sets[0], g, n = 0, ck = null;
     if (!s0 || !s0.byGen || !out.byGen) return Math.round(present || 0);
     for (g = 0; g < 3; g++) n += Math.min(out.byGen[g], s0.byGen[g]);
-    return n;
+    /* the clicker is loose (round 3): it shows the door less the few it missed, so the question names that count */
+    if (state && show && typeof SB !== 'undefined' && SB.Night && SB.Night.firstClick) { try { ck = SB.Night.firstClick(state, show, out); } catch (e) { ck = null; } }
+    return typeof ck === 'number' ? Math.max(0, Math.min(n, ck)) : n;
   }
 
   /* ---------------- risks ---------------- */
@@ -966,5 +1179,7 @@ SB.module('Director', function (SB) {
 
   return { opening: opening, planWeek: planWeek, due: due, resolve: resolve, nightStops: nightStops, risks: risks,
            /* extra (not in the manifest) */
-           firstShow: firstShow, firstRequestId: firstReqId, walking: walking, written: written, nightChance: nightChance, flyerHas: flyerHas };
+           firstShow: firstShow, firstRequestId: firstReqId, walking: walking, written: written, nightChance: nightChance, flyerHas: flyerHas,
+           /* round 3 */
+           paRisk: paRisk, overCapStop: overCapStop, betsOn: betsOn, guidedShow: guidedShow };
 });

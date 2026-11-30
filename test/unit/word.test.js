@@ -129,6 +129,56 @@ module.exports = function (t) {
     t.ok(listed().indexOf('ANNOUNCE') >= 0, 'the post is on the to-do');
   });
 
+  H.section(t, 'one rule for the flyer: the mat and the to-do list', () => {
+    const s = game('word-rule');
+    const show = makeShow(s, 13, 2, 1);
+    const listedFlyer = () => ((SB.Jobs.todo(s).filter(b => b.showId === show.id)[0] || { jobs: [] }).jobs.filter(j => j.type === 'MAKE_FLYER')[0]) || null;
+    const lf = listedFlyer();
+    t.ok(lf && lf.waiting === true, 'a band still waiting: the flyer job is listed as waiting, not as due');
+    const fid = jobOf(s, show, 'MAKE_FLYER').id;
+    t.ok(SB.Jobs.canDo(s, fid, s.clock.day, 'NIGHT').ok === false, 'and cannot be made');
+    show.bill.slots[1].confirmed = true;
+    SB.Jobs.ensure(s, show.id);
+    t.eq(listedFlyer().waiting, false, 'every band said yes: the job is open');
+    // the walkthrough keeps the craft mat shut: the flyer is offered nowhere until the desk opens it
+    const keep = SB.Rungs;
+    SB.Rungs = Object.assign({}, keep || {}, { locked: (st, id) => ({ locked: id === 'paper', why: 'not yet' }) });
+    SB.Jobs.ensure(s, show.id);
+    t.eq(listedFlyer().waiting, true, 'mat shut by the desk: the flyer job waits');
+    const can = SB.Jobs.canDo(s, fid, s.clock.day, 'NIGHT');
+    t.ok(can.ok === false && can.code === 'NEEDS', 'and refuses to be made: ' + can.code);
+    SB.Rungs = keep;
+    SB.Jobs.ensure(s, show.id);
+    t.eq(listedFlyer().waiting, false, 'the mat open again: the job is offered');
+  });
+
+  H.section(t, 'a flyer made from the to-do list is the show\'s flyer', () => {
+    const s = game('word-made');
+    const show = makeShow(s, 13, 2, 2);
+    const f = jobOf(s, show, 'MAKE_FLYER');
+    SB.Jobs.resolve(s, f.id, { day: s.clock.day, half: 'NIGHT', by: 'player', hours: 2, effort: 'STANDARD' });
+    t.ok(show.promo && show.promo.flyer, 'the show has its flyer');
+    t.ok(show.flyer && show.flyer.info && show.flyer.info.date === true, 'and the facts it carries, so the card does not say "no flyer yet"');
+    if (SB.Card && SB.Card.info) t.eq(SB.Card.info(s, show).made, true, 'the show card sees a made flyer');
+    t.eq(SB.Jobs.wordOut(s, show.id).ready, true, 'and the sheet of ways is ready');
+  });
+
+  H.section(t, 'a way that is too late is never ticked (the zine on a show three days out)', () => {
+    const s = game('word-late');
+    const show = makeShow(s, 3, 2, 2, 'NORMAL');
+    show.promo = show.promo || {}; show.promo.flyer = { day: s.clock.day, quality: 1, by: 'player', tba: false };
+    SB.Jobs.ensure(s, show.id);
+    const sheet = SB.Jobs.wordOut(s, show.id), zine = sheet.items.filter(i => i.key === 'ZINE')[0];
+    t.ok(zine && zine.ok === false && zine.code === 'LATE' && zine.picked === false, 'the zine: too late and not ticked (' + JSON.stringify(zine && { picked: zine.picked, code: zine.code }) + ')');
+    t.ok(sheet.items.filter(i => i.key !== 'ZINE' && i.key !== 'RADIO' && i.picked).length > 0, 'the ways that still fit stay ticked');
+    const types = SB.Jobs.forShow(s, show.id).filter(j => j.status !== 'MOOT').map(j => j.type);
+    t.ok(types.indexOf('ZINE') < 0, 'no zine job on the list');
+    t.ok(!(SB.Jobs.todo(s).filter(b => b.showId === show.id)[0] || { jobs: [] }).jobs.some(j => j.type === 'ZINE'), 'nor on the to-do');
+    // a way already started stays ticked
+    const far = makeShow(s, 20, 2, 2, 'NORMAL');
+    t.ok(SB.Jobs.wordOut(s, far.id).items.filter(i => i.key === 'ZINE')[0].picked, 'twenty days out the zine is ticked');
+  });
+
   H.section(t, 'the address list', () => {
     const s = game('word-list');
     t.eq(SB.Outreach.size(s), 0, 'an old game has an empty list');

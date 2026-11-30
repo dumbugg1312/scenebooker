@@ -33,7 +33,7 @@
     resume: 'Play on',
     next: 'Next',
     closeWeek: 'Close the week',
-    startWeek: 'Start week {n}',
+    startWeek: 'Start next week',
     theEnd: 'How it ended',
     stressTitle: 'How you are holding up',
     causes: 'What is wearing on you',

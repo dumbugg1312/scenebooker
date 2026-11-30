@@ -62,7 +62,9 @@
     billingOrder: ['billing order'], guaranteePlus: ['guarantee plus'], toner: ['toner'], genre: ['genre', 'genres'],
     standing: ['standing'], followers: ['followers'], heat: ['heat'], late: ['late'], answerBy: ['answer by'],
     houseRules: ['house rules'], debrief: ['debrief'], announce: ['announce'], printFlyers: ['print flyers'],
-    pastedUp: ['pasted up'], lock: ['lock'], lastRolls: ['last rolls'], sourContact: ['sour'], strangerContact: ['a stranger']
+    pastedUp: ['pasted up'], lock: ['lock'], lastRolls: ['last rolls'], sourContact: ['sour'], strangerContact: ['a stranger'],
+    /* round 4 (G40): the YOU page bars */
+    wordInTown: ['word in town'], vibe: ['the vibe']
     /* "call it a night" is never underlined (0.8): it is defined once, on the clock button itself (js/ui/nightclock.js) */
   };
   /* PA and TBA only count in capitals ("pa" is not a word, but "Pa" can be a name) */
@@ -70,10 +72,10 @@
   /* words that are also plain English ("draw a crowd", "hold on"): marked only inside the booking card (the clipboard) and
      the phone's asks, never in running text elsewhere. The tight ones above (door deal, off the top, load-in...) go everywhere */
   var LOOSE = { guarantee: 1, versus: 1, hold: 1, challenge: 1, confirm: 1, advance: 1, settle: 1, listings: 1, regulars: 1, exposure: 1,
-                deposit: 1, handshake: 1, bill: 1, opener: 1, headliner: 1, touring: 1, draw: 1, theDoor: 1, counter: 1, promo: 1,
+                deposit: 1, handshake: 1, bill: 1, opener: 1, headliner: 1, touring: 1, draw: 1, theDoor: 1, counter: 1, promo: 1,   // round 4 (G40): 'a share' is marked everywhere now (it is not in this list)
                 theUsual: 1,
                 /* plain English too: only on the booking card and the phone */
-                likely: 1, kids: 1, security: 1, share: 1, doors: 1, standing: 1, heat: 1, late: 1, announce: 1, lock: 1,
+                likely: 1, kids: 1, security: 1, doors: 1, standing: 1, heat: 1, late: 1, announce: 1, lock: 1,
                 sourContact: 1, strangerContact: 1, followers: 1, genre: 1, middle: 1, weekPush: 1 };
   var BOOKING = '.cu--clipboard,.cu--phone,.sy-dana';
 

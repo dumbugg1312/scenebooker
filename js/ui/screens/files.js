@@ -4,6 +4,8 @@
  *            that show's record inside the folder (SB.UI.showRecord) with the pay-out rows under it, and BACK TO THE SHOWS.
  *   LESSONS  the lessons filed from the feed (SB.IRL.learned), grouped by the step of booking they belong to.
  *   PATCHES  every patch from SB.Patches.all: earned ones stitched on, unearned ones as an outline with their hint.
+ *   REGULARS the named regulars the player has met (SB.Crowd.known, round 3 B6): their cut-out, name, feed handle, how many
+ *            of the player's shows they came to, and when they last came or why they stopped (layout in css/cu-folder.css).
  * The route takes { tab } and remembers the last tab opened. Holds no game rule. Layout: css/files.css (prefix fl-).
  */
 (function (SB) {
@@ -11,16 +13,28 @@
 
   SB.Content.ui.files = {
     title: 'The folder',
-    tabs: { shows: 'SHOWS', lessons: 'LESSONS', patches: 'PATCHES' },
+    tabs: { shows: 'SHOWS', lessons: 'LESSONS', patches: 'PATCHES', regulars: 'REGULARS' },
+    regsHow: 'The people who keep coming to your shows. They post in the feed under the same name, and if one of them stops coming, they text you why.',
+    regsNone: 'Nobody you would call a regular yet. Once the same faces come back, the ones at the front of the line go in here.',
+    regShows: '{n} of your shows', regShows1: '1 of your shows', regShows0: 'met at the door',
+    regCount: '{n} coming to your shows now.', regCountNone: 'None coming to your shows right now.',
+    regMet: 'the night isn’t over yet',
+    regLast: 'came to your last show', regSince: 'hasn’t been since {month}',
+    regList: 'was on your list from the night {room} filled up',
+    regGone: { MOVED: 'moved away in {month}', TURNED_AWAY: 'stopped coming in {month} after being left outside twice',
+               NOT_MY_BANDS: 'stopped coming in {month} because the bills weren’t for them', BUSY: 'stopped coming in {month} because life got busy' },
+    regSay: '{name}, @{handle}. {shows}, {line}.',
     tabsLabel: 'What is in the folder',
     showsNone: 'Nothing in here yet. A show goes in the folder after you settle up.',
     lessonsHow: 'Every lesson you kept from the feed, under the part of booking it belongs to.',
-    lessonsNone: 'No lessons yet. After a show people post about it. Keep a post and its lesson lands here.',
-    stepNone: 'Keep a post from the feed and its lesson lands here.',
+    lessonsNone: 'No lessons yet. Press KEEP IT on a post in the feed or on the ratings, and its lesson lands here.',
+    stepNone: 'Press KEEP IT on a post in the feed or on the ratings, and its lesson lands here.',
     keptOn: 'kept {when}', keptOld: 'learned before the feed',
     open: 'Open the record of {when} at {room}',
     back: 'BACK TO THE SHOWS',
+    callTally: '{right} of your last {of} calls at the door were right.',
     noRoom: 'no room', calledOff: 'CALLED OFF',
+    paid: '{n} paid, {par} is usual', paidNoPar: '{n} paid',
     came: '{n} came, {par} is usual', cameNoPar: '{n} came',
     doorTook: 'the door took {n}', youKept: 'you kept {n}', youLost: 'you lost {n}',
     payHead: 'Where the money went',
@@ -35,7 +49,7 @@
     verdict: { ROUGH: 'ROUGH NIGHT', THIN: 'THIN NIGHT', HELD: 'HELD UP', GOOD: 'GOOD NIGHT', TALKED: 'PEOPLE TALKED', WALL: 'WENT ON THE WALL' }
   };
 
-  var TABS = ['shows', 'lessons', 'patches'], TAB = null;
+  var TABS = ['shows', 'lessons', 'patches', 'regulars'], TAB = null;
 
   function h(t, a, k) { return SB.UI.h(t, a, k); }
   function L(key, ctx) { return SB.text.label('ui.files.' + key, ctx); }
@@ -51,7 +65,7 @@
     function render() {
       var s = SB.UI.game(), body;
       SB.UI.clear(root);
-      body = TAB === 'shows' ? (openId ? recordSec(s, openId) : showsSec(s)) : (TAB === 'lessons' ? lessonsSec(s) : patchesSec(s));
+      body = TAB === 'shows' ? (openId ? recordSec(s, openId) : showsSec(s)) : (TAB === 'lessons' ? lessonsSec(s) : (TAB === 'regulars' ? regularsSec(s) : patchesSec(s)));
       root.appendChild(h('div', { class: 'sf fl' }, [
         h('h1', { class: 'kt-sr', text: L('title') }),
         h('div', { class: 'fl-tabs', role: 'tablist', aria: { label: L('tabsLabel') } }, TABS.map(function (t) {
@@ -68,7 +82,9 @@
     function showsSec(s) {
       var past = safe(function () { return SB.Shows.list(s, { status: ['PLAYED', 'CANCELLED'] }); }, []).slice().reverse();
       if (!past.length) return [h('p', { class: 'kt-pencil fl-none', text: L('showsNone') })];
-      return [h('ol', { class: 'fl-sheets' }, past.map(function (x, i) { return h('li', null, row(s, x, i)); }))];
+      var ct = SB.Notebook && SB.Notebook.callTally ? safe(function () { return SB.Notebook.callTally(s, 5); }, null) : null;
+      return [ct && ct.of > 0 ? h('p', { class: 'kt-pencil fl-calls', text: L('callTally', { right: ct.right, of: ct.of }) }) : null,
+        h('ol', { class: 'fl-sheets' }, past.map(function (x, i) { return h('li', null, row(s, x, i)); }))];
     }
 
     function thumbOf(s, show, w) {
@@ -82,7 +98,9 @@
           when = safe(function () { return SB.time.fmt(show.day, 'short'); }, ''), roomName = room ? room.name : L('noRoom'),
           bands = ((show.bill && show.bill.slots) || []).map(function (sl) { var b = sl && sl.bandId && s.bands ? s.bands[sl.bandId] : null; return b ? b.name : ''; }).filter(Boolean),
           called = show.status === 'CANCELLED', th = thumbOf(s, show, 96), facts = [], vd = r && r.verdict ? L('verdict.' + r.verdict) : '';
-      if (r && num(r.heads)) facts.push(r.par && num(r.par.heads) ? L('came', { n: Math.round(r.heads), par: Math.round(r.par.heads) }) : L('cameNoPar', { n: Math.round(r.heads) }));
+      /* the people who paid, the settle's own count; a record from before it was kept says who came */
+      if (r && num(r.paidHeads)) facts.push(r.par && num(r.par.heads) ? L('paid', { n: Math.round(r.paidHeads), par: Math.round(r.par.heads) }) : L('paidNoPar', { n: Math.round(r.paidHeads) }));
+      else if (r && num(r.heads)) facts.push(r.par && num(r.par.heads) ? L('came', { n: Math.round(r.heads), par: Math.round(r.par.heads) }) : L('cameNoPar', { n: Math.round(r.heads) }));
       if (r && r.door && num(r.door.gross)) facts.push(L('doorTook', { n: money(r.door.gross) }));
       if (r && num(r.playerNet)) facts.push(r.playerNet < 0 ? L('youLost', { n: money(-r.playerNet) }) : L('youKept', { n: money(r.playerNet) }));
       return h('button', { type: 'button', class: 'fl-row pz-hl' + (called ? ' is-called' : '') + (i % 2 ? ' is-alt' : ''), data: { fk: 'file-' + show.id },
@@ -193,6 +211,38 @@
           ]);
         }))
       ];
+    }
+
+    /* ---------------- REGULARS ---------------- */
+    function monthOf(day) { return num(day) ? safe(function () { return SB.time.fmt(day, 'month'); }, '') : ''; }
+    function regLine(s, e) {
+      if (e.gone) return L('regGone.' + (e.gone.why || 'BUSY'), { month: monthOf(e.gone.day) });
+      if (!e.missed && !(e.shows > 0)) return L('regMet');
+      if (!e.missed) return e.fromList && e.shows === 1 && e.listRoom ? L('regList', { room: e.listRoom }) : L('regLast');
+      return L('regSince', { month: monthOf(e.last) });
+    }
+    function regPic(s, e) {
+      var id = e.cut || (SB.Crowd && SB.Crowd.cutOf ? safe(function () { return SB.Crowd.cutOf(s, e.personId); }, null) : null), K = SB.UI.Kit;
+      if (!id || !K || !K.photo) return null;
+      return safe(function () { return K.photo({ id: id, w: 96, h: 116, paper: e.gone ? 'white' : 'canary', seed: 'reg:' + e.personId, tape: ['top'], cls: 'fl-reg-pic' }); }, null);
+    }
+    function regularsSec(s) {
+      var list = SB.Crowd && SB.Crowd.known ? safe(function () { return SB.Crowd.known(s) || []; }, []) : [];
+      if (!list.length) return [h('p', { class: 'kt-pencil fl-none', text: L('regsNone') })];
+      var coming = list.filter(function (e) { return !e.gone; }).length;
+      return [h('p', { class: 'kt-pencil fl-none', text: L('regsHow') + ' ' + (coming ? L('regCount', { n: coming }) : L('regCountNone')) }),
+        h('ul', { class: 'fl-regs' }, list.map(function (e) {
+          var p = s.people && s.people[e.personId], name = (p && (p.first || p.nick)) || '', shows = !(e.shows > 0) ? L('regShows0') : (e.shows === 1 ? L('regShows1') : L('regShows', { n: e.shows })), line = regLine(s, e);
+          return h('li', { class: 'fl-reg' + (e.gone ? ' is-gone' : ''), data: { reg: e.personId }, aria: { label: L('regSay', { name: name, handle: e.handle || '', shows: shows, line: line }) } }, [
+            regPic(s, e),
+            h('span', { class: 'fl-reg-info', aria: { hidden: 'true' } }, [
+              h('span', { class: 'fl-reg-name', text: name }),
+              h('span', { class: 'fl-reg-handle', text: '@' + (e.handle || '') }),
+              h('span', { class: 'fl-reg-shows', text: shows }),
+              h('span', { class: 'fl-reg-line', text: line })
+            ])
+          ]);
+        }))];
     }
 
     render();

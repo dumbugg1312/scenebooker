@@ -87,4 +87,25 @@ module.exports = function (t) {
       });
     });
   });
+
+  // round 4 recheck (R6): the overnight card reads break-even before and after the sound person is put on. The same sums both times:
+  // the guessed sound line (the usual rate) is replaced by the hired person's pay, never added to it, so a dearer person moves the
+  // break-even up by their difference and the same rate leaves it where it was. A room's own sound fee is replaced the same way.
+  H.section(t, 'a hired sound person replaces the guess in the sums', () => {
+    const read = (fee, rate) => {
+      const f = golden.build(SB, { notebook: true }); f.withLuck();
+      f.show.crew.sound = null; f.state.rooms.r21.soundFee = fee;
+      const b0 = SB.Forecast.breakEven(f.state, 's1'), g0 = SB.Forecast.guess(f.state, 's1');
+      f.state.people.p_s = Object.assign({}, f.state.people.p41, { id: 'p_s', rate: rate }); f.show.crew.sound = 'p_s';
+      return { b0: b0, b1: SB.Forecast.breakEven(f.state, 's1'), g0: g0, g1: SB.Forecast.guess(f.state, 's1') };
+    };
+    const guessRate = (read(0, 80).b0.extras.filter(x => x.k === 'SOUND')[0] || {}).amount;
+    t.ok(guessRate > 0, 'with nobody on sound and no room fee, the usual person is a guess (' + guessRate + ')');
+    const same = read(0, guessRate), dear = read(0, guessRate + 80), cheap = read(150, 80);
+    t.eq(same.b1.even, same.b0.even, 'hiring at the guessed rate leaves the break-even where it was');
+    t.eq(same.b1.owed, same.b0.owed, 'and what is owed');
+    t.ok(dear.b1.even >= dear.b0.even && dear.b1.owed - dear.b0.owed === 80, 'a person $80 over the guess adds exactly $80 to what is owed and never lowers the break-even');
+    t.ok(cheap.b1.owed < cheap.b0.owed, 'a room that charged $150 for its own sound and is replaced by an $80 person owes less, not more');
+    t.eq([dear.g1.lo, dear.g1.hi], [dear.g0.lo, dear.g0.hi], 'putting someone on sound does not move the crowd guess');
+  });
 };

@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Scene Booker: bring the PUNK_SHOW_* collage kits into assets/cutouts/.
+"""Scene Booker: bring /collagemaker kits into assets/cutouts/.
 
-  python3 tools/import_kits.py import   copy, grayscale (alpha kept), resize, neutral ids; write
-                                         design/cutout-import/candidates.json and numbered contact sheets
-  python3 tools/import_kits.py apply    read design/cutout-import/review/*.json (keep/facing/frame per id),
-                                         delete rejects, write js/art/cutouts.js
+  python3 tools/import_kits.py import [--batch NAME] KIT [KIT ...]
+        copy, grayscale (alpha kept), resize, neutral ids, save .webp; write <work>/candidates.json and numbered
+        contact sheets. KIT is a folder name under ~/Documents/PROGRAMS/COLLAGE (default: the three PUNK_SHOW kits).
+  python3 tools/import_kits.py apply [--batch NAME]
+        read <work>/review/*.json (keep/facing/frame per id), delete rejects, write js/art/cutouts.js
+
+<work> is design/cutout-import/ with no --batch, else design/cutout-import/<NAME>/ so each batch reviews on its own.
+A kit's cuts must sit in role subfolders (catalog 'sub'): an old kit name from ROLE, or a game role name itself
+(drums, back, line, diver, ...). Kits for the game are briefed with design/collage-game-brief.md.
 
 One image at a time (RAM: see memory note). Sources are only read, never changed.
 """
@@ -15,6 +20,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COLLAGE = os.path.expanduser('~/Documents/PROGRAMS/COLLAGE')
 OUT = os.path.join(ROOT, 'assets', 'cutouts')
 WORK = os.path.join(ROOT, 'design', 'cutout-import')
+KITS = ['PUNK_SHOW_STAGE_KIT', 'PUNK_SHOW_CROWD_KIT', 'PUNK_SHOW_WORLD_KIT']
+ROLES = set()   # every role the manifest already uses, filled from cutouts.js: a kit subfolder of that name maps to itself
 DROP_FLAGS = {'text', 'neighbour', 'low-res'}
 SUB2 = {'tape': ['stamp-01', 'stamp-02', 'stamp-06', 'stamp-10'], 'marker': ['stamp-03', 'stamp-04', 'stamp-05'], 'rubberstamp': ['stamp-07'], 'clicker': ['stamp-08', 'stamp-09'], 'envelope': ['mail-01', 'mail-03', 'mail-04', 'mail-06', 'mail-07', 'mail-10', 'mail-13', 'mail-14', 'mail-22', 'mail-24', 'mail-25'], 'cassette': ['mail-08', 'mail-09', 'mail-15', 'mail-16', 'mail-17', 'mail-18', 'mail-19', 'mail-20', 'mail-21', 'mail-23', 'mail-26'], 'machine': ['phone-01', 'phone-02', 'phone-03', 'phone-08', 'phone-09', 'phone-18', 'phone-19', 'phone-21', 'phone-22', 'phone-23', 'phone-24', 'phone-04', 'phone-05'], 'handset': ['phone-06', 'phone-07', 'phone-10', 'phone-11', 'phone-12', 'phone-13'], 'deskphone': ['phone-14', 'phone-15', 'phone-16', 'phone-17', 'phone-20'], 'named': ['mail-11', 'mail-12'], 'mic': ['mic-01']}   # finer still: what the inbox, the door table and the kitchen floor ask for
 SUB = {'amp': ['amp-01', 'amp-02', 'amp-03', 'amp-04', 'amp-08', 'amp-09', 'amp-10', 'amp-12', 'amp-13', 'amp-14', 'amp-15', 'amp-16', 'amp-17'], 'pahead': ['amp-05', 'amp-06', 'amp-07'], 'speaker': ['pa-04', 'pa-07', 'pa-09', 'pa-11', 'pa-12', 'pa-17', 'pa-18'], 'mixer': ['pa-01', 'pa-02', 'pa-05', 'pa-13', 'pa-15', 'pa-16'], 'micstand': ['mic-02', 'mic-03', 'mic-06'], 'drumkit': ['kit-02'], 'cooler': ['furniture-01', 'furniture-03', 'furniture-08', 'furniture-10', 'furniture-11', 'furniture-12', 'furniture-13', 'furniture-17', 'furniture-18'], 'fan': ['furniture-02', 'furniture-05', 'furniture-06', 'furniture-07'], 'chair': ['furniture-04', 'furniture-15', 'furniture-16', 'furniture-20', 'furniture-21'], 'stool': ['furniture-14', 'furniture-19'], 'table': ['furniture-09'], 'sofa': ['couch-02', 'couch-03', 'couch-05', 'couch-08'], 'armchair': ['couch-01', 'couch-06', 'couch-07'], 'bedding': ['couch-04', 'couch-09', 'couch-10', 'couch-11', 'couch-12', 'couch-13']}   # gear and furniture by what it is (scenes ask for a fan, not 'furniture')
@@ -87,18 +94,20 @@ def sheets(items, tag, per=40, cols=8, cell=210):
     return names
 
 
-def do_import():
+def do_import(kits):
     os.makedirs(os.path.join(WORK, 'sheets'), exist_ok=True)
     have = existing(); count = {}
+    ROLES.update(e['role'] for e in have); ROLES.update(ROLE.values())
     for e in have:
         r = e['id'].rsplit('-', 1)[0]; count[r] = max(count.get(r, 0), int(e['id'].rsplit('-', 1)[1]))
     new, dropped = [], 0
-    for kit in ('STAGE', 'CROWD', 'WORLD'):
-        base = os.path.join(COLLAGE, 'PUNK_SHOW_%s_KIT' % kit)
+    for kit in kits:
+        base = os.path.join(COLLAGE, kit)
         for line in open(os.path.join(base, 'catalog.jsonl')):
             d = json.loads(line)
             flags = set(re.split(r'[ ,]+', d.get('flag') or '')) - {''}
-            role = ROLE.get(d.get('sub') or '')
+            sub = d.get('sub') or ''
+            role = ROLE.get(sub) or (sub if sub in ROLES else None)
             if not role: print('no role for', d['path']); continue
             if flags & DROP_FLAGS: dropped += 1; continue
             count[role] = count.get(role, 0) + 1
@@ -111,8 +120,8 @@ def do_import():
             if box: out = out.crop(box)
             lim = 700 if role in SMALL else 900
             out.thumbnail((lim, lim), Image.LANCZOS)
-            fn = 'assets/cutouts/%s.png' % cid
-            out.save(os.path.join(ROOT, fn), optimize=True)
+            fn = 'assets/cutouts/%s.webp' % cid
+            out.convert('RGBA').save(os.path.join(ROOT, fn), 'WEBP', quality=82, method=6)
             new.append(dict(id=cid, file=fn, role=role, facing='back' if role == 'back' else 'front',
                             frame=guess_frame(role, d['desc'] + ' ' + d['tags']), w=out.width, h=out.height,
                             src='%s/%s' % (os.path.basename(base), d['path']), desc=d['desc'], flags=sorted(flags)))
@@ -150,16 +159,20 @@ def do_apply():
         for sr, ids in list(SUB.items()) + list(SUB2.items()):
             if c['id'] in ids: c['role'] = sr
         keep.append(c)
-    allc = existing() + keep
-    for c in allc:
-        if c.get('tone') is None: c['tone'] = tone(os.path.join(ROOT, c['file']))
-    lines = ["    { id: '%(id)s', file: '%(file)s', role: '%(role)s', facing: '%(facing)s', frame: '%(frame)s', w: %(w)d, h: %(h)d, tone: %(tone).2f }" % c for c in allc]
+    for c in keep: c['tone'] = tone(os.path.join(ROOT, c['file']))
+    lines = ["    { id: '%(id)s', file: '%(file)s', role: '%(role)s', facing: '%(facing)s', frame: '%(frame)s', w: %(w)d, h: %(h)d, tone: %(tone).2f }" % c for c in keep]
     path = os.path.join(ROOT, 'js', 'art', 'cutouts.js'); src = open(path).read()
-    head, tail = src.split('  var list = [', 1)[0], src.split('  ];', 1)[1]
-    open(path, 'w').write(head + '  var list = [\n' + ',\n'.join(lines) + '\n  ];' + tail)
+    head, tail = src.rsplit('\n  ];', 1)   # append after the last entry: comments inside the list stay put
+    if lines: src = head.rstrip() + ',\n' + ',\n'.join(lines) + '\n  ];' + tail
+    open(path, 'w').write(src)
+    allc = existing()
     unreviewed = [c['id'] for c in cand if c['id'] not in rev]
     print('kept', len(keep), 'rejected', gone, 'unreviewed', len(unreviewed), '| manifest now', len(allc))
 
 
 if __name__ == '__main__':
-    {'import': do_import, 'apply': do_apply}[sys.argv[1] if len(sys.argv) > 1 else 'import']()
+    args = sys.argv[1:]; cmd = args.pop(0) if args else 'import'
+    if '--batch' in args:
+        i = args.index('--batch'); WORK = os.path.join(WORK, args[i + 1]); del args[i:i + 2]
+    if cmd == 'import': do_import(args or KITS)
+    else: do_apply()

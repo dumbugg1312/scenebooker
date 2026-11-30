@@ -10,6 +10,24 @@
  *
  * Extras beside the manifest: asShow(state, otherShow) builds the show-shaped object resolveOther runs (Notebook.scout
  * uses it too).
+ *
+ * Round 3 (playtest fix list F8, F9, F11, Q7, B4), all beside the manifest and all read with defaults (an older save has none):
+ *   receipt(state, showId)          -> { door, paidOut, share, spentBefore, made, settled, parts, spent, pocket, heads, went } | null   (round 4: heads, went)
+ *   setClicker(state, showId, n, taps) -> { n, mine: true } | null    the player's presses (show.night.clicker = { n, mine, taps }); the clicker's own count is figured at the settle
+ *   callIt(state, showId, k, at)    -> Result & { call, at }          LIGHT / ABOUT / PACKED (show.night.playerCall = { k, at })
+ *   callWindow(state, showId)       -> { from, until } | null         the minutes a call is taken between
+ *   stampOf(setRecord)              -> 'KILLED' | 'GOOD' | 'NOBODY'
+ *   Fix round 3 (night lane): the clicker counts on its own and a loose door misses a few (looseMiss); each press catches one missed
+ *   person. settleView() and show.result carry clicker { n, mine, pressed, presses, caught, missed, auto }, paidHeads (paid at the door),
+ *   came (through the door: paid + comps), roomPeak (the room at its fullest), clickerGap (paid - clicker.n) and clickerMiss (came - clicker.n);
+ *   every record with `door` also has `miss` and `click` (door - miss); door = { paid, price, gross, hat, came, comps, sale, slipped, theft,
+ *   total } where sale - slipped + hat - theft = total.
+ *   settleView() gains clicker and paidHeads; every SET_END record gains stamp and bandLine; a doors TICK may be
+ *   followed by TICK records with doorLine: true and personId (SB.Crowd.doorLines, when a later lane provides it).
+ *   show.result gains clicker, paidHeads, doorCall ({ said, was, right, heads, lo, hi } | null), overCap, setStamps
+ *   ([{ bandId, stamp, bandLine }]); result.accounts gains overBy, overByBand, pocket, and `k` on each offTop line.
+ *   show.night gains clicker, playerCall, setStamps, bandLines, factsUsed, setHits ({ bandId: share of its energy left }),
+ *   overCap, overCapAsked, overCapStop.
  */
 SB.module('Night', function (SB) {
   'use strict';
@@ -29,6 +47,18 @@ SB.module('Night', function (SB) {
     UPFRONT: 'Paid up front'
   };
   var SETTLE_ORDER = ['ROOM', 'DEPOSIT', 'SOUND', 'SECURITY', 'HOST', 'GUARANTEE', 'LOCAL', 'SHARE', 'INSURANCE', 'DAMAGES', 'COSTS', 'YOU'];
+  /* round 3 (playtest fix list F9, F11, Q7, B4). Numbers kept here until config takes them:
+   *   STAMP: move to config as C.NIGHT_FLOW.stamp. A set's score is its energy x 100, lifted a little when the room was full for it
+   *   (fullK points for each percent of the room filled past fullAt) and when it was the night's biggest set (peak). At `killed`
+   *   or more it KILLED; with the energy or the share of the room watching (its fill, in percent) under `nobody`, NOBODY watched;
+   *   anything between is a GOOD room. Measured on six 40-week bot games: about 27% KILLED, 67% GOOD, 6% NOBODY. */
+  var STAMP = { killed: 70, nobody: 35, fullAt: 75, fullK: 0.4, peak: 3 };   // move to config
+  var CALL_KEYS = { LIGHT: 1, ABOUT: 1, PACKED: 1 };
+  /* the true thing a set's line may say, most telling first, by stamp (the lines are feedback.setEnd.<STAMP>.<FACT>) */
+  var FACT_ORDER = { KILLED: ['DROVE', 'FIRST', 'SLOT_GOT', 'STAYED', 'ANY'],
+                     GOOD: ['FIRST', 'SLOT_GOT', 'SLOT_MISSED', 'DROVE', 'STAYED', 'ANY'],
+                     NOBODY: ['LEFT', 'EARLY', 'SLOT_MISSED', 'DROVE', 'FIRST', 'ANY'] };
+  var SLOT_WANT = { OPEN: 'open', MIDDLE: 'play the middle', CLOSE: 'close' }, SLOT_GOT = { OPEN: 'opening', MIDDLE: 'in the middle', CLOSE: 'closing' };
 
   function num(v, d) { return (typeof v === 'number' && v === v && v !== Infinity && v !== -Infinity) ? v : d; }
   function clamp(x, lo, hi) { return x < lo ? lo : (x > hi ? hi : x); }
@@ -80,6 +110,11 @@ SB.module('Night', function (SB) {
                                 : Math.round(out.paid * Math.max(0, num(door.price, 0)) * (1 - num(out.leak, 0)));
       out.byGen = out.byGen.slice(); out.byGen[out.byGen[1] >= out.byGen[0] ? 1 : 0] += Math.max(0, out.heads - was); out.exact = out.heads;
     }
+    /* round 3 (B4 c): a set that lost some of its energy to something that happened during it (night.setHits, written by SB.Director.resolve) */
+    if (show.night.setHits && out.sets) out.sets.forEach(function (s) {
+      var m = show.night.setHits[s.bandId];
+      if (typeof m === 'number' && m >= 0 && m !== 1) s.energy = Math.round(num(s.energy, 0) * m * 100) / 100;
+    });
     return out;
   }
 
@@ -88,25 +123,39 @@ SB.module('Night', function (SB) {
   function timeline(state, show, out) {
     var items = [], sets = out.sets, n = sets.length, night = show.night, doors = num(show.bill && show.bill.doors, n ? sets[0].start - C.SET.doorsLead : 1140);
     var ts = touringSlot(show), first = ts ? ts.bandId : (n ? sets[0].bandId : null), i, s, arr = [0, 0, 0], g, last = n ? sets[n - 1].end : doors, cut = n;
-    var thru = [], gone = [], here, k;
+    var thru = [], gone = [], here, k, arrs = [], mx = [0, 0, 0], extra = [0, 0, 0];
     if (typeof night.endAt === 'number' && n) cut = Math.max(1, Math.min(n, night.endAt));
     /* spec 15 section 8: the clicker (THROUGH THE DOOR) and IN THE ROOM NOW at every record. The stay maths of the model gives each set's
      * room; whoever came through the door and is not in the room for a set has gone home, and nobody comes back. */
     for (i = 0; i < cut; i++) {
       s = sets[i];
       for (g = 0; g < 3; g++) arr[g] = Math.min(out.byGen[g], Math.max(arr[g], s.byGen[g]));
-      thru[i] = arr[0] + arr[1] + arr[2];
+      for (g = 0; g < 3; g++) mx[g] = arr[g];
+    }
+    /* fix round 3 (night lane): people who came and had gone home before the fullest set were never counted through the door, so the
+     * door's last number sat under the night's heads ("33 through the door", "36 people came"). They are counted as they come, a little
+     * with each set, so the last number through the door is everybody who came (the first set's count is left as it was). A night cut short keeps what it had. */
+    if (cut === n) for (g = 0; g < 3; g++) extra[g] = Math.max(0, num(out.byGen[g], 0) - mx[g]);
+    arr = [0, 0, 0];
+    for (i = 0; i < cut; i++) {
+      s = sets[i];
+      for (g = 0; g < 3; g++) arr[g] = Math.min(out.byGen[g], Math.max(arr[g], s.byGen[g]));
+      arrs[i] = [0, 1, 2].map(function (gg) { return Math.min(out.byGen[gg], arr[gg] + Math.round(extra[gg] * (cut > 1 ? i / (cut - 1) : 1))); });
+      thru[i] = arrs[i][0] + arrs[i][1] + arrs[i][2];
       here = Math.min(num(s.present, thru[i]), thru[i]);
       gone[i] = Math.max(i ? gone[i - 1] : 0, thru[i] - here);
     }
-    function at(i2) { return i2 < 0 ? { door: 0, room: 0 } : { door: thru[i2], room: Math.max(0, thru[i2] - gone[i2]) }; }
-    function with2(payload, c) { payload = payload || {}; payload.door = c.door; payload.room = c.room; return payload; }
+    /* the loose clicker: of the people through the door so far, `miss` are ones the clicker has not counted yet (the same share all night) */
+    var total = cut ? thru[cut - 1] : 0, missTotal = looseMiss(show, total);
+    function missAt(d) { return total > 0 ? Math.min(missTotal, Math.round(missTotal * d / total)) : 0; }
+    function at(i2) { return i2 < 0 ? { door: 0, room: 0, miss: 0 } : { door: thru[i2], room: Math.max(0, thru[i2] - gone[i2]), miss: missAt(thru[i2]) }; }
+    function with2(payload, c) { payload = payload || {}; payload.door = c.door; payload.room = c.room; payload.miss = c.miss; payload.click = c.door - c.miss; return payload; }
     arr = [0, 0, 0];
     items.push({ id: 'loadIn', at: doors - 60, t: 'TICK', path: 'feedback.ticker.loadIn', payload: with2(null, at(-1)), slots: { band: bandName(state, first) } });
     items.push({ id: 'doors', at: doors + num(night.mods && night.mods.set1Presence ? 15 : 0, 0), t: 'TICK', path: 'feedback.ticker.doors', payload: with2(null, at(-1)), slots: {} });
     for (i = 0; i < cut; i++) {
       s = sets[i];
-      for (g = 0; g < 3; g++) arr[g] = Math.min(out.byGen[g], Math.max(arr[g], s.byGen[g]));
+      arr = arrs[i];
       items.push({ id: 'arr:' + s.bandId, at: s.start - 1, t: 'ARRIVALS', path: 'feedback.ticker.arrivals',
                    payload: with2({ heads: arr[0] + arr[1] + arr[2], byGen: arr.slice() }, at(i)), slots: { heads: arr[0] + arr[1] + arr[2] } });
       /* SPEC?: 02-engine 6.2 gives SET_START and SET_END a payload field `n` (the set's number), but `n` is also the
@@ -115,13 +164,14 @@ SB.module('Night', function (SB) {
       items.push({ id: 'start:' + s.bandId, at: s.start, t: 'SET_START', path: 'feedback.ticker.setStart',
                    payload: with2({ set: i + 1, bandId: s.bandId, name: bandName(state, s.bandId) }, at(i)), slots: { band: bandName(state, s.bandId), present: s.present }, set: i });
       items.push({ id: 'end:' + s.bandId, at: s.end, t: 'SET_END', path: s.peak ? 'feedback.ticker.full' : null,
-                   payload: with2({ set: i + 1, bandId: s.bandId, present: s.present, byGen: s.byGen.slice(), fill: s.fill, energy: s.energy, peak: s.peak }, at(i)), slots: {} });
+                   payload: with2({ set: i + 1, bandId: s.bandId, present: s.present, byGen: s.byGen.slice(), fill: s.fill, energy: s.energy, peak: s.peak }, at(i)), slots: {},
+                   ctx: { i: i, n: n, leftBefore: i ? Math.max(0, gone[i] - gone[i - 1]) : 0, before: i ? sets[i - 1].present : 0, thru: thru[i] } });
       if (s.peak) items.push({ id: 'post', at: s.end, t: 'POST', path: null, payload: with2(null, at(i)), slots: {} });
       /* LEAVES { n }: the people who go home between this set and the next. Its `count` is the number (a record's `n` is the log's stamp). */
       if (i + 1 < cut && gone[i + 1] > gone[i]) {
         k = gone[i + 1] - gone[i];
         items.push({ id: 'leaves:' + s.bandId, at: s.end, t: 'LEAVES', path: 'feedback.ticker.leaves',
-                     payload: { count: k, door: thru[i], room: Math.max(0, thru[i] - gone[i + 1]) }, slots: { heads: k } });
+                     payload: { count: k, door: thru[i], room: Math.max(0, thru[i] - gone[i + 1]), miss: missAt(thru[i]), click: thru[i] - missAt(thru[i]) }, slots: { heads: k } });
       }
       last = s.end;
     }
@@ -139,11 +189,206 @@ SB.module('Night', function (SB) {
         pl = { at: it.at };
         if (it.payload) for (k in it.payload) pl[k] = it.payload[k];
         sl = it.slots || {}; sl.t = SB.time.clock(it.at);
+        /* a set starting: the band lane may have a detail of its own for this band tonight (it becomes the set's line) */
+        if (it.t === 'SET_START' && pl.bandId) detailHook(state, show, pl.bandId);
+        /* a set ending: its stamp, and one true line about that band */
+        if (it.t === 'SET_END') {
+          pl.stamp = stampOf(pl); pl.bandLine = bandLineOf(state, show, out, it, pl.stamp);
+          night.setStamps = night.setStamps || {}; night.setStamps[pl.bandId] = { stamp: pl.stamp, bandLine: pl.bandLine };
+        }
         records.push(rec(show, it.t, it.path ? line(state, it.path, sl) : '', pl));
+        /* the doors opening: who the crowd lane says is first through them, as ordinary ticker lines */
+        if (it.id === 'doors') doorLinesHook(state, show, pl, records);
       }
       if (it.set !== undefined) started = it.set + 1;
     }
     night.setIdx = started;
+  }
+
+  /* ---------------- round 3: the set stamps, the door's two hooks, the clicker, the call ---------------- */
+
+  function stampConf() {
+    var c = C.NIGHT_FLOW && C.NIGHT_FLOW.stamp;
+    return { killed: num(c && c.killed, STAMP.killed), nobody: num(c && c.nobody, STAMP.nobody), fullAt: num(c && c.fullAt, STAMP.fullAt),
+             fullK: num(c && c.fullK, STAMP.fullK), peak: num(c && c.peak, STAMP.peak) };
+  }
+  /* KILLED, GOOD or NOBODY for one set, from what its record carries: its energy, whether it was the night's biggest set, and the
+   * share of the room that was watching (its fill) */
+  function stampOf(set) {
+    var S = stampConf(), e = num(set && set.energy, 0) * 100, fill = Math.min(100, num(set && set.fill, 0) * 100);
+    if (e < S.nobody || fill < S.nobody) return 'NOBODY';
+    return e + S.fullK * Math.max(0, fill - S.fullAt) + (set && set.peak ? S.peak : 0) >= S.killed ? 'KILLED' : 'GOOD';
+  }
+
+  /* SB.Bands.nightDetail(state, showId, bandId) -> { text } (a later lane): asked once as the band's set starts; its text is that set's line */
+  function detailHook(state, show, bandId) {
+    var night = show.night, d;
+    if (!has('Bands', 'nightDetail')) return;
+    d = SB.Bands.nightDetail(state, show.id, bandId);
+    if (d && typeof d.text === 'string' && d.text) { night.bandLines = night.bandLines || {}; night.bandLines[bandId] = d.text; }
+  }
+  /* SB.Crowd.doorLines(state, showId) -> [{ text, personId }] (a later lane): each one is a ticker line as the doors open */
+  function doorLinesHook(state, show, at, records) {
+    var list, i, l;
+    if (!has('Crowd', 'doorLines')) return;
+    list = SB.Crowd.doorLines(state, show.id);
+    if (!Array.isArray(list)) return;
+    for (i = 0; i < list.length; i++) {
+      l = list[i];
+      if (!l || typeof l.text !== 'string' || !l.text) continue;
+      records.push(rec(show, 'TICK', l.text, { at: at.at, door: num(at.door, 0), room: num(at.room, 0), personId: l.personId || null, doorLine: true }));
+    }
+  }
+
+  /* what is true of this band tonight, for its line: { FIRST, DROVE, SLOT_GOT, SLOT_MISSED, LEFT, EARLY, STAYED, ANY } and the slots */
+  function setFacts(state, show, out, pl, ctx) {
+    var id = pl.bandId, b = state.bands && state.bands[id], room = roomOf(state, show), slots = (show.bill && show.bill.slots) || EMPTY, n = slots.length, i = ctx.i;
+    var f = { ANY: true }, sl = { band: b ? b.name : '', room: room ? room.name : '', present: num(pl.present, 0), people: num(pl.present, 0) === 1 ? 'person' : 'people', heads: num(out.heads, 0) }, k, o, played = false, here, mins, t, want, got, slot = slots[i];
+    if (!b) return { facts: f, slots: sl };
+    /* the first time the player has had this band in this room */
+    for (k in state.shows || {}) {
+      o = state.shows[k];
+      if (o && o.id !== show.id && o.status === 'PLAYED' && o.roomId === show.roomId && o.bill && (o.bill.slots || EMPTY).some(function (q) { return q.bandId === id; })) played = true;
+    }
+    f.FIRST = !!room && !played;
+    /* how far from home a touring band is */
+    if (!b.local && b.place && typeof b.place.lat === 'number' && typeof b.place.lon === 'number' && (b.place.lat || b.place.lon)) {
+      try { here = SB.Cities.pack(state).derived.index; } catch (e) { here = null; }
+      mins = here && typeof here.lat === 'number' ? SB.geo.drive(b.place, here) : 0;
+      if (mins >= 90) { f.DROVE = true; sl.hours = Math.max(2, Math.round(mins / 60)); }
+    }
+    /* the slot a local band wants (by how big it is here, as Bands.judge reads it) against the one it got */
+    if (b.local && !b.isPlayer && n > 1 && slot && slot.role !== 'TOURING' && has('Bands', 'tier')) {
+      t = num(SB.Bands.tier(state, b, show.zoneId || 'city'), 0);
+      want = t >= 2 ? 'CLOSE' : (t === 1 ? 'MIDDLE' : 'OPEN');
+      got = i === 0 ? 'OPEN' : (i === n - 1 ? 'CLOSE' : 'MIDDLE');
+      f[want === got ? 'SLOT_GOT' : 'SLOT_MISSED'] = true;
+      sl.want = SLOT_WANT[want]; sl.got = SLOT_GOT[got];
+    }
+    /* whether the room stayed for them */
+    if (i > 0 && ctx.leftBefore >= Math.max(3, Math.round(0.1 * num(ctx.thru, 0)))) { f.LEFT = true; sl.left = ctx.leftBefore; }
+    if (i === 0 && n > 1 && num(out.heads, 0) > 0 && num(pl.present, 0) < 0.5 * out.heads) f.EARLY = true;
+    if (i > 0 && ctx.leftBefore <= 2 && num(pl.present, 0) >= num(ctx.before, 0)) f.STAYED = true;
+    return { facts: f, slots: sl };
+  }
+  /* one true sentence about the band whose set just ended: the band lane's detail when it gave one, else the most telling
+   * thing the game knows that no earlier set tonight has said */
+  function bandLineOf(state, show, out, it, stamp) {
+    var night = show.night, pl = it.payload, held = night.bandLines && night.bandLines[pl.bandId], x, order, i, key = 'ANY', path, can = [], wts = [];
+    if (held) return held;
+    if (SB.text.off) return '';
+    x = setFacts(state, show, out, pl, it.ctx || { i: 0, n: 1, leftBefore: 0, before: 0, thru: 0 });
+    order = FACT_ORDER[stamp] || FACT_ORDER.GOOD;
+    night.factsUsed = night.factsUsed || {};
+    /* among the true things no earlier set has said, the more telling ones are likelier (so one fact does not open every night) */
+    for (i = 0; i < order.length; i++) {
+      if (order[i] === 'ANY' || !x.facts[order[i]] || night.factsUsed[order[i]]) continue;
+      if (!SB.text.has('feedback.setEnd.' + stamp + '.' + order[i])) continue;
+      can.push(order[i]); wts.push(Math.max(1, 4 - can.length));
+    }
+    if (can.length) key = can.length === 1 ? can[0] : (textRng(state).weighted(can, wts) || can[0]);
+    night.factsUsed[key] = 1;
+    path = 'feedback.setEnd.' + stamp + '.' + key;
+    return SB.text.has(path) ? SB.text.line(path, x.slots, textRng(state)) : '';
+  }
+
+  /* the stamps as the night gave them, in the order of the bill: [{ bandId, stamp, bandLine }] (a set the night never reached,
+   * or a night begun before the stamps existed, is stamped from how it came out, with no line) */
+  function stampsOf(state, show, out) {
+    var kept = (show.night && show.night.setStamps) || {};
+    return (out.sets || EMPTY).map(function (s) {
+      var k = kept[s.bandId];
+      return { bandId: s.bandId, stamp: k && k.stamp ? k.stamp : stampOf(s), bandLine: k && k.bandLine ? k.bandLine : '' };
+    });
+  }
+
+  /* the loose count the door keeps by itself: the last THROUGH THE DOOR number of the night's timeline */
+  function autoCount(state, show, out) {
+    var items = timeline(state, show, out), i, d = 0;
+    for (i = 0; i < items.length; i++) if (items[i].payload && typeof items[i].payload.door === 'number') d = Math.max(d, items[i].payload.door);
+    return d;
+  }
+  /* The loose door (a real scene fact: a door count is never exact). Of everybody who came through the door, the clicker, counting on its
+   * own, misses a few: LOOSE.lo to LOOSE.hi of them (never fewer than one once LOOSE.from people have come), the same for the same show.
+   * A door with fewer than LOOSE.from people is easy to count. Each press while people are coming in catches one of the missed ones. */
+  var LOOSE = { lo: 0.05, hi: 0.14, from: 6 };   // move to config
+  function hash01(str) {
+    var h = 2166136261, i;
+    str = String(str);
+    for (i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return ((h >>> 0) % 10007) / 10007;
+  }
+  function looseMiss(show, total) {
+    var t = Math.max(0, Math.round(num(total, 0))), rate;
+    if (t < LOOSE.from) return 0;
+    rate = LOOSE.lo + (LOOSE.hi - LOOSE.lo) * hash01((show && show.id) + ':door');
+    return Math.max(1, Math.min(t - 1, Math.round(t * rate)));
+  }
+  /* the count the clicker shows when the first band is ready: the first ARRIVALS record's `click` (door - miss), or null with no record */
+  function firstClick(state, show, out) {
+    var items, i;
+    if (!out || !out.sets || !out.sets.length || !show || !show.night) return null;
+    items = timeline(state, show, out);
+    for (i = 0; i < items.length; i++) if (items[i].t === 'ARRIVALS' && items[i].payload && typeof items[i].payload.click === 'number') return items[i].payload.click;
+    return null;
+  }
+  /* everybody who came through the door tonight: the last THROUGH THE DOOR number of the night's timeline */
+  function cameOf(state, show, out) { return out ? autoCount(state, show, out) : 0; }
+  /* the room at its fullest: the most people in the room at once, at any record of the night */
+  function roomPeak(state, show, out) {
+    var items = out ? timeline(state, show, out) : EMPTY, i, m = 0;
+    for (i = 0; i < items.length; i++) if (items[i].payload && typeof items[i].payload.room === 'number') m = Math.max(m, items[i].payload.room);
+    return m;
+  }
+  /* The clicker as the settle shows it: { n, mine, pressed, presses, caught, missed, auto }.
+   *   auto     what the clicker counts by itself (came through the door, less the few a loose door misses)
+   *   presses  the player's presses (show.night.clicker.n; an older save kept their own count there, read the same way)
+   *   caught   presses that caught a missed one (never more than were missed)
+   *   n        auto + caught: never under the automatic count, and never over the people who came
+   *   missed   people who came through and are not on the clicker
+   *   mine     the player pressed it (an older save: it said so itself) */
+  function clickerOf(state, show, out) {
+    var c = show.night && show.night.clicker, came = cameOf(state, show, out), miss = looseMiss(show, came), presses = c && c.mine ? Math.max(0, Math.round(num(c.n, 0))) : 0, caught = Math.min(presses, miss);
+    var pressed = !!(c && c.mine && (presses > 0 || num(c.taps, 0) > 0));
+    return { n: came - miss + caught, mine: pressed, pressed: pressed, presses: presses, caught: caught, missed: miss - caught, auto: came - miss };
+  }
+  /* setClicker(state, showId, n, taps): the night screen sends the player's presses as they press (n: the ones that caught somebody,
+   * taps: every press). -> { n, mine: true }, or null with no night on. What the clicker ends on is figured at the settle (clickerOf). */
+  function setClicker(state, showId, n, taps) {
+    var show = showOf(state, showId, 'Night.setClicker');
+    if (!show.night) return null;
+    show.night.clicker = { n: Math.max(0, Math.round(num(n, 0))), mine: true };
+    if (typeof taps === 'number') show.night.clicker.taps = Math.max(0, Math.round(taps));
+    return { n: show.night.clicker.n, mine: true };
+  }
+
+  /* callWindow(state, showId) -> { from, until } in minutes of the night (the doors, the end of the first set), or null */
+  function callWindow(state, showId) {
+    var show = showOf(state, showId, 'Night.callWindow'), night = show.night, out, doors, s0;
+    if (!night || !night.demand) return null;
+    out = night.outcome || outcomeNow(state, show); s0 = out.sets && out.sets[0];
+    doors = num(show.bill && show.bill.doors, s0 ? s0.start - C.SET.doorsLead : 1140);
+    return { from: doors, until: s0 ? s0.end : doors + C.SET.doorsLead };
+  }
+  /* callIt(state, showId, k, at): the player calls the night LIGHT, ABOUT or PACKED. Free, no time off the clock. Allowed from the
+   * doors until the first set ends: the night is figured ahead of what the screen has played, so the screen passes the minute it is
+   * showing as `at` (left out, the call is taken as long as the night is not settled). Calling again inside the window changes it.
+   * -> Result & { call, at } */
+  function callIt(state, showId, k, at) {
+    var show = showOf(state, showId, 'Night.callIt'), night = show.night, w, why = SB.text.label('refuse.INVALID');
+    if (!CALL_KEYS[k]) SB.fail('Night.callIt', 'the call is LIGHT, ABOUT or PACKED, not "' + k + '"');
+    if (show.status !== 'CONFIRMED' || !night || !night.demand || night.settled) return SB.util.no(E.REFUSE.INVALID, why);
+    w = callWindow(state, showId);
+    if (typeof at === 'number' && w && (at < w.from || at > w.until)) return SB.util.no(E.REFUSE.WINDOW, SB.text.has('strings.refuse.WINDOW') ? SB.text.label('refuse.WINDOW') : why);
+    night.playerCall = { k: k, at: typeof at === 'number' ? at : null };
+    return SB.util.yes({ call: k, at: night.playerCall.at });
+  }
+  /* the player's call against the count: under the forecast's low end the night was LIGHT, over its high end PACKED, else ABOUT */
+  function judgeCall(night, heads, call) {
+    var pc = night && night.playerCall, said = pc && typeof pc === 'object' ? pc.k : pc, lo = num(call && call.lo, 0), hi = num(call && call.hi, lo), was;
+    if (!CALL_KEYS[said]) return null;
+    was = heads < lo ? 'LIGHT' : (heads > hi ? 'PACKED' : 'ABOUT');
+    return { said: said, was: was, right: said === was, heads: heads, lo: lo, hi: hi };
   }
 
   /* ---------------- the end of the night: incidents nobody decided, a dispute ---------------- */
@@ -314,6 +559,13 @@ SB.module('Night', function (SB) {
     push(records, has('Director', 'resolve') ? SB.Director.resolve(state, dec, answer.optionId) : []);
     if (!show.night) { log(state, records); return { records: records, stop: { kind: 'SETTLE', showId: showId } }; }   // the option ended the show
     night.choices.push({ decisionId: dec.id, eventId: dec.eventId || null, optionId: answer.optionId, text: opt.label || '' });
+    /* round 3 (B4 c): more people let in than the room holds (night.overCap, set by the option). Once, the Director says whether
+     * somebody notices; its stop joins the ones still to come, in the order of the night. */
+    if (night.overCap && !night.overCapAsked && !night.ended) {
+      night.overCapAsked = true;
+      i = has('Director', 'overCapStop') ? SB.Director.overCapStop(state, showId, dec.at) : null;
+      if (i) { night.stops = night.stops.slice(0, night.idx + 1).concat(night.stops.slice(night.idx + 1).concat([i]).sort(byAt)); night.overCapStop = i.id; }
+    }
     /* compare by id: after a reload the dispute's decision is a copy, not the same object. A decision after the night ended is never an ordinary stop. */
     if (night.ended || (night.dispute && night.dispute.decision && night.dispute.decision.id === dec.id)) {
       if (night.dispute) night.dispute.answered = true;
@@ -532,7 +784,22 @@ SB.module('Night', function (SB) {
              pocket: pocket, unpaid: unpaid, short: short, touringAgreed: ts ? tDeal + tFix : 0,
              touringBand: ts ? ts.bandId : null, fixed: fixed, tFix: tFix, costs: costs, costSum: costSum, playerNet: keep - costSum - pocket - ins - dmgOwed - upSum, hatAdded: sf === 'HAT' && gap > 0 ? hatAmt : 0,
              insurance: ins, damages: dmg ? dmg.amount : 0, damagesOwed: dmgOwed, depBack: dep,
-             rowsMode: rowsMode, floors: floors, gas: gas, upfront: upBy, upSum: upSum, upT: upT };
+             rowsMode: rowsMode, floors: floors, gas: gas, upfront: upBy, upSum: upSum, upT: upT,
+             owedTouring: ts ? tNow + tFix : 0, owedLocal: (function () { var o = {}; locals.forEach(function (l) { o[l.toId] = num(o[l.toId], 0) + l.amount; }); shareLocals.forEach(function (id) { o[id] = num(o[id], 0) + num(floors['local:' + id], 0); }); return o; })(),
+             shareFloors: shareLocals.reduce(function (a, id) { return a + num(floors['local:' + id], 0); }, 0) };
+  }
+
+  /* what the player gave the bands over the usual split of what was left: { by: dollars, band: { bandId: dollars } }.
+   * The usual split is the touring band's fixed share and the locals' shares of the door where the deal fixes them, and the
+   * custom split's band parts where the deal leaves the rest to the player (a plain guarantee). */
+  function overOf(state, show, f, paidTo) {
+    var given = Math.max(0, num(f.left, 0) - num(f.keep, 0)), usual = f.fixed ? num(f.tFix, 0) + num(f.shareFloors, 0) : num(f.custom[0], 0) + num(f.custom[1], 0);
+    var band = {}, ts = f.touringBand;
+    ((show.bill && show.bill.slots) || EMPTY).forEach(function (q) {
+      var owed = q.bandId === ts ? num(f.owedTouring, 0) : num(f.owedLocal[q.bandId], 0), x = Math.round(num(paidTo[q.bandId], 0) - owed);
+      if (x > 0) band[q.bandId] = x;
+    });
+    return { by: Math.max(0, Math.round(given - usual)), band: band };
   }
 
   /* an amount above a floor, in C.SETTLE.step steps, never more than what is left */
@@ -549,7 +816,8 @@ SB.module('Night', function (SB) {
   }
 
   function emptyView() {
-    return { rows: [], pot: 0, step: num(C.SETTLE.step, 5), door: { paid: 0, price: 0, gross: 0, hat: 0 }, lines: [], gap: 0, shortfall: [], left: 0, split: { custom: [0, 0, 0], keepMax: 0, fairMax: 0 }, dispute: null };
+    return { rows: [], pot: 0, step: num(C.SETTLE.step, 5), door: { paid: 0, price: 0, gross: 0, hat: 0, came: 0, comps: 0, sale: 0, slipped: 0, theft: 0, total: 0, donation: false }, lines: [], gap: 0, shortfall: [], left: 0, split: { custom: [0, 0, 0], keepMax: 0, fairMax: 0 }, dispute: null,
+             clicker: { n: 0, mine: false, pressed: false, presses: 0, caught: 0, missed: 0, auto: 0 }, paidHeads: 0, came: 0, comps: 0, roomPeak: 0, clickerGap: 0, clickerMiss: 0 };
   }
 
   /* each shortfall answer's outcome, figured as if chosen (figure changes nothing): who gets what, and what you pay */
@@ -616,16 +884,149 @@ SB.module('Night', function (SB) {
   }
 
   function settleView(state, showId) {
-    var show = showOf(state, showId, 'Night.settleView'), night = show.night, f, fr, door = show.door || {};
+    var show = showOf(state, showId, 'Night.settleView'), night = show.night, f, fr, door = show.door || {}, ck;
     if (!night || !night.demand || !roomOf(state, show)) return emptyView();
     f = figure(state, show, night.shortfall ? { shortfall: night.shortfall } : null);
     fr = figure(state, show, { shortfall: night.shortfall || null, pay: {} });
-    return { rows: rowsOf(state, show, fr), pot: fr.G + fr.pocket, step: num(C.SETTLE.step, 5), door: { paid: f.out.paid, price: door.donation ? num(door.suggested, 0) : num(door.price, 0), gross: f.gross, hat: f.hat },
+    ck = clickerOf(state, show, f.out);
+    return { rows: rowsOf(state, show, fr), pot: fr.G + fr.pocket, step: num(C.SETTLE.step, 5), door: doorSum(show, f),
              lines: f.lines.map(function (l) { return { k: l.k, label: l.label, toId: l.toId, amount: l.amount, paid: NOT_FROM_THE_BOX[l.k] ? l.amount : l.paid, agreed: l.agreed, disputed: l.disputed }; }),
              gap: f.gap, shortfall: f.gap > 0 ? previewShortfall(state, show, f) : f.shortfall, left: f.left, split: { custom: f.custom, keepMax: f.keepMax, fairMax: f.fairMax, fixed: f.fixed, to: f.touringBand ? (show.bill.slots.length > 1 ? 'locals' : 'touring') : 'locals', judged: !f.fixed },
              turnedAway: num(f.out.turnedAway, 0),
              net: f.playerNet, spent: Math.max(0, f.keep - f.playerNet),   // what this show cost you before the night: each keep choice less this is your real result
-             dispute: night.dispute && !night.dispute.answered ? night.dispute.decision : null };
+             dispute: night.dispute && !night.dispute.answered ? night.dispute.decision : null,
+             /* round 3 (F9): the player's clicker beside the cash box. "Your clicker says 41. The cash box says 44 paid." */
+             clicker: ck, paidHeads: num(f.out.paid, 0), came: num(f.out.heads, 0), comps: num(f.out.comps, 0), roomPeak: roomPeak(state, show, f.out),
+             clickerGap: num(f.out.paid, 0) - ck.n, clickerMiss: Math.max(0, num(f.out.heads, 0) - ck.n) };
+  }
+  /* The door's money as lines that add up: sale - slipped + hat - theft = total (the receipt's "The door took").
+   *   sale     paid x price (a donation door has none: what the hat took is `gross`)
+   *   slipped  what never reached the box: people who walked in while the player was off the door (the model's door leak)
+   *   hat      gas money at the door, and `theft` what was taken from the box
+   *   came / comps  everybody through the door, and the ones of them on the guest list (who pay nothing) */
+  function doorSum(show, f) {
+    var d = show.door || {}, night = show.night || {}, out = f.out, price = d.donation ? num(d.suggested, 0) : num(d.price, 0), sale = d.donation ? 0 : Math.round(num(out.paid, 0) * Math.max(0, price));
+    var theft = Math.max(0, Math.min(num(night.theft, 0), num(f.gross, 0) + num(f.hat, 0)));
+    return { paid: num(out.paid, 0), price: price, gross: f.gross, hat: f.hat, came: num(out.heads, 0), comps: num(out.comps, 0), sale: sale, donation: !!d.donation,
+             slipped: d.donation ? 0 : Math.max(0, sale - num(f.gross, 0)), theft: theft, total: num(f.G, 0) };
+  }
+
+  /* ---------------- round 3 (F8): one receipt ---------------- */
+
+  /* the receipt of a figured settle: { door, paidOut, share, spentBefore, made, settled, parts, spent, pocket }.
+   *   door         everything the door took, the hat included (less anything stolen)
+   *   share        what the player keeps from the door
+   *   paidOut      door - share: what went out of the box to the room, the sound and the bands
+   *   spentBefore  what the show cost before the night, and anything from the player's own pocket on the night (printing and the
+   *                rest, money up front, insurance, damages owed, the pocket money that covered a gap); `spent` lists it
+   *   made         share - spentBefore: the one number ("You made $X" / "You lost $X"); it is the settle's playerNet
+   *   parts        the pay-outs, [{ label, amount, who, bandId }] (who: ROOM, SOUND, SECURITY, TOURING, LOCAL), in the settle's order.
+   *                They add up to paidOut, plus `pocket` when the player covered a gap themselves. */
+  function receiptOf(state, show, f, settled) {
+    var parts = [], by = {}, spent = [], spentBefore = 0, ts = touringSlot(show), share = Math.max(0, Math.round(num(f.keep, 0))), door = Math.max(0, Math.round(num(f.G, 0)));
+    function part(key, label, who, bandId, amount) {
+      if (!(amount > 0)) return;
+      if (by[key]) { by[key].amount += amount; return; }
+      by[key] = { label: label, amount: amount, who: who, bandId: bandId || null }; parts.push(by[key]);
+    }
+    f.lines.forEach(function (l) {
+      var paid = Math.max(0, Math.round(num(l.paid, 0))), band;
+      if (NOT_FROM_THE_BOX[l.k]) return;
+      if (l.k === 'ROOM' || l.k === 'HOST') part('room', l.label, 'ROOM', null, paid);
+      else if (l.k === 'SOUND') part('sound', l.label, 'SOUND', null, paid);
+      else if (l.k === 'SECURITY') part('security', l.label, 'SECURITY', null, paid);
+      else if (l.toId) { band = bandName(state, l.toId) || l.label; part('band:' + l.toId, band, ts && l.toId === ts.bandId ? 'TOURING' : 'LOCAL', l.toId, paid); }
+    });
+    function cost(label, amount) { amount = Math.max(0, Math.round(num(amount, 0))); if (amount > 0) { spent.push({ label: label, amount: amount }); spentBefore += amount; } }
+    (f.costs || EMPTY).forEach(function (c) { cost(c.label, c.amount); });
+    cost(SB.text.label('money.INSURANCE'), f.insurance);
+    cost(SB.text.label('money.DAMAGES'), f.damagesOwed);
+    cost(SETTLE_WORDS.UPFRONT, f.upSum);
+    cost(SB.text.has('strings.shortfall.POCKET.name') ? SB.text.label('shortfall.POCKET.name') : 'From your pocket', f.pocket);
+    parts = inOrder(parts);
+    return { door: door, paidOut: door - share, share: share, spentBefore: spentBefore, made: share - spentBefore, settled: !!settled,
+             parts: parts, spent: spent, pocket: Math.max(0, Math.round(num(f.pocket, 0))),
+             heads: headsLive(state, show, f), went: wentOf(parts, spent, Math.max(0, Math.round(num(f.pocket, 0)))) };
+  }
+  /* round 4 (Q4, G8): the head counts the money was paid from, for the receipt, so a screen prints ONE number and names the rest.
+   *   heads  { paid, price, sale, comps, came, clicker, peak, donation }, every field a number or null (null: not known, or no price on a
+   *          donation door); heads itself is null for a show settled before these were kept. paid is the settle's own count (door.paid
+   *          before the settle, show.result.paidHeads after), sale is paid x price as the settle's door line has it, came is paid + comps.
+   *   went   every pay-out part and every spent line in one list, biggest first: [{ label, amount, who }] (who: the part's who, or 'SPENT').
+   *          The pocket money is left out of the spent lines here, because the parts already hold it (they add up to paidOut + pocket):
+   *          so the amounts of went add up to paidOut + spentBefore. */
+  function headsOf(paid, price, sale, comps, clicker, peak, donation) {
+    var n = function (v) { return typeof v === 'number' && v === v && isFinite(v) ? v : null; };
+    paid = n(paid); comps = n(comps);
+    return { paid: paid, price: donation ? null : n(price), sale: donation ? null : n(sale), comps: comps, came: paid === null ? null : paid + (comps || 0),
+             clicker: n(clicker), peak: n(peak), donation: !!donation };
+  }
+  function headsLive(state, show, f) {
+    var d = doorSum(show, f), ck = clickerOf(state, show, f.out);
+    return headsOf(d.paid, d.price, d.sale, d.comps, ck.n, roomPeak(state, show, f.out), d.donation);
+  }
+  function headsFromResult(show) {
+    var res = show.result || {}, door = res.door || {}, donation = !!(show.door && show.door.donation), price = typeof door.price === 'number' ? door.price : (show.door ? show.door.price : null);
+    if (typeof res.paidHeads !== 'number') return null;
+    return headsOf(res.paidHeads, price, typeof door.sale === 'number' ? door.sale : Math.round(res.paidHeads * Math.max(0, num(price, 0))), res.comps,
+                   res.clicker && typeof res.clicker === 'object' ? res.clicker.n : null, res.roomPeak, donation);
+  }
+  function wentOf(parts, spent, pocket) {
+    var list = [], last = spent.length - 1;
+    parts.forEach(function (p) { list.push({ label: p.label, amount: p.amount, who: p.who }); });
+    /* the pocket money is the last spent line (both builders put it there): the parts already hold it */
+    spent.forEach(function (x, j) { if (pocket > 0 && j === last) return; list.push({ label: x.label, amount: x.amount, who: 'SPENT' }); });
+    list.forEach(function (x, j) { x.at = j; });
+    list.sort(function (a, b) { return (b.amount - a.amount) || (a.at - b.at); });
+    list.forEach(function (x) { delete x.at; });
+    return list;
+  }
+  var PART_ORDER = ['ROOM', 'SOUND', 'SECURITY', 'TOURING', 'LOCAL'];
+  function inOrder(parts) {
+    parts.forEach(function (p, j) { p.at = j; });
+    parts.sort(function (a, b) { return (PART_ORDER.indexOf(a.who) - PART_ORDER.indexOf(b.who)) || (a.at - b.at); });
+    parts.forEach(function (p) { delete p.at; });
+    return parts;
+  }
+  /* the receipt of a settled show, from the accounts its result keeps (accounts.pocket and the `k` on each offTop line are kept
+   * since round 3; a show settled before that has neither, and what came from the pocket is worked out from the rest) */
+  function receiptFromAccounts(state, show) {
+    var res = show.result || {}, acc = res.accounts, ts = touringSlot(show), parts = [], by = {}, spent = [], spentBefore = 0, up = {}, made, share, pocket, door, t;
+    var pocketLabel = SB.text.has('strings.shortfall.POCKET.name') ? SB.text.label('shortfall.POCKET.name') : 'From your pocket';
+    if (!acc || typeof acc !== 'object') return null;
+    door = Math.max(0, Math.round(num(acc.door, 0)));
+    (acc.upfront || EMPTY).forEach(function (u) { up[u.bandId] = num(up[u.bandId], 0) + num(u.amount, 0); });
+    (acc.offTop || EMPTY).forEach(function (o) {
+      var who = o.k === 'SOUND' || o.k === 'SECURITY' ? o.k : 'ROOM', a = Math.round(num(o.amount, 0));
+      if (!(a > 0)) return;
+      if (by[who]) by[who].amount += a; else { by[who] = { label: o.label || '', amount: a, who: who, bandId: null }; parts.push(by[who]); }
+    });
+    t = num(acc.guarantee, 0) + num(acc.touringShare, 0) - (ts ? num(up[ts.bandId], 0) : 0);
+    if (ts && t > 0) parts.push({ label: bandName(state, ts.bandId), amount: Math.round(t), who: 'TOURING', bandId: ts.bandId });
+    (acc.locals || EMPTY).forEach(function (l) { var a = num(l.amount, 0) - num(up[l.bandId], 0); if (a > 0) parts.push({ label: bandName(state, l.bandId), amount: Math.round(a), who: 'LOCAL', bandId: l.bandId }); });
+    (acc.playerCosts || EMPTY).forEach(function (c) { var a = Math.max(0, Math.round(num(c.amount, 0))); if (a > 0) { spent.push({ label: c.label || '', amount: a }); spentBefore += a; } });
+    made = Math.round(num(acc.player, num(res.playerNet, 0)));
+    pocket = typeof acc.pocket === 'number' ? Math.max(0, Math.round(acc.pocket)) : Math.max(0, -(made + spentBefore));
+    if (pocket > 0) { spent.push({ label: pocketLabel, amount: pocket }); spentBefore += pocket; }
+    share = Math.max(0, made + spentBefore);
+    if (share > door) door = share;
+    parts = inOrder(parts);
+    return { door: door, paidOut: door - share, share: share, spentBefore: spentBefore, made: share - spentBefore, settled: true, parts: parts, spent: spent, pocket: pocket,
+             heads: headsFromResult(show), went: wentOf(parts, spent, pocket) };
+  }
+  /* receipt(state, showId): the one receipt every screen shows. Before the settle it is the settle as it stands (the settle view's
+   * own choice); after it, the same numbers from the accounts the result keeps. Null for a show with no night. Reads only. */
+  function receipt(state, showId) {
+    var show = state && state.shows ? state.shows[showId] : null, night, streams, was, f;
+    if (!show) return null;
+    if (show.result) return receiptFromAccounts(state, show);
+    night = show.night;
+    if (!night || !night.demand || !roomOf(state, show) || !show.bill || !show.bill.slots) return null;
+    /* figure() may word a room's terms as it reads them (the TEXT stream): the stream is put back, so asking leaves no trace */
+    streams = state.rng && state.rng.streams; was = streams && streams[E.STREAM.TEXT] ? streams[E.STREAM.TEXT].slice() : null;
+    try { f = figure(state, show, night.shortfall ? { shortfall: night.shortfall } : null); }
+    finally { if (streams) { if (was) streams[E.STREAM.TEXT] = was; else delete streams[E.STREAM.TEXT]; } }
+    return receiptOf(state, show, f, false);
   }
 
   /* The settle as it would come out with `paid` people paying at the door, for a show that has not been played (13-real-booking,
@@ -720,7 +1121,7 @@ SB.module('Night', function (SB) {
     if (f.insurance > 0) acc.playerCosts.push({ label: SB.text.label('money.INSURANCE'), amount: f.insurance });
     if (f.damagesOwed > 0) acc.playerCosts.push({ label: SB.text.label('money.DAMAGES'), amount: f.damagesOwed });
     f.lines.forEach(function (ln) {
-      if (LINE_CAT[ln.k] && ln.k !== 'GUARANTEE' && ln.k !== 'LOCAL') acc.offTop.push({ label: ln.label, amount: ln.paid });
+      if (LINE_CAT[ln.k] && ln.k !== 'GUARANTEE' && ln.k !== 'LOCAL') acc.offTop.push({ label: ln.label, amount: ln.paid, k: ln.k });
       else if (ts && ln.toId === ts.bandId) { if (ln.k === 'GUARANTEE') acc.guarantee += ln.paid; else acc.touringShare += ln.paid; tTotal += ln.paid; }
       else if (ln.toId && (ln.k === 'LOCAL' || ln.k === 'SHARE')) {
         b = acc.locals.filter(function (q) { return q.bandId === ln.toId; })[0];
@@ -737,9 +1138,17 @@ SB.module('Night', function (SB) {
       else { lb = acc.locals.filter(function (z) { return z.bandId === q.bandId; })[0]; if (lb) lb.amount += u; else acc.locals.push({ bandId: q.bandId, amount: u }); }
     });
     if (f.upSum > 0) acc.playerCosts.push({ label: SETTLE_WORDS.UPFRONT, amount: f.upSum });
+    /* round 3: what the player chose to give the bands beyond the usual split (0 at the usual split or under it), for the band
+     * lane; per band, the dollars over what it was owed (its agreed money and its share by the deal); and what came out of the
+     * player's own pocket to cover a gap, so the one receipt (F8) can be read back from these accounts */
+    var over = overOf(state, show, f, paidTo);
+    acc.overBy = over.by; acc.overByBand = over.band;
+    acc.pocket = Math.max(0, Math.round(num(f.pocket, 0)));
     night.accounts = acc;
     /* spec 15 section 9: each local against what it expected (C.SETTLE) */
     var expects = settleExpectations(state, show, f, paidTo, records);
+    /* round 4 (G28): the Name and Word moves the settle itself made (a gap covered, a band asked to give), kept for the You page's causes */
+    night.moved = records.filter(function (x) { return x && (x.t === 'NAME' || x.t === 'WORD'); }).map(function (x) { return { t: x.t, k: x.k, from: x.from, to: x.to }; });
     night.settled = { keep: f.keep, playerNet: f.playerNet, pocket: f.pocket, short: f.short || f.unpaid > 0, chosen: f.chosen, door: f.gross, hat: f.hat, paidTo: paidTo, expects: expects,
                       agreed: !f.short && !(f.unpaid > 0) && (!f.chosen || f.chosen === 'POCKET' || f.chosen === 'HAT') };
     /* the lesson of how the gap was covered, picked and counted once, here (13-real-booking, part 1) */
@@ -800,7 +1209,9 @@ SB.module('Night', function (SB) {
     push(records, step.records);
     while (step.stop && step.stop.kind === 'DECISION' && guard++ < 24) {
       dec = step.stop.decision; opt = null;
-      for (i = 0; i < dec.options.length; i++) if (dec.options[i].enabled !== false) { opt = dec.options[i]; break; }
+      /* the first open answer; a bet (round 3: an option marked `bet`) is never taken on the player's behalf while another is open */
+      for (i = 0; i < dec.options.length; i++) if (dec.options[i].enabled !== false && !dec.options[i].bet) { opt = dec.options[i]; break; }
+      if (!opt) for (i = 0; i < dec.options.length; i++) if (dec.options[i].enabled !== false) { opt = dec.options[i]; break; }
       if (!opt) opt = dec.options[0];
       if (!opt) SB.fail('Night.auto', 'decision ' + dec.id + ' has no options');
       step = next(state, showId, { decisionId: dec.id, optionId: opt.id });
@@ -893,7 +1304,40 @@ SB.module('Night', function (SB) {
     return { you: { name: num(P.name, 0), word: num(state.town && state.town.word, 0), regulars: num(state.regulars && state.regulars.total, 0),
                     followers: num(P.followers, 0), vibe: typeof P.vibe === 'number' ? P.vibe : V.start, stress: num(P.stress, 0),
                     cash: Math.round(num(M.fund, 0) + num(M.bank, 0)) },
-             bands: bands, room: { rel: room && has('Rooms', 'rel') ? num(SB.Rooms.rel(state, room.id).value, 0) : 0 } };
+             bands: bands, room: { rel: room && has('Rooms', 'rel') ? num(SB.Rooms.rel(state, room.id).value, 0) : 0 },
+             /* round 4 (G28): the stress the log holds by cause, so what moved the bar in between can be named */
+             stressByK: stressByK(P) };
+  }
+  function stressByK(P) {
+    var by = {};
+    ((P && P.stressLog) || EMPTY).forEach(function (e) { if (e && typeof e.k === 'string') by[e.k] = Math.round((num(by[e.k], 0) + num(e.d, 0)) * 100) / 100; });
+    return by;
+  }
+  /* round 4 (G28): what moved the You page's bars between the start of the night and its end, as the game logged it, biggest first:
+   *   result.deltas.why = { stress: [{ k, d }] | null, name: [{ k, d, beat? }], word: [{ k, d }] }
+   *   stress   the stress log's causes (SB.Enums.STRESS keys) that changed since night.begin; null for a night begun before this was kept
+   *   name     the Name records of the night (k: BEAT, CLEAN, ...); word  the Word records of the night (k: HOSTED, ...)
+   * SB.Ratings.you() turns these into bar.whyKey / bar.whyD. A cause is only listed when the game recorded it. */
+  function whyOf(state, before, moved) {
+    var now = stressByK(state.player), was = before && before.stressByK, out = { stress: null, name: [], word: [] }, ks, k;
+    if (was && typeof was === 'object') {
+      out.stress = [];
+      ks = Object.keys(now); Object.keys(was).forEach(function (x) { if (ks.indexOf(x) < 0) ks.push(x); });
+      for (k = 0; k < ks.length; k++) {
+        var d = Math.round((num(now[ks[k]], 0) - num(was[ks[k]], 0)) * 100) / 100;
+        if (d !== 0) out.stress.push({ k: ks[k], d: d });
+      }
+      out.stress.sort(function (a, b) { return Math.abs(b.d) - Math.abs(a.d); });
+    }
+    moved.forEach(function (r) {
+      var d = Math.round((num(r.to, 0) - num(r.from, 0)) * 100) / 100, kind = r.t === 'NAME' ? 'name' : (r.t === 'WORD' ? 'word' : null), e;
+      if (!kind || !r.k || d === 0) return;
+      e = { k: r.k, d: d }; if (typeof r.beat === 'number') e.beat = r.beat;
+      out[kind].push(e);
+    });
+    out.name.sort(function (a, b) { return Math.abs(b.d) - Math.abs(a.d); });
+    out.word.sort(function (a, b) { return Math.abs(b.d) - Math.abs(a.d); });
+    return out;
   }
   function r1(x) { return Math.round(num(x, 0) * 10) / 10; }
   /* result.deltas = { you:{ name, word, regulars, followers, vibe, stress, cash: [before, after] }, bands:[{ bandId, trust, pull, why:[key], rub }], room:{ rel } } */
@@ -950,7 +1394,10 @@ SB.module('Night', function (SB) {
     /* 3. learning, and the Call's record */
     learnedAll = has('Notebook', 'learnFromShow') ? (SB.Notebook.learnFromShow(state, showId) || []) : [];
     learned = (fb.learned || []).concat(learnedAll.slice(0, LEARNED_MAX));
-    if (has('Notebook', 'recordCall')) SB.Notebook.recordCall(state, { showId: showId, lo: call.lo, hi: call.hi, heads: heads, inside: inside, week: SB.time.week(show.day) });
+    /* round 3 (Q7): the player's own call of the night (LIGHT / ABOUT / PACKED), judged against the forecast's range */
+    var doorCall = judgeCall(night, heads, call), clicker = clickerOf(state, show, out);
+    if (has('Notebook', 'recordCall')) SB.Notebook.recordCall(state, { showId: showId, lo: call.lo, hi: call.hi, heads: heads, inside: inside, week: SB.time.week(show.day),
+                                                                       said: doorCall ? doorCall.said : null, right: doorCall ? doorCall.right : null });
     /* 4. the world */
     if (has('Bands', 'afterShow')) push(world, SB.Bands.afterShow(state, show, out, host.scores));
     if (has('Crowd', 'afterShow')) push(world, SB.Crowd.afterShow(state, show, out, verdict));
@@ -991,14 +1438,22 @@ SB.module('Night', function (SB) {
       par: { heads: par.heads, q: par.q, byGen: (par.byGen || EMPTY).slice() }, call: { lo: call.lo, hi: call.hi, mid: call.mid, unknowns: SB.util.copy(call.unknowns || []), inside: inside,
               /* how many wanted in against what the room holds (Forecast.callOf): the ratings say "about N wanted in, the room holds M" */
               wanted: call.wanted ? SB.util.copy(call.wanted) : null, cap: call.cap == null ? null : call.cap, full: !!call.full },
-      beat: Math.round(beat * 100) / 100, door: { gross: out.gross, hat: num(settled.hat, out.hat), price: show.door ? num(show.door.price, 0) : 0, leak: out.leak },
+      beat: Math.round(beat * 100) / 100, door: { gross: out.gross, hat: num(settled.hat, out.hat), price: show.door ? num(show.door.price, 0) : 0, leak: out.leak,
+              sale: show.door && !show.door.donation ? Math.round(num(out.paid, 0) * Math.max(0, num(show.door.price, 0))) : 0,
+              slipped: show.door && !show.door.donation ? Math.max(0, Math.round(num(out.paid, 0) * Math.max(0, num(show.door.price, 0))) - num(out.gross, 0)) : 0,
+              theft: Math.max(0, Math.min(num(night.theft, 0), num(out.gross, 0) + num(out.hat, 0))) },
       short: !!settled.short,   // somebody was not paid in full: the recap lines ask (js/ui/story.js afterFlags)
       accounts: night.accounts || (has('Money', 'showAccounts') ? SB.Money.showAccounts(state, showId) : null), playerNet: num(settled.playerNet,0),
       luck: fb.luck || [], incidents: incs.map(function (x) { return { kind: x.kind, text: line(state, 'feedback.incident.' + x.kind, {}), q: x.q }; }),
       choices: night.choices.slice(), ledger: fb.ledger || [], comments: fb.comments || [], learned: learned, verdictLine: fb.verdictLine || '',
       posts: { count: out.posts, lines: posts }, hostScores: host.scores, regulars: { won: 0, lost: 0 }, name: { from: name0, to: name0 }, word: { from: word0, to: word0 },
       followers: { from: fol0, to: num(P.followers, fol0) }, memory: { score: 0, wall: false, story: null }, thanked: null, demand: night.demand,
-      causes: (fb.causes || []).filter(function (x) { return Math.abs(x.d) >= 0.5; }).slice(0, 14).map(function (x) { return { cause: x.cause, d: x.d, hidden: x.hidden, ctx: x.ctx }; })
+      causes: (fb.causes || []).filter(function (x) { return Math.abs(x.d) >= 0.5; }).slice(0, 14).map(function (x) { return { cause: x.cause, d: x.d, hidden: x.hidden, ctx: x.ctx }; }),
+      /* round 3: the player's clicker beside the cash box's count (F9), their call of the night (Q7, null when they made none),
+       * and each set's stamp and line as the night gave them (B4 b) */
+      clicker: clicker, paidHeads: num(out.paid, 0), came: heads, roomPeak: roomPeak(state, show, out), clickerGap: num(out.paid, 0) - clicker.n, clickerMiss: Math.max(0, heads - clicker.n),
+      doorCall: doorCall, overCap: !!night.overCap,
+      setStamps: stampsOf(state, show, out)
     };
     /* the lessons and the what-ifs of this night, picked and counted once, from the causes just measured (13-real-booking) */
     if (has('IRL', 'pick')) SB.IRL.pick(state, showId, result);
@@ -1017,6 +1472,7 @@ SB.module('Night', function (SB) {
     result.name = { from: name0, to: num(P.name, name0) };
     /* spec 15 section 10: what moved, for the rating screens */
     result.deltas = deltasOf(state, show, before, settled);
+    result.deltas.why = whyOf(state, before, (night.moved || EMPTY).concat(world.filter(function (x) { return x && (x.t === 'NAME' || x.t === 'WORD'); })));
     /* 7. the show is played */
     show.status = 'PLAYED'; show.result = result; show.night = null;
     P.showsPlayed = num(P.showsPlayed, 0) + 1; P.lastShowWeek = SB.time.week(show.day);
@@ -1094,5 +1550,7 @@ SB.module('Night', function (SB) {
     return { heads: res.night.heads, q: res.night.q, byGen: res.night.byGen.slice(), hostScore: hs };
   }
 
-  return { begin: begin, next: next, settleView: settleView, settle: settle, auto: auto, finish: finish, resolveOther: resolveOther, asShow: asShow, figureAt: figureAt };
+  return { begin: begin, next: next, settleView: settleView, settle: settle, auto: auto, finish: finish, resolveOther: resolveOther, asShow: asShow, figureAt: figureAt,
+           /* round 3 */
+           receipt: receipt, firstClick: firstClick, setClicker: setClicker, callIt: callIt, callWindow: callWindow, stampOf: stampOf };
 });

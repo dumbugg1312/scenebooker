@@ -18,7 +18,7 @@
     none: 'Nobody has posted anything yet. After a show, the people who were there post about it here.',
     noneShow: 'Nobody has posted about this show yet.',
     likes: '{n} likes', like1: '1 like',
-    today: 'today', yesterday: 'yesterday',
+    today: 'today', yesterday: 'yesterday', showNight: '{dow} night',
     kind: { OLDHEAD: 'been around a while', OUTOFTOWN: 'from out of town', BAND: 'in a band on the bill', TOWN: '', SHOW: '' },
     fresh: 'NEW',
     clipSay: 'This post teaches something.',
@@ -39,6 +39,8 @@
     repostToastShow: 'Reposted. {n} more people follow you now, and your next show reaches a little further.',
     filed: 'FILED',
     repostedTag: 'REPOSTED',
+    regular: 'regular',
+    regularSay: '{name} is one of your regulars.',
     done: 'DONE · BACK TO THE DESK',
     doneSay: 'Done with the feed. Go back to the desk'
   };
@@ -57,9 +59,17 @@
   function num(v) { return typeof v === 'number' && isFinite(v); }
   function feedOk() { return !!(SB.Feed && typeof SB.Feed.list === 'function'); }
   function today(s) { return s && s.clock && num(s.clock.day) ? s.clock.day : 0; }
-  function whenOf(s, day) {
+  /* when a post went up. The posts written on the night of a show carry that night's name ("Thursday night") for as long as it is
+   * today or yesterday, so the feed after the show and the phone the next morning say the same word for the same posts
+   * (round 3 verify c: "today" on one, "yesterday" on the other). Anything else is today, yesterday or a date. */
+  function showNightOf(s, x) {
+    var sh = x && x.showId && s && s.shows ? s.shows[x.showId] : null;
+    return !!sh && num(sh.day) && sh.day === x.day;
+  }
+  function whenOf(s, day, x) {
     var d = today(s) - day;
     if (!num(day)) return '';
+    if (d <= 1 && showNightOf(s, x)) return L('showNight', { dow: safe(function () { return SB.time.fmt(day, 'dow'); }, '') }).replace(/^\s+/, '');
     if (d <= 0) return L('today');
     if (d === 1) return L('yesterday');
     return safe(function () { return SB.time.fmt(day, 'short'); }, '');
@@ -84,6 +94,17 @@
   function stepName(key) {
     var I = SB.Content && SB.Content.irl, st = SB.IRL && SB.IRL.step ? safe(function () { return SB.IRL.step(key); }, null) : null;
     return String((st && I && I.stepLabel && I.stepLabel[st]) || st || '').toUpperCase();
+  }
+  /* a named regular (SB.Crowd.named, round 3 B6): their entry, or null */
+  function regularOf(s, x) {
+    if (!x || !x.byId || !s || !SB.Crowd || typeof SB.Crowd.namedOf !== 'function') return null;
+    return safe(function () { return SB.Crowd.namedOf(s, x.byId); }, null);
+  }
+  /* their cut-out from the existing crowd pools, the same one every time (kept on the entry, or the same seeded pick) */
+  function regularPic(s, reg, w, ht) {
+    var id = reg.cut || (SB.Crowd.cutOf ? safe(function () { return SB.Crowd.cutOf(s, reg.personId); }, null) : null);
+    if (!id || !Kt().photo) return null;
+    return safe(function () { return Kt().photo({ id: id, w: w, h: ht, paper: 'bone', seed: 'reg:' + reg.personId, cls: 'fd-regpic' }); }, null);
   }
   function clipArt() {
     return h('span', { class: 'fd-clip', aria: { hidden: 'true' },
@@ -144,9 +165,10 @@
 
     /* a post in the list: a torn scrap, pressed to open */
     function postButton(s, x, i) {
-      var who = whoMark(s, x), kind = x.kind && hasL('kind.' + x.kind) ? L('kind.' + x.kind) : '', when = whenOf(s, x.day), isNew = readN0 !== null && num(x.n) && x.n > readN0,
+      var reg = regularOf(s, x), who = whoMark(s, x, reg), kind = x.kind && hasL('kind.' + x.kind) ? L('kind.' + x.kind) : '', when = whenOf(s, x.day, x), isNew = readN0 !== null && num(x.n) && x.n > readN0,
           filed = x.filed !== null && x.filed !== undefined, say;
       say = L('postSay', { handle: '@' + (x.handle || ''), when: when, body: x.body || '', likes: likesOf(x.likes) }) +
+            (reg ? ' ' + L('regularSay', { name: nameOf(s, reg.personId) }) : '') +
             (x.lessonKey ? ' ' + (filed ? L('filedSay') : L('clipSay')) : '');
       return h('button', { type: 'button', class: 'fd-post pz-hl fd-paper--' + PAPERS[i % PAPERS.length] + (x.lessonKey ? ' has-lesson' : '') + (filed ? ' is-filed' : '') + (x.showId ? ' is-show' : ''),
                            style: { '--fd-rot': ((i % 3) - 1) * 0.6 + 'deg' }, aria: { label: say }, data: { fk: 'feed-post-' + x.id, tut: 'feed-post', 'tut-ref': String(x.id) },
@@ -155,6 +177,7 @@
         h('span', { class: 'fd-head', aria: { hidden: 'true' } }, [
           who,
           h('span', { class: 'fd-handle', text: '@' + (x.handle || '') }),
+          reg ? h('span', { class: 'fd-reg', text: L('regular') }) : null,
           kind ? h('span', { class: 'fd-kind', text: kind }) : null,
           h('span', { class: 'fd-when', text: when }),
           isNew ? h('span', { class: 'fd-new', text: L('fresh') }) : null
@@ -167,8 +190,11 @@
         ])
       ]);
     }
-    function whoMark(s, x) {
-      var C = SB.UI.C, person = x.byId && s && s.people ? s.people[x.byId] : null, band = !person && x.byId && s && s.bands ? s.bands[x.byId] : null;
+    function nameOf(s, pid) { var q = s && s.people ? s.people[pid] : null; return (q && (q.first || q.nick)) || ''; }
+    function whoMark(s, x, reg) {
+      var C = SB.UI.C, person = x.byId && s && s.people ? s.people[x.byId] : null, band = !person && x.byId && s && s.bands ? s.bands[x.byId] : null, pic;
+      if (reg === undefined) reg = regularOf(s, x);
+      if (reg && (pic = regularPic(s, reg, 34, 40))) return h('span', { class: 'fd-who fd-who--reg' }, [pic]);
       if (person && C && C.PersonStamp) return h('span', { class: 'fd-who' }, safe(function () { return C.PersonStamp({ person: person, size: 30 }); }, null));
       if (band && C && C.BandMark) return h('span', { class: 'fd-who' }, safe(function () { return C.BandMark({ band: band, size: 30 }); }, null));
       return h('span', { class: 'fd-who fd-ini', text: String(x.handle || '?').charAt(0).toUpperCase() });
@@ -182,8 +208,9 @@
       parts.push(h('article', { class: 'fd-big fd-paper--white' + (x.lessonKey ? ' has-lesson' : '') }, [
         x.lessonKey ? clipArt() : null,
         h('header', { class: 'fd-head' }, [whoMark(s, x), h('span', { class: 'fd-handle', text: '@' + (x.handle || '') }),
+          regularOf(s, x) ? h('span', { class: 'fd-reg', text: L('regular') }) : null,
           x.kind && hasL('kind.' + x.kind) && L('kind.' + x.kind) ? h('span', { class: 'fd-kind', text: L('kind.' + x.kind) }) : null,
-          h('span', { class: 'fd-when', text: whenOf(s, x.day) })]),
+          h('span', { class: 'fd-when', text: whenOf(s, x.day, x) })]),
         h('p', { class: 'fd-body', text: x.body || '' }),
         h('p', { class: 'fd-meta' }, [h('span', { class: 'fd-likes', text: likesOf(x.likes) })]),
         stamp
@@ -235,6 +262,7 @@
   }
 
   SB.UI.feedView = feedView;
+  SB.UI.feedWhen = whenOf;                                 // the day word of a post, for the tests
   /* the route is held in the phone: it is the phone's own screen on THE FEED tab (header band, MESSAGES and THE FEED tabs),
      not a bare column. The phone is js/ui/screens/inbox.js; MESSAGES there goes to the inbox route. */
   SB.UI.screen('feed', { rail: null, title: 'ui.feed.title', full: false, mount: function (root, params) {

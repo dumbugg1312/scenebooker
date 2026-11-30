@@ -102,6 +102,10 @@ body.sy-guiding .sb-toasts { bottom: calc((100vh - var(--u) * 1000) / 2 + var(--
   padding: calc(var(--p) * 16) calc(var(--p) * 18) calc(var(--p) * 16) calc(var(--p) * 16); color: var(--toner);
   transform: translate(calc(-50% + var(--dx, 0)), calc(-50% + var(--dy, 0))) rotate(var(--tilt, 0deg));
 }
+/* the card is a note laid on the desk, not a layer over it (round 4 recheck, R4): it lands over the to-do list and the clock, so a
+   press must go through it to whatever is under it. Only its own button takes a press. */
+.sy-card.pz-paper, .sy-card-leaving.pz-paper { pointer-events: none; }
+.sy-card-go { pointer-events: auto; }
 .sy-card-pic { flex: none; display: block; transform: rotate(-4deg); filter: drop-shadow(var(--sh-s) 0 rgba(0, 0, 0, .55)); }
 .sy-card-pic canvas { display: block; }
 .sy-card-words { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--p) * 6); min-width: 0; }
@@ -113,6 +117,9 @@ body.sy-guiding .sb-toasts { bottom: calc((100vh - var(--u) * 1000) / 2 + var(--
   font: 400 calc(var(--fs) * 13)/1 var(--f-gothic); letter-spacing: .12em; text-transform: uppercase; transform: rotate(-1.2deg);
 }
 .sy-card-go:hover { --paper: var(--toner-mid); }
+.sy-card-near { display: flex; flex-direction: column; gap: calc(var(--p) * 3); margin-top: calc(var(--p) * 4); }
+.sy-card-near-h { margin: 0; font: 400 calc(var(--fs) * 11)/1 var(--f-gothic); letter-spacing: .14em; text-transform: uppercase; color: var(--toner-mid); }
+.sy-card-near-row { margin: 0; font: 400 calc(var(--fs) * 12.5)/1.35 var(--f-type); color: var(--toner); }
 
 /* ---------- the recap card after the guided first show (spec 14): a typed sheet in the dialog card, the pay-out as a column ---------- */
 .sy-recap { display: flex; flex-direction: column; align-items: stretch; gap: calc(var(--p) * 8); padding: calc(var(--p) * 14); color: var(--toner); font: 400 calc(var(--fs) * 15)/1.4 var(--f-type); }

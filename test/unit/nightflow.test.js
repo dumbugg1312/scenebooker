@@ -203,4 +203,132 @@ module.exports = function (t) {
     t.ok(Array.isArray(d.room.rel) && d.room.rel.length === 2, 'room.rel is [before, after]');
     t.ok(d.you.cash[1] !== d.you.cash[0], 'the cash moved');
   });
+
+  /* round 4 (G17): "stuck on Go watch a set. Pressing Watch, Hand over the cash box, and Stay on the door all leave me on the same card".
+   * WATCH_THE_DOOR is forced to be the night's one stop on three bills (the touring band alone, a three-band bill from which a band
+   * dropped after its yes, the golden bill), and each of its options is pressed on a fresh night: every answer must move the night on. */
+  H.section(t, 'a night card that will not move (WATCH_THE_DOOR)', () => {
+    const real = SB.Director.nightStops;
+    function onlyWatch(state, showId) {
+      const show = state.shows[showId], ev = SB.Content.events.filter(e => e.id === 'WATCH_THE_DOOR')[0];
+      const id = SB.util.newId(state, 'd');
+      state.director = state.director || {}; state.director.live = state.director.live || {};
+      state.director.live[id] = { eventId: ev.id, bind: {}, showId: showId };
+      const slots = show.bill.slots, tsl = slots.filter(q => q.role === 'TOURING')[0] || slots[slots.length - 1];
+      const mins = 20 * 60 + (tsl ? 10 : 0);
+      return { id: id, kind: 'NIGHT_STOP', eventId: ev.id, showId: showId, day: show.day, half: 'NIGHT', at: mins, tier: ev.tier,
+               title: ev.title, body: ev.body, options: ev.options.map(o => ({ id: o.id, label: o.label, likely: o.likely, costs: [], enabled: true, why: null })) };
+    }
+    const CASES = {
+      'the touring band alone': g => { g.show.bill.slots = g.show.bill.slots.filter(q => q.role === 'TOURING'); },
+      'a band dropped after its yes': g => { const r = SB.Shows.dropBand(g.state, 's1', g.show.bill.slots[0].bandId, 'BAND'); if (!r || r.ok === false) throw new Error('the drop did not go'); },
+      'the golden bill': () => {}
+    };
+    Object.keys(CASES).forEach(name => {
+      ['GO_WATCH', 'STAY_PUT'].forEach(opt => {
+        const f = build(CASES[name]);
+        SB.Director.nightStops = (st, id) => [onlyWatch(st, id)];
+        let step, threw = null, next = null;
+        try {
+          step = SB.Night.begin(f.state, 's1');
+          t.ok(step.stop && step.stop.kind === 'DECISION' && step.stop.decision.eventId === 'WATCH_THE_DOOR', name + ': the night stops on the watch-a-set card');
+          t.ok(step.stop.decision.at !== null, name + ': the card is placed in the night');
+          const dec = step.stop.decision;
+          next = SB.Night.next(f.state, 's1', { decisionId: dec.id, optionId: opt });
+          t.ok(next && next.stop && !(next.stop.kind === 'DECISION' && next.stop.decision.id === dec.id), name + ' / ' + opt + ': the night moves on from the card');
+          t.ok(next.stop.kind === 'SETTLE' || next.stop.kind === 'DECISION', name + ' / ' + opt + ': it stops at the settle, or at another card');
+          t.ok(f.state.shows.s1.night.ended || next.stop.kind === 'DECISION', name + ' / ' + opt + ': the night ended');
+          t.ok(f.state.shows.s1.night.choices.some(c => c.optionId === opt), name + ' / ' + opt + ': the answer is kept');
+        } catch (e) { threw = e; } finally { SB.Director.nightStops = real; }
+        t.eq(threw && threw.message, null, name + ' / ' + opt + ': pressing it does not refuse');
+        if (!threw && next && next.stop.kind === 'SETTLE') {
+          const sv = SB.Night.settleView(f.state, 's1');
+          t.ok(sv && sv.rows && sv.rows.length >= 1, name + ' / ' + opt + ': the settle has rows');
+          t.ok(SB.Night.settle(f.state, 's1', {}).ok, name + ' / ' + opt + ': and settles');
+          t.eq(f.state.shows.s1.status, 'PLAYED', name + ' / ' + opt + ': the show is played');
+        }
+      });
+    });
+    /* nothing but dropped bands left: the night still runs, to a settle, with no empty set it waits on */
+    const lone = build(g => { g.show.bill.slots = g.show.bill.slots.filter(q => q.role === 'TOURING'); });
+    const st = SB.Night.auto(lone.state, 's1', { untilSettle: true });
+    t.ok(lone.show.night && lone.show.night.ended, 'a one-band night runs to its end');
+    t.eq(lone.show.night.outcome.sets.length, 1, 'one set for one band, and no empty set after it');
+    const gone = build(g => { SB.Shows.dropBand(g.state, 's1', g.show.bill.slots[0].bandId, 'BAND'); });
+    SB.Night.auto(gone.state, 's1', { untilSettle: true });
+    t.eq(gone.show.night.outcome.sets.length, 2, 'a band dropped after its yes leaves two sets, none of them empty');
+    t.ok(gone.show.night.outcome.sets.every(s => s.bandId), 'every set has a band');
+    /* a night reloaded from a save, on the card, moves on when it is answered */
+    ['GO_WATCH', 'STAY_PUT'].forEach(opt => {
+      const f = build(g => { g.show.bill.slots = g.show.bill.slots.filter(q => q.role === 'TOURING'); });
+      SB.Director.nightStops = (st, id) => [onlyWatch(st, id)];
+      let step;
+      try { step = SB.Night.begin(f.state, 's1'); } finally { SB.Director.nightStops = real; }
+      const copy = JSON.parse(JSON.stringify(f.state)), dec = copy.shows.s1.night.at.decision;
+      t.eq(SB.Night.begin(copy, 's1').stop.decision.id, dec.id, 'a reloaded night gives the same card back');
+      const r = SB.Night.next(copy, 's1', { decisionId: dec.id, optionId: opt });
+      t.ok(r.stop.kind === 'SETTLE' && copy.shows.s1.night.ended, 'reloaded, ' + opt + ' moves the night on to the settle');
+    });
+    /* every real stop of every real night, each option in turn, advances (the unforced nights) */
+    [0, 1, 2].forEach(k => {
+      const f = build(g => { g.state.seed = String(g.state.seed) + ':w' + k; g.state.rng.streams = {}; });
+      let step = SB.Night.begin(f.state, 's1'), guard = 0;
+      while (step.stop && step.stop.kind === 'DECISION' && guard++ < 30) {
+        const d = step.stop.decision, o = d.options[k % d.options.length];
+        step = SB.Night.next(f.state, 's1', { decisionId: d.id, optionId: o.id });
+        t.ok(!(step.stop.kind === 'DECISION' && step.stop.decision.id === d.id), 'pick ' + k + ': "' + d.eventId + '" moves on');
+      }
+      t.ok(guard < 30, 'pick ' + k + ': the night does not loop');
+    });
+  });
+
+  /* round 4 (G28): the You page's bars know their causes, from what the night really logged */
+  H.section(t, 'the You page knows its causes', () => {
+    const youOf = f => SB.Ratings.build(f.state, 's1').screens.filter(x => x.id === 'YOU')[0];
+    const f = toSettle(g => { g.state.money.fund += 1000; });
+    SB.Night.settle(f.state, 's1', { pay: {} });
+    const y = youOf(f), why = f.show.result.deltas.why;
+    t.ok(why && Array.isArray(why.stress) && Array.isArray(why.name) && Array.isArray(why.word), 'result.deltas.why keeps the causes by bar');
+    t.ok(y.bars.every(b => 'whyKey' in b && 'whyD' in b), 'every bar has a whyKey and a whyD');
+    const moved = y.bars.filter(b => b.whyKey !== null);
+    t.ok(moved.length >= 1, 'at least one bar names its cause (' + moved.map(b => b.k + ':' + b.whyKey).join(' ') + ')');
+    y.bars.forEach(b => {
+      const list = SB.Ratings.WHY_KEYS[b.k] || [];
+      t.ok(b.whyKey === null || list.indexOf(b.whyKey) >= 0, b.k + ': whyKey ' + b.whyKey + ' is one of the listed keys');
+      t.ok(b.whyKey === null || (typeof b.whyD === 'number' && b.to !== b.from), b.k + ': a cause only on a bar that moved, with its size');
+      if (!['name', 'word', 'stress'].includes(b.k)) t.eq(b.whyKey, null, b.k + ': no cause is kept for this bar');
+    });
+    const st = y.bars.filter(b => b.k === 'stress')[0];
+    t.ok(st.to > st.from, 'stress rose over the show (' + st.from + ' to ' + st.to + ')');
+    t.eq(st.whyKey, 'RAN_SHOW', 'the biggest rise is running the show');
+    t.eq(st.whyD, SB.Config.STRESS.UP.RAN_SHOW, 'and it is that big');
+    /* running past the night's hours */
+    const g = build(h => { h.state.money.fund += 1000; });
+    SB.Night.begin(g.state, 's1');
+    SB.Stress.add(g.state, SB.Config.STRESS.UP.OVERTIME * 2, 'OVERTIME');
+    SB.Night.auto(g.state, 's1', { untilSettle: true });
+    SB.Night.settle(g.state, 's1', { pay: {} });
+    const sg = youOf(g).bars.filter(b => b.k === 'stress')[0];
+    t.eq(sg.whyKey, 'OVERTIME', 'a night with hours run past gives stress the cause OVERTIME');
+    t.eq(sg.whyD, SB.Config.STRESS.UP.OVERTIME * 2, 'and its size');
+    /* a bar that did not move has no cause; a night begun before the log was read has none for stress */
+    const old = build(h => { h.state.money.fund += 1000; });
+    SB.Night.begin(old.state, 's1'); delete old.state.shows.s1.night.before.stressByK;
+    SB.Night.auto(old.state, 's1', { untilSettle: true }); SB.Night.settle(old.state, 's1', { pay: {} });
+    t.eq(old.show.result.deltas.why.stress, null, 'a night begun without the log kept has no stress causes');
+    t.eq(youOf(old).bars.filter(b => b.k === 'stress')[0].whyKey, null, 'and the bar says nothing');
+    const none = JSON.parse(JSON.stringify(f.state)); delete none.shows.s1.result.deltas.why;
+    t.ok(SB.Ratings.build(none, 's1').screens.filter(x => x.id === 'YOU')[0].bars.every(b => b.whyKey === null), 'a result from before the causes were kept names none');
+    /* a name that fell on a crowd under the usual */
+    const small = JSON.parse(JSON.stringify(f.state)), r = small.shows.s1.result;
+    r.vsPar = 'UNDER'; r.deltas.you.name = [30, 28]; r.deltas.why.name = [{ k: 'BEAT', d: -2, beat: -.3 }];
+    t.eq(SB.Ratings.build(small, 's1').screens.filter(x => x.id === 'YOU')[0].bars.filter(b => b.k === 'name')[0].whyKey, 'SMALL_SHOW', 'a fall on a small crowd is SMALL_SHOW');
+    r.vsPar = 'OVER'; r.deltas.you.name = [30, 32]; r.deltas.why.name = [{ k: 'BEAT', d: 2, beat: .3 }];
+    t.eq(SB.Ratings.build(small, 's1').screens.filter(x => x.id === 'YOU')[0].bars.filter(b => b.k === 'name')[0].whyKey, 'GOOD_SHOW', 'a rise on a big crowd is GOOD_SHOW');
+    r.vsPar = 'OVER'; r.deltas.you.name = [30, 28]; r.deltas.why.name = [{ k: 'BEAT', d: -2, beat: -.3 }];
+    t.eq(SB.Ratings.build(small, 's1').screens.filter(x => x.id === 'YOU')[0].bars.filter(b => b.k === 'name')[0].whyKey, null, 'a fall the crowd does not explain says nothing');
+    r.deltas.you.name = [30, 29]; r.deltas.why.name = [{ k: 'IDLE', d: -1 }];
+    t.eq(SB.Ratings.build(small, 's1').screens.filter(x => x.id === 'YOU')[0].bars.filter(b => b.k === 'name')[0].whyKey, 'DECAY', 'the idle drift is DECAY');
+    t.eq(H.jsonIssues(f.state, 3), [], 'the state stays JSON-safe');
+  });
 };

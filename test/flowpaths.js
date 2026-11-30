@@ -6,8 +6,12 @@
  *   4. a second show booked by the player with the walkthrough off: request, vet, room dates, take, tell the band, the
  *      notebook's show page, the asks, the flyer, the to-do list, the night, the pay sheet, the ratings, the feed; PLAYED
  *   5. the end of the week: CLOSE THE WEEK on the clock, the week's page, the next week
- *   6. the pay sheet's tour ('pay' in js/content/tours.js) comes up the first time the pay sheet shows, by the tour's
- *      own timer (js/ui/tour.js tick), the way it does in a browser
+ *   6. nothing comes up in front of the night, the pay sheet or the ratings (js/ui/tour.js: the door, the settle and the
+ *      ratings have one card, 'aftershow' in js/content/tours.js, on the desk after the show), by the tour's own timer
+ *      (js/ui/tour.js tick), the way it does in a browser
+ *   7. round 4 (Q3, G5): the tours block nothing. Paths 1 to 5 are played with whatever tour card is due left up: no path
+ *      presses NEXT or SKIP THE TOUR, every press is checked to reach its control exactly once, and the end of the last
+ *      path checks that presses really were made under a card and that every tour left up ended by itself (toursCheck)
  * Engine calls only set up states that are hard to reach (a band's hidden bad news, a planted trouble, a fresh request);
  * every step under test is a press on the screen's own button (data-fk / data-tut).
  *
@@ -51,34 +55,62 @@
       return e ? ((e.getAttribute('data-tut') ? 't=' + e.getAttribute('data-tut') + (e.getAttribute('data-tut-ref') ? '/' + e.getAttribute('data-tut-ref') : '') : '') ||
                   (e.getAttribute('data-fk') ? 'f=' + e.getAttribute('data-fk') : '') || (e.getAttribute('data-obj') ? 'desk ' + e.getAttribute('data-obj') : '') || String(e.className)) : 'nothing';
     }
-    /* press a real, enabled, shown control */
+    /* press a real, enabled, shown control. Round 4: a tour card may be up when it is pressed (tours() below leaves it up):
+       the press must reach the control all the same, so every press is watched on its way to the page */
     function press(x, what) {
-      var e = typeof x === 'string' ? live(x) : x;
+      var e = typeof x === 'string' ? live(x) : x, under = cardUp(), got = 0, hear = function () { got++; };
       if (!e) fail('nothing to press for ' + (what || x));
       if (e.disabled) fail(describe(e) + ' is disabled (' + (what || '') + ')' + (e.textContent ? ': "' + String(e.textContent).replace(/\s+/g, ' ').trim().slice(0, 120) + '"' : ''));
       if (!shown(e)) fail(describe(e) + ' is not shown (' + (what || '') + ')');
-      pressed.push(describe(e)); e.click(); flush(); tours();
+      if (e.closest && e.closest('.tr')) fail(describe(e) + ' is part of a tour card (' + (what || '') + '): the paths press the page, never the card');
+      e.addEventListener('click', hear);
+      pressed.push(describe(e)); e.click();
+      e.removeEventListener('click', hear);
+      if (got !== 1) fail('the press on ' + describe(e) + ' reached it ' + got + ' times' + (under ? ' with the tour card "' + under + '" up' : ''));
+      if (under) { ctx.underCard = (ctx.underCard || 0) + 1; if (underSeen.indexOf(under) < 0) underSeen.push(under); }
+      flush(); tours();
       return e;
     }
     function fk(v) { return '[data-fk="' + v + '"]'; }
     function tut(n, ref) { return '[data-tut="' + n + '"]' + (ref ? '[data-tut-ref="' + ref + '"]' : ''); }
     function hit(id) { return '#desk .dk-hit[data-obj="' + id + '"]'; }
 
-    /* the cutscenes and the tours that come up on the way are let through (the tours are played by the walkthrough test;
-       here they are put away with SKIP THE TOUR, except the pay tour, which path 6 watches for) */
-    var tourSeen = [];
+    /* The cutscenes that come up on the way are let through. The tours (round 4, Q3 and G5) are no longer put away: a tour
+       card sits beside the work and blocks nothing, so the paths play straight on with it up, the way a player in a hurry
+       does. Nothing here presses NEXT or SKIP THE TOUR. The tour's own timer runs, as in a browser (a tick with the clock
+       moved on after every press), so a tour that is due comes up, a card whose part was pressed moves on, and one whose
+       part has gone is passed over. The cards themselves are read by the walkthrough test; path 6 watches that none comes
+       up in front of the show night, and toursCheck() at the end that no press was lost. */
+    var tourSeen = [], underSeen = [];
     function T() { return SB.UI.tour; }
+    function cardUp() { var r = q('.tr'); return T().active() && r && !r.hidden ? (r.getAttribute('aria-label') || '?') : null; }
     function cuts() { for (var i = 0; i < 12 && q('.cs-root'); i++) { var b = q('.cs-root .cs-skip'); if (!b) fail('a cutscene with no skip'); b.click(); flush(); } }
     function tours() {
       var i, id;
       cuts();
-      for (i = 0; i < 6; i++) {
-        if (!T().active()) { T().maybe(); if (env.later) env.later(900); T().maybe(); }
-        if (!T().active()) return;
-        id = (q('.tr') && q('.tr').getAttribute('aria-label')) || '?';
-        tourSeen.push(id);
-        q('.tr [data-tut="tour-skip"]').click(); flush();
-      }
+      if (T().active() && env.tick) { if (env.later) env.later(400); env.tick(); }       // the tour keeps up with the screen
+      if (!T().active()) { T().maybe(); if (env.later) env.later(900); T().maybe(); }      // one that is due settles and starts
+      id = cardUp();
+      if (id && tourSeen[tourSeen.length - 1] !== id) tourSeen.push(id);
+      /* a card never blocks: no layer over the page, and the keyboard stays where it was */
+      if (q('.tr-block')) fail('a tour put a blocking layer over the page');
+      if (id && d.activeElement && d.activeElement.closest && d.activeElement.closest('.tr')) fail('the tour card "' + id + '" took the keyboard');
+      if (id && (route() === 'night' || route() === 'ratings' || route() === 'feed')) ctx.inFront2 = (ctx.inFront2 || []).concat([route() + ': ' + id]);
+    }
+    /* round 4, at the end of the last path (it is not a phase of its own, so the count of phases stays what it was): the
+       paths were played with tour cards up, no press was lost, and a tour left up ends by itself once its screen has gone */
+    function toursCheck() {
+      var i, left;
+      if (!tourSeen.length) fail('tours: no tour came up on the paths, so nothing was played under a card');
+      if (!(ctx.underCard > 0)) fail('tours: no press was made with a tour card up (tours met: ' + tourSeen.join(', ') + ')');
+      if (ctx.inFront2 && ctx.inFront2.length) fail('tours: a card was up in front of the show night: ' + ctx.inFront2.join('; '));
+      toDesk();
+      for (i = 0; i < 40 && T().active(); i++) { if (cardUp()) { SB.UI.go('settings'); flush(); } if (env.later) env.later(400); env.tick(); }
+      left = T().active() ? ((q('.tr') && q('.tr').getAttribute('aria-label')) || '?') : null;
+      if (left) fail('tours: "' + left + '" never ended by itself after its screen had gone');
+      if (q('.tr') || d.body.classList.contains('tr-on')) fail('tours: a card was left on the page');
+      ctx.toursLine = tourSeen.length + ' tour cards met on the paths, ' + ctx.underCard + ' presses made with a card up (' + underSeen.length + ' different cards), none lost';
+      if (root.process && root.process.versions && root.process.versions.node) console.log('  ' + ctx.toursLine);
     }
     /* cards that come up over the screen: a decision note is the player's (path 2 answers BAND_DROPS on its own) */
     function cards() {
@@ -160,38 +192,48 @@
     var Pn = function (name, run, needed) { P.push({ name: name, run: run, needed: !!needed }); };
 
     /* ======================= the walkthrough first (test/tutorial-walk.js), path 6 watched inside it ======================= */
-    Pn('the guided first show, played by the tape (path 6 watches its pay sheet)', function () {
-      var walk = root.SBTutorialWalk(env), i, ph, n, got = null, why = [], realMaybe = T().maybe;
-      function payDue() { return T().util.due({ route: route(), has: function (s) { return !!q(s); }, deskReady: true }, T().seen) === 'pay'; }
+    Pn('the guided first show, played by the tape (path 6 watches its night, settle and ratings)', function () {
+      var walk = root.SBTutorialWalk(env), i, ph, n, k, goOrig = null, wasLabel;
+      function up() { return T().active() ? ((q('.tr') && q('.tr').getAttribute('aria-label')) || '?') : null; }
+      ctx.inFront = [];
       for (i = 0; i < walk.phases.length; i++) {
         ph = walk.phases[i];
-        /* through the door phase the walk's own nudge (SB.UI.tour.maybe) leaves the pay tour alone, so the timer is what starts it */
-        if (/^door/.test(ph.name)) T().maybe = function () { return payDue() ? null : realMaybe.apply(this, arguments); };
         if (/^settle/.test(ph.name)) {
-          T().maybe = realMaybe;
-          /* path 6: the pay sheet is up for the first time. The walk would start the tour itself (T.maybe with the clock moved);
-             here the tour's own timer runs, as in a browser, with the clock moving 350 ms a tick, before anything is pressed */
+          /* path 6: the pay sheet is up. Nothing comes up in front of it (the tour's own timer runs, as in a browser, with the
+             clock moving 350 ms a tick), and nothing comes up once everybody is paid, nor in front of the ratings the night
+             goes on to. The one card for the night is on the desk, after the show */
           if (!q('#main ' + tut('settle-sheet'))) fail('the pay sheet is not up at the settle');
-          if (T().seen('pay')) fail('the pay tour was marked seen before the first pay sheet');
           ctx.payFocus = !!(d.activeElement && d.activeElement.matches && d.activeElement.matches(tut('settle-pay')));
-          for (n = 0; n < 12 && !T().active(); n++) { if (env.later) env.later(350); env.tick(); why.push(T().util.due({ route: route(), has: function (s) { return !!q(s); }, deskReady: true }, T().seen) || 'none'); }
-          got = T().active() ? (q('.tr') && q('.tr').getAttribute('aria-label')) : null;
-          ctx.payTour = { up: T().active(), label: got, ticks: n, due: why.join(',') };
+          for (n = 0; n < 4; n++) { if (env.later) env.later(900); env.tick(); }
+          if (up()) { ctx.inFront.push('settle sheet: ' + up()); q('.tr [data-tut="tour-skip"]').click(); }
+          flush();
+          goOrig = SB.UI.go;
+          SB.UI.go = function (to) {
+            if ((to === 'ratings' || to === 'feed') && q('#main .nt-env.is-done') && !ctx.paidChecked) {
+              ctx.paidChecked = true;
+              for (k = 0; k < 6; k++) { if (env.later) env.later(900); env.tick(); }
+              if (up()) { ctx.inFront.push('paid sheet: ' + up()); q('.tr [data-tut="tour-skip"]').click(); flush(); }
+            }
+            return goOrig.apply(this, arguments);
+          };
         }
         flush(); ph.run();
+        if (goOrig) { SB.UI.go = goOrig; goOrig = null; }
       }
       ctx.walkLog = walk.log;
     }, true);
-    Pn('path 6: the pay tour comes up by itself the first time the pay sheet shows', function () {
-      var p = ctx.payTour;
-      if (!p) fail('the walkthrough never reached the pay sheet');
-      if (!p.up) fail('the pay tour did not come up by its own timer over ' + p.ticks + ' ticks (due each tick: ' + p.due + ')');
-      /* the sheet goes away with one press: its tour must not wait the settle time other screens get, and PAY EVERYBODY
-         must not hold the keyboard while it is read */
-      if (p.ticks > 1) fail('the pay tour took ' + p.ticks + ' ticks of its timer to come up: a quick press on PAY EVERYBODY gets there first');
+    Pn('path 6: no tour comes up in front of the night, the settle or the ratings', function () {
+      if (!ctx.paidChecked) fail('the walkthrough never paid the settle on a pay sheet');
+      if (ctx.inFront.length) fail('a tour came up in front of the show night: ' + ctx.inFront.join('; '));
       if (ctx.payFocus) fail('PAY EVERYBODY has the keyboard the moment the pay sheet shows');
-      if (!/settling up/i.test(p.label || '')) fail('the tour that came up on the pay sheet was "' + p.label + '", not the pay tour');
-      if (!T().seen('pay')) fail('the pay tour was not marked seen after it was played');
+      ['door', 'pay', 'ratings'].forEach(function (id) { if (SB.Content.tours.list[id]) fail('the ' + id + ' tour is back: its card belongs after the show'); });
+      /* round 4 (Q3, G5): the walkthrough read every tour it met. For the paths below every tour is made new again (the
+         save's record and the session's own memory), so each screen's tour comes up a second time and the paths are
+         played with its card up: nothing below presses NEXT or SKIP THE TOUR */
+      if (T().active()) T().stop();
+      SB.UI.act(function (s) { if (s.story) { s.story.tours = {}; s.story.noTours = false; } return { ok: true }; });
+      if (T().util.forget) T().util.forget(); else fail('SB.UI.tour.util.forget is gone: the paths cannot be played under the tours again');
+      ctx.toursReset = true;
     });
 
     /* ======================= path 4: a second show, the walkthrough over ======================= */
@@ -629,6 +671,8 @@
       if (!(sh.bill.slots || []).some(function (x) { return x.bandId === bid; })) fail('the flagged band is not on its bill (request ' + S().requests[rq].status + ')');
       if (!(SB.Vet.anywayRisk(S(), sh.id) > 0)) fail('the show with the flagged band carries no added risk');
       if (!(SB.Vet.weight(S(), bid) >= 2)) fail('the flagged band weighs nothing for the harm it could do');
+      /* round 4 (Q3, G5): all of the above was played with tour cards left up */
+      toursCheck();
     });
 
     return { phases: P, pressed: pressed, ctx: ctx };

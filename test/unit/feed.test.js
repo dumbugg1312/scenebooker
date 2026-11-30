@@ -46,6 +46,8 @@ module.exports = function (t) {
     const bodies = made.map(p => p.body);
     t.eq(new Set(bodies).size, bodies.length, 'no post said twice');
     t.ok(made.some(p => p.kind === 'BAND' && p.byId), 'a band on the bill posts');
+    t.ok(SB.Content.feed.band.THANKS_FED && made.filter(p => p.kind === 'BAND').every(p => SB.Content.feed.band.THANKS_FED.every(x => SB.text.render(x, { town: '', room: '' }).slice(0, 12) !== p.body.slice(0, 12))),
+         'nobody fed the bands, so no thanks for the food (F30: band.THANKS_FED)');
     const bp = made.filter(p => p.byId)[0];
     t.eq(SB.Feed.handleOf(st, bp.byId), bp.handle, 'a handle is stable per person');
     t.ok(JSON.stringify(st.rng.streams) !== streams0, 'drawn from the seeded streams');
@@ -55,6 +57,29 @@ module.exports = function (t) {
     // deterministic
     const g = handMade(), m2 = SB.Feed.afterShow(g.state, g.show.id);
     t.eq(m2.map(p => p.body + p.handle), made.map(p => p.body + p.handle), 'the same seed makes the same posts');
+  });
+
+  /* round 4 (G35): a plate is only handed over on a night the show fed the bands */
+  H.section(t, 'food thanks are only for a show that fed the bands', () => {
+    const FOOD = /food|plate|\bfed\b|meal|pasta|dinner|sandwich|burrito|snack|casserole/i;
+    function posts(fed) {
+      const f = handMade(), st = f.state, out = [];
+      f.show.prep = f.show.prep || {}; f.show.prep.food = fed ? f.show.day - 2 : null;
+      f.show.result.causes = [{ cause: 'HOSPITALITY', d: 6, hidden: false }, { cause: 'PAY', d: 4, hidden: false }];
+      f.show.result.hostScores = {}; f.show.bill.slots.forEach(s => { f.show.result.hostScores[s.bandId] = 0.5; });
+      for (let i = 0; i < 120; i++) {
+        st.feed = undefined;
+        SB.Feed.afterShow(st, f.show.id);
+        SB.Feed.list(st, {}).forEach(p => out.push(p));
+      }
+      return out;
+    }
+    const unfed = posts(false), fed = posts(true);
+    t.ok(unfed.length > 200, unfed.length + ' posts over many nights with no food given');
+    t.eq(unfed.filter(p => FOOD.test(p.body)).map(p => p.body).filter((x, i, a) => a.indexOf(x) === i), [], 'no post thanks anybody for food when the bands were not fed');
+    t.ok(fed.some(p => /fed|plate|pasta|meal|food/i.test(p.body)), 'a fed show can still be thanked for the food');
+    t.ok(fed.filter(p => p.cause === 'HOSPITALITY').every(p => !/no food/i.test(p.body)), 'and a fed show is never said to have had no food');
+    t.eq(SB.Feed.fedBands ? [SB.Feed.fedBands({ prep: { food: 0 } }), SB.Feed.fedBands({ prep: { food: null } }), SB.Feed.fedBands({ prep: { food: false } }), SB.Feed.fedBands({})] : 'n/a', SB.Feed.fedBands ? [true, false, false, false] : 'n/a', 'fedBands: the day it was done counts, nothing else does');
   });
 
   H.section(t, 'the morning after and the town', () => {
@@ -167,5 +192,25 @@ module.exports = function (t) {
     (res.irl.lessons || []).forEach(k => t.ok(made.some(p => p.lessonKey === k), k + ' is on a post'));
     const R = SB.Ratings.build(f.state, 's1');
     t.eq(R.screens.length, 6, 'six screens from a real night');
+  });
+
+  H.section(t, 'the day word of a show night\'s posts is the same on the feed after the show and on the phone next morning', () => {
+    const load = require('../load.js');
+    try { load.run('js/ui/components.js'); load.run('js/ui/screens/feed.js'); } catch (e) { t.fail('the feed screen file loads in Node: ' + e.message); return; }
+    const when = SB.UI.feedWhen;
+    t.ok(typeof when === 'function', 'the feed screen gives out its day word');
+    const f = handMade(), st = f.state, day = f.show.day;
+    SB.Feed.afterShow(st, f.show.id);
+    const x = st.feed.posts.find(p => p.showId === f.show.id && p.day === day);
+    t.ok(!!x, 'a post written on the night of the show');
+    st.clock.day = day;
+    const night = when(st, x.day, x);
+    st.clock.day = day + 1;
+    t.eq(when(st, x.day, x), night, 'the morning after says the same word as the night');
+    t.ok(/night$/.test(night) && night.toLowerCase().indexOf(SB.time.fmt(day, 'dow').toLowerCase()) === 0, 'and it names the night (' + night + ')');
+    st.clock.day = day + 3;
+    t.ok(when(st, x.day, x) !== night, 'a few days on it is a date');
+    st.clock.day = day + 1;
+    t.eq(when(st, day, { showId: null, day: day }), 'yesterday', 'a post not tied to a show says yesterday');
   });
 };

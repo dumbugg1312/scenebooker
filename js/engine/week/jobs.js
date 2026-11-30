@@ -133,6 +133,12 @@ SB.module('Jobs', function (SB) {
     list = show.promo && show.promo.picks ? show.promo.picks : (W.SUGGEST[show.label] || W.SUGGEST.NORMAL || []);
     return list.filter(function (k) { return W.CHANNELS[k] && (k !== 'ADDRESS' || addressOk(state) || channelDone(state, show, k)); });
   }
+  /* the zine and the station have their own deadlines (C.MARKET[key].lead days out): past it the way is shown greyed with
+   * its reason and is never ticked on the sheet, unless it was started already (the job itself is set aside, see setAsideNever) */
+  function tooLate(state, show, key) {
+    var m = (key === 'ZINE' || key === 'RADIO') && C.MARKET ? C.MARKET[key] : null;
+    return !!(m && typeof m.lead === 'number' && show.day - today(state) < m.lead && !channelDone(state, show, key));
+  }
   function pickedTypes(state, show) {
     var out = {};
     picks(state, show).forEach(function (k) { C.WORD_OUT.CHANNELS[k].forEach(function (t) { out[t] = true; }); });
@@ -340,6 +346,14 @@ SB.module('Jobs', function (SB) {
     return !!(t && t.on && !((state.player && state.player.showsPlayed) || 0) && (!t.showId || t.showId === show.id));
   }
 
+  /* is the craft mat shut by the desk (SB.Rungs.locked: the walkthrough opens it when every band on the bill has said yes)? */
+  function matShut(state) {
+    var l = null;
+    if (!(SB.Rungs && typeof SB.Rungs.locked === 'function')) return false;
+    try { l = SB.Rungs.locked(state, 'paper'); } catch (e) { l = null; }
+    return !!(l && l.locked);
+  }
+
   /* -> { met, day, missing: [type] }. A need on a repeated job is met when every instance is DONE or MOOT. */
   function needsOf(state, job) {
     var c = cfg(job.type), show = showOf(state, job), out = { met: true, day: null, missing: [], list: [] };
@@ -361,7 +375,10 @@ SB.module('Jobs', function (SB) {
        * yes and the rest as TBA (2026-11-28: a band still deciding must not leave a show with no flyer and no word at all;
        * a TBA flyer counts for less, C.FLYER.TBA) */
       var fi = overrides(state, job).i;
-      if (!billDone(state, show)) {
+      /* one rule for the craft mat and the to-do list (round 3 fix, flyer lane): while the desk keeps the mat shut (the
+       * walkthrough has not got to it yet) the flyer is not offered anywhere, so nothing is listed as due before it is possible */
+      if (matShut(state)) { out.met = false; out.missing.push('BILL'); }
+      else if (!billDone(state, show)) {
         if (confirmedSlots(show).length && typeof fi === 'number' && show.day - today(state) <= fi) { if (out.day === null || show.day - fi > out.day) out.day = show.day - fi; }
         else { out.met = false; out.missing.push('BILL'); }
       }
@@ -498,7 +515,7 @@ SB.module('Jobs', function (SB) {
           settled = !!(show.crew && show.crew.sound && (show.crew.security || !(SB.Rooms.securityRequired && SB.Rooms.securityRequired(roomOf(state, show))))) || day >= show.day;
           break;
         case 'LODGING': settled = !!(show.crew && show.crew.lodging); break;
-        case 'VET_ASK_BOOKER': settled = asks.some(function (a) { return a.answer != null; }); break;
+        case 'VET_ASK_BOOKER': settled = asks.some(function (a) { return a.answer != null && a.answer.why !== 'NO_ANSWER'; }); break;
         case 'ANSWER_REQUEST': settled = answered(state, job.key); out = out || replyQueued(state, job.key); break;
       }
       /* Config.JOBS gives AGREE_TERMS and CONFIRM_ROOM a need (HOLD_ROOM), while 7.15 lets a band say yes to terms
@@ -805,8 +822,11 @@ SB.module('Jobs', function (SB) {
     var b = show.bill && show.bill.billing && show.bill.billing.length ? show.bill.billing.slice() : null, slots;
     slots = show.bill && show.bill.slots ? show.bill.slots : [];
     if (b) return b.filter(function (id) { return slots.some(function (s) { return s.bandId === id; }); });
-    /* no billing order written: the flyer lists the set order from the top, the headliner (the last slot) first and biggest,
-     * the way the mentor and the night run it (fix-list 3.8: the flyer must not name the opener first) */
+    /* no billing order written yet: the order SB.Shows.lock writes when the bill is locked (touring bands first, then the
+     * locals the scene knows best), so the show's name and the flyer's headline never swap when the bill locks. */
+    if (SB.Shows && typeof SB.Shows.billing === 'function') {
+      try { return SB.Shows.billing(state, show.id).slice(); } catch (e) { /* fall through to the set order */ }
+    }
     return slots.slice().reverse().map(function (s) { return s.bandId; });
   }
   function topBandName(state, show) {
@@ -1044,6 +1064,7 @@ SB.module('Jobs', function (SB) {
           try { r = SB.Week.canDoNow(state, id, {}); } catch (e) { r = null; }
         }
         v.windowState = w.state;
+        v.waiting = !needsOf(state, job).met;      // not possible yet: the list may show it greyed, but never as due (or late)
         v.dueLabel = v.due == null ? '' : SB.time.fmt(v.due, Math.abs(v.due - day) <= 6 ? 'dow' : 'md');
         v.tonight = r ? { ok: !!r.ok, code: r.ok ? null : r.code, why: r.ok ? '' : (r.why || ''), hours: typeof r.hours === 'number' ? r.hours : v.hours,
                           overtime: r.ok && typeof r.overtime === 'number' ? r.overtime : 0 }
@@ -1060,8 +1081,34 @@ SB.module('Jobs', function (SB) {
     out.sort(function (a, b) { return a.day - b.day || (a.showId < b.showId ? -1 : 1); });
     return out;
   }
+  /* The one name a show goes by: the band the flyer's headline gives first (the billing order, the closing band unless the player
+   * set another), the same list SB.Jobs.flyerSpec hands the flyer. -> the band name, or null with nobody on the bill. */
+  function showName(state, show) {
+    if (typeof show === 'string') show = state.shows && state.shows[show];
+    return show ? topBandName(state, show) : null;
+  }
+
+  /* The post on the day of a show (DAY_OF_POST), for the clock to offer beside GO TO THE SHOW. A promise ticked from the night
+   * clock: Jobs.promise(state, jobId, true) ticks it, false unticks it. Do not change what leaving it costs.
+   * -> null (no such post on the show, or it is past), or { jobId, done, can, hours, status, why }
+   *   done   it is ticked and the post will go up (or already did)
+   *   can    it can be ticked or unticked now (the announcement it rides on is made, nothing waived it)
+   *   hours  what it takes of the evening (none today)
+   *   why    null, or NEEDS (the announcement is not made yet, so the post cannot go up) or LOCKED (it is no longer open) */
+  function dayOf(state, showId) {
+    var show = state.shows && state.shows[showId], job, carrier, needs, live;
+    if (!show || show.status === 'PLAYED' || show.status === 'CANCELLED') return null;
+    job = find(state, show, 'DAY_OF_POST');
+    if (!job || job.status === 'MOOT' || job.status === 'SKIPPED' || job.waived) return null;
+    carrier = carrierOf(state, job);
+    needs = needsOf(state, job);
+    live = !!LIVE[job.status] && !(carrier && !LIVE[carrier.status]);
+    return { jobId: job.id, done: job.status === 'DONE' || (job.status === 'PROMISED' && needs.met), can: live && needs.met, hours: hoursOf(state, job), status: job.status,
+             why: !live ? 'LOCKED' : (needs.met ? null : 'NEEDS') };
+  }
+
   function showTitle(state, show) {
-    var room = roomOf(state, show), band = topBandName(state, show), slots = { band: band || '', room: room ? room.name : '',
+    var room = roomOf(state, show), band = showName(state, show), slots = { band: band || '', room: room ? room.name : '',
         date: SB.time.fmt(show.day, 'dow3') + ' ' + SB.time.fmt(show.day, 'md') };
     return label('jobs.todo.' + (band ? (room ? 'title' : 'titleNoRoom') : (room ? 'titleNoBand' : 'titleBare')), slots,
                  (band || 'Your show') + (room ? ' at ' + room.name : '') + ', ' + slots.date);
@@ -1266,7 +1313,7 @@ SB.module('Jobs', function (SB) {
     (W.SUGGEST[show.label] || W.SUGGEST.NORMAL || []).forEach(function (k) { sug[k] = true; });
     items = W.ORDER.map(function (k) {
       var done = channelDone(state, show, k), code = null, hours = 0, cost = 0, lead;
-      if ((k === 'ZINE' || k === 'RADIO') && C.MARKET && C.MARKET[k]) { lead = C.MARKET[k].lead; if (d < lead && !done) code = 'LATE'; }
+      if ((k === 'ZINE' || k === 'RADIO') && C.MARKET && C.MARKET[k]) { lead = C.MARKET[k].lead; if (tooLate(state, show, k)) code = 'LATE'; }
       if (k === 'ADDRESS' && !addressOk(state) && !done) code = 'NOLIST';
       W.CHANNELS[k].forEach(function (t) {
         var c = C.JOBS[t];
@@ -1275,7 +1322,7 @@ SB.module('Jobs', function (SB) {
         else if (t === 'ADDRESS_RUN' && SB.Outreach && SB.Outreach.hours) hours += SB.Outreach.hours(state);
         else hours += c.hours;
       });
-      return { key: k, picked: !!on[k], suggested: !!sug[k], ok: !code, code: code, done: done, hours: hours, cost: cost,
+      return { key: k, picked: !!on[k] && !code, suggested: !!sug[k], ok: !code, code: code, done: done, hours: hours, cost: cost,
                lead: (k === 'ZINE' || k === 'RADIO') && C.MARKET && C.MARKET[k] ? C.MARKET[k].lead : null };
     });
     return { showId: show.id, ready: flyerDone(state, show), set: !!(show.promo && show.promo.picks), daysOut: d, best: W.best, items: items };
@@ -1503,6 +1550,9 @@ SB.module('Jobs', function (SB) {
         promo.flyer = { day: day, quality: U.round(q, 3), by: ctx.by, tba: tba };
         show.flyer = { recipe: show.flyer && show.flyer.recipe ? show.flyer.recipe : null, spec: null,
                        paste: show.flyer && show.flyer.paste ? show.flyer.paste : null, info: show.flyer && show.flyer.info ? show.flyer.info : null };   // spec 15: the pasted sheet and its facts survive printing
+        /* made from the to-do list, with no visit to the craft mat: the flyer carries every fact (SB.Card.info reads a missing
+         * sheet of facts as "no flyer yet", which the show card then said about a flyer that was made and printed) */
+        if (!show.flyer.info) show.flyer.info = { bands: true, from: true, venue: true, date: true, doors: true, music: true, price: true, ages: true, rules: true };
         show.flyer.spec = flyerSpec(state, show.id);
         scheduleShares(state, show, day);
         return out;
@@ -1806,7 +1856,7 @@ SB.module('Jobs', function (SB) {
     reprint: reprint, catalog: catalog, ensure: ensure, refreshAll: refreshAll, get: get, forShow: forShow, tray: tray, freeJobs: freeJobs,
     window: windowView, canDo: canDo, promise: promise, resolve: resolve, flyerSpec: flyerSpec, setFlyer: setFlyer,
     billDone: function (state, show) { return billDone(state, typeof show === 'string' ? getShow(state, show, 'Jobs.billDone') : show); },
-    todo: todo, wordOut: wordOut, pickWordOut: pickWordOut,
+    todo: todo, wordOut: wordOut, pickWordOut: pickWordOut, showName: showName, dayOf: dayOf,
     picked: function (state, show) { return pickedTypes(state, typeof show === 'string' ? getShow(state, show, 'Jobs.picked') : show); },
     postCarries: function (state, show, day) { return postCarries(state, typeof show === 'string' ? getShow(state, show, 'Jobs.postCarries') : show, day); },
     /* internals outside the manifest (see the header) */

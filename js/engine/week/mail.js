@@ -163,6 +163,20 @@ SB.module('Mail', function (SB) {
     return w && w.days ? { lo: w.days[0], hi: w.days[1] } : { lo: 1, hi: 3 };
   }
   function weekdaysOnly(state, ask) { var w = C.WAIT[waitKey(state, ask)]; return !!(w && w.weekdaysOnly); }
+  /* has the reply window of a sent ask run out? (today is past the day it was sent plus the window's long end) */
+  function windowPassed(state, ask, day) {
+    var w = ask.window || windowOf(state, ask);
+    return ask.sentDay != null && day > ask.sentDay + Math.ceil(w.hi);
+  }
+  /* A house host answers the same night (C.WAIT.HOST is 0 days). The guided show keeps its slower answer until
+   * SB.Tutorial.hostTonight is true (lane w2-walk turns it on with the walkthrough's texts). */
+  function hostTonight(state, ask) {
+    var walking = false;
+    if (ask.kind !== 'ROOM_DATES' && ask.kind !== 'ROOM_HOLD' && ask.kind !== 'ROOM_CONFIRM') return false;
+    if (waitKey(state, ask) !== 'HOST') return false;
+    try { walking = !!(SB.Tutorial && SB.Tutorial.walking && SB.Tutorial.walking(state)); } catch (e) { walking = false; }
+    return !walking || (SB.Tutorial && SB.Tutorial.hostTonight === true);
+  }
   function addDays(start, n, weekdays) {
     var d = start, left = n;
     if (!weekdays) return start + n;
@@ -219,7 +233,18 @@ SB.module('Mail', function (SB) {
     v.window = ask.window || windowOf(state, ask);
     v.overdue = ask.status === 'SENT' && ask.sentDay != null && today(state) > ask.sentDay + Math.ceil(v.window.hi) ||
                 (ask.status === 'SENT' && ask.needBy != null && today(state) > ask.needBy);
+    /* round 4 (Q1): the last day an answer can come, and whether the screen may offer CALL THEM (read-only) */
+    v.dueDay = ask.status === 'SENT' && ask.sentDay != null ? ask.sentDay + Math.ceil(v.window.hi) : null;
+    v.canCall = canCallAsk(state, ask);
     return v;
+  }
+  /* a BAND_PLAY ask still open (written or sent), not yet a call, to a band that is not the player's own */
+  function canCallAsk(state, ask) {
+    var b;
+    if (ask.kind !== 'BAND_PLAY' || (ask.status !== 'QUEUED' && ask.status !== 'SENT')) return false;
+    if (ask.payload && ask.payload.call) return false;
+    b = bandOf(state, ask.toId) || (SB.Bands && SB.Bands.get ? SB.Bands.get(state, ask.toId) : null);
+    return !(b && (b.isPlayer || b.playerBand));
   }
 
   function jobFor(state, ask) {
@@ -347,7 +372,7 @@ SB.module('Mail', function (SB) {
       counterOf = getAsk(state, payload.acceptCounter, 'Mail.ask');
       if (counterOf.status !== 'COUNTER') return no('INVALID');
     }
-    if (payload.inPerson && burnt(state, today(state))) return no('BURNT_OUT');
+    if ((payload.inPerson || (kind === 'BAND_PLAY' && payload.call)) && burnt(state, today(state))) return no('BURNT_OUT');
     /* a phone call to a band (payload.call) takes an hour of tonight, not a half hour, and is answered on the spot */
     if (kind === 'BAND_PLAY' && payload.call) { payload.inPerson = true; payload.callHours = 1; }
     if (!payload.noClock) { o = noTime(state, payload.callHours); if (o) return o; }
@@ -391,11 +416,55 @@ SB.module('Mail', function (SB) {
       records = records.concat(deliverOne(state, a, today(state), state.clock && state.clock.cursor ? state.clock.cursor.half : null).records);
     } else if (payload.inPerson) {
       records = records.concat(answerInPerson(state, id, today(state), state.clock && state.clock.cursor ? state.clock.cursor.half : null));
+    } else if (hostTonight(state, a)) {
+      /* a house host answers the same night, the way someone asked to their face does (no payload.inPerson, no burn-out check) */
+      records = records.concat(answerNow(state, id, today(state), state.clock && state.clock.cursor ? state.clock.cursor.half : null, false));
     }
     if (kind === 'TERMS' && a.status !== 'QUEUED') mail(state).replied[a.requestId] = mail(state).replied[a.requestId] == null ? today(state) : mail(state).replied[a.requestId];
     records = log(state, records);
     story(state, 'ASK', { kind: kind, showId: a.showId || null });
     return U.yes({ askId: id, records: records });
+  }
+
+  /* round 4 (Q1, G1): CALL THEM on a band whose text is still out (or not sent yet). It costs the hour and the answer comes
+   * tonight. The band's mind is the one it already made up when you texted; a band that was going to stay quiet picks up and
+   * gives a real answer, the way any call does. One call for each ask. -> Result { askId, records } */
+  function callNow(state, askId) {
+    var a = state.asks ? state.asks[askId] : null, records = [], half, was, needNet, paidHere, will, res, rig, r;
+    if (over(state)) return no('OVER');
+    if (!a || a.kind !== 'BAND_PLAY' || (a.status !== 'QUEUED' && a.status !== 'SENT')) return no('INVALID');
+    if (a.payload && a.payload.call) return no('ALREADY');
+    if (burnt(state, today(state))) return no('BURNT_OUT');
+    /* a written ask gives its half hour back when it becomes the call, so what must fit is the difference */
+    paidHere = a.status === 'QUEUED' && a.paid && a.paid.day === today(state) ? a.paid.hours : 0;
+    needNet = Math.max(0.001, 1 - paidHere);
+    r = noTime(state, needNet);
+    if (r) return paidHere ? (noTime(state, 1) || r) : r;
+    half = state.clock && state.clock.cursor ? state.clock.cursor.half : null;
+    was = a.status;
+    a.payload = a.payload || {};
+    a.payload.call = true; a.payload.inPerson = true; a.payload.callHours = 1;
+    if (was === 'QUEUED') {
+      unpay(state, a);
+      mail(state).out = mail(state).out.filter(function (o) { if (o.askId === a.id) unpay(state, o); return o.askId !== a.id; });
+      records = records.concat(pay(state, a, 1));
+      send(state, a, today(state));
+    } else {
+      records = records.concat(pay(state, a, 1));
+      will = a.hid && a.hid.will;
+      if (will === 'SILENT' || !will) {
+        res = owner(a.kind).answerAsk(state, a, 'SEND') || {};
+        a.hid.will = res.will || 'YES';
+        a.hid.counter = res.counter == null ? null : res.counter;
+        rig = SB.Tutorial && SB.Tutorial.rig ? SB.Tutorial.rig(state, a) : null;
+        if (rig) { a.hid.will = rig.will; a.hid.counter = null; }
+      }
+    }
+    if (a.hid.will === 'SILENT') a.hid.will = 'NO';
+    a.hid.answerDay = today(state);
+    records = records.concat(deliverOne(state, a, today(state), half).records);
+    records = log(state, records);
+    return U.yes({ askId: a.id, records: records });
   }
 
   /* The vetting gate (spec 15 section 2): TERMS and BAND_PLAY to a band, and ROOM_DATES for the show of a request,
@@ -447,6 +516,7 @@ SB.module('Mail', function (SB) {
     if (over(state)) return no('OVER');
     if (!OPEN[a.status]) return no('ALREADY');
     wasSent = a.status === 'SENT';
+    if (wasSent && windowPassed(state, a, today(state))) quiet = true;   // taking back an ask nobody answered in time costs nothing
     if (!wasSent) unpay(state, a);                       // never went out: the half hour comes back (the same evening)
     a.status = 'WITHDRAWN';
     a.answer = { status: 'WITHDRAWN', day: today(state), counter: null, text: '' };
@@ -666,7 +736,8 @@ SB.module('Mail', function (SB) {
         stop = null, show = showOf(state, a.showId), subject, p = a.payload || {}, hold, r, b;
     if (!ANSWERED[status] && status !== 'SILENT') status = 'NO';
     a.status = status;
-    a.answer = { status: status, day: day, counter: res.counter == null ? null : res.counter, text: res.text || '' };
+    a.answer = { status: status, day: day, counter: res.counter == null ? null : res.counter, text: res.text || '',
+                 why: res.why || null, again: res.again !== false };
     records = records.concat((res.records || []).filter(Boolean));
     if (status === 'SILENT') { ensureShow(state, a.showId); return { records: records, stop: null }; }
     subject = what(state, a);
@@ -800,6 +871,25 @@ SB.module('Mail', function (SB) {
     return null;
   }
 
+  /* An ask nobody answered by the end of its window. It stays a NO on purpose (every screen and engine path that frees a
+   * slot on a no keeps working); the screens tell it from a spoken no by answer.why === 'NO_ANSWER'. They never wrote, so
+   * the message has no body, and a quiet band never answers late: it stays closed. */
+  function closeSilent(state, a, day, half) {
+    var records = [], from = fromOf(state, a), msgId, msg;
+    a.status = 'NO';
+    if (a.hid) a.hid.will = 'NO';
+    a.answer = { status: 'NO', day: day, counter: null, text: '', why: 'NO_ANSWER', again: false };
+    msgId = post(state, { kind: MSG_FOR[a.kind] || 'GAME', fromId: from.id, fromName: from.name, subject: what(state, a), body: '',
+                          day: day, needs: false,
+                          refs: { askId: a.id, showId: a.showId, requestId: a.requestId, bandId: bandOf(state, a.toId) ? a.toId : ((a.payload && a.payload.bandId) || null) } });
+    msg = findMessage(state, msgId, 'Mail.deliver');
+    msg.noAnswer = true;
+    records.push(rec('MESSAGE', day, half, a.showId, '', { messageId: msgId, kind: MSG_FOR[a.kind] || 'GAME', fromName: from.name, needs: false }));
+    records.push(rec('ASK_ANSWERED', day, half, a.showId, '', { askId: a.id, kind: a.kind, status: 'NO', toName: toName(state, a), silent: true }));
+    ensureShow(state, a.showId);
+    return records.filter(Boolean);
+  }
+
   function deliver(state, day, half) {
     var records = [], stops = [], k, a, r, list = [];
     half = half || 'DAY';
@@ -809,6 +899,8 @@ SB.module('Mail', function (SB) {
       if (x.status !== 'SENT' || !x.hid) return;
       /* an offer to a touring band is always answered, 4 days at most (fix-list 0.5): a silent one from an older save says no */
       if (x.kind === 'TERMS' && x.hid.will === 'SILENT' && x.hid.answerDay != null && x.hid.answerDay + 1 <= day) x.hid.will = 'NO';
+      /* silence always ends: once the reply window has run out, a silent ask is a no that was never answered */
+      if (x.hid.will === 'SILENT' && windowPassed(state, x, day)) { records = records.concat(closeSilent(state, x, day, half)); return; }
       if (x.hid.will !== 'SILENT' && x.hid.answerDay != null && x.hid.answerDay <= day) {
         r = deliverOne(state, x, day, half);
         records = records.concat(r.records);
@@ -825,10 +917,13 @@ SB.module('Mail', function (SB) {
     return { records: records, stops: stops };
   }
 
-  function answerInPerson(state, askId, day, half) {
+  function answerInPerson(state, askId, day, half) { return answerNow(state, askId, day, half, true); }
+
+  /* answered on the spot: SEND, then DELIVER the same day. inPerson marks the payload (a visit or a call). */
+  function answerNow(state, askId, day, half, inPerson) {
     var a = getAsk(state, askId, 'Mail.answerInPerson'), r;
     if (!OPEN[a.status]) return [];
-    a.payload.inPerson = true;
+    if (inPerson) a.payload.inPerson = true;
     send(state, a, day);
     a.hid.answerDay = day;
     if (a.hid.will === 'SILENT') a.hid.will = 'NO';   // someone asked to their face answers
@@ -918,7 +1013,7 @@ SB.module('Mail', function (SB) {
   return {
     inbox: inbox, message: message, markRead: markRead, reply: reply, ask: ask, withdraw: withdraw, chase: chase,
     setNeedBy: setNeedBy, waiting: waiting, needsYou: needsYou, outbox: outbox, post: post, flush: flush, deliver: deliver,
-    unqueue: unqueue,
+    unqueue: unqueue, callNow: callNow,
     /* internal outside the manifest (see the header) */
     passSlots: passSlots, markAnswered: markAnswered, tellBand: tellBand,
     answerInPerson: answerInPerson

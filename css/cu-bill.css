@@ -80,7 +80,7 @@ body.cb-dragging { user-select: none; }
 /* the show's flyer is tucked under the clip's bottom-right corner, hanging a little off the board: clear of the
    next-step note (it runs the board's whole width) and of the stamp in the bottom-left */
 .cb-clip-flyer { position: absolute; right: calc(var(--p) * -30); top: calc(var(--p) * 176); transform: rotate(5deg); pointer-events: none; box-shadow: calc(var(--p) * 3) calc(var(--p) * 4) 0 rgba(0, 0, 0, .55); line-height: 0; }
-.cb-blank { width: calc(var(--p) * 230); height: calc(var(--p) * 380); }
+.cb-blank { width: calc(var(--p) * 230); height: calc(var(--p) * 440); }
 .cb-blank-ctl { position: absolute; left: calc(var(--p) * 18); right: calc(var(--p) * 18); top: calc(var(--p) * 200); display: flex; flex-direction: column; align-items: center; gap: calc(var(--p) * 8); }
 .cb-box { align-self: flex-end; }
 .cb-pastrow { display: flex; flex-wrap: wrap; gap: calc(var(--p) * 22) calc(var(--p) * 18); padding: calc(var(--p) * 20) calc(var(--p) * 8); }
@@ -452,3 +452,10 @@ body.cb-dragging { user-select: none; }
   background: var(--pp-white); color: var(--toner); box-shadow: var(--sh-s) 0 rgba(0, 0, 0, .55); transform: rotate(-.3deg); }
 .cb-aftertodo-h { margin: 0; font-weight: 700; }
 .cb-aftertodo-row { display: flex; align-items: center; gap: calc(var(--p) * 8); }
+
+/* round 4 (w2-notebook): the fourth slot is optional (dotted, quieter than a slot you still need); the empty page names where a touring band comes from;
+   the day-of post row says why it cannot go up yet */
+.fs-slotempty.is-optional { border-style: dotted; opacity: .85; }
+.cb-hintslip .cb-act, .cb-hintslip p + p { margin-top: calc(var(--p) * 8); }
+.cb-riderwrap { display: inline-flex; flex-direction: column; align-items: flex-start; gap: calc(var(--p) * 2); }
+.cb-blank-ctl .cb-tabslip { max-width: 100%; }

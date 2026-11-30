@@ -17,7 +17,7 @@ SB.Content.events = [
 
   {
     id: 'DOORS',
-    when: 'NIGHT', tier: 'GENTLE', weight: 0, cooldown: 0,
+    when: 'NIGHT', tier: 'GENTLE', weight: 0, cooldown: 0, calm: true,
     bind: ['show'],
     if: {},
     at: 'DOORS',
@@ -39,10 +39,13 @@ SB.Content.events = [
   },
 
   {
-    /* The one stop a first show can always meet: the room is full and there are more people outside. Raised by the director
-     * (a forced stop, like DOORS), only on the scripted first show, and only when the night really goes over the room. */
+    /* The room is full and there are more people outside. Raised by the director (a forced stop, like DOORS) whenever the night
+     * really goes over the room; on a first show it is the one stop that can always come. From the second show on, "let a few
+     * more in" is a bet (round 3, B4 c): its `bet` block stands in for the plain likely line and result (SB.Director optionNow),
+     * `heads: true` lets a few more people through who pay at the door (C.NIGHT_FLOW.bets.moreIn.heads), and about one time in
+     * four (bets.moreIn.trouble) OVER_THE_NUMBER comes later the same night. */
     id: 'DOORS_FULL',
-    when: 'NIGHT', tier: 'GENTLE', weight: 0, cooldown: 0,
+    when: 'NIGHT', tier: 'GENTLE', weight: 0, cooldown: 0, calm: true,
     bind: ['show'],
     if: {},
     at: 'DOORS',
@@ -53,19 +56,22 @@ SB.Content.events = [
     options: [
       { id: 'LET_A_FEW', label: 'Let a few more in', likely: 'It gets hot in there, and {owner|the person who runs the room} gets nervous about how many people are inside.',
         effects: [{ op: 'SHOW_MOD', key: 'qAdd', v: -1 }, { op: 'ROOM_REL', d: -2 }],
-        result: 'You let a few more squeeze in. It got hot, and {owner|the person who runs the room} kept looking at the door.' },
+        result: 'You let a few more squeeze in. It got hot, and {owner|the person who runs the room} kept looking at the door.',
+        bet: { k: 'MORE_IN', heads: true,
+               likely: 'They pay at the door like everybody else, so there\'s more in the box for the bands. It gets hot in there, and about one time in four somebody outside notices how full the place is.',
+               result: 'You let a few more squeeze in and took their money at the door. It got hot, and {owner|the person who runs the room} kept looking at the door.' } },
       { id: 'STOP_AT_CAP', label: 'Stop at the number the room holds and say sorry at the door', likely: 'The people outside go home without seeing the show, and nobody inside is crowded.',
         effects: [{ op: 'SHOW_MOD', key: 'capMul', v: 0.91 }],
         result: 'You stopped at the number the room holds and told everybody still outside you were sorry. Most of them said they\'d come next time.' },
       { id: 'START_A_LIST', label: 'Stop at the number the room holds and start a list for the next show', likely: 'The people outside leave their names, and some of them come back next time.',
-        effects: [{ op: 'SHOW_MOD', key: 'capMul', v: 0.91 }, { op: 'REGULARS', pct: 0.04 }],
+        effects: [{ op: 'SHOW_MOD', key: 'capMul', v: 0.91 }, { op: 'REGULARS', pct: 0.04 }, { op: 'FLAG', key: 'listTaken', v: true, on: 'NIGHT' }],
         result: 'You stopped at the number the room holds and passed a notebook down the line. A bunch of people wrote their names and said they\'d be at the next one.' }
     ]
   },
 
   {
     id: 'COUNT',
-    when: 'NIGHT', tier: 'GENTLE', weight: 0, cooldown: 0,
+    when: 'NIGHT', tier: 'GENTLE', weight: 0, cooldown: 0, calm: true,
     bind: ['show'],
     if: {},
     at: 'SETTLE',
@@ -370,11 +376,82 @@ SB.Content.events = [
         result: 'You capped it, and now you\'re at the door telling people you\'re sorry and to come next time.' },
       { id: 'LET_IN', label: 'Let everyone in', likely: 'You make more money and the room gets hotter, and the owner watches the exits all night.',
         effects: [{ op: 'SHOW_MOD', key: 'uncapped', v: true }, { op: 'ROOM_REL', d: -3 }],
-        result: 'Everybody\'s in, and it\'s tight.' },
+        result: 'Everybody\'s in, and it\'s tight.',
+        /* from the second show on (round 3, B4 c): the same choice with its risk said out loud */
+        bet: { k: 'MORE_IN',
+               likely: 'Everybody in the line pays, so you make more money, and the room gets hotter. The owner watches the exits all night, and about one time in four somebody outside notices how many people are in there.' } },
       { id: 'OUTSIDE', label: 'Move part of it outside', likely: 'There\'s room for more people, but the neighbors hear all of it.',
         needs: { roomKind: ['HOUSE', 'DIY', 'HALL', 'OUTDOOR'] },
         effects: [{ op: 'SHOW_MOD', key: 'capMul', v: 1.2 }, { op: 'SHOW_MOD', key: 'soundAdd', v: -0.05 }, { op: 'SHOW_MOD', key: 'qAdd', v: -1 }],
         result: 'The doors are open and half the crowd is in the yard.' }
+    ]
+  },
+
+  {
+    /* The other side of the "let more in" bet (round 3, B4 c). Raised by SB.Director.overCapStop, about one time in four, late on a
+     * night when more people were let in than the room holds (show.night.overCap). Never drawn on its own (weight 0, risk 0). */
+    id: 'OVER_THE_NUMBER',
+    when: 'NIGHT', tier: 'REAL', weight: 0, cooldown: 0,
+    bind: ['show'],
+    if: {},
+    at: 'LATE',
+    risk: { base: 0 },
+    telegraph: null, replaces: null,
+    title: 'Somebody noticed',
+    body: '{t}. A patrol car has gone past twice now, slower the second time, and somebody from next door is standing out front watching people spill out of the doorway. There are more people in here than {room} is supposed to hold.',
+    options: [
+      { id: 'THIN_IT_OUT', label: 'Ask the people by the door to step outside for a few minutes', likely: 'The room cools off and there\'s less for the car to look at. The band plays to fewer people while they\'re out there.',
+        effects: [{ op: 'SHOW_MOD', key: 'qAdd', v: -2 }, { op: 'ROOM_REL', d: 1 }],
+        result: 'You asked the people nearest the door to give it ten minutes outside. Most of them went without complaining, and the car didn\'t come back.' },
+      { id: 'GO_TALK', label: 'Go out front and talk to them yourself', likely: 'You\'re off the door while you do it. It goes a lot better if you told the neighbors about the show ahead of time.',
+        effects: [{ op: 'SHOW_MOD', key: 'doorLeak', v: 0.02 },
+                  { op: 'CHANCE', p: 0.5, pIf: [{ if: { jobDone: 'NEIGHBORS' }, p: 0.85 }],
+                    then: [{ op: 'ROOM_REL', d: 1 }],
+                    else: [{ op: 'SHOW_MOD', key: 'endEarly', v: true }, { op: 'ROOM_REL', d: -4 }],
+                    thenText: 'They mostly wanted to know when it would be over. You told them, and they went back inside.',
+                    elseText: 'They had already called it in. An officer came to the door and the last band had to stop early.' }],
+        result: 'You went out front.' },
+      { id: 'KEEP_GOING', label: 'Keep the night going and hope the car moves on', likely: 'Nothing changes inside. If the car stops, {owner|the person who runs the room} is the one who has to answer for it.',
+        effects: [{ op: 'CHANCE', p: 0.5,
+                    then: [{ op: 'NOTHING' }],
+                    else: [{ op: 'SHOW_MOD', key: 'endEarly', v: true }, { op: 'SHOW_MOD', key: 'qMul', v: 0.85 }, { op: 'ROOM_REL', d: -6 }],
+                    thenText: 'The car went around the block one more time and didn\'t come back.',
+                    elseText: 'The car stopped. An officer counted heads at the door and that was the end of the show, and {owner|the person who runs the room} got the talking-to.' }],
+        result: 'You kept it going.' }
+    ]
+  },
+
+  {
+    /* A free house PA with nobody on it (round 3, B4 c). Raised by the director in the middle of the biggest set, with the chance
+     * SB.Director.paRisk gives, only where the room charges nothing for sound, nobody but the player is on sound and the player
+     * owns no PA. An option's `setEnergy` is what is left of that set's energy (SB.Director.resolve writes show.night.setHits),
+     * and its `squeal` is the share of C.NIGHT_FLOW.bets.housePA.q that answer costs the night (added to its effects as qAdd). */
+    id: 'PA_SQUEAL',
+    when: 'NIGHT', tier: 'REAL', weight: 0, cooldown: 0,
+    bind: ['show'],
+    if: {},
+    at: 'SET:PEAK',
+    risk: { base: 0 },
+    telegraph: null, replaces: null,
+    title: 'The PA is squealing',
+    body: '{t}. The house PA lets out a long squeal in the middle of a song, and it comes back every time the singer steps up to the mic. Nobody is running sound tonight, so the whole band is looking at you.',
+    options: [
+      { id: 'PULL_IT_DOWN', label: 'Run up and turn the vocals down until it stops', likely: 'The squeal goes away and so does some of the singing. You\'re off the door for a couple of minutes.',
+        setEnergy: 0.9, squeal: 0.35,
+        effects: [{ op: 'SHOW_MOD', key: 'doorLeak', v: 0.01 }],
+        result: 'You turned the vocals down until the squeal quit. People in the back couldn\'t hear the words for the rest of the set.' },
+      { id: 'WAVE_THEM_BACK', label: 'Wave at the singer to step back from the speaker', likely: 'That usually fixes it, if the singer can tell what you\'re pointing at from the stage.',
+        setEnergy: 0.93, squeal: 0.15,
+        effects: [{ op: 'CHANCE', p: 0.6,
+                    then: [{ op: 'NOTHING' }],
+                    else: [{ op: 'SHOW_MOD', key: 'qAdd', v: -3 }],
+                    thenText: 'The singer saw you pointing, took two steps back, and the squeal stopped.',
+                    elseText: 'The singer couldn\'t tell what you were pointing at, and it squealed on and off for three more songs.' }],
+        result: 'You waved from the door.' },
+      { id: 'LEAVE_IT', label: 'Stay on the door and let the band deal with it', likely: 'The count stays tight, and the squeal keeps cutting into their best songs.',
+        setEnergy: 0.8, squeal: 1,
+        effects: [{ op: 'NOTHING' }],
+        result: 'You stayed put. The band played through it, and a few people stood outside until the set was over.' }
     ]
   },
 
@@ -1236,6 +1313,191 @@ SB.Content.events = [
       { id: 'KEEP_GOING', label: 'Keep going as it is', likely: 'Some people leave early.',
         effects: [{ op: 'SHOW_MOD', key: 'headsMul', v: 0.9 }],
         result: 'The band played in gloves. Some people left after two songs.' }
+    ]
+  },
+
+  /* ======================= Small texts (round 3, B2 c) ======================= */
+  /* One person texting something small on a night when every ask is out and nothing waits for an answer. Raised only by
+   * SB.Director (small: true keeps them out of the week's draw): at most one a night, none shown twice. Each has two
+   * answers, and each answer has one small nudge you can see. Bands named here are on that show's bill. */
+
+  {
+    id: 'SMALL_LOAD_IN',
+    when: 'WEEK', tier: 'GENTLE', weight: 0, cooldown: 0, small: true,
+    bind: ['show', 'closer'],
+    if: {},
+    telegraph: null, replaces: null,
+    title: 'What time to load in',
+    body: '{closer}: "Hey, what time do you want us there to load in on {dow}? Our drummer gets off work at six, so we\'re hoping it\'s after that."',
+    options: [
+      { id: 'AFTER_SIX', label: 'Tell them seven is fine', likely: 'They come straight from work and nobody has to rush.',
+        effects: [{ op: 'TRUST', who: '$closer', d: 2 }],
+        result: 'You said seven is fine. {closer} remembers that.' },
+      { id: 'COME_EARLY', label: 'Ask them to be there by six thirty', likely: 'The drummer hurries over from work, but the gear is in early and the night starts calmer.',
+        effects: [{ op: 'STRESS', d: -2 }],
+        result: 'They\'ll be there by six thirty. That\'s one less thing on the night.' }
+    ]
+  },
+
+  {
+    id: 'SMALL_BROTHER',
+    when: 'WEEK', tier: 'GENTLE', weight: 0, cooldown: 0, small: true,
+    bind: ['show'],
+    if: {},
+    telegraph: null, replaces: null,
+    title: 'A little brother at the door',
+    body: 'A kid texts you: "my little brother wants to come to the show on {dow} but he only has three dollars. is that enough to get him in?"',
+    options: [
+      { id: 'THREE_IS_FINE', label: 'Tell him three is fine', likely: 'The door takes a couple of dollars less, and two kids find out they can come to your shows.',
+        effects: [{ op: 'REGULARS', n: 2 }],
+        result: 'They\'re both coming. That\'s two more kids who know about your shows.' },
+      { id: 'STAMP_HANDS', label: 'Tell him he can stamp hands instead', likely: 'He gets in for nothing, and you have a second pair of hands at the door for the first hour.',
+        effects: [{ op: 'STRESS', d: -2 }, { op: 'REGULARS', n: 1 }],
+        result: 'He\'s stamping hands for the first hour, and you have help at the door.' }
+    ]
+  },
+
+  {
+    id: 'SMALL_BORROW_AMP',
+    when: 'WEEK', tier: 'GENTLE', weight: 0, cooldown: 0, small: true,
+    bind: ['show', 'touring', 'band'],
+    if: {},
+    telegraph: null, replaces: null,
+    title: 'A borrowed amp',
+    body: '{touring}: "Hey, we\'re traveling light this time and left our bass cabinet at home to save room in the van. Do you think {band} would let us plug into theirs on {dow}?"',
+    options: [
+      { id: 'ASK_FOR_THEM', label: 'Text {band} and ask for them', likely: 'It takes one text, and {touring} won\'t forget that you sorted it out.',
+        effects: [{ op: 'TRUST', who: '$touring', d: 2 }],
+        result: '{band} said sure, as long as nobody turns it all the way up. {touring} remembers that.' },
+      { id: 'GIVE_NUMBER', label: 'Give them the number for {band}', likely: 'The two bands work it out between them, and {band} likes being asked straight.',
+        effects: [{ op: 'TRUST', who: '$band', d: 2 }],
+        result: 'They worked it out between them. {band} liked being asked first.' }
+    ]
+  },
+
+  {
+    id: 'SMALL_PARK_GRASS',
+    when: 'WEEK', tier: 'GENTLE', weight: 0, cooldown: 0, small: true,
+    bind: ['show', 'owner'],
+    if: { roomKind: ['HOUSE'] },
+    telegraph: null, replaces: null,
+    title: 'Parking on the grass',
+    body: '{owner}: "Is it alright with you if people park on the grass out back on {dow}? Last time somebody blocked my neighbor\'s driveway and I heard about it for a week."',
+    options: [
+      { id: 'GRASS_IS_FINE', label: 'Say the grass is fine', likely: '{owner} can see you thought about the neighbors.',
+        effects: [{ op: 'ROOM_REL', d: 2 }],
+        result: 'You said the grass is fine. {owner} remembers that.' },
+      { id: 'NEXT_STREET', label: 'Ask people to park a street over', likely: 'People walk a block, and nobody\'s car ends up in the yard.',
+        effects: [{ op: 'ROOM_REL', d: 1 }, { op: 'STRESS', d: -1 }],
+        result: 'You\'ll ask everyone to park a street over, so the neighbors won\'t have anything to say.' }
+    ]
+  },
+
+  {
+    id: 'SMALL_WHEN_IT_ENDS',
+    when: 'WEEK', tier: 'GENTLE', weight: 0, cooldown: 0, small: true,
+    bind: ['show'],
+    if: {},
+    telegraph: null, replaces: null,
+    title: 'What time it ends',
+    body: 'A text from a number you don\'t know: "Hi, this is {new}\'s mom. She wants to go to the show on {dow} and I said yes, but I need to know what time it ends so I can pick her up out front."',
+    options: [
+      { id: 'LAST_BAND', label: 'Tell her when the last band finishes', likely: '{new} gets to stay for the whole night, and she\'ll want to come back.',
+        effects: [{ op: 'REGULARS', n: 1 }],
+        result: 'Her mom will be out front at the end, and {new} is coming back.' },
+      { id: 'WALK_HER_OUT', label: 'Tell her, and say you\'ll walk {new} out to the car', likely: 'One more thing for you at the end of the night, but parents hear about it and the room feels looked after.',
+        effects: [{ op: 'STRESS', d: 1 }], vibe: 3,
+        result: 'You\'ll walk her out at the end. Her mom said thank you twice.' }
+    ]
+  },
+
+  {
+    id: 'SMALL_SHIRTS',
+    when: 'WEEK', tier: 'GENTLE', weight: 0, cooldown: 0, small: true,
+    bind: ['show', 'touring'],
+    if: {},
+    telegraph: null, replaces: null,
+    title: 'Selling shirts',
+    body: '{touring}: "We just got a box of shirts back from the printer. Is it okay if we set up a little table by the door to sell them?"',
+    options: [
+      { id: 'BY_THE_DOOR', label: 'Say yes, by the door is fine', likely: 'Everybody walks past their shirts on the way in, and {touring} is glad.',
+        effects: [{ op: 'TRUST', who: '$touring', d: 2 }],
+        result: 'They\'ll set up by the door. {touring} remembers that.' },
+      { id: 'BACK_WALL', label: 'Say yes, but against the back wall', likely: 'They sell a few less, but the door stays clear and you\'re not stepping around a table all night.',
+        effects: [{ op: 'STRESS', d: -2 }, { op: 'TRUST', who: '$touring', d: 1 }],
+        result: 'The shirts go on the back wall, and the door stays clear.' }
+    ]
+  },
+
+  {
+    id: 'SMALL_CAMERA',
+    when: 'WEEK', tier: 'GENTLE', weight: 0, cooldown: 0, small: true,
+    bind: ['show'],
+    if: {},
+    telegraph: null, replaces: null,
+    title: 'Bringing a camera',
+    body: 'A kid texts you: "is it okay if i bring my camera on {dow}? i take pictures for the school paper and i won\'t use the flash during the sets."',
+    options: [
+      { id: 'BRING_IT', label: 'Tell her to bring it', likely: 'Some pictures of the night get passed around afterward, and her friends see them.',
+        effects: [{ op: 'FOLLOWERS', d: 3 }, { op: 'REGULARS', n: 1 }],
+        result: 'She\'s bringing it. The pictures will get around, and her friends want to come to the next one.' },
+      { id: 'ASK_THE_BANDS', label: 'Say yes, and to ask each band first', likely: 'Fewer pictures, but the bands like being asked.',
+        effects: [{ op: 'TRUST', who: '$bill', d: 1 }],
+        result: 'She\'ll ask each band before she shoots. The bands like that.' }
+    ]
+  },
+
+  {
+    id: 'SMALL_VOCAL_MICS',
+    when: 'WEEK', tier: 'GENTLE', weight: 0, cooldown: 0, small: true,
+    bind: ['show', 'sound'],
+    if: {},
+    telegraph: null, replaces: null,
+    title: 'How many vocal mics',
+    body: '{sound}: "How many vocal mics do the bands need on {dow}? I\'ve got three that work and one that cuts out if you look at it wrong, so tell me now if anybody sings harmonies."',
+    options: [
+      { id: 'ASK_AND_TEXT', label: 'Ask the bands and text back', likely: 'It takes a few texts, and {sound} has the stage set before anybody walks in.',
+        effects: [{ op: 'REL', who: '$sound', d: 2 }],
+        result: 'You texted back the count for each band. {sound} remembers that.' },
+      { id: 'THREE_IS_PLENTY', label: 'Say three should be plenty', likely: 'One less thing for you tonight, and somebody might end up singing into the bad one.',
+        effects: [{ op: 'STRESS', d: -2 }],
+        result: 'You said three. If anybody sings harmonies, they\'ll share.' }
+    ]
+  },
+
+  {
+    id: 'SMALL_WHO_FIRST',
+    when: 'WEEK', tier: 'GENTLE', weight: 0, cooldown: 0, small: true,
+    bind: ['show', 'opener'],
+    if: {},
+    telegraph: null, replaces: null,
+    title: 'Who goes on first',
+    body: '{opener}: "Do you know the order yet for {dow}? Our singer\'s grandma wants to come, and she can\'t stay out much past nine."',
+    options: [
+      { id: 'ON_FIRST', label: 'Tell them they\'re on first', likely: 'Grandma gets to see them, and {opener} won\'t forget it.',
+        effects: [{ op: 'TRUST', who: '$opener', d: 2 }],
+        result: 'They\'re on first, and grandma\'s coming. {opener} remembers that.' },
+      { id: 'WHEN_SET', label: 'Say you\'ll send the order once everybody has said yes', likely: 'You don\'t promise a slot you can\'t keep yet.',
+        effects: [{ op: 'STRESS', d: -1 }, { op: 'TRUST', who: '$opener', d: 1 }],
+        result: 'You\'ll send the order when the bill is set. They said that\'s fair.' }
+    ]
+  },
+
+  {
+    id: 'SMALL_FOOD',
+    when: 'WEEK', tier: 'GENTLE', weight: 0, cooldown: 0, small: true,
+    bind: ['show'],
+    if: {},
+    telegraph: null, replaces: null,
+    title: 'Is there food',
+    body: 'Someone who follows your page: "Is there going to be any food at the show on {dow}? A few of us are coming straight from work and we\'ll be starving."',
+    options: [
+      { id: 'CLOSEST_FOOD', label: 'Tell them where the closest food is', likely: 'They eat on the way and get there for the first band.',
+        effects: [{ op: 'REGULARS', n: 1 }],
+        result: 'They\'ll eat on the way and be there for the first band.' },
+      { id: 'BRING_IT', label: 'Say they can bring food and eat out front', likely: 'People hang around out front between sets, and the night feels easy.',
+        effects: [{ op: 'STRESS', d: -1 }], vibe: 3,
+        result: 'They\'re bringing a bag of food to eat out front. Nobody has to leave between sets.' }
     ]
   }
 ];

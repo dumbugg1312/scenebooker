@@ -30,7 +30,10 @@ SB.Content.legacy = {
     },
     notes: ['Answer everyone.', 'Flyer the day you confirm.', '{room}: done by {curfew}.'],     // the first three notebook notes, conf RUMOR
     script: [                              // the scripted first weeks (story 4.4), as 03-content section 10 gives them
-      { week: 0, day: 0, post: 'REQUEST', template: 'CAREFUL', first: true, from: 'PEER', dates: [18, 19], guided: [11, 12], ask: 'DOOR' },  // the first show: a band writes you (guided: a week and a half out)
+      /* the first show: a band writes you. Guided, it asks for C.LEAD.GUIDED days out (7 to 8, so the first show plays about a
+       * week in; round 3, Q3); a player who skipped the walkthrough gets the month-out dates */
+      { week: 0, day: 0, post: 'REQUEST', template: 'CAREFUL', first: true, from: 'PEER', dates: [18, 19],
+        guided: ((typeof SB.Config !== 'undefined' && SB.Config.LEAD && SB.Config.LEAD.GUIDED) || [7, 8]).slice(), ask: 'DOOR' },
       /* while the first show is walked through, night 1 has only that one message (spec 14): walkDay is the day an entry
          arrives on instead, walkAfter holds it until the guided show is played */
       { week: 0, day: 0, walkDay: 1, post: 'LOCAL', path: 'people.band.FIRST_ASK', band: 'CLOSER' },

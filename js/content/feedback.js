@@ -532,8 +532,8 @@ SB.Content.feedback = {
       ANY: {
         DOWN: {
           NEW: ["Nobody seemed to have seen any posters for this one."],
-          LEARNING: ["[?askAPunk: The posters said ask a punk, and people over thirty don't know who to ask. | ?addressOut: The posters had the address, but they went up too late to matter. | The posters went up late, or not at all.]"],
-          KNOWS: ["[?askAPunk: Ask-a-punk posters lose the old heads and the kids find it anyway, so think about who you want before you print them. | ?addressOut: The address was on every pole, but it went up {daysOut:words} days out, so strangers found it and the regulars never planned for it. | Posters need a week to ten days on the wall, and these had {daysOut:words}.]"]
+          LEARNING: ["[?askAPunk: The posters said ask a punk, and people over thirty don't know who to ask. | ?addressOut: The posters had the address, but they went up too late to matter. | ?postersLate: The flyers did go up on every route, but only {daysOut:words} days before the show. | ?postersFew: The flyers went up in some places and not around the whole town. | There weren't many flyers up around town, or they went up late.]"],
+          KNOWS: ["[?askAPunk: Ask-a-punk posters lose the old heads and the kids find it anyway, so think about who you want before you print them. | ?addressOut: The address was on every pole, but it went up {daysOut:words} days out, so strangers found it and the regulars never planned for it. | ?postersFew: Posters only went up on part of the route, so a lot of the town never walked past one. | Posters need a week to ten days on the wall, and these had {daysOut:words}.]"]
         },
         UP: {
           NEW: ["People saw posters around town."],
@@ -544,8 +544,8 @@ SB.Content.feedback = {
       OLD_HEAD: {
         DOWN: {
           NEW: ["I didn't see a single poster for this one, and I walk all over town.", "It used to be you'd see a show stapled to every telephone pole downtown."],
-          LEARNING: ["[?askAPunk: The poster said ask a punk, and who am I supposed to ask at my age? | ?addressOut: I saw the address on a pole the day before, and that's too late for me. | There weren't any posters, and I don't look at my phone to find out about shows.]", "[?askAPunk: Nobody my age knew where it was, and I wasn't going to go around asking kids. | The posters went up the week of, and by then I'd already made plans.]"],
-          KNOWS: ["[?askAPunk: Nobody over thirty knew where it was. Ask-a-punk works fine for the kids, but we don't know any punks to ask anymore. | ?addressOut: The address was on a pole downtown {daysOut:words} days out, and that's not enough time for people like me. | Put posters up ten days out at the record store and the coffee place, because that's where people my age look.]", "[?askAPunk: Ask-a-punk cost you everybody my age, and I'd guess that's {old:words} people who'd have come. | Posters {daysOut:words} days out is too late for anybody with a job and a kid. You want them up three weeks ahead.]"]
+          LEARNING: ["[?askAPunk: The poster said ask a punk, and who am I supposed to ask at my age? | ?addressOut: I saw the address on a pole the day before, and that's too late for me. | I hardly saw a poster, and I don't look at my phone to find out about shows.]", "[?askAPunk: Nobody my age knew where it was, and I wasn't going to go around asking kids. | ?postersFew: I never saw a poster anywhere I walk, so I'd already made other plans. | The posters went up the week of, and by then I'd already made plans.]"],
+          KNOWS: ["[?askAPunk: Nobody over thirty knew where it was. Ask-a-punk works fine for the kids, but we don't know any punks to ask anymore. | ?addressOut: The address was on a pole downtown {daysOut:words} days out, and that's not enough time for people like me. | Put posters up ten days out at the record store and the coffee place, because that's where people my age look.]", "[?askAPunk: Ask-a-punk cost you everybody my age, and I'd guess that's {old:words} people who'd have come. | ?postersFew: Posters on part of the route don't reach anybody my age. You want one in every place we walk past, three weeks ahead. | Posters {daysOut:words} days out is too late for anybody with a job and a kid. You want them up three weeks ahead.]"]
         },
         UP: {
           NEW: ["I saw your poster at the coffee place, right by the register.", "You did posters, the old-fashioned way, and I liked seeing that."],
@@ -568,8 +568,8 @@ SB.Content.feedback = {
       HELPER: {
         DOWN: {
           NEW: ["I don't think the posters did much this time."],
-          LEARNING: ["[?askAPunk: People kept asking me where it was while I was putting them up, and I didn't know if I was supposed to tell them. | I got the posters up late. I hit all the usual spots, I just didn't have them in time.]"],
-          KNOWS: ["[?addressOut: I got them up {daysOut:words} days out with the address on them. Next time give me ten days. | Posters need ten days on the wall, and I got them up {daysOut:words} days out.]"]
+          LEARNING: ["[?askAPunk: People kept asking me where it was while I was putting them up, and I didn't know if I was supposed to tell them. | ?postersFew: I didn't get to every spot, so a lot of the usual places had nothing up. | I got the posters up late. I hit all the usual spots, I just didn't have them in time.]"],
+          KNOWS: ["[?addressOut: I got them up {daysOut:words} days out with the address on them. Next time give me ten days. | ?postersFew: I only got to part of the route, so people in the rest of town never saw one. | Posters need ten days on the wall, and I got them up {daysOut:words} days out.]"]
         },
         UP: {
           NEW: ["I think the posters went over well."],
@@ -1790,7 +1790,7 @@ SB.Content.feedback = {
       "{t}. {band} is here. (%30: They brought their own snare and a cooler.)",
       "{t}. {band} pulls up and starts carrying amps.",
       "{t}. {band} is loading in. (%30: The van smells like gas station coffee.)",
-      "{t}. {band} is here, an hour later than they said and right when you needed them."
+      "{t}. {band} pulls in just as you were starting to wonder where they were."
     ],
     doors: [
       "{t}. Doors. You're at the podium with the cash box and a marker.",
@@ -1858,6 +1858,38 @@ SB.Content.feedback = {
       "{t}. The line for the bathroom is longer than the line at the door.",
       "{t}. Quiet in between. People are getting water."
     ]
+  },
+
+  /* ---------------- A set ends (round 3, B4 b): one true line about the band, by the set's stamp. ----------------
+   * Paths: feedback.setEnd.<KILLED | GOOD | NOBODY>.<FACT>. SB.Night picks the first fact that is true of the band tonight and
+   * that no earlier set has used (DROVE: a touring band far from home; FIRST: the first time the player has had them in this
+   * room; SLOT_GOT / SLOT_MISSED: the slot they wanted against the one they got; STAYED / LEFT / EARLY: whether the room was
+   * there for them), else ANY. Slots: {band}, {room}, {present} with {people} ("person" for one), {hours}, {want} ("open",
+   * "play the middle", "close"), {got} ("opening", "in the middle", "closing"), {left}. The game's own voice. */
+  setEnd: {
+    KILLED: {
+      DROVE: ["{band} is {hours:words} hours from home tonight, and {present:words} {people} stayed in the room for the whole set."],
+      FIRST: ["This was the first time you've had {band} at {room}, and {present:words} {people} stayed in the room for all of it."],
+      SLOT_GOT: ["{band} wanted to {want} and that's the slot you gave them. The room was loud for them the whole set."],
+      STAYED: ["Hardly anybody went home before {band}, and the room was at least as full for them as it was for the band before."],
+      ANY: ["{band} played to {present:words} {people}, and the room was with them from the first song."]
+    },
+    GOOD: {
+      FIRST: ["This was the first time you've had {band} at {room}. {present:words:cap} {people} watched the set, and it went over well."],
+      SLOT_GOT: ["{band} wanted to {want}, and that's the slot they got. They played a solid set to {present:words} {people}."],
+      SLOT_MISSED: ["{band} would rather {want}, but they played a good set {got} with {present:words} {people} in the room."],
+      DROVE: ["{band} is {hours:words} hours from home, and they got a good room of {present:words} {people} to play to."],
+      STAYED: ["Hardly anybody left before {band}, so they played to {present:words} {people} and the room held."],
+      ANY: ["{band} played a good set to {present:words} {people}."]
+    },
+    NOBODY: {
+      LEFT: ["{left:words:cap} people went home before {band} started, and they played to the {present:words} who stayed."],
+      EARLY: ["Most of tonight's crowd hadn't shown up yet when {band} played, so they had {present:words} {people} in the room."],
+      SLOT_MISSED: ["{band} would rather {want}. You had them {got}, with {present:words} {people} inside for it."],
+      DROVE: ["{band} is {hours:words} hours from home, and they played to {present:words} {people}."],
+      FIRST: ["This was the first time you've had {band} at {room}, and they played it to {present:words} {people}."],
+      ANY: ["{band} played to {present:words} {people}, and the room never got going for them."]
+    }
   },
 
   /* ---------------- Debrief lead-ins (a DEBRIEF job; the two comments after come from `comments`). ---------------- */

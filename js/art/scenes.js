@@ -387,7 +387,7 @@ SB.module('Scenes', function (SB) {
   /* ---------------- everyone else in a picture: a pool per role, nobody seen a moment ago ----------------
    * The people and things a picture pastes in (SPEC: slot -> [roles, how many]) are picked once per picture and kept
    * (PICKS), so the preload, the stand-in and the repaint agree. A pick skips cut-outs among the last RECENT_MAX
-   * picked anywhere while the pool has others, and never uses one twice in a picture. Bands are the exception:
+   * picked anywhere (kept in the save) while the pool has others, and never uses one twice in a picture. Bands are the exception:
    * bandCast keeps a band's people the same in every picture. A slot may narrow its pool with a third entry,
    * { frame: [...], facing: [...] }, so a picture that needs feet on the ground only gets people who have them. */
   var SPEC = {
@@ -396,11 +396,29 @@ SB.module('Scenes', function (SB) {
     CARPORT_EMPTY: { chair: [['chair', 'stool'], 1], cooler: [['cooler'], 1], pa: [['pahead', 'mixer', 'pa'], 1] },
     CROWD_FRONT:   { far: [['back'], 5], near: [['back'], 3], amps: [['amp'], 2] },
     POLICE_LIGHTS: { cops: [['cop'], 2], lawn: [['standing', 'adult', 'kids', 'older'], 3] },
-    DOOR_TABLE:    { line: [['line', 'standing', 'kids', 'older'], 3], marker: [['marker'], 1], tape: [['tape'], 1], cash: [['cash'], 1] },
-    HANDS_TIN:     { cash: [['cash'], 1], stamp: [['rubberstamp', 'clicker'], 1] },
-    KITCHEN_FLOOR: { cash: [['cash'], 2], phone: [['handset', 'deskphone'], 1] },
-    INBOX_STACK:   { mail: [['envelope'], 3], tapes: [['cassette'], 3], machine: [['machine'], 1] },
-    MAP_ROUTE:     { snaps: [['road', 'postcard'], 2] },
+    DOOR_TABLE:    { line: [['line', 'standing', 'kids', 'older'], 3, { minTone: 0.12, frame: ['full', 'waist', 'strip'] }], tin: [['tin'], 1, { ids: ['tin-01', 'tin-02'] }],
+                     marker: [['marker'], 1], tape: [['tape'], 1], clicker: [['clicker'], 1],
+                     cash: [['cash'], 2, { ids: ['cash-02', 'cash-04', 'cash-05', 'cash-06', 'cash-10'] }] },
+    /* the tin is the one open box (tin-05) in both: the story calls it THE cash tin. cash-01 has a hand in it: never. */
+    HANDS_TIN:     { tin: [['tin'], 1, { ids: ['tin-05'] }], cash: [['cash'], 3, { ids: ['cash-02', 'cash-04', 'cash-05', 'cash-06', 'cash-09', 'cash-10'] }],
+                     stamp: [['rubberstamp'], 1], clicker: [['clicker'], 1], pen: [['marker'], 1] },
+    KITCHEN_FLOOR: { flat: [['cash'], 3, { ids: ['cash-04', 'cash-05', 'cash-06'] }], bundle: [['cash'], 2, { ids: ['cash-02', 'cash-10', 'cash-09'] }],
+                     book: [['notebook'], 1], tin: [['tin'], 1, { ids: ['tin-05'] }], phone: [['handset', 'deskphone'], 1] },
+    /* letters first, so the heap never doubles one; the machines are the answering machines with no handset on them */
+    INBOX_STACK:   { letter: [['envelope'], 1, { ids: ['mail-14', 'mail-10', 'mail-25'] }], mail: [['envelope'], 9], tapes: [['cassette'], 7],
+                     machine: [['machine'], 1, { ids: ['phone-01', 'phone-02', 'phone-03', 'phone-04', 'phone-05', 'phone-08', 'phone-09', 'phone-18'] }],
+                     pager: [['pager'], 1], book: [['notebook'], 1] },
+    /* postcards with no big printed town name on them (it says {bigCity} on the tape); the bills are the business envelopes */
+    POSTCARD_FRONT: { card: [['postcard'], 1, { ids: ['postcard-01', 'postcard-02', 'postcard-04', 'postcard-05', 'postcard-07', 'postcard-09', 'postcard-10',
+                      'postcard-12', 'postcard-16', 'postcard-17', 'postcard-18', 'postcard-19', 'postcard-20', 'postcard-22'] }],
+                     bills: [['envelope'], 5, { ids: ['mail-01', 'mail-03', 'mail-04', 'mail-06', 'mail-07', 'mail-13', 'mail-22', 'mail-24', 'mail-25'] }],
+                     pen: [['marker'], 1, { ids: ['stamp-03', 'stamp-05'] }] },
+    /* the road, and two more prints of it; no NO GAS sign (a tank each way), no motel front */
+    MAP_ROUTE:     { road: [['road'], 1, { ids: ['road-05', 'road-07', 'road-11', 'road-01', 'road-13', 'road-09', 'road-04', 'road-03', 'road-17', 'road-06'] }],
+                     snaps: [['road'], 2, { ids: ['road-01', 'road-02', 'road-03', 'road-04', 'road-05', 'road-06', 'road-07', 'road-08', 'road-09', 'road-10',
+                       'road-11', 'road-13', 'road-15', 'road-17'] }] },
+    BROKEN_GLASS:  { front: [['house', 'storefront'], 1, { ids: ['house-03', 'house-07', 'house-11', 'storefront-09'] }] },   /* the ones with a window measured in WIN */
+    PHONE_SCREEN:  { pager: [['pager'], 1], book: [['notebook'], 1], tape: [['cassette'], 1] },
     STOREFRONT:    { front: [['storefront'], 1, { ids: ['storefront-03', 'storefront-05', 'storefront-07', 'storefront-09'] }] },   /* close shop fronts only: the street views have no window to tape a sign in */
     FOR_SALE:      { house: [['house'], 1] },
     VAN_CURB:      { who: [['carrying', 'standing'], 1], van: [['van'], 1, { facing: ['left', 'right'], minTone: 0.3 }], house: [['house'], 1],
@@ -411,7 +429,7 @@ SB.module('Scenes', function (SB) {
     FLOOR_BOXES:   { who: [['asleep'], 1], sofa: [['sofa'], 1], case: [['case'], 1], fan: [['fan'], 1], bed: [['bedding'], 1] },   /* the morning after, half packed */
     FLYER_POLE:    {},   /* its own photos (place-01, pole-01) and the flyer's: plan() */
     EMPTY_ROOM:    { sofa: [['sofa', 'armchair'], 1], table: [['table', 'chair'], 1] },
-    FLYER_WALL:    { photo: [['band', 'room'], 1] },
+    FLYER_WALL:    { wall: [['pole'], 1, { ids: ['pole-02'] }], photo: [['band'], 1, { frame: ['photo'] }] },   /* the flyers themselves: wallFlyers(), plan() */
     SIDEWALK_LINE: { near: [['standing', 'line', 'older'], 1, { frame: ['full'], minTone: 0.25 }],
                      group: [['line'], 1, { frame: ['strip', 'full'], minTone: 0.22 }],
                      far: [['line', 'standing', 'kids', 'older'], 4, { frame: ['full'], minTone: 0.22 }] },
@@ -427,10 +445,20 @@ SB.module('Scenes', function (SB) {
     STACK_CHAIRS:  { who: [['carrying', 'standing'], 2, { frame: ['full'], minTone: 0.25 }], amps: [['amp'], 1], speaker: [['speaker'], 1],
                      drums: [['drumkit', 'kit'], 1], mixer: [['mixer', 'pahead'], 1], stand: [['micstand', 'mic'], 1] }
   };
-  var RECENT = [], RECENT_MAX = 120, PICKS = {}, PICK_ORDER = [];
+  /* The recent list rides in the game (s.art.recentCuts), so a reload or a load picks up where the player left off;
+   * with no game (the gallery, tests) it is a page-only list. Long enough to cover most of a pool before any repeat. */
+  var LOOSE = [], RECENT_MAX = 700, PICKS = {}, PICK_ORDER = [];
+  function recent() {
+    var s = SB.UI && SB.UI.game ? SB.UI.game() : null;
+    if (!s) return LOOSE;
+    s.art = s.art || {};
+    if (!Array.isArray(s.art.recentCuts)) s.art.recentCuts = [];
+    return s.art.recentCuts;
+  }
   function remember(ids) {
-    ids.forEach(function (id) { var i = RECENT.indexOf(id); if (i >= 0) RECENT.splice(i, 1); RECENT.push(id); });
-    while (RECENT.length > RECENT_MAX) RECENT.shift();
+    var R = recent();
+    ids.forEach(function (id) { var i = R.indexOf(id); if (i >= 0) R.splice(i, 1); R.push(id); });
+    if (R.length > RECENT_MAX) R.splice(0, R.length - RECENT_MAX);
   }
   function picks(key, x) {
     var spec = SPEC[key];
@@ -438,7 +466,7 @@ SB.module('Scenes', function (SB) {
     if (!spec) return {};
     var ck = [key, x.seed || '', x.index || 0, x.band || '', (x.bands || []).join('/'), x.room || '', x.showId || ''].join('|');
     if (PICKS[ck]) return PICKS[ck];
-    var r = SB.rng.make('pick:' + ck), used = {}, out = {}, all = [];
+    var r = SB.rng.make('pick:' + ck), used = {}, out = {}, all = [], RECENT = recent();
     Object.keys(spec).forEach(function (slot) {
       var pool = [], n = spec[slot][1], got = [], only = spec[slot][2];
       spec[slot][0].forEach(function (ro) {
@@ -484,6 +512,7 @@ SB.module('Scenes', function (SB) {
       ids = ids.concat(cast.drums ? [cast.drums] : [], cast.front);
     }
     if (key === 'FLOOR_SLEEP' || key === 'FLOOR_BOXES') ids.push('boots-01');
+    if (key === 'FLYER_WALL') wallFlyers(x).forEach(function (f) { ids = ids.concat(f.cuts); });
     if (key === 'FLYER_POLE') { ids.push('place-01', 'pole-01'); var pf = poleFlyer(x); if (pf) ids = ids.concat(pf.cuts); }
     if (key === 'CARPORT_NIGHT' || key === 'CARPORT_EMPTY' || key === 'RAIN_CARPORT') ids = ids.concat(picks('CARPORT_CAR', x).car || []);
     Object.keys(p).forEach(function (s) { ids = ids.concat(p[s]); });
@@ -901,105 +930,6 @@ SB.module('Scenes', function (SB) {
     backs(c, r, 600, 590, 1300, 230, picks('STAGE_BAND', x).front, 1);
   }
 
-  /* A hand gripping something, fingers over an edge. (x, y) is the base of the fingers; dir 1 points the fingers
-   * right, -1 left; s is the hand's size. Ink style: white with outlines and hatching. */
-  function hand(c, r, x, y, s, dir, sleeve, stamp) {
-    var w = s * 0.12, k, fx, fy, len;
-    var back = [[x, y - s * 0.06], [x - dir * s * 0.55, y - s * 0.02], [x - dir * s * 0.6, y + s * 0.42], [x, y + s * 0.44]];
-    /* sleeve */
-    var sl = [[x - dir * s * 0.5, y - s * 0.1], [x - dir * s * 1.3, y - s * 0.22], [x - dir * s * 2.2, y - s * 0.2], [x - dir * s * 2.2, y + s * 0.85], [x - dir * s * 1.3, y + s * 0.72], [x - dir * s * 0.55, y + s * 0.52]];
-    inkShape(c, sl, 5, r, 1);
-    var sb = boxOf(sl);
-    hatch(c, polyClip(c, sl), [sb[0], sb[1] + sb[3] * 0.6, sb[2], sb[3] * 0.4], 0.35, 6, 1.8, r);
-    for (k = 0; k < 3; k++) { /* folds */
-      var fx0 = x - dir * s * (0.95 + k * 0.38);
-      ink(c, [[fx0, y - s * 0.12], [fx0 - dir * s * 0.12, y + s * 0.2], [fx0 + dir * s * 0.02, y + s * 0.55]], 3, r);
-    }
-    if (sleeve === 'flannel') {
-      for (k = 0; k < 3; k++) {
-        var bx0 = x - dir * s * (0.8 + k * 0.5), bxL = Math.min(bx0, bx0 - dir * s * 0.12);
-        c.save(); poly(c, sl); c.clip();
-        hatch(c, function () { c.beginPath(); c.rect(bxL, y - s * 0.4, s * 0.12, s * 1.4); }, [bxL, y - s * 0.4, s * 0.12, s * 1.4], 0.2, 7, 1.8, r);
-        hatch(c, function () { c.beginPath(); c.rect(sb[0], y + s * (0.1 + k * 0.22), sb[2], s * 0.07); }, [sb[0], y + s * (0.1 + k * 0.22), sb[2], s * 0.07], 1.45, 7, 1.8, r);
-        c.restore();
-      }
-    } else {
-      for (k = 0; k < 9; k++) ink(c, seg(x - dir * s * (0.52 + k * 0.03), y - s * 0.1, x - dir * s * (0.56 + k * 0.03), y + s * 0.53, 4), 2.2, r);
-      ink(c, seg(x - dir * s * 0.82, y - s * 0.14, x - dir * s * 0.86, y + s * 0.6, 5), 4, r);
-    }
-    inkShape(c, back, 5, r, 1);
-    var bb = boxOf(back);
-    hatch(c, polyClip(c, back), [bb[0], bb[1] + bb[3] * 0.55, bb[2], bb[3] * 0.45], 0.5, 8, 2, r);
-    /* knuckle bumps and tendons */
-    for (k = 0; k < 4; k++) ink(c, [[x - dir * s * 0.06, y + s * (0.02 + k * 0.11)], [x - dir * s * 0.3, y + s * (0.06 + k * 0.08)]], 2, r);
-    if (stamp) { ink(c, [[x - dir * s * 0.42, y + s * 0.1], [x - dir * s * 0.22, y + s * 0.3]], 7, r, 2); ink(c, [[x - dir * s * 0.22, y + s * 0.1], [x - dir * s * 0.42, y + s * 0.3]], 7, r, 2); }
-    /* four fingers, lying on the face */
-    for (k = 0; k < 4; k++) {
-      fy = y + s * (0.02 + k * 0.105); fx = x - dir * s * 0.04; len = s * [0.42, 0.48, 0.45, 0.36][k];
-      var ang = dir * (0.08 + k * 0.05), ca = Math.cos(ang), sa = Math.sin(ang), ex = fx + dir * len * ca, ey = fy + len * sa;
-      c.beginPath(); c.moveTo(fx, fy); c.lineTo(ex, ey); c.lineWidth = w * 2 - 6; c.lineCap = 'round'; c.strokeStyle = g(1); c.stroke();
-      ink(c, seg(fx, fy - w + 2, ex, ey - w + 2, 4), 4, r);
-      ink(c, seg(fx, fy + w - 2, ex, ey + w - 2, 4), 4, r);
-      ink(c, [[ex, ey - w + 2], [ex + dir * w * 0.9, ey], [ex, ey + w - 2]], 4, r);
-      ink(c, [[ex - dir * w * 0.2, ey - w * 0.55], [ex + dir * w * 0.45, ey - w * 0.3], [ex + dir * w * 0.45, ey + w * 0.25], [ex - dir * w * 0.2, ey + w * 0.4]], 2.5, r);
-      ink(c, [[fx + dir * len * 0.38, fy - w * 0.5], [fx + dir * len * 0.4, fy + w * 0.5]], 2, r);
-      ink(c, [[fx + dir * len * 0.68, fy - w * 0.4], [fx + dir * len * 0.7, fy + w * 0.4]], 2, r);
-      hatch(c, function () { c.beginPath(); c.rect(fx - (dir < 0 ? len : 0), fy + w * 0.3, len, w); }, [fx - len, fy, len * 2, w * 2], 0.9, 5, 1.6, r);
-    }
-    /* thumb up over the top edge */
-    var th = [[x - dir * s * 0.3, y - s * 0.02], [x - dir * s * 0.05, y - s * 0.32], [x + dir * s * 0.12, y - s * 0.36], [x + dir * s * 0.12, y - s * 0.24], [x - dir * s * 0.1, y + s * 0.04]];
-    inkShape(c, th, 4.5, r, 1);
-  }
-
-  function handsTin(c, r, x) {
-    rect(c, 0, 0, DW, DH, 0);
-    /* the string of bulbs above, drawn in white on the dark */
-    var wire = [], i;
-    for (i = 0; i <= 12; i++) wire.push([-20 + i * 104, 40 + Math.sin(i / 12 * Math.PI) * 70]);
-    ink(c, wire, 3, r, 2, 0.95);
-    for (i = 1; i < 12; i += 2) {
-      var wx = wire[i][0], wy = wire[i][1];
-      ink(c, [[wx, wy], [wx, wy + 14]], 6, r, 1, 0.95);
-      inkShape(c, [[wx - 9, wy + 16], [wx + 9, wy + 16], [wx + 12, wy + 36], [wx, wy + 48], [wx - 12, wy + 36]], 3, r, 1);
-      for (var ry = 0; ry < 8; ry++) { var ra = ry * TAU / 8; ink(c, [[wx + Math.cos(ra) * 26, wy + 32 + Math.sin(ra) * 26], [wx + Math.cos(ra) * 40, wy + 32 + Math.sin(ra) * 40]], 2.4, r, 1, 0.95); }
-    }
-    for (i = 0; i < 70; i++) { var sx0 = r.range(0, DW), sy0 = r.range(120, 470); ink(c, [[sx0, sy0], [sx0 + r.range(-30, 30), sy0 + r.range(4, 12)]], 1.6, r, 1, 0.75); }
-    /* the table */
-    var top = [[-20, 520], [1220, 500], [1220, 760], [-20, 760]];
-    fillPoly(c, top, 1);
-    for (var gl = 0; gl < 14; gl++) ink(c, seg(-20, 540 + gl * 16, 1220, 520 + gl * 17 + r.range(-4, 4), 10), 1.6, r);
-    ink(c, seg(-20, 520, 1220, 500, 12), 6, r);
-    /* the tin */
-    var F = [[400, 330], [800, 330], [800, 560], [400, 560]], T = [[400, 330], [800, 330], [870, 270], [470, 270]], S = [[800, 330], [870, 270], [870, 495], [800, 560]];
-    blurred(c, 10, function () { ell(c, 640, 570, 340, 30, 0, 0.1); });
-    inkShape(c, F, 6, r, 1); inkShape(c, T, 6, r, 1); inkShape(c, S, 6, r, 1);
-    hatch(c, polyClip(c, S), boxOf(S), 1.2, 7, 2.6, r); hatch(c, polyClip(c, S), boxOf(S), -0.3, 9, 2.2, r);
-    hatch(c, polyClip(c, F), [400, 470, 400, 90], 1.35, 9, 2, r);
-    ink(c, seg(400, 360, 800, 360, 10), 3, r);
-    gear(c, 'cash', 240, 650, 300, 170, { rot: -0.1 });
-    gear(c, 'stamp', 1000, 640, 200, 150, { rot: 0.12 });
-    /* bills under the lid */
-    fillPoly(c, [[430, 360], [770, 360], [762, 372], [436, 374]], 0.2);
-    for (var b = 0; b < 5; b++) ink(c, seg(440 + b * 8, 352 - b * 2, 720 + b * 10, 348 - b * 3, 6), 2.4, r);
-    ink(c, [[560, 330], [566, 375]], 5, r);
-    /* the handle and the lock */
-    ink(c, [[560, 300], [565, 262], [640, 255], [712, 262], [715, 298]], 7, r);
-    inkShape(c, [[585, 345], [615, 345], [615, 385], [585, 385]], 4, r, 0.3);
-    ell(c, 600, 362, 4, 6, 0, 1);
-    ink(c, [[600, 385], [596, 430], [610, 470]], 3, r);
-    inkShape(c, [[600, 468], [624, 470], [630, 488], [604, 492]], 3, r, 1);
-    /* dents */
-    for (var dn = 0; dn < 4; dn++) { var dx = r.range(430, 760), dy = r.range(400, 540); ink(c, [[dx, dy], [dx + 14, dy + 6], [dx + 26, dy + 2]], 2.4, r); ink(c, [[dx + 4, dy + 5], [dx + 22, dy + 8]], 1.5, r); }
-    /* a sticker */
-    var stk = [[560, 478], [690, 472], [694, 540], [564, 546]];
-    inkShape(c, stk, 3, r, 1);
-    marker(c, x.sticker || 'PAY THE', 627, 503, 19, { align: 'center', maxWidth: 106, seed: 's1' });
-    marker(c, x.sticker ? '' : 'BANDS 1ST', 629, 531, 19, { align: 'center', maxWidth: 106, seed: 's2' });
-    /* the two hands */
-    hand(c, r, 425, 380, 210, 1, 'flannel', true);
-    hand(c, r, 780, 410, 200, -1, 'hoodie', false);
-  }
-
   /* ---------------- more helpers for the rest of the pictures ---------------- */
 
   /* A vertical run of grays from v0 at y0 to v1 at y1, over x..x+w. */
@@ -1115,175 +1045,338 @@ SB.module('Scenes', function (SB) {
     vignette(c, 0.45);
   }
 
-  /* Your own table at the door, from your chair: the tin, the stamp, the sharpie, your hand; past the edge, the line,
-   * people cut off at the chest by the top of the frame. */
+  /* ---------------- the money pictures: the tin, the door table, the kitchen floor (all cut-outs) ---------------- */
+
+  function scaleOf(c) { var t = c.getTransform ? c.getTransform() : { a: 1, b: 0 }; return Math.hypot(t.a, t.b) || 1; }
+  /* fn() painted with a soft drop shadow under whatever it lays down: a thing lying on a surface, lit from the top left */
+  function lying(c, blur, off, a, fn) {
+    var s = scaleOf(c);
+    c.save(); c.shadowColor = 'rgba(0,0,0,' + a + ')'; c.shadowBlur = blur * s; c.shadowOffsetX = off * s; c.shadowOffsetY = off * 1.3 * s;
+    fn(); c.restore();
+  }
+  /* A cut-out centred on (cx, cy), o.w wide (or o.h tall), turned o.rot about its centre. */
+  function pasteAt(c, id, cx, cy, o) {
+    var k = cutById(id), ok = false;
+    if (!k) return false;
+    var h = o.h || o.w * k.h / k.w;
+    turned(c, cx, cy, o.rot || 0, function () {
+      ok = paste(c, id, { x: 0, y: h / 2, h: h, border: o.border == null ? 3 : o.border, bright: o.bright || 1, contrast: o.contrast || 1.1,
+        flip: !!o.flip, still: true });
+    });
+    return ok;
+  }
+  /* A loose pile of bills on a surface: n photos of bills (ids taken in turn from `start`), each turned and pushed a
+     little, so the same print reads as a stack, not a copy. */
+  function cashPile(c, r, ids, cx, cy, w, n, rot, start) {
+    if (!ids.length) return;
+    for (var k = 0; k < n; k++) {
+      var id = ids[(k + (start || 0)) % ids.length], px = cx + r.range(-12, 12), py = cy - k * 4 + r.range(-7, 7),
+        ang = (rot || 0) + r.range(-0.24, 0.24), ww = w * r.range(0.92, 1.04), b = 0.82 + 0.2 * (k + 1) / n;
+      lying(c, 9, 2 + k * 0.3, k ? 0.28 : 0.5, function () { pasteAt(c, id, px, py, { w: ww, rot: ang, border: 2, bright: b }); });
+    }
+  }
+  /* A strip of masking tape torn off the roll, a word on it in sharpie. */
+  function maskTape(c, r, x, y, w, ang, word, size) {
+    var h = size * 1.5;
+    turned(c, x, y, ang, function () {
+      var L = -w / 2, R = w / 2, T = -h / 2, B = h / 2, pts = [[L + r.range(0, 4), T], [R + r.range(-4, 0), T]], i;
+      for (i = 1; i < 6; i++) pts.push([R + r.range(-7, 3), T + h * i / 6]);
+      pts.push([R + r.range(-4, 0), B]); pts.push([L + r.range(0, 4), B]);
+      for (i = 5; i > 0; i--) pts.push([L + r.range(-3, 7), T + h * i / 6]);
+      lying(c, 4, 2, 0.65, function () { fillPoly(c, pts, 0.7); });
+      c.save(); poly(c, pts); c.clip();
+      c.globalAlpha = 0.25;
+      for (i = 0; i < 22; i++) { var lx = L + r.range(0, w); line(c, lx, T, lx + r.range(-3, 3), B, r.range(1, 2.5), r.chance(0.5) ? 0.72 : 0.97); }
+      c.restore();
+      marker(c, word, 0, size * 0.36, size, { align: 'center', maxWidth: w - 16, seed: 'tape:' + word });
+    });
+  }
+  /* A wooden table top from y0 down to the bottom of the frame: soft grain, a little lighter where the bulb is. */
+  function woodTop(c, r, y0, v0, v1) {
+    vgrad(c, 0, y0, DW, DH, v0, v1);
+    blurred(c, 2.5, function () {
+      for (var i = 0; i < 46; i++) {
+        var yy = y0 + 8 + i * (DH - y0) / 46 + r.range(-3, 3), pts = [], xx;
+        for (xx = -20; xx <= DW + 20; xx += 60) pts.push([xx, yy + Math.sin(xx / r.range(140, 260) + i) * r.range(2, 6) + (xx - 600) * 0.012]);
+        c.save(); c.globalAlpha = r.range(0.15, 0.4); ink(c, pts, r.range(1.5, 4), r, 0.6, r.chance(0.5) ? 0.25 : 0.95); c.restore();
+      }
+    });
+    blurred(c, 3, function () { rect(c, 0, y0 - 3, DW, 7, 0.08); });
+    glow(c, 620, y0 + 120, 520, 0.18);
+  }
+
+  /* The cash tin, close up on the table after the show: the lid open, cash standing in it, a dent in the lid; beside it
+   * the rubber stamp, the clicker, the sharpie, a stack of ones. All photos (tin, cash, rubberstamp, clicker, marker). */
+  /* where the open tin's front rim and lid are, as fractions of its photo (tin-05; another tin gets its cash on top) */
+  var TIN_RIM = { 'tin-05': { front: [0.343, 0.664], right: [0.986, 0.5], back: [0.107, 0.55], dent: [[0.03, 0.27], [0.035, 0.46]] } };
+  function handsTin(c, r, x) {
+    var pk = picks('HANDS_TIN', x), tin = (pk.tin || [])[0], cash = pk.cash || [], i;
+    /* the room behind, out of focus: dark, a few soft lights from the string of bulbs */
+    vgrad(c, 0, 0, DW, 340, 0.12, 0.3);
+    blurred(c, 26, function () {
+      for (i = 0; i < 9; i++) ell(c, 60 + i * 135 + r.range(-30, 30), 120 + Math.sin(i / 8 * Math.PI) * 60 + r.range(-15, 15), r.range(18, 34), r.range(18, 34), 0, 0.9);
+      ell(c, 300, 300, 260, 60, 0, 0.22); ell(c, 950, 290, 220, 50, 0, 0.2);
+    });
+    woodTop(c, r, 270, 0.5, 0.74);
+    /* the tin, lid up, standing to the right of centre */
+    var k = cutById(tin), TX = 690, TB = 600, TH = 500, TW = k ? TH * k.w / k.h : 500, rim = TIN_RIM[tin];
+    function at(f) { return [TX + TW / 2 - f[0] * TW, TB - TH + f[1] * TH]; }   /* the photo is mirrored: the open side faces left */
+    grounded(c, TX - 10, TB, TW * 1.15, 0.5);
+    lying(c, 26, 10, 0.45, function () { if (tin) paste(c, tin, { x: TX, y: TB, h: TH, flip: true, border: 3, bright: 1.55, contrast: 1.05, still: true }); });
+    if (tin && isIn(tin) && rim) {
+      /* the cash standing in it, the bottoms hidden behind the front of the box */
+      var F = at(rim.front), Rr = at(rim.right), Bk = at(rim.back), ang = Math.atan2(F[1] - Rr[1], F[0] - Rr[0]);
+      c.save(); poly(c, [[Rr[0] + 6, -50], [Bk[0] - 4, -50], [Bk[0] - 4, Bk[1]], [F[0], F[1]], [Rr[0] + 6, Rr[1]]]); c.clip();
+      [[0.18, 230, -0.1], [0.45, 250, 0.08], [0.72, 220, -0.04], [0.3, 200, 0.22]].forEach(function (q, j) {
+        var id = cash[j % cash.length]; if (!id) return;
+        var px = Rr[0] + (F[0] - Rr[0]) * q[0], py = Rr[1] + (F[1] - Rr[1]) * q[0];
+        lying(c, 12, 3, 0.5, function () { pasteAt(c, id, px, py - 40 + j * 8, { w: q[1], rot: ang + q[2] + r.range(-0.05, 0.05), border: 2, bright: 1.05 }); });
+      });
+      c.restore();
+      /* the dent in the lid (two, after enough Saturdays) */
+      rim.dent.forEach(function (d, j) {
+        var p = at(d), s = j ? 0.8 : 1;
+        blurred(c, 1.2, function () {
+          c.beginPath(); c.ellipse(p[0] - 6 * s, p[1], 20 * s, 36 * s, 0.3, Math.PI * 1.6, Math.PI * 2.4); c.lineWidth = 9 * s; c.strokeStyle = g(1); c.stroke();
+          c.beginPath(); c.ellipse(p[0] + 4 * s, p[1] + 2, 18 * s, 32 * s, 0.3, Math.PI * 0.6, Math.PI * 1.4); c.lineWidth = 10 * s; c.strokeStyle = g(0.02); c.stroke();
+          ell(c, p[0] - 2 * s, p[1], 10 * s, 24 * s, 0.3, 0.15);
+        });
+      });
+    } else if (tin && isIn(tin)) {
+      cashPile(c, r, cash, TX, TB - TH - 10, 230, 3, 0.05, 0);
+    }
+    /* beside it: a stack of ones on the left with the clicker on it, the rubber stamp on the right, the sharpie in front */
+    cashPile(c, r, cash.slice(1).concat(cash.slice(0, 1)), 330, 360, 280, 4, -0.18, 0);
+    grounded(c, 335, 410, 170, 0.35);
+    lying(c, 14, 6, 0.45, function () { gear(c, 'clicker', 340, 415, 200, 185, { rot: -0.12, bright: 1.05 }); });
+    grounded(c, 1000, 480, 200, 0.4);
+    lying(c, 14, 6, 0.45, function () { gear(c, 'stamp', 1000, 485, 220, 180, { rot: 0.06, bright: 1.15 }); });
+    var pen = (pk.pen || [])[0];
+    if (pen) lying(c, 8, 4, 0.5, function () { pasteAt(c, pen, 960, 590, { w: 220, rot: -0.22, border: 2, bright: 1.1 }); });
+    vignette(c, 0.4);
+  }
+
+  /* The door table at the show: a folding table across the front of the picture, the line waiting behind it in the lit
+   * doorway (people cut off at the waist by the table), and on it the tin, a pile of cash, the clicker, the sharpie, the
+   * tape, and a flap of cardboard box propped up with the cover on it in sharpie ($7 ALL AGES). Photos: line, tin, cash,
+   * clicker, marker, tape. */
+  function foldTable(c, r, y0, y1) {
+    /* the top: white plastic, scuffed, lit from the door behind */
+    vgrad(c, 0, y0, DW, y1, 0.7, 0.86);
+    blurred(c, 4, function () {
+      for (var i = 0; i < 160; i++) { c.save(); c.globalAlpha = r.range(0.08, 0.22); ell(c, r.range(0, DW), r.range(y0 + 10, y1), r.range(6, 30), r.range(2, 6), r.range(-0.2, 0.2), r.chance(0.6) ? 0.45 : 1); c.restore(); }
+    });
+    blurred(c, 2, function () { rect(c, 0, y0 - 2, DW, 6, 0.95); });
+    /* its front edge, in its own shadow */
+    vgrad(c, 0, y1, DW, DH, 0.3, 0.12);
+    blurred(c, 2, function () { rect(c, 0, y1 - 2, DW, 5, 0.92); });
+  }
   function doorTable(c, r, x) {
-    rect(c, 0, 0, DW, DH, 0.12);
-    /* the open door behind the line, the street lit */
-    rect(c, 160, 0, 880, 390, 0.75);
-    for (var i = 0; i < 300; i++) ell(c, r.range(160, 1040), r.range(0, 390), r.range(1, 3), r.range(1, 3), 0, 0.6);
-    rect(c, 140, 0, 30, 390, 0.08); rect(c, 1030, 0, 30, 390, 0.08);
-    /* the line: real photos, heads out of frame */
-    var ids = picks('DOOR_TABLE', x).line || [];
-    var spots = [[330, 1.15, -0.02], [640, 1.25, 0.02], [930, 1.1, -0.01]];
+    var pk = picks('DOOR_TABLE', x), i;
+    /* the room: a dark wall, the open front door lit behind the line */
+    rect(c, 0, 0, DW, DH, 0.2);
+    blurred(c, 40, function () { rect(c, 330, 0, 540, 520, 0.8); });
+    rect(c, 400, 20, 400, 480, 0.95);
+    blurred(c, 5, function () { rect(c, 378, 10, 24, 500, 0.1); rect(c, 798, 10, 24, 500, 0.1); rect(c, 378, 0, 444, 22, 0.1); });
+    /* the line: real people waiting, the table hiding them from the waist down */
+    var ids = pk.line || [], spots = [[600, 95, 0.01], [300, 125, -0.02], [880, 115, 0.02]];
     ids.forEach(function (id, j) {
-      var s = spots[j % spots.length];
-      paste(c, id, { x: s[0], y: 1230, h: 1250 * s[1], rot: s[2], border: 4, bright: 1.05, contrast: 1.15, flip: j === 1,
-        clip: [[-200, -DH], [1400, -DH], [1400, 367.9], [-200, 391.1]] });   /* behind the table's edge */
+      var k = cutById(id), s = spots[j % spots.length];
+      if (!k) return;
+      var h = k.frame === 'full' ? 820 : k.frame === 'strip' ? 560 : 640, w = h * k.w / k.h;
+      if (w > 520) h = 520 * k.h / k.w;
+      paste(c, id, { x: s[0], y: Math.max(s[1] + h, 470), h: h, rot: s[2], border: 4, bright: k.tone < 0.25 ? 1.4 : 1.1, contrast: 1.15,
+        flip: (j === 1 && k.facing === 'left') || (j === 2 && k.facing === 'right'), clip: [[-DW, -DH], [DW * 2, -DH], [DW * 2, 420], [-DW, 420]] });
     });
-    /* someone holding out a five, the hand coming down from the line */
-    front(c, r, function (c, r) {
-      turned(c, 820, 70, Math.PI / 2 + 0.25, function () { hand(c, r, 210, 0, 150, 1, 'hoodie', false); });
-      bill(c, r, 790, 330, 150, 0.35, '5');
-    }, [560, 0, 1000, 460]);
-    /* the table */
-    var top = [[-20, 390], [1220, 372], [1220, 760], [-20, 760]];
-    inkShape(c, top, 6, r, 1);
-    for (var s = 0; s < 9; s++) ink(c, seg(-20, 420 + s * 40, 1220, 402 + s * 41 + r.range(-4, 4), 10), 1.4, r);
-    /* the sign taped to the front edge, upside down to you */
-    var sign = [[430, 378], [790, 371], [796, 426], [434, 432]];
-    inkShape(c, sign, 4, r, 1);
-    turned(c, 613, 404, Math.PI - 0.02, function () { marker(c, (x.cover || '$5') + ' AT THE DOOR', 0, 14, 32, { align: 'center', maxWidth: 330, seed: 'door' }); });
-    tape(c, r, 440, 384, 50, -0.5); tape(c, r, 785, 377, 50, 0.4);
-    /* the open tin, bills in it */
-    var tin = [[50, 500], [380, 490], [400, 720], [30, 730]];
-    inkShape(c, tin, 6, r, 1);
-    var lid = [[50, 500], [380, 490], [372, 432], [66, 442]];
-    inkShape(c, lid, 5, r, 1); hatch(c, polyClip(c, lid), boxOf(lid), 1.3, 7, 2.2, r);
-    hatch(c, polyClip(c, [[380, 490], [400, 720], [412, 712], [392, 486]]), [380, 486, 32, 240], 1.2, 5, 2, r);
-    ink(c, seg(215, 496, 220, 724, 6), 4, r);
-    billStack(c, r, 130, 600, 130, 4, '1'); billStack(c, r, 300, 596, 130, 3, '5');
-    gear(c, 'cash', 230, 700, 260, 150, { rot: r.range(-0.12, 0.12) });
-    for (var cn = 0; cn < 6; cn++) { var cx0 = r.range(70, 360), cy0 = r.range(670, 705); ell(c, cx0, cy0, 14, 10, 0, 0); ell(c, cx0, cy0, 11, 7, 0, 0.8); }
-    /* the stamp pad, the stamp */
-    var pad = [[460, 470], [640, 464], [648, 556], [464, 562]];
-    inkShape(c, pad, 5, r, 1);
-    var ink0 = [[476, 482], [628, 477], [634, 544], [480, 548]];
-    inkShape(c, ink0, 3, r, 0.15); hatch(c, polyClip(c, ink0), boxOf(ink0), 0.6, 6, 1.6, r, 1);
-    var st0 = [[690, 520], [800, 514], [806, 592], [692, 598]];
-    inkShape(c, st0, 5, r, 1); hatch(c, polyClip(c, st0), boxOf(st0), 1.1, 6, 1.6, r);
-    inkShape(c, [[728, 516], [766, 514], [764, 450], [730, 452]], 4, r, 1);
-    ell(c, 747, 436, 36, 26, 0, 0); ell(c, 747, 436, 30, 20, 0, 1); ink(c, [[728, 430], [740, 424]], 3, r);
-    /* the sharpie, the clicker */
-    if (!gear(c, 'marker', 580, 700, 280, 100, { rot: -0.18 })) turned(c, 580, 670, -0.18, function () {
-      inkShape(c, [[-110, -14], [70, -14], [70, 14], [-110, 14]], 4, r, 1); inkShape(c, [[70, -16], [130, -16], [138, 0], [130, 16], [70, 16]], 4, r, 0.05);
-      ink(c, seg(-80, -14, -80, 14, 2), 3, r);
+    foldTable(c, r, 410, 690);
+    /* on it, back to front */
+    var cash = pk.cash || [], tin = (pk.tin || [])[0];
+    cashPile(c, r, cash, 440, 432, 200, 4, 0.2, 0);
+    grounded(c, 610, 480, 200, 0.4);
+    lying(c, 14, 6, 0.5, function () { if (tin) gear(c, 'tin', 610, 482, 210, 190, { bright: 1.2 }); });
+    lying(c, 10, 5, 0.5, function () { gear(c, 'clicker', 745, 492, 120, 105, { rot: 0.12, bright: 1.1 }); });
+    lying(c, 10, 5, 0.5, function () { gear(c, 'tape', 300, 470, 150, 110, { rot: -0.1, bright: 1.1 }); });
+    /* the sign: a flap of cardboard box propped against the tape, the cover in sharpie */
+    var cover = String(x.cover || '$7');
+    grounded(c, 905, 545, 300, 0.45);
+    turned(c, 905, 455, 0.04, function () {
+      var w = 300, h = 175, sp = [[-w / 2, -h / 2 + 3], [w / 2 - 2, -h / 2], [w / 2, h / 2], [-w / 2 + 3, h / 2 - 2]];
+      lying(c, 14, 6, 0.55, function () { fillPoly(c, sp, 0.66); });
+      c.save(); poly(c, sp); c.clip();
+      c.globalAlpha = 0.18; for (i = 0; i < 34; i++) line(c, -w / 2 + i * 9.5, -h / 2, -w / 2 + i * 9.5, h / 2, 3, 0.4);
+      c.globalAlpha = 0.5; rect(c, -w / 2, -h / 2, w, 9, 0.45); rect(c, -w / 2 + 40, -h / 2, 70, h, 0.6);
+      c.restore();
+      marker(c, cover, 0, 4, 76, { align: 'center', maxWidth: w - 60, treatment: 'block', seed: 'doorsign' });
+      marker(c, 'ALL AGES', 0, 66, 38, { align: 'center', maxWidth: w - 36, seed: 'doorages' });
     });
-    ell(c, 1060, 520, 60, 60, 0, 0.05); ell(c, 1060, 520, 52, 52, 0, 0.8);
-    inkShape(c, [[1026, 502], [1094, 502], [1094, 534], [1026, 534]], 3, r, 1);
-    typed(c, String(x.count == null ? '041' : ('00' + x.count).slice(-3)), 1060, 527, 26, 0, 'center');
-    ink(c, [[1060, 462], [1060, 436]], 12, r);
-    gear(c, 'tape', 1135, 720, 150, 120, { rot: 0.2 });
-    /* your hand coming in from the bottom, stamped */
-    turned(c, 930, 640, -Math.PI / 2 - 0.3, function () { hand(c, r, 0, 0, 240, 1, 'flannel', true); });
+    maskTape(c, r, 770, 380, 64, -0.6, '', 14);
+    var m = (pk.marker || [])[0];
+    if (m) lying(c, 8, 4, 0.5, function () { pasteAt(c, m, 900, 588, { w: 210, rot: -0.1, border: 2, bright: 1.15 }); });
+    vignette(c, 0.4);
   }
 
-  /* The cash on the kitchen floor, from above: piles of bills, a note on each. */
+  /* The door money on the kitchen floor, from above: five stacks of bills on the linoleum, a strip of masking tape on each
+   * (ROOM, the sound person, BAND, LOCALS, YOU), the tin open and empty, the phone. Photos: cash, tin, handset/deskphone. */
+  function linoleum(c, r) {
+    rect(c, 0, 0, DW, DH, 0.8);
+    turned(c, 600, 375, -0.07, function () {
+      var T = 172, i, j;
+      for (i = -6; i <= 6; i++) for (j = -5; j <= 5; j++) rect(c, i * T, j * T, T + 1, T + 1, (((i + j) & 1) ? 0.68 : 0.85) + r.range(-0.03, 0.03));
+      /* the mottle printed in the vinyl, and the dirt in it */
+      blurred(c, 5, function () {
+        for (i = 0; i < 420; i++) { c.save(); c.globalAlpha = r.range(0.12, 0.3); ell(c, r.range(-1000, 1000), r.range(-800, 800), r.range(4, 22), r.range(3, 10), r.range(0, 3), r.chance(0.5) ? 0.45 : 1); c.restore(); }
+      });
+      /* the seams, a little dirty */
+      blurred(c, 1.5, function () {
+        c.save(); c.globalAlpha = 0.5;
+        for (i = -6; i <= 7; i++) { line(c, i * T, -900, i * T, 900, 3, 0.35); line(c, -1100, i * T, 1100, i * T, 3, 0.35); }
+        c.restore();
+      });
+    });
+    /* scuffs, and the shine off the ceiling light */
+    blurred(c, 3, function () { for (var s = 0; s < 14; s++) { var sx = r.range(100, 1100), sy = r.range(150, 650); c.save(); c.globalAlpha = 0.35; ink(c, [[sx, sy], [sx + r.range(20, 60), sy + r.range(-10, 10)], [sx + r.range(40, 110), sy + r.range(-16, 16)]], r.range(2, 5), r, 1, 0.2); c.restore(); } });
+    glow(c, 640, 330, 560, 0.22);
+    /* the bottom of the cabinets along the top edge, the toe kick in shadow */
+    rect(c, 0, 0, DW, 150, 0.58);
+    blurred(c, 10, function () { rect(c, 0, 140, DW, 26, 0.1); });
+    blurred(c, 2, function () { for (var d = 0; d < 4; d++) rect(c, 40 + d * 300, 0, 6, 140, 0.3); });
+  }
   function kitchenFloor(c, r, x) {
-    rect(c, 0, 0, DW, DH, 1);
-    turned(c, 600, 375, -0.1, function () {
-      var T = 150, i, j;
-      for (i = -6; i <= 6; i++) for (j = -5; j <= 5; j++) {
-        var tx = i * T, ty = j * T;
-        var t = [[tx, ty], [tx + T, ty], [tx + T, ty + T], [tx, ty + T]];
-        if ((i + j) & 1) { inkShape(c, t, 2, r, 1); hatch(c, polyClip(c, t), [tx, ty, T, T], 0.78, 9, 2, r); }
-        else inkShape(c, t, 2, r, 1);
-        if (r.chance(0.12)) ink(c, [[tx + r.range(10, 60), ty + r.range(10, 140)], [tx + r.range(70, 140), ty + r.range(10, 140)]], 1.6, r);
-      }
-    });
-    var who = [['ROOM', 1], ['SOUND', 1], ['BAND', 5], ['LOCALS', 5], ['YOU', 1]];
-    if (x.sound) who[1][0] = upper(x.sound);
-    var spots = [[190, 230], [480, 190], [800, 240], [1030, 420], [360, 520]];
+    var pk = picks('KITCHEN_FLOOR', x), flat = pk.flat || [], bundle = pk.bundle || [];
+    linoleum(c, r);
+    /* the phone, pulled off the counter on its cord, up in the corner */
+    lying(c, 14, 7, 0.5, function () { gear(c, 'phone', 1010, 245, 200, 190, { rot: 0.3, bright: 1.1 }); });
+    /* the tin, open and empty now, at the edge */
+    var tin = (pk.tin || [])[0];
+    grounded(c, 330, 690, 260, 0.45);
+    lying(c, 20, 8, 0.45, function () { if (tin) paste(c, tin, { x: 330, y: 700, h: 260, border: 3, bright: 1.25, still: true }); });
+    /* the notebook it was counted into, three times, under it all */
+    var nb = (pk.book || [])[0];
+    if (nb) lying(c, 10, 5, 0.5, function () { pasteAt(c, nb, 655, 455, { h: 165, rot: 0.25, border: 3, bright: 1.15 }); });
+    /* the five stacks, each with its strip of tape */
+    var who = ['ROOM', upper(x.sound || 'SOUND'), 'BAND', 'LOCALS', 'YOU'];
+    var at = [[285, 250, 250, 6], [530, 230, 245, 5], [790, 255, 265, 8], [835, 470, 250, 6], [1000, 440, 190, 3]];
     who.forEach(function (w, i) {
-      var p = spots[i], n = i === 2 ? 6 : i === 4 ? 1 : r.int(2, 4);
-      blurred(c, 8, function () { ell(c, p[0] + 10, p[1] + 14, 120, 54, 0, 0.55); });
-      billStack(c, r, p[0], p[1], 250, n, w[1] === 5 ? (i === 2 ? '20' : '5') : '1');
-      ink(c, [[p[0] - 30, p[1] - 3 * n - 48], [p[0] - 30, p[1] - 3 * n + 48]], 7, r, 1);
-      note(c, r, p[0] + 70, p[1] - 70 - 3 * n, 110, r.range(-0.2, 0.2), w[0]);
+      var p = at[i];
+      cashPile(c, r, flat, p[0], p[1], p[2], p[3], r.range(-0.3, 0.3), i);
+      if (i === 2 && bundle[0]) lying(c, 10, 4, 0.4, function () { pasteAt(c, bundle[0], p[0] + 8, p[1] - 22, { w: p[2] * 0.82, rot: r.range(-0.2, 0.2), border: 2, bright: 1.05 }); });
+      if (i === 3 && bundle[1]) lying(c, 10, 4, 0.4, function () { pasteAt(c, bundle[1], p[0] - 6, p[1] - 18, { w: p[2] * 0.7, rot: r.range(-0.3, 0.3), border: 2, bright: 1.05 }); });
+      maskTape(c, r, p[0] + r.range(-12, 12), p[1] + p[2] * 0.3 + 26, Math.max(140, w.length * 24 + 44), r.range(-0.1, 0.1), w, 34);
     });
-    gear(c, 'cash', 800, 300, 260, 150, { rot: 0.15 }); gear(c, 'cash', 1030, 480, 260, 150, { rot: -0.2 });
-    gear(c, 'phone', 1100, 230, 170, 200, { rot: 0.35 });
-    /* the tin, open, empty, at the edge */
-    var tin = [[760, 560], [1060, 600], [1030, 790], [720, 760]];
-    inkShape(c, tin, 6, r, 1); hatch(c, polyClip(c, tin), boxOf(tin), 0.4, 9, 2, r);
-    inkShape(c, [[790, 590], [1030, 622], [1008, 770], [752, 740]], 4, r, 0.95);
-    /* a knee and a hand counting */
-    hand(c, r, 660, 400, 170, -1, 'hoodie', false);
+    /* the change */
+    vignette(c, 0.4);
   }
 
-  /* A phone in a hand, in the dark, the screen the only light. */
+  /* A phone face up on the nightstand in the dark, the screen the only light: a missed call and a few texts on it. Beside
+   * it what else is on the table, photos all (a pager or the clock radio, a notebook, a tape). No hand: people are never
+   * drawn (user 2026-11-22). The phone is drawn (the kits have none); its words are generic, the lines say who wrote. */
+  var PHONE_IN = ['hey', 'you up?', 'call me back', 'got a sec?', 'so', 'ok', 'it\'s me', 'look', 'about saturday'];
+  var PHONE_OUT = ['yeah', 'ok', 'here', 'what\'s up', 'sure'];
   function phoneScreen(c, r, x) {
-    rect(c, 0, 0, DW, DH, 0);
-    for (var i = 0; i < 14; i++) { var y0 = r.range(0, DH); ink(c, [[r.range(-50, 300), y0], [r.range(400, 800), y0 + r.range(-60, 60)], [r.range(900, 1250), y0 + r.range(-80, 80)]], 1.6, r, 3, 0.4); }
-    turned(c, 600, 370, -0.12, function () {
-      var w = 330, h = 600, x0 = -w / 2, y0 = -h / 2, f;
-      blurred(c, 40, function () { c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(x0 - 70, y0 - 70, w + 140, h + 140); });
-      /* no hand: people are never drawn (memory, user 2026-11-22). The phone lies on the table, a shadow under it */
-      blurred(c, 18, function () { c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(x0 + 14, y0 + 22, w, h); });
-      rrect(c, x0, y0, w, h, 38); c.fillStyle = g(0.05); c.fill();
-      c.lineWidth = 5; c.strokeStyle = g(0.6); c.stroke();
-      rrect(c, x0 + 16, y0 + 50, w - 32, h - 100, 10); c.fillStyle = g(1); c.fill();
-      for (var b = 0; b < 4; b++) rect(c, x0 + 30 + b * 9, y0 + 34 - b * 4, 6, 6 + b * 4, 0.8);
-      rect(c, x0 + w - 62, y0 + 22, 34, 14, 0.8);
-      rect(c, x0 + 16, y0 + 50, w - 32, 56, 0.85);
-      ell(c, x0 + 52, y0 + 78, 18, 18, 0, 0.3);
-      scribble(c, r, x0 + 82, y0 + 82, 120, 1, 0, 4, 0.2);
-      var by = y0 + 130, sides = [0, 0, 1, 0], k;
-      for (k = 0; k < sides.length; k++) {
-        var mine = sides[k] === 1, bw = r.range(160, 230), rows = r.int(1, 3), bh = 26 + rows * 20;
-        var bx = mine ? x0 + w - 32 - bw : x0 + 32;
-        rrect(c, bx, by, bw, bh, 16); c.fillStyle = g(mine ? 0.25 : 0.82); c.fill();
-        scribble(c, r, bx + 14, by + 24, bw - 28, rows, 20, 4, mine ? 0.95 : 0.15);
-        by += bh + 18;
-      }
-      rrect(c, x0 + 30, y0 + h - 104, w - 60, 40, 18); c.lineWidth = 3; c.strokeStyle = g(0.6); c.stroke();
+    var pk = picks('PHONE_SCREEN', x), i;
+    rect(c, 0, 0, DW, DH, 0.1);
+    woodTop(c, r, -20, 0.2, 0.34);
+    /* the screen lights the table round it */
+    c.save(); c.globalCompositeOperation = 'lighter'; glow(c, 800, 360, 520, 0.28); c.restore();
+    /* what else is on the table, back to front */
+    var nb = (pk.book || [])[0], pg = (pk.pager || [])[0], tp = (pk.tape || [])[0];
+    function lit(id, f) { var k = cutById(id); return clamp((f || 0.5) / ((k && k.tone) || 0.5), 1, 2.1); }   /* a dark print lifted, or it goes to solid toner */
+    if (nb) lying(c, 16, 7, 0.6, function () { pasteAt(c, nb, 370, 290, { h: 330, rot: r.range(-0.22, -0.1), border: 3, bright: lit(nb, 0.55) }); });
+    if (pg) { grounded(c, 1010, 300, 220, 0.5); lying(c, 14, 6, 0.6, function () { pasteAt(c, pg, 1010, 235, { w: 220, rot: r.range(0.08, 0.2), border: 3, bright: lit(pg, 0.55) }); }); }
+    if (tp) lying(c, 10, 5, 0.6, function () { pasteAt(c, tp, 1010, 515, { w: 190, rot: r.range(-0.35, -0.15), border: 3, bright: lit(tp, 0.5) }); });
+    /* the phone */
+    var w = 226, h = 450, x0 = -w / 2, y0 = -h / 2, ang = r.range(0.04, 0.12);
+    turned(c, 828, 368, ang, function () {
+      lying(c, 24, 12, 0.75, function () { rrect(c, x0, y0, w, h, 36); c.fillStyle = g(0.07); c.fill(); });
+      /* the edge catching the light, the camera, the speaker */
+      rrect(c, x0 + 1.5, y0 + 1.5, w - 3, h - 3, 35); c.lineWidth = 3; c.strokeStyle = g(0.5); c.stroke();
+      var sx = x0 + 11, sy = y0 + 11, sw = w - 22, sh = h - 22;
+      rrect(c, sx, sy, sw, sh, 27); c.fillStyle = g(0.97); c.fill();
+      c.save(); rrect(c, sx, sy, sw, sh, 27); c.clip();
+      /* the status bar: the time, the signal, the battery */
+      var tm = r.pick(['12:48', '1:12', '11:57', '7:45', '9:30', '12:15']);
+      typed(c, tm, sx + 22, sy + 28, 15, 0.1);
+      for (i = 0; i < 4; i++) rect(c, sx + sw - 74 + i * 6, sy + 24 - (i + 1) * 3.5, 4, (i + 1) * 3.5, i < 3 ? 0.1 : 0.6);
+      rrect(c, sx + sw - 44, sy + 14, 26, 12, 3); c.lineWidth = 1.6; c.strokeStyle = g(0.1); c.stroke(); rect(c, sx + sw - 42, sy + 16, 14, 8, 0.1);
+      rrect(c, sx + sw / 2 - 38, sy + 10, 76, 22, 11); c.fillStyle = g(0.02); c.fill();
+      /* the banner: a missed call */
+      rrect(c, sx + 10, sy + 44, sw - 20, 62, 14); c.fillStyle = g(0.76); c.fill();
+      ell(c, sx + 36, sy + 75, 14, 14, 0, 0.35);
+      turned(c, sx + 36, sy + 75, -0.6, function () { rrect(c, -9, -3, 18, 6, 3); c.fillStyle = g(1); c.fill(); });
+      typed(c, 'Missed call', sx + 58, sy + 72, 16, 0.05);
+      typed(c, 'now', sx + sw - 22, sy + 70, 12, 0.4, 'right');
+      typed(c, r.pick(['1 new message', '2 new messages', '3 new messages']), sx + 58, sy + 93, 12, 0.35);
+      /* the thread: who it is (an initial in a circle), the texts */
+      ell(c, sx + sw / 2, sy + 140, 22, 22, 0, 0.6);
+      typed(c, r.pick(['A', 'D', 'J', 'M', 'R', 'S', 'T']), sx + sw / 2, sy + 147, 19, 1, 'center');
+      rect(c, sx, sy + 172, sw, 1.5, 0.82);
+      var by = sy + 190, ins = r.shuffle(PHONE_IN.slice()), outs = r.shuffle(PHONE_OUT.slice()), order = [0, 0, 1, 0, 0], ni = 0, no = 0;
+      order.forEach(function (mine) {
+        var word = mine ? outs[no++] : ins[ni++];
+        c.save(); c.font = '700 17px "SB Type", "Courier New", monospace'; var tw = c.measureText(word).width; c.restore();
+        var bw = Math.min(sw - 50, tw + 30), bh = 34, bx = mine ? sx + sw - 14 - bw : sx + 14;
+        if (by + bh > sy + sh - 56) return;
+        rrect(c, bx, by, bw, bh, 16); c.fillStyle = g(mine ? 0.2 : 0.7); c.fill();
+        typed(c, word, bx + 15, by + 23, 17, mine ? 1 : 0);
+        by += bh + 9;
+      });
+      typed(c, 'Read ' + tm, sx + sw - 16, by + 4, 11, 0.45, 'right');
+      /* the box to answer in */
+      rrect(c, sx + 12, sy + sh - 48, sw - 24, 34, 17); c.lineWidth = 2; c.strokeStyle = g(0.65); c.stroke();
+      typed(c, 'Text message', sx + 28, sy + sh - 26, 13, 0.6);
+      c.restore();
+      /* the glass: a soft reflection across the top corner */
+      c.save(); rrect(c, sx, sy, sw, sh, 27); c.clip(); c.globalAlpha = 0.1;
+      fillPoly(c, [[sx, sy], [sx + sw * 0.7, sy], [sx, sy + sh * 0.45]], 1); c.restore();
     });
+    vignette(c, 0.55);
   }
 
   /* The mail: a stack of envelopes and printouts, demo tapes, a note stuck to the lamp. */
-  function inboxStack(c, r, x) {
-    rect(c, 0, 0, DW, DH, 1);
-    var wall = [[-20, -20], [1220, -20], [1220, 250], [-20, 270]];
-    inkShape(c, wall, 4, r, 1); hatch(c, polyClip(c, wall), boxOf(wall), 0.1, 10, 2, r); hatch(c, polyClip(c, wall), boxOf(wall), 1.4, 13, 1.8, r);
-    for (var s = 0; s < 8; s++) ink(c, seg(-20, 300 + s * 60, 1220, 280 + s * 62 + r.range(-6, 6), 10), 1.5, r);
-    /* a flyer pinned to the wall */
-    var fl = [[880, 30], [1060, 40], [1052, 220], [870, 212]];
-    inkShape(c, fl, 3, r, 1);
-    marker(c, x.bookingName || 'SHOWS', 965, 92, 26, { align: 'center', maxWidth: 160, seed: 'wallflyer' });
-    scribble(c, r, 895, 130, 140, 4, 20, 2.4);
-    ell(c, 965, 36, 6, 6, 0, 0);
-    /* the stack */
-    var n = 11, base = 640, i;
-    for (i = 0; i < n; i++) {
-      var w = r.range(380, 460), y = base - i * 30, xc = 520 + r.range(-26, 26), sk = r.range(-0.05, 0.05);
-      turned(c, xc, y, sk, function () {
-        var e = [[-w / 2, -16], [w / 2, -16], [w / 2 + 40, -46], [-w / 2 + 40, -46]];
-        inkShape(c, [[-w / 2, -16], [w / 2, -16], [w / 2, 4], [-w / 2, 4]], 3, r, 1);
-        inkShape(c, [[w / 2, -16], [w / 2 + 40, -46], [w / 2 + 40, -26], [w / 2, 4]], 3, r, 0.75);
-        if (i === n - 1) {
-          inkShape(c, e, 3, r, 1);
-          ink(c, [[-w / 2 + 6, -18], [20, -36], [w / 2 + 34, -44]], 2.4, r);
-          rect(c, w / 2 - 30, -42, 26, 18, 0.2);
-          scribble(c, r, -60, -34, 120, 2, 8, 2);
-        }
-        if (r.chance(0.5)) ink(c, [[-w / 2 + 20, -6], [-w / 2 + 90, -6]], 2, r);
-      });
-    }
-    gear(c, 'mail', 470, 345, 300, 170, { rot: -0.08 }); gear(c, 'mail', 610, 320, 280, 160, { rot: 0.1 });
-    gear(c, 'mail', 1080, 735, 240, 150, { rot: 0.18 });
-    gear(c, 'machine', 175, 450, 250, 160);
-    /* demo tapes */
-    [[140, 610, -0.2], [210, 560, 0.15], [960, 600, 0.25]].forEach(function (t, k) {
-      if (gear(c, 'tapes', t[0], t[1] + 60, 200, 130, { rot: t[2] })) return;
-      turned(c, t[0], t[1], t[2], function () {
-        inkShape(c, [[-90, -56], [90, -56], [90, 56], [-90, 56]], 4, r, 1);
-        inkShape(c, [[-70, -40], [70, -40], [70, 4], [-70, 4]], 3, r, 0.95);
-        ell(c, -36, 24, 16, 16, 0, 0.05); ell(c, 36, 24, 16, 16, 0, 0.05); ell(c, -36, 24, 7, 7, 0, 1); ell(c, 36, 24, 7, 7, 0, 1);
-        marker(c, k === 1 ? 'DEMO' : k ? 'LIVE' : '4 SONGS', 0, -12, 22, { align: 'center', maxWidth: 130, seed: 'tape' + k });
-      });
+  /* A photo lying flat on a surface, centred on (cx, cy), its longer side L, turned rot, with a soft shadow under it. */
+  function flat(c, id, cx, cy, L, rot, bright, sh) {
+    var k = cutById(id);
+    if (!k) return false;
+    var ok = false;
+    lying(c, sh || 10, 3 + (sh || 10) * 0.2, 0.45, function () {
+      ok = pasteAt(c, id, cx, cy, k.w >= k.h ? { w: L, rot: rot, border: 2, bright: bright || 1.05 } : { h: L, rot: rot, border: 2, bright: bright || 1.05 });
     });
-    note(c, r, 880, 430, 150, 0.08, 'ANSWER');
-    marker(c, 'EVERYONE', 880, 478, 24, { align: 'center', maxWidth: 130, seed: 'everyone' });
+    return ok;
+  }
+  /* The mail: too much of it. A heap of envelopes and letters on the desk, demo tapes slid in among them, a letter
+   * on top, the answering machine beside it with its light on, a pager and a notebook. All photos (envelope,
+   * cassette, machine, pager, notebook); the only ink is the sharpie on a strip of tape. */
+  function inboxStack(c, r, x) {
+    var pk = picks('INBOX_STACK', x), mail = pk.mail || [], tapes = pk.tapes || [], i, q;
+    woodTop(c, r, -20, 0.52, 0.72);
+    /* the notebook the calls get written in, under the left edge of the heap */
+    if (pk.book && pk.book[0]) flat(c, pk.book[0], 215, 250, 330, -0.22 + r.range(-0.05, 0.05), 1.05, 12);
+    /* the far side of the desk: one envelope sliding off behind the machine */
+    if (mail[8]) flat(c, mail[8], 1010, 175, 300, 0.3 + r.range(-0.1, 0.1), 1.0);
+    /* the heap, bottom up */
+    var heap = [[300, 215, -0.32], [575, 190, 0.24], [250, 410, 0.18], [660, 370, -0.14], [440, 330, 0.06], [330, 300, -0.55], [540, 470, 0.4], [455, 175, -0.1]];
+    for (i = 0; i < heap.length; i++) {
+      q = heap[i];
+      if (mail[i]) flat(c, mail[i], q[0] + r.range(-18, 18), q[1] + r.range(-14, 14), r.range(290, 340), q[2] + r.range(-0.08, 0.08), 0.95 + i * 0.02);
+      if (i === 3 && tapes[0]) flat(c, tapes[0], 395, 215, 210, 0.42 + r.range(-0.1, 0.1), 1.05, 8);
+      if (i === 5 && tapes[1]) flat(c, tapes[1], 700, 265, 200, -0.3 + r.range(-0.1, 0.1), 1.05, 8);
+    }
+    /* the letter on top, and tapes dropped on it */
+    if (pk.letter && pk.letter[0]) flat(c, pk.letter[0], 520, 295, 330, 0.1 + r.range(-0.06, 0.06), 1.1, 14);
+    if (tapes[2]) flat(c, tapes[2], 330, 330, 205, -0.18 + r.range(-0.08, 0.08), 1.05, 10);
+    if (tapes[3]) flat(c, tapes[3], 640, 420, 195, 0.28 + r.range(-0.08, 0.08), 1.05, 10);
+    if (tapes[5]) flat(c, tapes[5], 560, 190, 190, -0.35 + r.range(-0.08, 0.08), 1.05, 10);
+    if (tapes[6]) flat(c, tapes[6], 250, 440, 200, 0.5 + r.range(-0.08, 0.08), 1.05, 10);
+    /* the answering machine, its light on */
+    var mid = (pk.machine || [])[0];
+    grounded(c, 880, 420, 330, 0.4);
+    lying(c, 22, 9, 0.5, function () { gear(c, 'machine', 880, 420, 340, 240, { rot: -0.04, bright: 1.15 }); });
+    if (mid && isIn(mid)) { glow(c, 905, 345, 120, 0.45); glow(c, 905, 345, 34, 0.9); }
+    maskTape(c, r, 885, 455, 190, -0.06 + r.range(-0.04, 0.04), 'CALL BACK', 30);
+    /* the pager, and one more tape by it */
+    if (pk.pager && pk.pager[0]) flat(c, pk.pager[0], 960, 560, 190, 0.2 + r.range(-0.1, 0.1), 1.4, 12);
+    if (tapes[4]) flat(c, tapes[4], 780, 560, 200, -0.15 + r.range(-0.1, 0.1), 1.05, 10);
+    vignette(c, 0.4);
   }
 
   /* A van at the curb at dusk, stuff on the roof, someone leaning on it. */
@@ -1518,49 +1611,91 @@ SB.module('Scenes', function (SB) {
     vignette(c, 0.5);
   }
 
-  /* A wall of flyers, stapled over each other, the booker's name on most of them. */
-  function flyerWall(c, r, x) {
-    rect(c, 0, 0, DW, DH, 0.3);
-    /* brick, inked */
-    for (var row = 0; row < 18; row++) {
-      var y = row * 44, off = row % 2 ? 0 : 60;
-      ink(c, seg(0, y, DW, y + r.range(-2, 2), 12), 2.2, r, 1, 0.75);
-      for (var bx = -off; bx < DW; bx += 120) ink(c, [[bx, y], [bx + r.range(-2, 2), y + 44]], 2, r, 1, 0.75);
-    }
-    var bands = (x.bands && x.bands.length ? x.bands : [x.band || 'THE BAND']).slice();
-    var where = x.newRoom || x.room || 'THE CARPORT', who = x.bookingName || '';
-    var heads = [bands[0], who || bands[1] || 'ALL AGES', bands[1] || 'MATINEE', 'ALL AGES', bands[2] || 'BENEFIT', where, bands[0], 'TONIGHT'];
-    var sheets = [[150, 210, -0.08, 250], [440, 170, 0.05, 260], [740, 220, -0.03, 250], [1040, 180, 0.07, 240],
-      [250, 520, 0.06, 240], [560, 500, -0.06, 270], [880, 530, 0.04, 250], [1120, 560, -0.1, 200]];
-    var photoAt = 5, pid = (picks('FLYER_WALL', x).photo || [])[0];
-    sheets.forEach(function (s, i) {
-      var w = s[3], h = w * 1.29, k;
-      turned(c, s[0], s[1], s[2], function () {
-        blurred(c, 6, function () { rect(c, -w / 2 + 8, -h / 2 + 10, w, h, 0.05); });
-        rect(c, -w / 2, -h / 2, w, h, i % 3 === 1 ? 0.88 : 0.97);
-        var head = heads[i % heads.length];
-        if (i === photoAt) {
-          rect(c, -w / 2 + 14, -h / 2 + 14, w - 28, h * 0.5, 0.15);
-          if (pid) paste(c, pid, { x: 0, y: -h / 2 + 14 + h * 0.5, h: h * 0.48, border: 0, bright: 1.2, still: true });
-          marker(c, head, 0, h * 0.16, 36, { align: 'center', maxWidth: w - 30, treatment: 'block', seed: 'fw' + i });
-          typed(c, (x.cover || '$5') + '  DOORS 8', 0, h * 0.3, 17, 0, 'center');
-        } else {
-          if (i % 4 === 2) { rect(c, -w / 2, -h / 2, w, h * 0.34, 0.05); marker(c, head, 0, -h / 2 + h * 0.24, 40, { align: 'center', maxWidth: w - 24, treatment: 'block', ink: '#fff', seed: 'fw' + i }); }
-          else marker(c, head, 0, -h / 2 + h * 0.22, 44, { align: 'center', maxWidth: w - 24, treatment: i % 2 ? 'marker' : 'block', seed: 'fw' + i });
-          marker(c, ['SAT', 'FRI', 'SUN 3PM', 'THU'][i % 4], -w / 2 + 18, -h / 2 + h * 0.42, 30, { maxWidth: w * 0.5, seed: 'day' + i });
-          marker(c, x.cover || '$5', w / 2 - 70, -h / 2 + h * 0.42, 34, { maxWidth: 60, seed: 'cv' + i });
-          for (k = 0; k < 3; k++) marker(c, bands[(i + k + 1) % bands.length], 0, -h / 2 + h * (0.58 + k * 0.1), 22, { align: 'center', maxWidth: w - 40, seed: 'b' + i + k });
-          if (i % 3 === 0) { /* a crude map in the corner */
-            ink(c, [[-w / 2 + 20, h / 2 - 30], [w / 2 - 20, h / 2 - 40]], 3, r); ink(c, [[-10, h / 2 - 70], [-6, h / 2 - 10]], 3, r);
-            ell(c, 20, h / 2 - 48, 6, 6, 0, 0);
-          } else scribble(c, r, -w / 2 + 24, h / 2 - 40, w - 48, 2, 14, 2);
+  /* The flyers on the wall (FLYER_WALL): WALL_N real ones from the flyer generator (SB.Flyer), every one of them at
+   * the same room and put on by the same booker, the night's bands on the first two and earlier shows' bills on the
+   * rest. {cuts, rec, spec, cv, done} each, kept by their words; [] with no generator. */
+  var WALL = {}, WALL_N = 4, WALL_T = ['T1', 'T2', 'T3', 'T4', 'T6', 'T11', 'T12', 'T13'];
+  function wallFlyers(x) {
+    var F = SB.Flyer, un = function (v) { return String(v || '').replace(/[\u201c\u201d"]/g, '').trim(); };
+    if (!F || typeof F.sample !== 'function' || typeof F.recipe !== 'function') return [];
+    var bands = (x.bands || []).map(un).filter(Boolean), room = un(x.newRoom || x.room) || 'the carport', who = un(x.outgoing || x.bookingName);
+    var key = (x.seed || '') + '|' + bands.join('|') + '|' + room + '|' + who;
+    if (WALL[key]) return WALL[key];
+    var out = [], h = hashStr(key), i, j;
+    for (i = 0; i < WALL_N; i++) {
+      try {
+        var spec = F.sample('wall:' + key + ':' + i).spec, src = spec.billing;
+        if (i < 2 && bands.length) {
+          spec.billing = bands.map(function (nm, k) { var b = src[k % src.length]; return { bandId: 'x' + k, name: nm, genre: b.genre, family: b.family, unconfirmed: false, touring: false, home: '', oneLiner: '' }; });
+          if (i === 1) spec.billing.reverse();
+          spec.families = {}; for (j = 0; j < spec.billing.length; j++) spec.families[spec.billing[j].family] = (spec.families[spec.billing[j].family] || 0) + 1 / spec.billing.length;
         }
-        for (k = 0; k < 2; k++) rect(c, (k ? 1 : -1) * (w / 2 - 14) - 7, -h / 2 + 8, 14, 3, 0.3);
-        if (r.chance(0.35)) fillPoly(c, [[w / 2 - 50, h / 2], [w / 2, h / 2 - 60], [w / 2, h / 2]], 0.3);
+        spec.room = { name: room, kind: spec.room.kind, address: spec.room.address };
+        if (who) spec.presenter = who;
+        spec.tba = false;
+        var rec = F.recipe(spec, { template: WALL_T[(h + i * 3) % WALL_T.length] });
+        out.push({ rec: rec, spec: spec, cuts: typeof F.cuts === 'function' ? F.cuts(rec, spec) : [], cv: null, done: false });
+      } catch (e) { /* a flyer the generator can't make is left off the wall */ }
+    }
+    WALL[key] = out;
+    return out;
+  }
+  /* one wall flyer drawn at fw x fh design units (rendered once at the size the canvas needs; again once its photos land) */
+  function wallSheet(c, pf, fw) {
+    if (!pf || !SB.Flyer || typeof SB.Flyer.render !== 'function') return null;
+    var s = scaleOf(c), want = Math.round(fw * s);
+    try {
+      if (!pf.cv || pf.cv.width < want || !pf.done) { pf.cv = mk(want, Math.round(want * 1100 / 850)); SB.Flyer.render(pf.cv, pf.rec, pf.spec, { width: want, dpr: 1, noWait: true }); pf.done = ready(pf.cuts); }
+    } catch (e) { return null; }
+    return pf.cv;
+  }
+  /* A wall of show flyers, stapled and taped over each other on a pole's worth of old scraps (pole-02): real generated
+   * flyers, each up at most twice, the oldest sun-faded, corners torn off; a band photo print stapled up among them. */
+  function flyerWall(c, r, x) {
+    var pk = picks('FLYER_WALL', x), fl = wallFlyers(x), i;
+    rect(c, 0, 0, DW, DH, 0.55);
+    if (!backdrop(c, 'wall', DH + 20, { bright: 1.25, contrast: 1.05 })) rect(c, 0, 0, DW, DH, 0.5);
+    /* where each sheet goes: [cx, cy, width, turn, which flyer, faded, torn corner (0 none, 1-4 clockwise from top left)] */
+    var at = [[235, 250, 250, -0.06, 0, 1, 2], [485, 215, 240, 0.04, 1, 0, 0], [735, 245, 250, -0.03, 2, 0, 3], [985, 225, 255, 0.07, 3, 1, 0],
+      [330, 525, 240, 0.05, 3, 0, 4], [605, 505, 250, -0.04, 0, 0, 0], [880, 530, 245, 0.03, 1, 1, 1]];
+    function sheet(q) {
+      var w = q[2], h = w * 1100 / 850, pf = fl.length ? fl[q[4] % fl.length] : null, cv = wallSheet(c, pf, w), L = -w / 2, T = -h / 2;
+      turned(c, q[0], q[1], q[3], function () {
+        var pts = [[L, T], [-L, T], [-L, -T], [L, -T]], tear = q[6], k;
+        if (tear) {   /* a corner torn off at the staple: a ragged edge across it */
+          var cn = pts[tear - 1], pv = pts[(tear + 2) % 4], nx = pts[tear % 4], d1 = r.range(45, 85), d2 = r.range(45, 85), rag = [];
+          var u = [(pv[0] - cn[0]) / Math.hypot(pv[0] - cn[0], pv[1] - cn[1]), (pv[1] - cn[1]) / Math.hypot(pv[0] - cn[0], pv[1] - cn[1])];
+          var v = [(nx[0] - cn[0]) / Math.hypot(nx[0] - cn[0], nx[1] - cn[1]), (nx[1] - cn[1]) / Math.hypot(nx[0] - cn[0], nx[1] - cn[1])];
+          for (k = 0; k <= 6; k++) {
+            var f = k / 6, jx = k && k < 6 ? r.range(-5, 5) : 0, jy = k && k < 6 ? r.range(-5, 5) : 0;
+            rag.push([cn[0] + u[0] * d1 * (1 - f) + v[0] * d2 * f + jx, cn[1] + u[1] * d1 * (1 - f) + v[1] * d2 * f + jy]);
+          }
+          pts = pts.slice(0, tear - 1).concat(rag).concat(pts.slice(tear));
+        }
+        lying(c, 12, 5, 0.5, function () { fillPoly(c, pts, 0.95); });
+        c.save(); poly(c, pts); c.clip();
+        if (cv) {
+          if (q[5]) c.filter = 'contrast(0.55) brightness(1.3)';
+          c.drawImage(cv, L, T, w, h);
+          c.filter = 'none';
+        } else { rect(c, L, T, w, h, 0.95); marker(c, upper(x.room || 'SHOW'), 0, T + 70, 34, { align: 'center', maxWidth: w - 30, treatment: 'block', seed: 'fw' + q[4] }); }
+        if (q[5]) { c.globalAlpha = 0.35; rect(c, L, T, w, h, 1); c.globalAlpha = 1; }
+        c.restore();
+        /* staples at the corners still on, one across the top */
+        [[L + 12, T + 10], [-L - 14, T + 11], [L + 13, -T - 11], [-L - 12, -T - 10], [0, T + 8]].forEach(function (p, j) {
+          if (tear && j === [-1, 0, 1, 3, 2][tear]) return;   /* torn off with its corner */
+          if (j < 4 && r.chance(0.25)) return;
+          turned(c, p[0], p[1], r.range(-0.5, 0.5), function () { rect(c, -7, -2, 14, 3, 0.92); rect(c, -7, 1, 14, 2, 0.25); });
+        });
       });
-    });
-    /* torn leftovers and tape over the top */
-    for (var t = 0; t < 6; t++) tape(c, r, r.range(80, 1120), r.range(60, 700), r.range(40, 70), r.range(-1, 1));
+    }
+    for (i = 0; i < 4; i++) sheet(at[i]);
+    /* a band photo print, stapled up between the rows */
+    var pid = (pk.photo || [])[0];
+    if (pid) lying(c, 12, 5, 0.5, function () { pasteAt(c, pid, 1075 + r.range(-15, 15), 470, { w: 250, rot: r.range(-0.12, 0.12), border: 6, bright: 1.15 }); });
+    for (i = 4; i < at.length; i++) sheet(at[i]);
+    /* tape over the top */
+    for (var t = 0; t < 5; t++) tape(c, r, r.range(200, 1000), r.range(160, 560), r.range(40, 70), r.range(-1, 1));
     vignette(c, 0.3);
   }
 
@@ -1828,122 +1963,231 @@ SB.module('Scenes', function (SB) {
     vignette(c, 0.5);
   }
 
-  /* A window with a hole through it, the cracks running out to the frame, glass on the sill. */
+  /* A broken window at the room: a real house (or shop) photo, enlarged until one of its windows fills the right of the
+   * picture (WIN: where that window is in the photo, as fractions, and the floor under it), the glass cracked out from
+   * a hole, a flap of box taped over the worst of it with the news on it in sharpie, glass on the boards under it.
+   * The photo is the picture; only the cracks, the glass and the cardboard are drawn. */
+  var WIN = {
+    'house-03': [0.708, 0.41, 0.8, 0.7, 0.87], 'house-07': [0.172, 0.12, 0.293, 0.49, 0], 'house-11': [0.4, 0.46, 0.49, 0.74, 0],
+    'storefront-09': [0.45, 0.26, 0.68, 0.64, 0.88]
+  };
   function brokenGlass(c, r, x) {
-    rect(c, 0, 0, DW, DH, 1);
-    var frame = [[150, 40], [1050, 40], [1050, 620], [150, 620]];
-    inkShape(c, frame, 8, r, 1);
-    var pane = [[200, 90], [1000, 90], [1000, 570], [200, 570]];
-    inkShape(c, pane, 5, r, 1);
-    hatch(c, polyClip(c, frame), [150, 40, 900, 50], 0.05, 7, 2, r);
-    /* night through the glass, curtains */
-    hatch(c, polyClip(c, pane), [200, 90, 800, 480], 0.95, 16, 1.4, r, 0.2);
-    var cur = [[200, 90], [320, 90], [290, 330], [330, 570], [200, 570]];
-    inkShape(c, cur, 4, r, 1); for (var f = 0; f < 4; f++) ink(c, [[220 + f * 25, 92], [214 + f * 22, 330], [228 + f * 24, 568]], 2.4, r);
-    /* the hole */
-    var hx = 640, hy = 300, hole = [];
-    for (var k = 0; k < 14; k++) { var a = k * TAU / 14, rad = r.range(50, 110); hole.push([hx + Math.cos(a) * rad, hy + Math.sin(a) * rad * 0.9]); }
-    inkShape(c, hole, 5, r, 0);
-    /* cracks: spokes, then rings between them */
-    var spokes = [];
-    for (k = 0; k < 13; k++) {
-      var aa = k * TAU / 13 + r.range(-0.15, 0.15), pts = [[hx + Math.cos(aa) * 80, hy + Math.sin(aa) * 72]], len = 80;
-      while (len < 700) { len += r.range(40, 90); aa += r.range(-0.12, 0.12); pts.push([hx + Math.cos(aa) * len, hy + Math.sin(aa) * len * 0.9]); }
-      c.save(); poly(c, pane); c.clip(); ink(c, pts, r.range(2, 3.5), r, 1); c.restore();
+    var id = (picks('BROKEN_GLASS', x).front || [])[0], k = cutById(id), w = WIN[id], i, j;
+    rect(c, 0, 0, DW, DH, 0.4);
+    /* the window, where the picture puts it: right of centre, clear of the words */
+    var wx0 = 650, wy0 = 160, wx1 = 1000, wy1 = 540;
+    if (k && w && isIn(id)) {
+      var flip = (w[0] + w[2]) / 2 < 0.5;   /* a window on the left of its photo: the photo mirrored, so it comes out on the right */
+      if (flip) w = [1 - w[2], w[1], 1 - w[0], w[3], w[4]];
+      var fw = w[2] - w[0], fh = (w[3] - w[1]) * k.h / k.w;   /* the window's size in photo widths */
+      var PW = Math.min(300 / fw, 330 / fh), PH, X0, Y0, cx = 850, cy = 345;
+      PW = Math.max(PW, DW / 0.95, DH / 0.95 * k.w / k.h); PH = PW * k.h / k.w;
+      X0 = cx - (w[0] + w[2]) / 2 * PW; Y0 = cy - (w[1] + w[3]) / 2 * PH;
+      X0 = clamp(X0, DW - 0.975 * PW, -0.025 * PW); Y0 = clamp(Y0, DH - 0.975 * PH, -0.025 * PH);   /* the print's own edge never shows */
+      paste(c, id, { x: X0 + PW / 2, y: Y0 + PH, h: PH, border: 0, flip: flip, bright: clamp(0.62 / (k.tone || 0.4), 1.05, 1.9), contrast: 1.0, still: true });
+      wx0 = X0 + w[0] * PW; wx1 = X0 + w[2] * PW; wy0 = Y0 + w[1] * PH; wy1 = Y0 + w[3] * PH;
+      var floorY = w[4] ? Y0 + w[4] * PH : 0;
+    } else {
+      /* stand-in until the photo is in: a wall and a dark window */
+      rect(c, wx0 - 30, wy0 - 30, wx1 - wx0 + 60, wy1 - wy0 + 60, 0.75); rect(c, wx0, wy0, wx1 - wx0, wy1 - wy0, 0.15);
+    }
+    var ww = wx1 - wx0, wh = wy1 - wy0, hx = wx0 + ww * r.range(0.52, 0.66), hy = wy0 + wh * r.range(0.3, 0.42), hr = Math.min(ww, wh) * 0.17;
+    var pane = [[wx0, wy0], [wx1, wy0], [wx1, wy1], [wx0, wy1]];
+    /* the hole: dark room behind it, its edge catching the light */
+    var hole = [];
+    for (i = 0; i < 16; i++) { var a = i * TAU / 16, rad = hr * r.range(0.55, 1.25) * (i % 2 ? 1 : 1.25); hole.push([hx + Math.cos(a) * rad, hy + Math.sin(a) * rad]); }
+    c.save(); poly(c, pane); c.clip();
+    c.save(); c.globalAlpha = 0.22; fillPoly(c, pane, 0); c.restore();   /* the glass: a shade darker than the wall */
+    fillPoly(c, hole, 0.02);
+    c.save(); poly(c, hole); c.lineWidth = 3.5; c.lineJoin = 'miter'; c.strokeStyle = g(1); c.stroke(); c.restore();
+    /* cracks: spokes from the hole to the frame, then the rings between them; a light line with its dark side */
+    var spokes = [], n = r.int(11, 15);
+    for (i = 0; i < n; i++) {
+      var aa = i * TAU / n + r.range(-0.18, 0.18), pts = [], len = hr * 0.9, lim = Math.hypot(ww, wh);
+      pts.push([hx + Math.cos(aa) * len, hy + Math.sin(aa) * len]);
+      while (len < lim) { len += r.range(18, 46); aa += r.range(-0.14, 0.14); pts.push([hx + Math.cos(aa) * len, hy + Math.sin(aa) * len]); }
       spokes.push(pts);
     }
-    c.save(); poly(c, pane); c.clip();
-    for (var ring = 1; ring < 5; ring++) for (k = 0; k < spokes.length; k++) {
-      var s0 = spokes[k], s1 = spokes[(k + 1) % spokes.length], j = Math.min(ring * 2, s0.length - 1, s1.length - 1);
-      if (r.chance(0.7)) ink(c, [s0[j], [(s0[j][0] + s1[j][0]) / 2 + r.range(-10, 10), (s0[j][1] + s1[j][1]) / 2 + r.range(-10, 10)], s1[j]], 1.8, r, 1);
+    function crack(pts, lw) {
+      c.beginPath(); pts.forEach(function (p, q) { c[q ? 'lineTo' : 'moveTo'](p[0] + 1.2, p[1] + 1.2); });
+      c.lineWidth = lw + 1.5; c.strokeStyle = 'rgba(0,0,0,0.8)'; c.stroke();
+      c.beginPath(); pts.forEach(function (p, q) { c[q ? 'lineTo' : 'moveTo'](p[0], p[1]); });
+      c.lineWidth = lw; c.strokeStyle = g(1); c.stroke();
+    }
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    spokes.forEach(function (pts) { crack(pts, r.range(2.4, 3.6)); });
+    for (j = 1; j < 6; j++) for (i = 0; i < n; i++) {
+      var s0 = spokes[i], s1 = spokes[(i + 1) % n], t = Math.min(j * (j < 3 ? 1 : 2), s0.length - 1, s1.length - 1);
+      if (r.chance(j < 3 ? 0.85 : 0.5)) crack([s0[t], [(s0[t][0] + s1[t][0]) / 2 + r.range(-8, 8), (s0[t][1] + s1[t][1]) / 2 + r.range(-8, 8)], s1[t]], 2.2);
+    }
+    /* the glass between the cracks catches a little light, unevenly */
+    c.globalCompositeOperation = 'lighter';
+    for (i = 0; i < n; i += 2) {
+      var s2 = spokes[i], s3 = spokes[(i + 1) % n], m = Math.min(3, s2.length - 1, s3.length - 1);
+      c.globalAlpha = r.range(0.06, 0.16); fillPoly(c, [s2[0], s2[m], s3[m], s3[0]], 1);
     }
     c.restore();
-    /* the sill and the floor, glass everywhere, the brick */
-    var sill = [[110, 620], [1090, 620], [1110, 660], [90, 660]];
-    inkShape(c, sill, 5, r, 1); hatch(c, polyClip(c, sill), boxOf(sill), 0.05, 6, 1.8, r);
-    for (k = 0; k < 26; k++) {
-      var sx = r.range(80, 1120), sy = r.range(670, 740), ss = r.range(10, 34), sa = r.range(0, TAU);
-      inkShape(c, [[sx, sy], [sx + Math.cos(sa) * ss, sy + Math.sin(sa) * ss * 0.4], [sx + Math.cos(sa + 1.9) * ss * 0.6, sy + Math.sin(sa + 1.9) * ss * 0.3]], 2.2, r, 1);
+    /* a flap of box taped over the bottom of it, the news on it in sharpie */
+    var bw = clamp(ww * 1.05, 230, 280), bh = 150, bx = (wx0 + wx1) / 2 - 14, by = wy1 - bh * 0.4, ba = r.range(-0.08, 0.05);
+    turned(c, bx, by, ba, function () {
+      var sp = [[-bw / 2, -bh / 2 + 4], [bw / 2 - 3, -bh / 2], [bw / 2, bh / 2 - 2], [-bw / 2 + 4, bh / 2]];
+      lying(c, 12, 5, 0.55, function () { fillPoly(c, sp, 0.68); });
+      c.save(); poly(c, sp); c.clip();
+      c.globalAlpha = 0.2; for (i = 0; i < 40; i++) line(c, -bw / 2 + i * 9, -bh / 2, -bw / 2 + i * 9, bh / 2, 3, 0.42);
+      c.globalAlpha = 0.45; rect(c, -bw / 2, -bh / 2, bw, 8, 0.45); rect(c, bw * 0.12, -bh / 2, 60, bh, 0.6);
+      c.restore();
+      marker(c, 'NO SHOWS', 0, -2, 44, { align: 'center', maxWidth: bw - 30, treatment: 'block', seed: 'noshows' });
+      marker(c, 'SORRY', 0, bh * 0.34, 30, { align: 'center', maxWidth: bw - 50, seed: 'sorry' });
+    });
+    [[bx - bw / 2 + 6, by - bh / 2 + 4, -0.7], [bx + bw / 2 - 6, by - bh / 2 + 2, 0.7], [bx + bw / 2 - 4, by + bh / 2 - 6, -0.6]].forEach(function (q) {
+      maskTape(c, r, q[0], q[1], 70, q[2] + ba, '', 13);
+    });
+    /* glass: on the sill, and on the boards under it when they are in the picture */
+    function shards(x0, x1, y0, y1, cnt, big) {
+      for (var s = 0; s < cnt; s++) {
+        var sx = r.range(x0, x1), sy = r.range(y0, y1), ss = r.range(6, big) * (0.6 + 0.4 * (sy - y0) / Math.max(1, y1 - y0)), sa = r.range(0, TAU);
+        var pts = [[sx, sy], [sx + Math.cos(sa) * ss, sy + Math.sin(sa) * ss * 0.35], [sx + Math.cos(sa + r.range(1.4, 2.4)) * ss * 0.7, sy + Math.sin(sa + 2) * ss * 0.3]];
+        lying(c, 3, 1.5, 0.6, function () { fillPoly(c, pts, r.range(0.82, 1)); });
+        c.save(); poly(c, pts); c.lineWidth = 1.2; c.strokeStyle = g(0.25); c.stroke(); c.restore();
+      }
     }
-    var brick = [[700, 700], [880, 680], [900, 730], [720, 752]];
-    inkShape(c, brick, 5, r, 0.1);
-    fillPoly(c, [[700, 700], [880, 680], [900, 690], [716, 712]], 0.5);
+    shards(wx0 + 10, wx1 - 10, wy1 - 2, wy1 + 10, 14, 18);
+    if (floorY && floorY < DH + 40) shards(Math.max(160, wx0 - 120), Math.min(1040, wx1 + 80), Math.max(floorY - 30, wy1 + 20), Math.min(DH - 20, floorY + 60), 34, 34);
+    vignette(c, 0.35);
   }
 
-  /* A map drawn on the back of a flyer: the coast, the interstate, the towns, the route. */
+  /* A gas-station road map, torn off at a fold and taped over the road snapshots: the route in marker from the home
+   * town to the other one (x.peerTown, else x.touringHome, else x.bigCity), both circled. The road photos (role road)
+   * lead: one fills the frame, two prints are pasted on; the map's print and the marker are the only drawing. */
+  var MAP_TOWNS = ['Pine Hill', 'Oak Grove', 'Midway', 'Fairview', 'Cedar Ck.', 'Junction', 'Bay Mills', 'Union', 'Holt', 'Avalon', 'Mt. Olive', 'Riverside', 'Elm City', 'Dover'];
+  function torn(r, w, h, sides) {
+    /* a rectangle w x h about 0,0 whose sides (top, right, bottom, left) are torn where sides[i] is true */
+    var pts = [], C = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], i, k;
+    for (i = 0; i < 4; i++) {
+      var a = C[i], b = C[(i + 1) % 4], steps = sides[i] ? 22 : 1, nx = -(b[1] - a[1]), ny = b[0] - a[0], L = Math.hypot(nx, ny) || 1;
+      for (k = 0; k < steps; k++) {
+        var t = k / steps, d = sides[i] && k ? r.range(-9, 9) + (r.chance(0.2) ? r.range(-14, 0) : 0) : 0;
+        pts.push([a[0] + (b[0] - a[0]) * t + nx / L * d, a[1] + (b[1] - a[1]) * t + ny / L * d]);
+      }
+    }
+    return pts;
+  }
   function mapRoute(c, r, x) {
-    rect(c, 0, 0, DW, DH, 1);
-    /* the coast and the water */
-    var coast = [];
-    for (var i = 0; i <= 24; i++) coast.push([-20 + i * 52, 560 + Math.sin(i * 0.9) * 26 + r.range(-12, 12) + (i > 10 && i < 15 ? 60 : 0)]);
-    var water = coast.concat([[1220, 780], [-20, 780]]);
-    hatch(c, polyClip(c, water), [-20, 520, 1240, 260], 0.05, 12, 2, r);
-    ink(c, coast, 5, r, 2);
-    marker(c, 'GULF', 1000, 700, 40, { seed: 'gulf' });
-    /* the interstate */
-    var road = [[-20, 380], [300, 370], [600, 350], [900, 330], [1220, 300]];
-    ink(c, road, 6, r, 1); ink(c, road.map(function (p) { return [p[0], p[1] + 16]; }), 6, r, 1);
-    var sh = [[150, 330], [200, 330], [206, 360], [175, 376], [144, 360]];
-    inkShape(c, sh, 4, r, 1); marker(c, '10', 175, 362, 22, { align: 'center', maxWidth: 40, seed: 'i10' });
-    /* side roads */
-    ink(c, [[420, 120], [430, 362], [470, 560]], 4, r, 2); ink(c, [[880, 80], [860, 340], [900, 520]], 4, r, 2);
-    /* the towns */
-    var a = { x: 300, y: 378, name: x.town || 'HERE' }, b = { x: 960, y: 326, name: x.bigCity || x.peerTown || x.touringHome || 'THERE' };
-    if (x.touringHome) b.name = x.touringHome;
-    if (x.peerTown) b.name = x.peerTown;
-    [a, b].forEach(function (t, k) {
-      ell(c, t.x, t.y + 8, 26, 26, 0, 0); ell(c, t.x, t.y + 8, 14, 14, 0, 1);
-      marker(c, t.name, t.x, t.y - 50, 44, { align: 'center', maxWidth: 380, seed: 'town' + k });
+    var i, k;
+    rect(c, 0, 0, DW, DH, 0.4);
+    backdrop(c, 'road', DH + 10, { bright: 1.4, contrast: 1.0 });
+    /* two more prints off the same trip, one under the map's corner */
+    [[300, 352, -0.07, 300, 205], [915, 604, 0.07, 290, 195]].forEach(function (q) {
+      lying(c, 16, 7, 0.55, function () { gear(c, 'snaps', q[0], q[1], q[3], q[4], { rot: q[2], border: 7, bright: 1.5, contrast: 0.95 }); });
     });
-    /* the route, dashed, an arrow */
-    var route = [[a.x + 30, a.y - 10], [500, 280], [760, 250], [b.x - 40, b.y - 10]], d;
-    function bez(t) { var u = 1 - t; return [u * u * u * route[0][0] + 3 * u * u * t * route[1][0] + 3 * u * t * t * route[2][0] + t * t * t * route[3][0], u * u * u * route[0][1] + 3 * u * u * t * route[1][1] + 3 * u * t * t * route[2][1] + t * t * t * route[3][1]]; }
-    for (d = 0; d < 26; d++) ink(c, [bez(d / 26), bez((d + 0.55) / 26)], 6, r, 1);
-    ink(c, [[b.x - 80, b.y - 40], [b.x - 40, b.y - 10], [b.x - 86, b.y + 4]], 7, r, 1);
-    /* a north arrow, a van, the words */
-    ink(c, [[90, 210], [90, 90]], 5, r, 1); ink(c, [[70, 120], [90, 86], [110, 120]], 5, r, 1); marker(c, 'N', 76, 250, 34, { seed: 'n' });
-    var vx = 640, vy = 200;
-    inkShape(c, [[vx - 50, vy], [vx + 40, vy], [vx + 56, vy + 18], [vx + 56, vy + 40], [vx - 50, vy + 40]], 4, r, 1);
-    ell(c, vx - 26, vy + 42, 11, 11, 0, 0); ell(c, vx + 32, vy + 42, 11, 11, 0, 0);
-    [[1085, 205, 0.07], [210, 720, -0.06]].forEach(function (q) {   /* clear of the far town's name */
-      if (gear(c, 'snaps', q[0], q[1], 250, 170, { rot: q[2], border: 6 })) { tape(c, r, q[0] - 80, q[1] - 165, 60, -0.4); tape(c, r, q[0] + 80, q[1] - 170, 60, 0.4); }
+    /* the map */
+    var MX = 775, MY = 326, MW = 520, MH = 340, ang = r.range(-0.06, -0.01), shape = torn(r, MW, MH, [false, false, true, true]);
+    var A = x.town || 'HOME', B = x.peerTown || x.touringHome || x.bigCity || 'THE CITY';
+    turned(c, MX, MY, ang, function () {
+      lying(c, 22, 10, 0.6, function () { fillPoly(c, shape, 0.95); });
+      c.save(); poly(c, shape); c.clip();
+      vgrad(c, -MW / 2, -MH / 2, MW, MH / 2, 0.95, 0.88);
+      /* the water along the bottom, printed in fine lines */
+      var coast = [[-MW / 2 - 20, MH / 2 - 60]];
+      for (i = 1; i <= 14; i++) coast.push([-MW / 2 - 20 + i * (MW + 40) / 14, MH / 2 - 70 + Math.sin(i * 1.3 + r.range(0, 1)) * 16 + r.range(-8, 8)]);
+      var water = coast.concat([[MW / 2 + 30, MH / 2 + 30], [-MW / 2 - 30, MH / 2 + 30]]);
+      c.save(); poly(c, water); c.clip(); rect(c, -MW, 0, MW * 2, MH, 0.86);
+      for (var wy = MH / 2 - 110; wy < MH / 2 + 20; wy += 7) line(c, -MW, wy, MW, wy, 1.2, 0.62);
+      c.restore();
+      ink(c, coast, 2.4, r, 0.6, 0.25);
+      /* county lines, dashed; little roads; the state roads */
+      c.save(); c.setLineDash([10, 6]);
+      for (i = 0; i < 3; i++) { var dx = -MW / 2 + (i + 1) * MW / 4 + r.range(-30, 30); line(c, dx, -MH / 2, dx + r.range(-40, 40), MH / 2, 1.4, 0.5); }
+      c.restore();
+      for (i = 0; i < 9; i++) {
+        var y0 = r.range(-MH / 2, MH / 2 - 60), x0 = r.range(-MW / 2, MW / 2);
+        ink(c, [[x0, y0], [x0 + r.range(-90, 90), y0 + r.range(30, 90)], [x0 + r.range(-140, 140), y0 + r.range(90, 180)]], 1.6, r, 1.5, 0.45);
+      }
+      for (i = 0; i < 3; i++) {
+        var sx = -MW / 2 + 90 + i * 170 + r.range(-30, 30);
+        ink(c, [[sx, -MH / 2 - 10], [sx + r.range(-30, 30), -40], [sx + r.range(-40, 40), MH / 2 - 60]], 3.2, r, 1.5, 0.3);
+      }
+      /* the interstate: a double line across the sheet */
+      function iway(t) { return [-MW / 2 - 20 + t * (MW + 40), 60 - t * 150 + Math.sin(t * 3.4) * 22]; }
+      var road = []; for (i = 0; i <= 30; i++) road.push(iway(i / 30));
+      c.beginPath(); road.forEach(function (p, q) { c[q ? 'lineTo' : 'moveTo'](p[0], p[1]); });
+      c.lineWidth = 11; c.strokeStyle = g(0.18); c.stroke(); c.lineWidth = 5; c.strokeStyle = g(0.92); c.stroke();
+      var shp = iway(0.5), num = String(r.pick([10, 20, 40, 65, 75, 85, 95]));
+      turned(c, shp[0], shp[1] + 30, 0, function () {
+        fillPoly(c, [[-17, -16], [17, -16], [19, 2], [0, 18], [-19, 2]], 0.15);
+        typed(c, num, 0, 6, 16, 1, 'center');
+      });
+      /* the towns printed on it */
+      var spots = [[0.32, -46], [0.62, 40], [0.08, -70], [0.74, -60], [0.45, 70]], names = r.shuffle(MAP_TOWNS.slice());
+      spots.forEach(function (s, q) {
+        var p = iway(s[0]); ell(c, p[0], p[1] + s[1] * 0.5, 4.5, 4.5, 0, 0.2);
+        typed(c, names[q], p[0] + 9, p[1] + s[1] * 0.5 + 5, 15, 0.25);
+      });
+      /* the printed bits: the sheet's title band along the top, a mileage scale */
+      rect(c, -MW / 2, -MH / 2, MW, 34, 0.2);
+      typed(c, 'HIGHWAY MAP  \u00b7  ' + r.pick(['FREE AT THIS STATION', 'COMPLIMENTS OF YOUR DEALER', 'SEE THE SOUTH BY CAR']), -MW / 2 + 70, -MH / 2 + 23, 14, 0.97);
+      for (i = 0; i < 4; i++) rect(c, MW / 2 - 170 + i * 30, MH / 2 - 128, 30, 7, i % 2 ? 0.95 : 0.15);
+      c.save(); c.lineWidth = 1.2; c.strokeStyle = g(0.15); c.strokeRect(MW / 2 - 170, MH / 2 - 128, 120, 7); c.restore();
+      typed(c, '0     10    20 MI', MW / 2 - 172, MH / 2 - 134, 10, 0.2);
+      /* the fold it was torn at, and the one across it */
+      c.save(); c.globalAlpha = 0.35; line(c, MW * 0.12, -MH / 2, MW * 0.12 + 4, MH / 2, 2.5, 0.35); c.globalAlpha = 0.5; line(c, MW * 0.12 + 3, -MH / 2, MW * 0.12 + 7, MH / 2, 1.5, 1); c.restore();
+      c.save(); c.globalAlpha = 0.28; line(c, -MW / 2, -MH * 0.16, MW / 2, -MH * 0.16 - 4, 2.5, 0.35); c.restore();
+      /* the two towns, circled, the route between them in marker, an arrow */
+      var ta = 0.17, tb = 0.86, pa = iway(ta), pb = iway(tb);
+      [pa, pb].forEach(function (p) {
+        var ring = []; for (k = 0; k <= 26; k++) { var an = k / 24 * TAU; ring.push([p[0] + Math.cos(an) * (24 + k * 0.25), p[1] + Math.sin(an) * (19 + k * 0.2)]); }
+        ink(c, ring, 5, r, 1.2, 0.03);
+        ell(c, p[0], p[1], 7, 7, 0, 0.05);
+      });
+      var route = [];
+      for (k = 0; k <= 24; k++) { var p2 = iway(ta + (tb - ta) * k / 24); route.push([p2[0], p2[1] - 22 - Math.sin(k / 24 * Math.PI) * 26]); }
+      c.save(); c.globalAlpha = 0.9; ink(c, route.slice(1, -1), 8, r, 1.2, 0.03); c.restore();
+      var e = route[route.length - 2];
+      ink(c, [[e[0] - 26, e[1] - 16], [e[0] + 2, e[1] + 1], [e[0] - 24, e[1] + 18]], 7, r, 1, 0.03);
+      marker(c, A, pa[0] + 4, pa[1] - 44, 38, { align: 'center', maxWidth: 230, seed: 'mapa' });
+      marker(c, B, Math.min(pb[0] - 10, MW / 2 - 130), pb[1] + 66, 38, { align: 'center', maxWidth: 230, seed: 'mapb' });
+      marker(c, r.pick(['3', '4', '5', '6']) + ' HRS', 40, MH / 2 - 92, 28, { align: 'center', maxWidth: 140, seed: 'maphrs' });
+      c.restore();
+      /* its edge, the line a paste-up makes on the copier glass */
+      c.save(); poly(c, shape); c.lineWidth = 2.2; c.lineJoin = 'round'; c.strokeStyle = g(0.3); c.stroke(); c.restore();
+      /* masking tape at the corners it was stuck down by */
+      maskTape(c, r, -MW / 2 + 26, -MH / 2 + 8, 86, -0.6, '', 14);
+      maskTape(c, r, MW / 2 - 26, -MH / 2 + 10, 86, 0.62, '', 14);
+      maskTape(c, r, MW / 2 - 20, MH / 2 - 16, 76, -0.55, '', 14);
     });
-    marker(c, 'GO THERE!!', 600, 470, 50, { align: 'center', maxWidth: 420, seed: 'gothere' });
-    typed(c, '* gas in ' + (x.town ? 'town' : 'the van') + ' first', 620, 520, 20, 0);
+    vignette(c, 0.35);
   }
 
   /* A postcard: GREETINGS FROM, the city in fat block letters over a beach. */
+  /* A postcard on the desk with the bills: a real linen postcard (role postcard) big in the middle, the envelopes of
+   * the bills under and around it, a coffee ring, a sharpie, and a strip of masking tape across its corner with the
+   * town written on it. All photos but the tape's words and the ring. */
   function postcardFront(c, r, x) {
-    rect(c, 0, 0, DW, DH, 1);
-    var card = [[40, 40], [1160, 40], [1160, 710], [40, 710]];
-    inkShape(c, card, 4, r, 1);
-    var pic = [[80, 80], [1120, 80], [1120, 670], [80, 670]];
-    /* sky with rays, sea, sand, palms */
-    c.save(); poly(c, pic); c.clip();
-    for (var k = 0; k < 18; k++) { var a = Math.PI + k * Math.PI / 17; ink(c, [[900, 420], [900 + Math.cos(a) * 900, 420 + Math.sin(a) * 900]], 3, r, 1); }
-    ell(c, 900, 420, 90, 90, 0, 1); ink(c, [[810, 420], [990, 420]], 3, r);
-    var sea = [[80, 420], [1120, 420], [1120, 540], [80, 560]];
-    hatch(c, polyClip(c, sea), boxOf(sea), 0.02, 9, 2, r);
-    var sand = [[80, 560], [1120, 540], [1120, 670], [80, 670]];
-    for (var dt = 0; dt < 300; dt++) ell(c, r.range(80, 1120), r.range(560, 670), 1.6, 1.6, 0, 0);
-    [[150, 670, 1], [1060, 675, -1]].forEach(function (p) {
-      var tx = p[0], ty = p[1], top = [tx - p[2] * 30, ty - 230];
-      inkShape(c, [[tx - 16, ty], [tx + 16, ty], [top[0] + 8, top[1]], [top[0] - 8, top[1]]], 4, r, 1);
-      for (var bk = 1; bk < 12; bk++) { var bt = bk / 12, bxx = tx + (top[0] - tx) * bt; ink(c, [[bxx - 14 + bt * 6, ty - 230 * bt], [bxx + 14 - bt * 6, ty - 230 * bt + 6]], 2.4, r); }
-      for (var f = 0; f < 7; f++) {
-        var fa = -Math.PI + f * Math.PI / 6 + 0.1, ex = top[0] + Math.cos(fa) * 150, ey = top[1] + Math.sin(fa) * 60 + 50, mx = (top[0] + ex) / 2, my = Math.min(top[1], ey) - 30;
-        var leaf = [top, [mx, my - 14], [ex, ey], [mx, my + 16]];
-        inkShape(c, leaf, 3, r, 0.05);
-      }
-      ell(c, top[0] + 10, top[1] + 10, 12, 12, 0, 0); ell(c, top[0] - 12, top[1] + 14, 12, 12, 0, 0);
+    var pk = picks('POSTCARD_FRONT', x), bills = pk.bills || [], i, q;
+    woodTop(c, r, -20, 0.5, 0.7);
+    /* the bills, scattered under it */
+    var at = [[300, 205, -0.25, 330], [990, 200, 0.2, 320], [330, 470, 0.12, 330], [1010, 480, -0.16, 310], [700, 560, 0.05, 320]];
+    for (i = 0; i < at.length; i++) {
+      q = at[i];
+      if (bills[i]) flat(c, bills[i], q[0] + r.range(-16, 16), q[1] + r.range(-12, 12), q[3], q[2] + r.range(-0.1, 0.1), 0.95 + i * 0.03);
+    }
+    /* last week's coffee ring, half on an envelope */
+    var cx = 990 + r.range(-20, 20), cy = 250 + r.range(-15, 15);
+    blurred(c, 2, function () {
+      c.save(); c.globalAlpha = 0.75; c.beginPath(); c.ellipse(cx, cy, 62, 58, 0.2, 0.2, TAU - 0.4); c.lineWidth = 10; c.strokeStyle = g(0.15); c.stroke();
+      c.globalAlpha = 0.25; ell(c, cx, cy, 56, 52, 0.2, 0.3); c.restore();
     });
-    c.restore();
-    inkShape(c, pic, 4, r);
-    /* the words */
-    marker(c, 'GREETINGS FROM', 600, 170, 46, { align: 'center', maxWidth: 700, seed: 'greet' });
-    var name = upper(x.bigCity || x.town || 'THE COAST'), sz = Math.min(170, 1300 / Math.max(4, name.length));
-    marker(c, name, 606, 368, sz, { align: 'center', maxWidth: 820, treatment: 'block', ink: '#888', seed: 'pcshadow' });
-    marker(c, name, 600, 360, sz, { align: 'center', maxWidth: 820, treatment: 'block', seed: 'pc' });
+    /* the postcard */
+    var pid = (pk.card || [])[0], ang = r.range(-0.07, 0.05), PX = 680, PY = 322, PW = 540, ph = PW * 0.63;
+    if (pid) lying(c, 22, 9, 0.55, function () { pasteAt(c, pid, PX, PY, { w: PW, rot: ang, border: 4, bright: 1.15, contrast: 1.15 }); });
+    /* the sharpie it came with a reply in mind */
+    if (pk.pen && pk.pen[0]) flat(c, pk.pen[0], 860, 580, 240, -0.3 + r.range(-0.1, 0.1), 1.1, 8);
+    /* tape across its bottom right corner, the town on it in sharpie */
+    var town = upper(x.bigCity || x.town || 'THE COAST');
+    turned(c, PX, PY, ang, function () {
+      maskTape(c, r, PW / 2 - 80, ph / 2 - 24, Math.max(170, Math.min(330, town.length * 22 + 50)), -0.45, town, 28);
+    });
+    vignette(c, 0.4);
   }
 
   /* ---------------- more show pictures ---------------- */
@@ -2347,8 +2591,7 @@ SB.module('Scenes', function (SB) {
     FLOOR_BOXES: function (c, r, x) { floorSleep(c, r, x, true); }
   };
   /* Which keys are photocopied photos (soft shading) and which are drawn (ink). */
-  var DRAWN = { HANDS_TIN: true, DOOR_TABLE: true, KITCHEN_FLOOR: true, PHONE_SCREEN: true, INBOX_STACK: true, FLYER_WALL: true,
-    BROKEN_GLASS: true, MAP_ROUTE: true, POSTCARD_FRONT: true };
+  var DRAWN = {};
 
   /** draw(target, artKey, ctx): paints the picture into a canvas (or an <svg> as an <image>). Returns the canvas. */
   function draw(target, key, x) {

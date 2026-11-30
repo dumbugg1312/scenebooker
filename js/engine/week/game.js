@@ -30,6 +30,24 @@ SB.module('Game', function (SB) {
     for (k in refs) e.refs[k] = refs[k];
   }
 
+  /* What the bank holds on the first morning (round 3 F7). A pack that sets no startCash gets the one default, which does
+   * not follow the town's prices: in a dearer town the first month-end came with two paychecks and a bill that was
+   * $224 bigger than the bank. The default now follows the price index, and whatever the pack says is lifted to what
+   * the first month-end needs: the bills due then, less the paychecks that come in before it, plus a little to spare
+   * (C.CITY.START_CASH says "about $100 to spare"). Nothing is taken from a pack that already has enough. */
+  var SPARE = 100;       // move to config: dollars to spare at the first month-end, before the price index
+  function startBank(pack) {
+    var m = (pack && pack.money) || {}, pi = typeof m.priceIndex === 'number' && m.priceIndex > 0 ? m.priceIndex : 1;
+    var cash = typeof m.startCash === 'number' ? m.startCash : C.CITY.START_CASH, bills = m.bills || C.CITY.BILLS || {}, due = 0, k, w = 0, shifts, pay, need;
+    if (cash === C.CITY.START_CASH && pi > 1) cash = Math.round(cash * pi);
+    for (k in bills) due += bills[k] || 0;
+    while (w < 60 && !SB.time.billsDue(w)) w++;
+    shifts = (w + 1) * ((C.SHIFTS && C.SHIFTS.FULL && C.SHIFTS.FULL.length) || 5);
+    pay = typeof m.shiftPay === 'number' ? m.shiftPay : Math.round(C.CITY.SHIFT_PAY * pi);
+    need = Math.round(due - shifts * pay + SPARE * pi);
+    return Math.max(cash, need);
+  }
+
   function newGame(opts) {
     var o = opts || {}, set = o.settings || {}, state, pack, bills;
     if (!isStr(o.seed)) SB.fail('Game.newGame', 'opts.seed must be a non-empty string');
@@ -85,7 +103,7 @@ SB.module('Game', function (SB) {
 
     pack = SB.Cities.pack(state);                        // fails clearly when the pack is not loaded
     if (bills) {
-      state.money.bank = (pack.money && typeof pack.money.startCash === 'number') ? pack.money.startCash : C.CITY.START_CASH;
+      state.money.bank = startBank(pack);
       state.money.fund = 0;
     } else {
       state.money.fund = C.MONEY.BILLS_OFF.fund;
@@ -169,7 +187,7 @@ SB.module('Game', function (SB) {
         S.bills = value;
         pack = SB.Cities.pack(state);
         if (value) {
-          state.money.bank = (pack.money && typeof pack.money.startCash === 'number') ? pack.money.startCash : C.CITY.START_CASH;
+          state.money.bank = startBank(pack);
           state.money.fund = 0;
           state.player.dayJob = E.DAY_JOB.FULL;
         } else {
@@ -205,7 +223,7 @@ SB.module('Game', function (SB) {
     S.bills = v;
     if (v) {
       pack = SB.Cities.pack(state);
-      M.bank = (pack.money && typeof pack.money.startCash === 'number') ? pack.money.startCash : C.CITY.START_CASH;
+      M.bank = startBank(pack);
       P.dayJob = E.DAY_JOB.FULL;
       /* the month this starts in counts as paid, as a new game's first month does */
       M.billsMonth = { y: SB.time.date(state.clock.day).y, m: SB.time.date(state.clock.day).m };
@@ -271,6 +289,6 @@ SB.module('Game', function (SB) {
     return { ok: true, name: n };
   }
 
-  return { newGame: newGame, strip: strip, setSetting: setSetting, turnBills: turnBills, setBookingName: setBookingName,
+  return { newGame: newGame, startBank: startBank, strip: strip, setSetting: setSetting, turnBills: turnBills, setBookingName: setBookingName,
            adjustName: adjustName, adjustFollowers: adjustFollowers };
 });

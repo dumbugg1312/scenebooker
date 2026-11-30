@@ -35,7 +35,7 @@
 .fs-stagename { font: 400 calc(var(--fs) * 11)/1.05 var(--f-gothic); letter-spacing: .04em; text-transform: uppercase; color: var(--toner);
   white-space: normal; overflow-wrap: break-word; min-height: 2.1em; display: flex; align-items: flex-end; }
 .fs-stamp {
-  display: inline-block; max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  display: inline-block; max-width: 100%; box-sizing: border-box; white-space: normal; overflow-wrap: break-word;   /* a long band name wraps at its spaces, it is never cut off */
   padding: calc(var(--p) * 2) calc(var(--p) * 5); font: 400 calc(var(--fs) * 10.5)/1.15 var(--f-type); text-transform: uppercase;
   border: calc(var(--p) * 2) solid var(--toner); color: var(--toner); transform: rotate(-2deg); mix-blend-mode: multiply;
 }
@@ -133,7 +133,7 @@ body > .fs-stk.cb-ghost, body > .fs-slotband.cb-ghost { position: fixed; backgro
 }
 .fs-slotband:hover, .fs-slotband:focus-visible { background: var(--hl-swipe); outline: none; }
 .fs-slotname { font: 400 calc(var(--fs) * 19)/1.05 var(--f-gothic); text-transform: uppercase; letter-spacing: .02em; overflow-wrap: anywhere; }
-.fs-slotstate { font-size: calc(var(--fs) * 10.5); text-transform: uppercase; letter-spacing: .03em; }
+.fs-slotstate { font-size: calc(var(--fs) * 10.5); text-transform: uppercase; letter-spacing: .03em; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: break-word; }
 .fs-slottime { font: 400 calc(var(--fs) * 11)/1 var(--f-mono); }
 /* yes is inked; drafted and not asked is pencil; asked is pencil with the stamp; a no or a band that left is struck */
 .fs-slotband.is-ink .fs-slotname { color: var(--toner); }
@@ -148,8 +148,9 @@ body > .fs-stk.cb-ghost, body > .fs-slotband.cb-ghost { position: fixed; backgro
 
 /* ---------- the math ---------- */
 .fs-fx { list-style: none; margin: calc(var(--p) * 4) 0 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--p) * 6); }
-.fs-fxrow { display: grid; grid-template-columns: calc(var(--p) * 96) calc(var(--p) * 18) minmax(0, 1fr); align-items: baseline; gap: 0 calc(var(--p) * 6); }
+.fs-fxrow { display: grid; grid-template-columns: calc(var(--p) * 124) calc(var(--p) * 18) minmax(0, 1fr); align-items: baseline; gap: 0 calc(var(--p) * 6); }
 .fs-fxmul { font: 400 calc(var(--fs) * 22)/1 var(--f-mono); letter-spacing: -.02em; white-space: nowrap; }
+.fs-fxmul.is-words { font-size: calc(var(--fs) * 15); letter-spacing: 0; white-space: normal; line-height: 1.1; }
 .fs-fxrow.is-flat .fs-fxmul { color: var(--fs-pencil, var(--toner-mid)); font-size: calc(var(--fs) * 17); }
 .fs-fxrow.is-q .fs-fxmul { color: var(--fs-pencil, var(--toner-mid)); }
 .fs-fxrow.is-down .fs-fxmul { text-decoration: underline; text-decoration-color: var(--hot, var(--toner)); text-decoration-thickness: calc(var(--p) * 3); }
@@ -158,6 +159,26 @@ body > .fs-stk.cb-ghost, body > .fs-slotband.cb-ghost { position: fixed; backgro
 .fs-fxwhy { grid-column: 3; margin: 0; color: var(--toner-mid); }
 .fs-together { margin: calc(var(--p) * 8) 0 0; }
 .fs-nightline { margin: 0 0 calc(var(--p) * 6); }
+.fs-guess { margin: 0 0 calc(var(--p) * 2); font-weight: 700; }
+.fs-guessnote { margin: 0 0 calc(var(--p) * 3); color: var(--toner-mid); }
+.fs-guessnote.is-over, .fs-guessnote.is-under { color: var(--toner); }
+.fs-guessnote.is-over::before, .fs-guessnote.is-under::before { content: '!! '; font-weight: 700; color: var(--hot, var(--toner)); }
+/* the crowd guess and the break-even sit in one block (round 4, Q6): the one line of why it moved, and what you need paid */
+.fs-guessblock { margin: 0 0 calc(var(--p) * 6); }
+.fs-guessblock .fs-guess { margin-bottom: calc(var(--p) * 2); }
+.fs-guesswhy { color: var(--toner); font-weight: 700; }
+.fs-evenline { margin: 0 0 calc(var(--p) * 2); color: var(--toner); }
+.fs-evenline.is-short { font-weight: 700; }
+.fs-owe { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--p) * 4); margin: 0 0 calc(var(--p) * 6); }
+.fs-owebtn { display: block; max-width: 100%; text-align: left; background: none; border: 0; padding: 0; margin: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: calc(var(--p) * 3); }
+.fs-owebtn.is-on { text-decoration-style: solid; }
+.fs-oweparts { align-self: stretch; margin: 0 0 calc(var(--p) * 4); padding: calc(var(--p) * 6) calc(var(--p) * 8); border-left: calc(var(--p) * 3) solid var(--toner-soft); }
+.fs-owegloss { margin: 0 0 calc(var(--p) * 4); color: var(--toner-mid); }
+.fs-owelist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--p) * 2); }
+.fs-owelist li { display: flex; justify-content: space-between; gap: calc(var(--p) * 12); }
+.fs-owelist li.is-maybe { color: var(--fs-pencil, var(--toner-mid)); }
+.fs-oweamt { white-space: nowrap; }
+.fs-pabet { margin: calc(var(--p) * 4) 0 0; }
 
 /* ---------- the asks ---------- */
 .fs-asklist { list-style: none; margin: calc(var(--p) * 6) 0 calc(var(--p) * 10); padding: 0; display: flex; flex-direction: column; gap: calc(var(--p) * 10); }

@@ -55,7 +55,7 @@ SB.module('Chapters', function (SB) {
     /* the setup's rent answer says the real numbers (fix-list 1.17 step 3): what you start with and the rent, for this town */
     (function () {
       var C = SB.Config, pm = pack && pack.money ? pack.money : {}, bills = pm.bills || (C.CITY && C.CITY.BILLS) || {};
-      var cash = typeof pm.startCash === 'number' ? pm.startCash : (C.CITY && C.CITY.START_CASH);
+      var cash = SB.Game && SB.Game.startBank && pack ? SB.Game.startBank(pack) : (typeof pm.startCash === 'number' ? pm.startCash : (C.CITY && C.CITY.START_CASH));
       if (typeof cash === 'number') o.startCash = '$' + Math.round(cash).toLocaleString('en-US');
       if (typeof bills.RENT === 'number') o.rent = '$' + Math.round(bills.RENT).toLocaleString('en-US');
     })();
@@ -95,7 +95,7 @@ SB.module('Chapters', function (SB) {
    * that night, else the biggest draw that is; the youngest band that is free. */
   function walk(state) {
     var d = state.director || {}, cast = d.cast || {}, st = story0(state) || blank(), t = st.tutorial || {}, kept = t.cast || {};
-    var show = null, q, ord, tour = null, closer = null, kids = null, locals, freeL, day = null, sp, i, asked = {};
+    var show = null, q, ord, tour = null, closer = null, kids = null, locals, freeL, day = null, sp, i, asked = {}, od;
     try { show = SB.Tutorial && SB.Tutorial.showOf ? SB.Tutorial.showOf(state) : null; } catch (e0) { show = null; }
     q = (show && show.requestId && state.requests && state.requests[show.requestId]) || (state.requests && state.requests[t.requestId || d.firstRequestId || d.swapRequestId]) || null;
     locals = bandsBy(state, function (b) { return !!b.local; });
@@ -108,6 +108,15 @@ SB.module('Chapters', function (SB) {
       for (i in (state.asks || {})) if (state.asks[i].kind === 'BAND_PLAY' && state.asks[i].showId === show.id) asked[state.asks[i].toId] = 1;
     }
     if (!tour && q && q.bandId) tour = state.bands[q.bandId] || null;
+    /* the friend's weekday (round 3 F14): once a room has offered a night, the offered night is the show's day, not the first date the band asked for */
+    if (show && !show.roomId) {
+      od = null;
+      Object.keys(state.asks || {}).sort().forEach(function (k) {
+        var a = state.asks[k], o = a && a.kind === 'ROOM_DATES' && a.showId === show.id ? a.offer : null;
+        if (od === null && o && o.status === 'OPEN' && isArr(o.open) && o.open.length && typeof o.open[0] === 'number') od = o.open[0];
+      });
+      if (od !== null) day = od;
+    }
     if (day === null && q && isArr(q.dates) && q.dates.length) day = q.dates[0];
     function free(b) {
       if (day === null || asked[b.id]) return true;

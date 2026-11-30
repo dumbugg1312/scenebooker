@@ -635,7 +635,11 @@
    * now about 70%, while a wrong bill stays mostly no (20% -> 16%). */
   C.YES = { base: .50, perTrust: .004, bill: .45, slot: .10, money: .15, room: .05, worn: -.20, min: .02, max: .97,
             moneyFloor: 20, wornDays: 14,
-            shortDays: 7, lastDays: 2 };   // R2: asked inside shortDays needs TRUST_AT.shortNotice; inside lastDays, TRUST_AT.solid
+            /* round 3 (F3): under a touring band the bill term is genre fit alone, weighted billTouring (bill is for a local top band).
+             * Short notice is a slope: inside shortDays a band under TRUST_AT.shortNotice (inside lastDays, under TRUST_AT.solid)
+             * has its yes multiplied down in a straight line, from 1 at shortDays to shortFloor at lastDays or less. Never zero. */
+            billTouring: .25, shortFloor: .25,
+            shortDays: 7, lastDays: 2 };
   C.BAND_FREE = [.70, .90];        // share of nights a band is free before other shows are counted
   C.BAND_GAP_DAYS = 5;             // a band will not take two shows in town within this
   C.EAR_CONV = 0.04;
@@ -651,7 +655,8 @@
   /* Trust events: size, weeks to fade, and the part that never fades. Ranges are scaled by the engine (see 02-engine 7). */
   C.TRUST_EVENTS = {
     PAID_AGREED:    { size: 4, fade: 26, keep: 1 },
-    PAID_MORE:      { size: 6, fade: 26, keep: 2 },
+    PAID_SHARE:     { size: 4, fade: 26, keep: 1 },          // round 3 (B1): over the promise only through the normal share of the door; worth what PAID_AGREED is
+    PAID_MORE:      { size: 6, fade: 26, keep: 2 },          // only when the player chose to give more than the usual split
     GAVE_ALL:       { size: 2, fade: 26, keep: 0 },
     GOOD_SLOT:      { size: 3, fade: 13, keep: 0 },
     GOOD_NIGHT:     { size: [2, 6], fade: 26, keep: 0 },     // 2 at Q 60, 6 at Q 90
@@ -981,7 +986,15 @@
    * up for the penalties added on top of it. */
   /* user 2026-11-28: bands should say yes 50 to 66 percent of the time; base .58 gave about 45 percent over a year of
    * bot play (bots ask the bigger bands first) */
-  C.YES.tierFree = 1; C.YES.base = .76;
+  /* Round 3 retune (2026-11-29, F3): under a touring band the bill term lost its size part (C.YES.billTouring) and short
+   * notice became a slope, so the base comes down from .76. Measured by `node test/yes-sim.js` (48 seeds, 144 house bills
+   * under a touring band 14 to 30 days out, every local at trust 30 asked in the slot it wants, every ask counted, a band
+   * not free that night and a band that never answers included):
+   *   fitting bill (affinity .5 or more) YES 62.0%; poor fit (.25 or less) 41.8%; all bills 50.6% (NO 39.2%, silent 10.2%);
+   *   6 / 4 / 2 days out 40.3% / 26.3% / 12.7% (x.80 / x.52 / x.25 of normal, never zero); by phone 57.5%, nobody silent;
+   *   two locals in 2.8 asks when the best roster word is asked first. Drop-outs after a yes: C.CARD.TROUBLE.DROP_OUT .13.
+   * At base .76 the same run gave 65.5% / 46.8% (poor fits over the aim); at .66, 61.8% / 40.3%. */
+  C.YES.tierFree = 1; C.YES.base = .68;
   C.FLYER_INFO = { ages:  { turned: .06, regulars: -2 },                            // share of the young crowd turned away; regulars put out
                    music: { set1: .80, heads: .97 },
                    doors: { lateMin: 10 },
@@ -1022,6 +1035,14 @@
   C.FEED = { afterShow: [5, 8], morning: [3, 6], townPerWeek: 2, cap: 200, repostHours: .25, maxPerDay: 4,
              repost: { followers: 3, name: .1, hype: .02, hypeMax: .10 } };
   C.RATINGS = { marks: 5 };
+  /* Round 3 build (2026-11-29, design/playtest/round3/build-calls.md): numbers for the other lanes of the build. */
+  C.LEAD.GUIDED = [7, 8];                                                          // the guided first show lands this many days out
+  C.NIGHT_FLOW.stops.guided = [2, 3];                                              // calm decisions on the guided night
+  C.NIGHT_FLOW.bets = { moreIn: { heads: [3, 8], trouble: .25 }, housePA: { squeal: .2, q: -6 } };
+  C.NIGHT_FLOW.stamp = { killed: 70, nobody: 35 };                                 // a set's stamp: KILLED IT at or over, NOBODY WATCHED under
+  C.SMALL_TEXTS = { chance: .6, perNight: 1 };                                     // a small text on a night when every ask is out
+  C.TOURS = { maxCards: 3 };                                                       // screen tours: cards per screen
+  C.REGULARS_NAMED = { n: 4, missToLeave: 3 };
 
 
   SB.Config = C;

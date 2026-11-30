@@ -18,7 +18,20 @@
   SB.Content.ui.close = {
     title: 'The week, closed',
     weekN: 'week {n}',
-    tornOff: 'torn off',
+    tornOff: 'Week {n} is done.',
+    shortPay: 'Money in this week: {in}.', shortPayDay: 'Your day job paid {in} this week.', shortPayParts: 'Money in this week: {in}. {parts}.', shortPayOne: 'Money in this week: {in}, from {part}.',
+    /* G20: how a line of money in reads inside a sentence ("the day job $440, your show $58") */
+    inPart: { WAGES: 'the day job', DOOR: 'your show', HAT: 'extra at the door', DEPOSIT: 'a deposit back', LOCAL: 'a local band', TOURING: 'a touring band',
+              LOAN: 'a loan', EVENT: 'something that happened', OTHER: 'other money', GEAR: 'gear sold' },
+    shortBills: 'Money out this week: {out}.',
+    showAhead: 'Your show at {room} is {day}, in {n} days.', showAheadSoon: 'Your show at {room} is {day}, tomorrow.', showAheadToday: 'Your show at {room} is today.',
+    showAheadNoRoom: 'Your show is {day}, in {n} days.', noShowAhead: 'Nothing on the books yet.',
+    stillTodo: 'STILL TO DO', doneHead: 'DONE', tick: 'done',
+    doneFill: 'You\'ve filled a room past {need}. Your best is {have}.', doneFillGate: 'They don\'t need a bigger crowd from you now.',
+    doneShows: 'You have the {need} shows they ask for.', doneRent: 'You can cover the {need} deposit.',
+    nextRoom: 'The next room up', nextRoomHolds: 'It holds {n}.', nextRoomAsk: 'Ask {who}. They\'ll talk now.',
+    rcDoor: 'The door took', rcPaidOut: 'Paid out', rcShare: 'Your share', rcSpent: 'Spent before the night',
+    rcMade: 'You made {n}', rcLost: 'You lost {n}', rcEven: 'You broke even',
     idx: { shows: 'the shows', money: 'money', said: 'what people said', learned: 'what you learned', people: 'people', you: 'you', bills: 'bills', next: 'next week' },
     noShow: 'No show this week.',
     noShowNext: 'Next: {date} at {room}.', noShowNextNoRoom: 'Next: {date}.',
@@ -51,7 +64,7 @@
     lateOne: '{job} was not done by the day it was due',
     trustBecause: '{who} trusts you {more} because {why}.',
     trustMore: 'more', trustLess: 'less',
-    why: { PAID_AGREED: 'you paid them what you said', PAID_MORE: 'you paid them more than you said', GAVE_ALL: 'you gave them everything you made',
+    why: { PAID_AGREED: 'you paid them what you said', PAID_MORE: 'you paid them more than you said', PAID_SHARE: 'they got a share on top of what you agreed', GAVE_ALL: 'you gave them everything you made',
            GOOD_SLOT: 'you gave them a good slot', GOOD_NIGHT: 'their night went well', FIRST_SHOW: 'you gave them their first show',
            WITH_HERO: 'you put them on with a band they love', DETAILS: 'you sent the details', FED: 'you fed them', THANKED: 'you thanked them',
            REBOOKED: 'you booked them again', TOUR_BOOKED: 'you booked their tour date', COLD_BOOKED: 'you booked them when they did not know you',
@@ -71,7 +84,9 @@
     learnedH: { bands: 'About the bands', crowd: 'About the crowd', rooms: 'About the rooms and the night' },
     noPeople: 'Nobody moved much.',
     regulars: 'regulars',
-    stressWas: 'from {from}', stressLine: 'Your stress is {to} out of 100. Last week it was {from}.', trustUp: 'trusts you more', trustDown: 'trusts you less',
+    stressWas: 'from {from}', stressDown: 'Your stress is {to} out of 100. It was {from} before you closed the week, and the week took some off.',
+    stressUp: 'Your stress is {to} out of 100. It was {from} before you closed the week, and the week added to it.',
+    stressSame: 'Your stress is {to} out of 100, the same as before you closed the week.', trustUp: 'trusts you more', trustDown: 'trusts you less',
     causes: 'what wore on you',
     notebook: 'notebook',
     openNote: 'Open the notebook at {cause}',
@@ -91,7 +106,7 @@
     whatChanged: 'WHAT WOULD HAVE CHANGED IT',
     irl: 'in real life',
     next: '{open} jobs open, {replies} answers due.',
-    start: 'start week {n}',
+    start: 'start next week',
     notClosed: 'The week is not closed yet.',
     toWeek: 'back to the desk',
     year: 'the year',
@@ -112,6 +127,21 @@
   function safe(f, fb) { try { var v = f(); return v === undefined ? fb : v; } catch (e) { SB.log('warn', 'close', String(e && e.message)); return fb; } }
   function money(a, signed) { return num(a) ? (signed && a > 0 ? '+' : (a < 0 ? '-' : '')) + SB.text.money(Math.abs(a)) : '?'; }
   function signed(d) { return num(d) ? (d > 0 ? '+' : (d < 0 ? '-' : '')) + Math.abs(Math.round(d)) : '?'; }
+  /** G20: the lines of money in (report.money.inLines, { cat, amount }) said as parts: "the day job $440, your show $58". Biggest first. */
+  function inParts(lines) {
+    var map = SB.Content.ui.close.inPart || {}, src = SB.Content.ui.close.src || {};
+    return (lines || []).filter(function (x) { return x && num(x.amount) && x.amount > 0; }).slice().sort(function (a, b) { return b.amount - a.amount; }).map(function (x) {
+      return { cat: x.cat, amount: x.amount, text: (map[x.cat] || String(src[x.cat] || x.cat).toLowerCase()) + ' ' + money(x.amount) };
+    });
+  }
+  /** G20: the short page's money-in sentence, with its source named. */
+  function inSentence(m) {
+    var parts = inParts(m.inLines);
+    if (parts.length === 1 && parts[0].cat === 'WAGES') return L('shortPayDay', { in: money(m.in) });
+    if (parts.length === 1) return L('shortPayOne', { in: money(m.in), part: parts[0].text.replace(/ \$[\d,]+$/, '') });
+    if (parts.length > 1) return L('shortPayParts', { in: money(m.in), parts: parts.map(function (x) { return x.text; }).join(', ') });
+    return L('shortPay', { in: money(m.in) });
+  }
   var GENS = ['KIDS', 'MIDDLE', 'OLD'], TONER = '#141413';
   /* how fine the copier rasters have to be to stay sharp: px per --p times the device's (js/ui/finish.js), kept off the memory cliff */
   function res() { return Math.max(1, Math.min(3, SB.Finish && SB.Finish.res ? SB.Finish.res() : 1)); }
@@ -178,6 +208,27 @@
                      { edge: 6, inner: '<path d="M' + f(cx + rad + 4) + ' ' + f(cy - 5) + 'H' + f(cx + rad + 24) + 'V' + f(cy + 5) + 'H' + f(cx + rad + 4) + '" fill="' + P + '"/>' }).replace(/fill="#141413"/g, 'fill="' + P + '"') + inner;
   }
 
+  /** G25: what is left first, each with its action; what is met after, ticked, in words that say it is done. */
+  function metText(w) {
+    if (w.k === 'FILL') return w.have >= w.need ? L('doneFill', { need: w.need, have: w.have }) : L('doneFillGate');
+    if (w.k === 'SHOWS') return L('doneShows', { need: w.need });
+    if (w.k === 'RENT') return L('doneRent', { need: money(w.need) });
+    return w.text || '';
+  }
+  function nextRoomWants(nu) {
+    var left = (nu.wants || []).filter(function (w) { return !w.met; }), done = (nu.wants || []).filter(function (w) { return w.met; });
+    return h('div', { class: 'cc-nr-wants' }, [
+      left.length ? h('p', { class: 'cc-nr-head', text: L('stillTodo') }) : null,
+      left.length ? h('ul', { class: 'cc-nr-list cc-nr-left' }, left.map(function (w) {
+        return h('li', { class: 'cc-nr-want', data: { want: w.k } }, [h('span', { class: 'cc-nr-t', text: w.text || '' }), w.action ? h('span', { class: 'cc-nr-a', text: ' ' + w.action }) : null]);
+      })) : null,
+      done.length ? h('p', { class: 'cc-nr-head', text: L('doneHead') }) : null,
+      done.length ? h('ul', { class: 'cc-nr-list cc-nr-done' }, done.map(function (w) {
+        return h('li', { class: 'is-met', data: { want: w.k } }, [h('span', { class: 'cc-nr-tick', aria: { label: L('tick') }, text: '\u2713 ' }), h('span', { class: 'cc-nr-t', text: metText(w) })]);
+      })) : null
+    ]);
+  }
+
   function mount(root) {
     var choice = { pay: null, late: [], ladder: [] }, HOT = TONER, photos = {}, art = {};
 
@@ -216,10 +267,16 @@
         return;
       }
       var tex = boardTex(), side;
+      if (!(rep.shows || []).length) {
+        root.appendChild(h('div', { class: 'cc-close cc-close--short', style: { '--hot': HOT, '--board': tex ? 'url(' + tex + ')' : null } }, shortPage(s, rep)));
+        if (sc) sc.scrollTop = top;
+        return;
+      }
       root.appendChild(h('div', { class: 'cc-close', style: { '--hot': HOT, '--board': tex ? 'url(' + tex + ')' : null } }, [
         kt.defsEl(),
         head(s, rep),
         topGo(s, rep),
+        safe(function () { return nextRoomCard(s); }, null),
         /* the week's show: its photo is the one loud thing, so it has the room and no label (the page already says it is the shows) */
         (rep.shows || []).length ? h('section', { class: 'cc-hero-row', id: 'sb-close-shows', tabindex: '-1', aria: { label: L('idx.shows') } }, [h('h2', { class: 'sb-vh', text: L('idx.shows') }), shows(s, rep)]) : null,
         h('div', { class: 'cc-board' }, [
@@ -289,7 +346,7 @@
         h('span', { class: 'cc-pin cc-pin--r', aria: { hidden: 'true' } }, kt.pic(30, 32, pinArt())),
         h('h1', { class: 'cc-torn', style: { margin: 0 } }, [
           kt.mk(range.toUpperCase(), 40, { say: false }),
-          h('span', { class: 'cc-torn-sub', text: L('weekN', { n: rep.week + 1 }) + ' · ' + L('tornOff') }),
+          h('span', { class: 'cc-torn-sub', text: L('tornOff', { n: rep.week + 1 }) }),
           h('span', { class: 'sb-vh', text: L('title') + ', ' + SB.time.fmt(from, 'week') })
         ]),
         h('ol', { class: 'cc-wk', aria: { hidden: 'true' } }, days),
@@ -341,23 +398,21 @@
         ]),
         h('div', { class: 'cc-show-main', data: { tut: 'closeout-read', 'tut-ref': id } }, [
           r.verdictLine ? h('p', { class: 'cc-verdict-line pz-paper', text: r.verdictLine }) : null,
-          safe(function () { return costBlock(s, r); }, null),
+          safe(function () { return costBlock(s, r, id); }, null),
           h('div', { class: 'cc-crowdcard' }, [kt.sheet('white', 'crowd' + id), crowd(r)]),
           ledger(r),
           safe(function () { return irlBlock(r); }, null),
           r.comments && r.comments.length ? h('div', { class: 'cc-quotes', role: 'group', aria: { label: L('idx.said') } }, r.comments.map(function (c) { return quote(s, c); })) : null,
           h('div', { class: 'cc-crowd-legend' }, [
             r.door && num(r.door.gross) ? h('span', { text: L('door', { paid: r.paid, price: SB.text.money(r.door.price || 0), gross: SB.text.money(r.door.gross) }) }) : null,
-            h('span', null, [L('yourCut') + ' ', kt.mk(money(r.playerNet, true), 18, { say: true, fill: '#f4f2ea' })])
           ])
         ])
       ]);
     }
 
     /** "What this show cost you" (4.5): the money, the trust and the standing in sentences, beside the bank figure. */
-    function costBlock(s, r) {
+    function costBlock(s, r, costId) {
       var rep = (s.week && s.week.report) || {}, ppl = rep.people || [], net = num(r.playerNet) ? r.playerNet : null, lines = [], down = [], up = [], stand;
-      if (net !== null) lines.push(net >= 0 ? L('costMoney', { net: money(net) }) : L('costLoss', { net: money(Math.abs(net)) }));
       ppl.forEach(function (p) { if (p && p.name) (p.d < 0 ? down : up).push(p.name); });
       if (down.length) lines.push(L('costTrust', { names: down.join(', '), verb: 'trust you less' }));
       if (up.length) lines.push(L('costTrust', { names: up.join(', '), verb: 'trust you more' }));
@@ -365,7 +420,74 @@
       stand = r.vsPar === 'OVER' || r.vsPar === 'WAY_OVER' || r.verdict === 'GOOD' || r.verdict === 'TALKED' || r.verdict === 'WALL' ? L('standUp')
             : (r.vsPar === 'UNDER' || r.vsPar === 'WELL_UNDER' || r.verdict === 'ROUGH' || r.verdict === 'THIN' ? L('standDown') : L('standFlat'));
       lines.push(L('costStand', { text: stand }));
-      return h('div', { class: 'cc-cost pz-paper' }, [h('h3', { class: 'cc-ledger-k', text: L('cost') }), lines.map(function (t) { return h('p', { style: { margin: 'calc(var(--p) * 3) 0 0' }, text: t }); })]);
+      return h('div', { class: 'cc-cost pz-paper' }, [h('h3', { class: 'cc-ledger-k', text: L('cost') }), receiptBlock(s, r.showId || (r.show && r.show.id) || costId), lines.map(function (t) { return h('p', { style: { margin: 'calc(var(--p) * 3) 0 0' }, text: t }); })]);
+    }
+
+    /** The one receipt every screen shows (SB.Night.receipt): five lines, the last one bold. */
+    function receiptBlock(s, id) {
+      var rc = id ? safe(function () { return SB.Night.receipt(s, id); }, null) : null, made, last;
+      if (!rc) return null;
+      made = num(rc.made) ? Math.round(rc.made) : 0;
+      last = made > 0 ? L('rcMade', { n: money(made) }) : (made < 0 ? L('rcLost', { n: money(-made) }) : L('rcEven'));
+      function row(a, v) { return h('p', { class: 'cc-rc-row' }, [h('span', { text: a }), h('span', { text: money(v) })]); }
+      return h('div', { class: 'cc-rcpt', role: 'group', aria: { label: L('receipt') } }, [
+        row(L('rcDoor'), rc.door), row(L('rcPaidOut'), rc.paidOut), row(L('rcShare'), rc.share), row(L('rcSpent'), rc.spentBefore),
+        h('p', { class: 'cc-rc-made' + (made < 0 ? ' is-lost' : ''), text: last })
+      ]);
+    }
+
+    /** The next room up (SB.Rooms.nextUp): what it wants, one line each with its action. Words for trust, numbers for the rest. */
+    function nextRoomCard(s) {
+      var nu = SB.Rooms && SB.Rooms.nextUp ? SB.Rooms.nextUp(s) : null;
+      if (!nu) return null;
+      return h('section', { class: 'cc-nextroom', id: 'sb-close-nextroom', aria: { label: L('nextRoom') } }, [
+        k().sheet('white', 'nextroom'),
+        h('h2', { class: 'cc-sec-k cc-nr-k', text: L('nextRoom').toUpperCase() }),
+        h('p', { class: 'cc-nr-name' }, [h('b', { text: nu.name }), ' ', h('span', { text: L('nextRoomHolds', { n: nu.cap }) })]),
+        nu.ready ? h('p', { class: 'cc-nr-ready', text: L('nextRoomAsk', { who: nu.who }) }) : nextRoomWants(nu)
+      ]);
+    }
+    /** The next show of the player's own, as one line: where and when, or that nothing is booked. */
+    function showAheadLine(s) {
+      var list = safe(function () { return SB.Shows.list(s, { status: ['DRAFT', 'CONFIRMED'], fromDay: s.clock.day }); }, []) || [], sh = null, room, n, day;
+      list.filter(function (x) { return !x.by || x.by === 'player'; }).forEach(function (x) { if (!sh || x.day < sh.day) sh = x; });
+      if (!sh) return L('noShowAhead');
+      room = s.rooms && sh.roomId && s.rooms[sh.roomId] ? s.rooms[sh.roomId].name : '';
+      day = SB.time.fmt(sh.day, 'dow');
+      n = safe(function () { return SB.Week.daysTo(s, sh.day); }, sh.day - s.clock.day);
+      if (n <= 0) return room ? L('showAheadToday', { room: room }) : L('showAheadNoRoom', { day: day, n: 0 });
+      if (n === 1 && room) return L('showAheadSoon', { room: room, day: day });
+      return L(room ? 'showAhead' : 'showAheadNoRoom', { room: room, day: day, n: n });
+    }
+
+    /** A week with no show closes short: money in, money out, the show ahead, and the way on right under them. */
+    function shortPage(s, rep) {
+      var kt = k(), m = rep.money || {}, owing = rep.bills && !billRecords(s).length, from = rep.week * 7;
+      return [
+        kt.defsEl(),
+        owing ? topGo(s, rep) : null,
+        h('header', { class: 'cc-close-head cc-close-head--short' }, [
+          kt.sheet('white', 'torn' + rep.week, { torn: true }),
+          h('h1', { class: 'cc-torn', style: { margin: 0 } }, [
+            kt.mk(String(L('tornOff', { n: rep.week + 1 })).toUpperCase(), 34, { say: false }),
+            h('span', { class: 'sb-vh', text: L('title') + ', ' + SB.time.fmt(from, 'week') })
+          ])
+        ]),
+        h('div', { class: 'cc-short pz-paper' }, [
+          num(m.in) ? h('p', { class: 'cc-say', text: inSentence(m) }) : null,
+          num(m.out) ? h('p', { class: 'cc-say', text: L('shortBills', { out: money(m.out) }) }) : null,
+          num(m.bank) ? h('p', { class: 'cc-say', text: L('bankSay', { bank: money(m.bank) }) }) : null,
+          /* the desk showed the stress from before the close; the close eases it, so say so (round 3 verify: 20 on the desk, 0 here) */
+          rep.stress && num(rep.stress.from) && num(rep.stress.to) && rep.stress.from !== rep.stress.to ? h('p', { class: 'cc-say cc-say--stress', text: stressNote(rep.stress) }) : null,
+          h('p', { class: 'cc-say cc-say--ahead', text: showAheadLine(s) })
+        ]),
+        owing ? sec('bills', L('idx.bills'), bills(s, rep), false) : h('div', { class: 'cc-go cc-go--short' }, [
+          kt.tab({ label: L('start', { n: rep.week + 2 }), lead: kt.mk(L('start', { n: rep.week + 2 }).toUpperCase(), 38, { say: false, cls: 'cc-go-mk' }),
+                   hot: true, cls: 'cc-tab--big cc-tab--sign', fk: 'close-start', tut: 'closeout-done', on: startNext })
+        ]),
+        rep.year && SB.UI.parts.yearPage ? sec('year', L('year'), thing('white', 'year', 'cc-year', safe(function () { return SB.UI.parts.yearPage(rep.year); }, null))) : null,
+        kt.grainEl()
+      ];
     }
 
     /** Came against expected: two rows of heads, solid for kids, halftone for the middle, open for old heads. */
@@ -571,7 +693,9 @@
         m.bank === null || m.bank === undefined ? null : h('div', { class: 'cc-receipt', role: 'img', aria: { label: word('pot.BANK', 'bank') + ' ' + money(m.bank) } }, [
           h('span', { class: 'cc-rc-h', text: '* ' + L('receipt').toUpperCase() + ' *' }),
           h('span', { class: 'cc-rc-d', text: SB.time.fmt(rep.week * 7 + 6, 'short').toUpperCase() }),
-          rline(L('moneyIn').toUpperCase(), money(m.in)), rline(L('moneyOut').toUpperCase(), money(m.out)),
+          rline(L('moneyIn').toUpperCase(), money(m.in)),
+          inParts(m.inLines).length ? h('span', { class: 'cc-rc-parts', text: inParts(m.inLines).map(function (x) { return x.text; }).join(', ') }) : null,
+          rline(L('moneyOut').toUpperCase(), money(m.out)),
           rline(word('pot.BANK', 'bank').toUpperCase(), money(m.bank), 'is-bal'),
           h('span', { class: 'cc-rc-bar' })
         ]),
@@ -632,13 +756,18 @@
       if (sv >= 50) out += cupArt(k2, 238, 148, 36, false);
       return out + cupArt(k2, 96, 100, 80, true);
     }
+    /** What the close did to your stress, in one line: the desk showed {from} before the week closed, the frame shows {to} now. */
+    function stressNote(x) {
+      var key = !num(x.from) || !num(x.to) ? 'stressSame' : (x.to < x.from ? 'stressDown' : (x.to > x.from ? 'stressUp' : 'stressSame'));
+      return L(key, { to: num(x.to) ? x.to : '?', from: num(x.from) ? x.from : '?' });
+    }
     function you(s, rep) {
       var kt = k(), x = rep.stress || {}, zone = word('stress.' + x.zone, String(x.zone || '').toLowerCase());
       return h('div', { class: 'cc-you' }, [
         h('div', { class: 'cc-figure cc-mug', role: 'img', aria: { label: zone + ', ' + (num(x.from) ? x.from : '?') + ' > ' + (num(x.to) ? x.to : '?') } }, [
           kt.pic(290, 200, coffeeArt(x.to)),
           h('span', { class: 'cc-mug-tape' }, [kt.mk(zone.toUpperCase(), 26, { say: false }),
-            !SB.Rungs || SB.Rungs.shows(s, 'stressLine') ? h('span', { text: L('stressLine', { to: num(x.to) ? x.to : '?', from: num(x.from) ? x.from : '?' }) }) : null])
+            !SB.Rungs || SB.Rungs.shows(s, 'stressLine') ? h('span', { text: stressNote(x) }) : null])
         ]),
         x.causes && x.causes.length ? h('div', { class: 'cc-causes', role: 'group', aria: { label: L('causes') } }, x.causes.map(function (c, i) {
           return h('span', { class: 'cc-causechip' }, [kt.sheet(i % 2 ? 'bone' : 'white', 'cz' + i), h('span', { text: (c.label || '') + ' ' + kt.chipText({ k: 'STRESS', v: c.d }) })]);
@@ -722,7 +851,7 @@
     function topGo(s, rep) {
       var kt = k(), owing = rep.bills && !billRecords(s).length, label = owing ? L('payAll') : L('start', { n: rep.week + 2 });
       return h('div', { class: 'cc-go cc-go--top', style: { position: 'sticky', top: '0', zIndex: '5' } }, [
-        kt.tab({ label: label, lead: kt.mk(label.toUpperCase(), 30, { say: false, cls: 'cc-go-mk' }), hot: true, cls: 'cc-tab--sign', tut: 'closeout-done',
+        kt.tab({ label: label, lead: kt.mk(label.toUpperCase(), 30, { say: false, cls: 'cc-go-mk' }), hot: true, cls: 'cc-tab--sign', tut: 'closeout-done', fk: 'close-start-top',
                  on: owing ? function () { payAll(s, rep); } : startNext })
       ]);
     }
@@ -744,7 +873,7 @@
       var kt = k(), n = rep.next || {};
       return h('div', { class: 'cc-go' }, [
         kt.tab({ label: L('start', { n: rep.week + 2 }), lead: kt.mk(L('start', { n: rep.week + 2 }).toUpperCase(), 38, { say: false, cls: 'cc-go-mk' }),
-                 hot: !(rep.bills && !billRecords(s).length), cls: 'cc-tab--big cc-tab--sign', on: startNext }),
+                 hot: !(rep.bills && !billRecords(s).length), cls: 'cc-tab--big cc-tab--sign', fk: 'close-start', on: startNext }),
         aimLine(s),
         h('p', { class: 'cc-go-line', text: L('next', { open: n.open || 0, replies: n.repliesDue || 0 }) + lateText(s, n) })
       ]);
@@ -754,5 +883,7 @@
     return { update: render };
   }
 
+  /* the close's own sentences and card, for the tests */
+  SB.UI.closeKit = { inParts: inParts, inSentence: inSentence, nextRoomWants: nextRoomWants, metText: metText };
   SB.UI.screen('close', { rail: 'week', title: 'ui.close.title', full: false, mount: mount });
 })(SB);

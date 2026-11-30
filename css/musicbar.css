@@ -2,8 +2,7 @@
  * At rest: one xeroxed cassette taped in the corner, hard paste-up shadow, hubs turning while a song plays.
  * Opened: a label-maker strip with the song, and below it the desk tape deck's own keys on a black plate, with a
  * volume in tally marks. Same materials as the desk: toner black, bone, masking tape, label-maker strips.
- * In a corner: bottom right unless the screen has something to press there (.at-tr / .at-bl / .at-tl, picked by
- * js/ui/musicbar.js corner()). Below cutscenes (900), above the desk, its cards and toasts. */
+ * In the top right corner on every screen (.at-tr, set by js/ui/musicbar.js corner()). Below cutscenes (900), above the desk, its cards and toasts. */
 .mb {
   --mb-ink: var(--toner); --mb-bone: var(--pp-bond); --mb-tape: var(--kt-tape); --mb-hl: var(--hl); --mb-x: calc((100vw - var(--u) * 1600) / 2); --mb-y: calc((100vh - var(--u) * 1000) / 2);   /* the stage's edges */
   position: fixed; right: calc(var(--mb-x) + var(--p) * 18); bottom: calc(var(--mb-y) + var(--p) * 16); z-index: 80;

@@ -112,7 +112,7 @@
                 'THANKED', 'REBOOKED', 'TOUR_BOOKED', 'COLD_BOOKED', 'CAME_OUT', 'GAVE_ALL', 'UNANSWERED', 'DROPPED_ASK',
                 'BUMPED', 'EMPTY_ROOM', 'BAD_SOUND', 'PAID_SHORT', 'TOOK_TOO_MUCH', 'CANCELLED', 'BAD_BILL',
                 'PROMISE_BROKEN', 'SHORT_ANSWER', 'ASKED_TO_GIVE', 'CLOSED_RANKS', 'LISTED_WRONG', 'NOT_ADVANCED',
-                'ASKED_AROUND']);
+                'ASKED_AROUND', 'PAID_SHARE']);
   /* The hidden traits a request's wording is built from (story 2.3). Flags passed to the request templates. */
   E.TELL = en(['PRO', 'SLOPPY', 'MASS', 'OVERSELL', 'HONEST', 'DESPERATE', 'ESTABLISHED', 'FLAKY', 'REFERRED',
                'OLDER', 'YOUNGER', 'PROMOTES', 'PLEASANT']);

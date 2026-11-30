@@ -30,7 +30,7 @@ SB.Content.requests = {
         "[?doorDeal: Door deal is fine. | We're asking {guarantee:money}, but talk to us.] " +
         "(?lodging: If there's a floor for {n:words} people, that'd help a lot, but we can figure it out.)\n\n" +
         "(?PROMOTES: Send us the flyer when it's done and we'll share it.)\n" +
-        "Listen: \\[link\\]\nLive video: \\[link\\]\n\n" +
+        "The songs and a live video are on our page.\n\n" +
         "Thanks for reading this either way.\n{member}",
 
         "Hi {you|there},\n\n" +
@@ -45,7 +45,7 @@ SB.Content.requests = {
         "[?doorDeal: Whatever the door does is fine with us. | {guarantee:money} would cover the gas from {prev}, but say what's fair.] " +
         "(?lodging: A floor would be great.) (?meal: If there's food we won't say no.)\n\n" +
         "(?PROMOTES: We'll post it to our people and send it to the friends we have in {region}.)\n" +
-        "\\[link\\]\n\n" +
+        "The songs and a few live videos are on our page.\n\n" +
         "Thanks,\n{member}"
       ],
       followup: [
@@ -74,7 +74,7 @@ SB.Content.requests = {
         "[(?OVERSELL: {bigNumber} plays and counting) | been getting great feedback | been doing really well].\n" +
         "(?shortNotice: We have a few dates open SOON so let us know ASAP!!)\n\n" +
         "We are flexible on dates and looking for [fair compensation | a guarantee | whatever works for you]. Please let us know what you have available!\n\n" +
-        "Best,\n{band} Booking\n\\[link to a page that wants you to log in\\]",
+        "Best,\n{band} Booking\n(Our page, which wants you to make an account before you can see anything)",
 
         "Hi there!!\n\n" +
         "Hope this finds you well! My name is {member} and I handle booking for {band}, a band out of {home}. You could call us {genreOwn}.\n\n" +
@@ -84,7 +84,7 @@ SB.Content.requests = {
         "Our live show is something you have to see to believe.\n" +
         "(?shortNotice: Any date in the next two weeks works!!)\n\n" +
         "Dates: flexible!\nCompensation: negotiable!\n\n" +
-        "Looking forward to hearing from you!!\n{member}\n{band}\n\\[link\\] \\[link\\] \\[link\\]"
+        "Looking forward to hearing from you!!\n{member}\n{band}\nOur page, our other page and our third page are all in the bio!!"
       ],
       followup: []                         // SPEC? story 2.2: mass-mailers never follow up, so this is empty; the engine checks SB.text.has before sending one
     },
@@ -142,7 +142,7 @@ SB.Content.requests = {
         "{referrer} said you'd [know a house | know where to put us | be nice about it].\n" +
         "(?hasLocal: we know {local} a little, they said they'd play.)\n" +
         "(?PLEASANT: we're quiet and we clean up after ourselves, and we can bring food if that helps.)\n\n" +
-        "\\[link\\]\nthanks!! {member}",
+        "you can hear us on our page\nthanks!! {member}",
 
         "hi {you|there},\n\n" +
         "{member} from {band} ({home}). we stayed with {referrer} last time through and they said if we ever come back to write you before anybody else.\n\n" +
@@ -151,7 +151,7 @@ SB.Content.requests = {
         "(?shortNotice: this is close, i know. tell me if it's too close.)\n\n" +
         "[?doorDeal: door's fine, whatever you think is fair. | we're trying to make {guarantee:money} a night for gas but we can talk about it.] (?lodging: a floor for {n:words} would be amazing.)\n" +
         "(?PROMOTES: we'll share it everywhere we can, and {referrer} said they would too.)\n\n" +
-        "\\[link\\]\nthank you"
+        "our page has the songs on it\nthank you"
       ],
       followup: [
         'hey, just checking that this got to you. we\'re still hoping for the {date1:ord}{of1}.',
@@ -174,18 +174,18 @@ SB.Content.requests = {
         "[fell through | got cancelled, the house got a noise ticket | the venue double-booked us]. We're already on the road and we'll be driving through anyway.\n\n" +
         "We'd play anywhere, a backyard or somebody's kitchen. No money needed, door or nothing is fine, we just don't want a night off this far from home.\n" +
         "(?PLEASANT: We'll bring our own everything and sweep up after.)\n\n" +
-        "{band}, from {home}. \\[link\\]\n{member}. text is better than email, we're in the van all day",
+        "{band}, from {home}. Our songs are on our page.\n{member}. text is better than email, we're in the van all day",
 
         "hi, this is {member} from {band} ({home}). our show on {day1} the {date1:ord}{of1} just fell apart because the room closed, and we only found out an hour ago.\n" +
         "(?shortNotice: i know that's only {daysOut:words} days from now.)\n\n" +
         "there are {n:words} of us, we play {genrePlain}, and we can share all our gear. we'll play any room, any time, for any money. (?lodging: we can sleep in the van if we have to.)\n" +
         "(?hasLocal: {local} said they'd play if you can find a place.)\n" +
         "(?DESPERATE: we'll take anything at this point, honestly.)\n\n" +
-        "\\[link\\]"
+        "our songs are on our page."
       ],
       followup: [
         'we\'re still looking for something on {day1}, if anything comes up at all.',
-        'sorry to bug you again. we\'re in {prev} tonight, so if anything opens up for {day1} we can be there by 6.',
+        'sorry to bug you again. we\'re in {prev} tonight, so if anything opens up for {day1} we can be there.',
         'ok, this is the last time i\'ll bug you about it. if it doesn\'t work out, no hard feelings.'
       ]
     },
@@ -207,7 +207,7 @@ SB.Content.requests = {
         "We're routing through {city} on the {date1:ord}{of1} and want to make it a big one. Looking for a Saturday if possible and a {guarantee:money} guarantee, which honestly is below our usual.\n" +
         "(?shortNotice: We know it's soon but our people travel.)\n\n" +
         "We bring a crowd everywhere we go. Trust us.\n\n" +
-        "\"Raw, urgent, essential.\" (a review from a site you've never heard of)\n\\[link\\]",
+        "\"Raw, urgent, essential.\" (a review from a site you've never heard of)\nThe rest of it is on our page.",
 
         "Yo {you|there}!\n\n" +
         "{band} is coming to {city} and we want the best room in town. We've been on fire this year: [{bigNumber} people at our release show | sold out back to back in {home} | everybody's talking about us in {region}].\n\n" +
@@ -239,14 +239,14 @@ SB.Content.requests = {
         "(?shortNotice: I know that's coming up fast, sorry.)\n\n" +
         "There are {n:words} of them, they play about {setLen} minutes, and they can share drums. (?doorDeal: A door deal is fine with them.) They'll drive home after, so nobody has to find them a floor.\n" +
         "(?PROMOTES: They'll make sure the people they know over there hear about it.)\n\n" +
-        "\\[link\\]\n{member}",
+        "There's a page with their songs on it.\n{member}",
 
         "hi {you|there}, this is {member}, i book shows in {theirCity}.\n\n" +
         "the person who had your inbox before you used to send us bands and we sent them some back. figured we'd keep it going if you want.\n\n" +
         "one of ours, {band}, would love {day1} the {date1:ord}{of1} in {city}. in return {theirRoom} has a [Friday | Saturday] open next month and we'd put [?yourBand: {yourBand} | whoever you want] on it, second to last, real slot.\n" +
         "(?shortNotice: sorry, i know that's soon.)\n\n" +
         "they play {genrePlain}, about {setLen} minutes, and they're easy to deal with. (?PLEASANT: they'll bring snacks and they don't need a floor.)\n\n" +
-        "\\[link\\]\n{member}"
+        "they have a page with their songs on it.\n{member}"
       ],
       followup: [
         'Still into the swap? I\'d hold the {theirRoom} date for your band till you say.',
@@ -271,7 +271,7 @@ SB.Content.requests = {
         "(?shortNotice: Sorry it's so close. We only just got the dates.)\n" +
         "(?host: Everybody says hi to {host}.)\n" +
         "(?lineupChanged: We've got a new {instrument|player}, {newMember}. It's the same songs, just faster.)\n\n" +
-        "\\[link\\]",
+        "Anything new is on our page.",
 
         "hi again, it's {band}. we're coming back through in {month} and wondering about the {date1:ord}{of1} (?date2: or the {date2:ord}{of2}).\n\n" +
         "[?lastGood: people still bring up the {city} show in the van. | ?lastRough: we know the turnout last time wasn't what either of us wanted, and we'd like another shot. | ?lastWeird: we know last time was weird and we'll be better this time, i promise. | last time was a good night for us.]\n" +
@@ -302,14 +302,14 @@ SB.Content.requests = {
         "we would love to play {city} on the {date1:ord}{of1} if there is any show at all. we've only played about eight shows so we can play first. " +
         "we're punk but kind of [emo | surf | weird].\n" +
         "(?shortNotice: sorry it's so soon, we just found out we're allowed to go)\n\n" +
-        "\\[link\\]\nthank you so much",
+        "our page has the songs\nthank you so much",
 
         "hey! we're {band} from {smallTown}. there are {n:words} of us and we're 16 and 17. " +
         "we're going on tour for the first time in {month} and someone told us {city} has good shows.\n" +
         "(?shortNotice: sorry, i know it's really soon!)\n\n" +
         "could we play the {date1:ord}{of1}? it has to be all ages, obviously, and we'd have to be done by about 10 because my dad is driving and he has work the next day. " +
         "we don't need money. (?PROMOTES: we can make a flyer too if you want, our drummer draws.)\n\n" +
-        "\\[link\\] (it's mostly demos)\nthank you so much!"
+        "our page has the songs (it's mostly demos)\nthank you so much!"
       ],
       followup: [
         'hi, did you get this? sorry if you did and i\'m bugging you',
@@ -362,7 +362,7 @@ SB.Content.requests = {
       ],
       body: [
         "{band} from {home}. {day1} the {date1:ord}{of1}. {guarantee:money} guarantee. Let us know.\n(?shortNotice: Short notice.)\n{member}",
-        "Hey. {band}, {home}, {genrePlain}. Looking for {city}, the {date1:ord}{of1} (?date2: or {date2:ord}{of2}). {guarantee:money}. (?lodging: Need a floor.) (?shortNotice: Soon, I know.)\n\\[link\\]\n{member}"
+        "Hey. {band}, {home}, {genrePlain}. Looking for {city}, the {date1:ord}{of1} (?date2: or {date2:ord}{of2}). {guarantee:money}. (?lodging: Need a floor.) (?shortNotice: Soon, I know.)\nSongs on our page.\n{member}"
       ],
       followup: [
         'Still open?',
@@ -442,7 +442,7 @@ SB.Content.requests = {
     YES: [
       'Amazing, we\'ll take it. Just tell us whatever you need from us.',
       'Yes, thank you. Put us wherever you want on the bill, we\'ll be there.',
-      'perfect, we\'ll be there at 6. just tell us where to park.'
+      'perfect, we\'ll be there on time. just tell us where to park.'
     ],
     YES_IF: [
       'We can do the door deal if you can find us a floor. There are {n:words} of us(%20: , plus a dog, and the dog\'s quiet).',

@@ -5,7 +5,7 @@
  * with a white edge like the desk's stickers so it lifts off the black table, its hubs turning while a song plays. When a song starts, a label-maker strip
  * with its name slides out for a few seconds and tucks back. Point at the cassette (or tap it, or tab to it) and the
  * deck slides out: the song, the desk tape deck's own keys (REW, PLAY/PAUSE, FF) and a volume in tally marks.
- * It sits in whichever corner covers nothing you can press on that screen: bottom right first (see corner()).
+ * It sits in the top right corner on every screen (see corner()).
  * It steps aside while something else has the room (a cutscene, the show night), since those have their own sound.
  * All the playing is SB.Music's (js/audio/music.js); this only shows it and presses its keys.
  * Safe without SB.Music or a document: it simply is not there.
@@ -175,11 +175,8 @@
     place();
   }
 
-  /* which corner: the first of bottom right, top right, bottom left, top left where it covers nothing you can press
-   * (sampled as it is on screen, so a list scrolled out of sight does not count), else the one covering least.
-   * Measured per screen (the desk, the menu and every close-up lay out differently at every size), and again once the
-   * screen has settled. */
-  var CORNERS = ['br', 'tr', 'bl', 'tl'], at = '', placedFor = '', placeT = null;
+  /* which corner: top right, always; checked per screen so the desk's own spot (.on-desk) follows the route */
+  var at = '', placedFor = '', placeT = null;
   function place(force) {
     var r = '', k;
     try { r = SB.UI.route() || ''; } catch (e) { r = ''; }
@@ -190,46 +187,11 @@
     if (placeT) clearTimeout(placeT);
     placeT = setTimeout(function () { placeT = null; corner(); }, 700);
   }
-  /* how much it would hide there: for each thing you can press, the share of it covered (a small button half hidden
-   * counts far more than the corner of a big thing on the desk) */
-  function covers(x0, y0, w, h) {
-    var hit = [], cnt = [], x, y, e, c, q, i, n = 0, big = W.innerWidth * W.innerHeight * 0.4;
-    for (x = x0 + 3; x < x0 + w; x += 9) for (y = y0 + 3; y < y0 + h; y += 9) {
-      e = D.elementFromPoint(x, y);
-      c = e && e.closest ? e.closest('.dk-hit, button, a[href], [role="button"], [role="tab"], input, select, textarea, [tabindex="0"]') : null;
-      if (!c) continue;
-      i = hit.indexOf(c);
-      if (i < 0) { hit.push(c); cnt.push(1); } else cnt[i]++;
-    }
-    for (i = 0; i < hit.length; i++) {
-      q = hit[i].getBoundingClientRect();
-      if (q.width * q.height < big) n += Math.min(1, cnt[i] * 81 / Math.max(81, q.width * q.height));   // a whole screen is not a thing on it
-    }
-    return n;
-  }
   function corner() {
-    var vw = W.innerWidth, vh = W.innerHeight, u = (SB.UI.unit && SB.UI.unit()) || 1, p = u * 1.25, ox = (vw - 1600 * u) / 2, oy = (vh - 1000 * u) / 2, w = 122 * p, h = 84 * p, best = null, bestN = 1e9, i, c, x, y, n;   // the stage's corners, not the window's
-    if (!root || root.hidden || !D.elementFromPoint) return;
-    root.style.visibility = 'hidden';
-    try {
-      /* on the desk the bottom right corner is the cash envelope's (js/desk/scene.js, user 2026-11-24), so the player
-         tries the top right first there */
-      var order = CORNERS, rt = '';
-      try { rt = SB.UI.route() || ''; } catch (e) { rt = ''; }
-      if (rt === 'desk') order = ['tr', 'br', 'bl', 'tl'];
-      root.classList.toggle('on-desk', rt === 'desk');
-      /* on the desk it always lives top right (user 2026-11-24: "i thought we moved this to the top right corner??"):
-         the hit test there found the push pins by the settings and sent it to the bottom left */
-      if (rt === 'desk' || (D.body && D.body.classList.contains('sb-framed'))) { best = 'tr'; bestN = 0; order = []; }   // the frame's top right (js/ui/frame.js)
-      for (i = 0; i < order.length; i++) {
-        c = order[i];
-        x = c.charAt(1) === 'r' ? ox + 1600 * u - 18 * p - w : ox + 18 * p;
-        y = c.charAt(0) === 'b' ? oy + 1000 * u - 16 * p - h : oy + 12 * p;
-        n = covers(x, y, w, h);
-        if (n < bestN) { best = c; bestN = n; }
-        if (!n) break;
-      }
-    } finally { root.style.visibility = ''; }
+    var best = 'tr', rt = '';   // always top right, on every screen (user 2026-11-28: "mixtape should always be in top right")
+    if (!root) return;
+    try { rt = SB.UI.route() || ''; } catch (e) { rt = ''; }
+    root.classList.toggle('on-desk', rt === 'desk');
     if (best && best !== at) {
       if (at) root.classList.remove('at-' + at);
       root.classList.add('at-' + best);

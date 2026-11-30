@@ -65,7 +65,7 @@ SB.module('Feed', function (SB) {
     return { band: band ? band.name : 'the band', room: room ? room.name : 'the show', town: cityName(state), n: res ? num(res.heads, 0) : 0,
              dow: show && typeof show.day === 'number' ? SB.time.fmt(show.day, 'dow').toLowerCase() : 'night',
              price: res && res.door && num(res.door.price, 0) > 0 ? '$' + num(res.door.price, 0) : (show && show.door && num(show.door.price, 0) > 0 ? '$' + num(show.door.price, 0) : 'the price'),
-             full: fullNight(res, room), ctx: ctxMap(res) };
+             full: fullNight(res, room), ctx: ctxMap(res), fed: fedBands(show) };
   }
   /* the room was full that night: people turned away, or 90 percent of what it holds or more */
   function fullNight(res, room) {
@@ -77,6 +77,16 @@ SB.module('Feed', function (SB) {
     var m = {};
     ((res && res.causes) || EMPTY).forEach(function (x) { if (x && x.cause && m[x.cause] === undefined) m[x.cause] = x.ctx || ''; });
     return m;
+  }
+  /* the show fed the bands: the food job was done (the state SB.Feedback reads for "fed and thanked") */
+  /* prep.food is null until the FOOD job is done, then the day it was done (a number, 0 included); nothing else counts (G35) */
+  function fedBands(show) { var f = show && show.prep ? show.prep.food : null; return f === true || (typeof f === 'number' && f === f); }
+  /* the slots of a named regular's post: the show's, with {name} */
+  function regSlots(state, slots, personId) {
+    var p = state.people && state.people[personId], o = {}, k;
+    for (k in slots) if (Object.prototype.hasOwnProperty.call(slots, k)) o[k] = slots[k];
+    o.name = (p && (p.first || p.nick)) || 'somebody';
+    return o;
   }
   function path(p) { return 'feed.' + p; }
   function usable(p) { return !SB.text.off && SB.text.has(path(p)); }
@@ -90,8 +100,19 @@ SB.module('Feed', function (SB) {
     var H = handleParts(), a = H.a[h % H.a.length], b = H.b[Math.floor(h / H.a.length) % H.b.length], s = Math.floor(h / (H.a.length * H.b.length)) % 4;
     return s === 0 ? a + b : (s === 1 ? a + '_' + b : (s === 2 ? 'x' + a + b + 'x' : a + b + (10 + (h % 89))));
   }
+  /* a named regular's handle (round 3, B6): made from their first name with a handle part or a number, by a hash of the
+   * seed and the person, so it is the same every time. SB.Crowd keeps it on the regular's entry. */
+  function personHandle(state, personId) {
+    var p = state.people && state.people[personId], first = slug(p && (p.first || p.nick)), H = handleParts(), h = SB.rng.hash(String(state.seed) + ':regular:' + personId), k = h % 3;
+    if (!first) return handleFromNumber(h);
+    if (k === 0) return first + '_' + H.b[Math.floor(h / 3) % H.b.length];
+    if (k === 1) return H.a[Math.floor(h / 3) % H.a.length] + first;
+    return first + (10 + Math.floor(h / 3) % 89);
+  }
+  function regularOf(state, byId) { return byId && SB.Crowd && typeof SB.Crowd.namedOf === 'function' ? SB.Crowd.namedOf(state, byId) : null; }
   function handleOf(state, byId, r) {
-    var b = byId && state.bands ? state.bands[byId] : null, s;
+    var b = byId && state.bands ? state.bands[byId] : null, s, reg = !b && regularOf(state, byId);
+    if (reg && reg.handle) return reg.handle;
     if (b && b.name) { s = slug(b.name); if (s) return s + (b.local ? '' : 'band'); }
     if (byId) return handleFromNumber(SB.rng.hash(String(state.seed) + ':feed:' + byId));
     return handleFromNumber(r.int(0, 1e6));
@@ -115,6 +136,7 @@ SB.module('Feed', function (SB) {
     var p = { id: '', n: 0, showId: o.showId || null, day: o.day, kind: KIND.indexOf(o.kind) >= 0 ? o.kind : 'SHOW', handle: o.handle || handleOf(state, o.byId || null, r),
               voice: o.voice || 'POSTS', byId: o.byId || null, body: o.body || '', likes: Math.max(0, Math.round(num(o.likes, 0))),
               cause: o.cause || null, dir: o.dir || 0, lessonKey: o.lessonKey || null, filed: null, reposted: null };
+    if (o.regular) p.regular = true;                     // a named regular wrote it (SB.Crowd.named); old posts have no field
     if (!p.body && !SB.text.off) return null;            // nothing to say: no post
     if (p.body && p.showId && ensure(state).posts.some(function (x) { return x.showId === p.showId && x.body === p.body; })) return null;   // said already
     return add(state, p);
@@ -127,6 +149,12 @@ SB.module('Feed', function (SB) {
    * share ROOM_FIT but never a line; a flyer that left out the door time speaks about the door time */
   function causeKey(cause, d, slots) {
     var c = slots && slots.ctx ? String(slots.ctx[cause] || '') : '';
+    if (cause === 'HOSPITALITY' && slots && typeof slots.fed === 'boolean') {
+      /* food is only in the lines of a night the show really fed the bands (G35); the no-food lines only on one it did not */
+      if (d === 'UP' && slots.fed && usable('cause.HOSPITALITY.UP_FED')) return 'UP_FED';
+      if (d === 'DOWN' && !slots.fed && usable('cause.HOSPITALITY.DOWN_NOFOOD')) return 'DOWN_NOFOOD';
+      return d;
+    }
     if (d !== 'DOWN') return d;
     if (cause === 'ROOM_FIT' && slots && slots.full) return 'DOWN_FULL';
     if (cause === 'FLYER_INFO' && /^(doors|venue|ages|price)$/.test(c) && usable('cause.FLYER_INFO.DOWN_' + c.toUpperCase())) return 'DOWN_' + c.toUpperCase();
@@ -163,7 +191,7 @@ SB.module('Feed', function (SB) {
    * post that carries it; then the comments of the people who were there; then the causes nobody spoke for; then posts
    * about the night as a whole, and a band on the bill. A show with no result makes nothing. */
   function afterShow(state, showId) {
-    var f = ensure(state), show = state.shows && state.shows[showId], res = show && show.result, r, sp, made = [], want, slots, dirs = {}, said = {}, i, c, k, p, lessons, bands, hs, b, tier, day;
+    var f = ensure(state), show = state.shows && state.shows[showId], res = show && show.result, r, sp, made = [], want, slots, dirs = {}, said = {}, i, c, k, p, lessons, bands, hs, b, tier, day, regs, reg, thanks;
     if (!res || f.shows[showId]) return made;
     r = rng(state);
     f.shows[showId] = { day: num(show.day, today(state)), morning: false };
@@ -171,6 +199,9 @@ SB.module('Feed', function (SB) {
     slots = slotsFor(state, show); day = num(show.day, today(state));
     (res.causes || EMPTY).forEach(function (x) { if (x && x.cause && dirs[x.cause] === undefined) dirs[x.cause] = x.d >= 0 ? 1 : -1; });
     function push(p) { if (p) made.push(p); }
+    /* round 3: a clicker far off the cash box earns no praise for the count, in the lessons, the comments or anywhere else */
+    var noDoorPraise = dirs.DOOR_COUNT > 0 && has('Ratings', 'doorGapBig') && SB.Ratings.doorGapBig(res);
+    if (noDoorPraise) said.DOOR_COUNT = true;
 
     /* 1. the night's lessons, one post each */
     lessons = (res.irl && res.irl.lessons) || EMPTY;
@@ -178,10 +209,19 @@ SB.module('Feed', function (SB) {
     for (i = 0; i < lessons.length && made.length < want; i++) {
       k = lessons[i]; if (typeof k !== 'string' || k.indexOf(':') <= 0) continue;
       c = k.indexOf('cause:') === 0 ? k.slice(6) : null;
+      if (c === 'DOOR_COUNT' && noDoorPraise) continue;
       if (c) said[c] = true;
       sp = speaker(state, show, c ? voiceOfCause(c, r) : 'REGULAR');
       push(post(state, r, { showId: showId, day: day, kind: sp.kind, voice: sp.voice, byId: sp.byId, body: lessonBody(state, k, dirs, slots),
                             cause: c, dir: c ? (dirs[c] || -1) : -1, lessonKey: k, likes: likesFor(state, show, r, 'SHOW') }));
+    }
+    /* 1b. a named regular who came writes one, under their own handle (round 3, B6) */
+    regs = has('Crowd', 'cameTo') ? SB.Crowd.cameTo(state, showId).filter(function (x) { return x && !x.gone && x.handle; }) : EMPTY;
+    if (regs.length && made.length < want) {
+      reg = regs.length > 1 ? r.pick(regs) : regs[0];
+      k = slots.full ? 'FULL' : (res.verdict === 'ROUGH' || res.verdict === 'THIN' ? 'ROUGH' : 'GOOD');
+      push(post(state, r, { showId: showId, day: day, kind: 'SHOW', voice: 'REGULAR', byId: reg.personId, handle: reg.handle, regular: true,
+                            body: say(state, 'regulars.POST.' + k, regSlots(state, slots, reg.personId)), dir: k === 'ROUGH' ? -1 : 1, likes: likesFor(state, show, r, 'SHOW') }));
     }
     /* 2. the comments: the people who were there, in their own handles */
     (res.comments || EMPTY).forEach(function (cm) {
@@ -197,8 +237,10 @@ SB.module('Feed', function (SB) {
     if (res.deltas && Array.isArray(res.deltas.bands) && res.deltas.bands.length) bands = res.deltas.bands.map(function (x) { return x.bandId; });
     if (bands.length && made.length < want) {
       b = r.pick(bands);
+      /* thanks that mention food only on a night the show really fed the bands (fix list F30) */
+      thanks = fedBands(show) && usable('band.THANKS_FED') && r.chance(0.5) ? 'band.THANKS_FED' : 'band.THANKS';
       if (state.bands && state.bands[b]) push(post(state, r, { showId: showId, day: day, kind: 'BAND', voice: state.bands[b].local ? 'LOCAL_BAND' : 'TOURING', byId: b,
-                                                              body: say(state, num(hs[b], 0) >= 0 ? 'band.THANKS' : 'band.SORE', slots), dir: num(hs[b], 0) >= 0 ? 1 : -1, likes: likesFor(state, show, r, 'BAND') }));
+                                                              body: say(state, num(hs[b], 0) >= 0 ? thanks : 'band.SORE', slots), dir: num(hs[b], 0) >= 0 ? 1 : -1, likes: likesFor(state, show, r, 'BAND') }));
     }
     /* 4. the causes nobody spoke for, biggest first */
     (res.causes || EMPTY).slice().sort(function (a, b2) { return Math.abs(num(b2.d, 0)) - Math.abs(num(a.d, 0)); }).forEach(function (x) {
@@ -365,5 +407,6 @@ SB.module('Feed', function (SB) {
   }
 
   return { ensure: ensure, afterShow: afterShow, daily: daily, list: list, fresh: fresh, read: read, get: get, file: file,
-           canRepost: canRepost, repost: repost, nextAnnounced: nextAnnounced, handleOf: function (state, byId) { return handleOf(state, byId, rng(state)); } };
+           canRepost: canRepost, repost: repost, nextAnnounced: nextAnnounced, handleOf: function (state, byId) { return handleOf(state, byId, rng(state)); },
+           personHandle: personHandle, fedBands: fedBands };
 });

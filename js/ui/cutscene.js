@@ -379,8 +379,12 @@ SB.module('Cutscene', function (SB) {
       if (!still) mv(wrap, 'slap', t);
       widget = a.kind && opts.widgets ? opts.widgets[a.kind] : null;
       if (widget) {
-        try { widget(wrap, { slots: slots, ask: a, answer: function (val) { answer(a, val, null); } }); }
+        /* G24: SKIP on a typed question. A widget may hand back its usual answer: set wctx.usual (a value or a function) or return a
+           function; with neither, the name question takes what is typed, else the first name the content suggests (usualTyped). */
+        var wctx = { slots: slots, ask: a, usual: undefined, answer: function (val) { answer(a, val, null); } };
+        try { var wret = widget(wrap, wctx); widgetUsual = { a: a, wctx: wctx, ret: wret, wrap: wrap }; }
         catch (e) { if (SB.log) SB.log('warn', 'SB.Cutscene', 'ask ' + a.id + ': ' + e.message); }
+        if (usualTyped(a, widgetUsual).has) skipBtn.title = 'Take the first idea';
         return t + 700;
       }
       row = el('div', 'cs-replies', wrap);
@@ -443,6 +447,30 @@ SB.module('Cutscene', function (SB) {
       for (i = 0; i < o.length; i++) if (String(o[i].level || '').toUpperCase() === 'NORMAL') return o[i];
       return o[0] || null;
     }
+    /* G24: the usual answer of a typed question: { has, v }. Order: what the widget handed back (wctx.usual, or a returned function or
+       value), then what is typed in its field, then, for the booking name, the first suggested name that passes the name rule. */
+    var widgetUsual = null;
+    function usualTyped(a, wu) {
+      var v, inp, n, list, i, B;
+      if (wu && wu.a === a) {
+        v = wu.wctx.usual; if (typeof v === 'function') { try { v = v(); } catch (e) { v = undefined; } }
+        if (v === undefined) { v = wu.ret; if (typeof v === 'function') { try { v = v(); } catch (e) { v = undefined; } } else if (v && typeof v === 'object' && !v.nodeType) v = undefined; }
+        if (v !== undefined && v !== null && v !== '') return { has: true, v: v };
+        inp = wu.wrap && wu.wrap.querySelector ? wu.wrap.querySelector('input') : null;
+        n = inp ? String(inp.value || '').trim() : '';
+        if (a.kind === 'name' && n && !(SB.text && SB.text.blocked && SB.text.blocked(n))) return { has: true, v: n };
+        /* the first idea the name sheet shows (its idea buttons), so the answer is the name the player could see */
+        inp = wu.wrap && wu.wrap.querySelector ? wu.wrap.querySelector('.st-idea') : null;
+        n = inp ? String(inp.textContent || '').replace(/\s+/g, ' ').trim() : '';
+        if (a.kind === 'name' && n && !(SB.text && SB.text.blocked && SB.text.blocked(n))) return { has: true, v: n };
+      }
+      if (a.kind === 'name') {
+        B = (SB.Content && SB.Content.names && SB.Content.names.booking) || {};
+        list = B.whole || [];
+        for (i = 0; i < list.length; i++) if (!(SB.text && SB.text.blocked && SB.text.blocked(list[i]))) return { has: true, v: list[i] };
+      }
+      return { has: false, v: null };
+    }
     /* skip: with questions to answer, on to the next one (never past it); otherwise the end */
     function skip() {
       var j;
@@ -450,6 +478,8 @@ SB.module('Cutscene', function (SB) {
       if (waiting !== null) {
         var fa = frames[waiting] && frames[waiting].ask, u = fa && fa.options ? usual(fa) : null;
         if (u) { var pb = box.querySelectorAll('.cs-reply'), k2 = (fa.options || []).indexOf(u); answer(fa, u.v, pb[k2] || null); return; }
+        var tu = fa && !(fa.options && fa.options.length) ? usualTyped(fa, widgetUsual) : null;
+        if (tu && tu.has) { answer(fa, tu.v, null); return; }
         var b = box.querySelector('.cs-ask button, .cs-ask input'); if (b) try { b.focus(); } catch (e) { /* fine */ } return;
       }
       for (j = idx + 1; j < frames.length; j++) if (frames[j].ask) { go(j); return; }

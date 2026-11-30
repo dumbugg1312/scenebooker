@@ -3,6 +3,8 @@
  * The calls you make while you sit at the door: the night running long, bands late or difficult, people short on the door,
  * somebody not respecting the space. Same shape as js/content/events.js. An option's `vibe` (CALL_OUT, QUIET, LET_GO) is
  * read by SB.Director.resolve and moves state.player.vibe (C.NIGHT_FLOW.vibe).
+ * `calm: true` marks the easy ones (round 3, B4 a): the walked-through first show draws its two or three calls from these
+ * and from the calm stops the director raises itself (DOORS, DOORS_FULL, COUNT). Nothing with cops, theft or a fight is calm.
  * TURNED_AWAY only comes up when the flyer left the ages off on an 18+ or 21+ night, and DISRESPECT is likelier when a
  * house or DIY room's flyer had no house line: both rules live in SB.Director (nightAllowed, nightChance).
  */
@@ -10,7 +12,7 @@ SB.Content.eventsNight = [
 
   {
     id: 'FIVE_MINUTES',
-    when: 'NIGHT', tier: 'GENTLE', weight: 1, cooldown: 0,
+    when: 'NIGHT', tier: 'GENTLE', weight: 1, cooldown: 0, calm: true,
     bind: ['show', 'closer'],
     if: {},
     at: 'CHANGEOVER',
@@ -33,7 +35,7 @@ SB.Content.eventsNight = [
 
   {
     id: 'RUNNING_LONG',
-    when: 'NIGHT', tier: 'GENTLE', weight: 1, cooldown: 0,
+    when: 'NIGHT', tier: 'GENTLE', weight: 1, cooldown: 0, calm: true,
     bind: ['show', 'opener', 'closer'],
     if: { bands: [2, 9] },
     at: 'SET:PEAK',
@@ -108,7 +110,7 @@ SB.Content.eventsNight = [
 
   {
     id: 'LET_ME_IN',
-    when: 'NIGHT', tier: 'GENTLE', weight: 1, cooldown: 0,
+    when: 'NIGHT', tier: 'GENTLE', weight: 1, cooldown: 0, calm: true,
     bind: ['show'],
     if: {},
     at: 'SET:1',
@@ -234,7 +236,7 @@ SB.Content.eventsNight = [
 
   {
     id: 'WATCH_THE_DOOR',
-    when: 'NIGHT', tier: 'GENTLE', weight: 1, cooldown: 0,
+    when: 'NIGHT', tier: 'GENTLE', weight: 1, cooldown: 0, calm: true,
     bind: ['show'],
     if: {},
     at: 'SET:PEAK',

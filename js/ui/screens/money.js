@@ -38,6 +38,7 @@
     due: 'due {day}',
     ledger: 'The ledger',
     tape: 'the tape',
+    tapeWhat: 'The tape is every dollar in and out, one line each, like the paper strip on an adding machine.',
     cat: 'What for',
     anyCat: 'everything',
     show: 'Show',
@@ -69,7 +70,9 @@
     gearYours: 'yours',
     bookingPaid: 'Over the last three months, booking paid you about {amount} a month. Your bills are {bills} a month.',
     bookingCovers: 'That would cover them.',
-    bookingShort: 'That would not cover them yet.'
+    bookingShort: 'That would not cover them yet.',
+    stepRoom: 'A fuller room is the way: {text}',
+    stepShows: 'More shows a month is the way: you played {n} this month.'
   };
 
   function h(t, a, k) { return SB.UI.h(t, a, k); }
@@ -142,6 +145,15 @@
     var cat = '', showId = '', allSlips = false, lastOwed = null, animed = false, lastKey = '';
 
     function act(fn) { return SB.UI.act(fn); }
+    /* G18: move a bill from one pile to the other. The engine says no to 0, to more than the pile holds, and to the same pile twice;
+       act() toasts that refusal's words, and a move redraws the page through update(). */
+    function slide(from, to, amount) {
+      var amt = Math.round(Number(amount) || 0), s = SB.UI.game(), have;
+      if (!s || amt <= 0 || from === to) return null;
+      have = from === 'FUND' ? (s.money.fund || 0) : (s.money.bank || 0);
+      if (amt > have) return null;
+      return act(function (x) { return SB.Money.move(x, amt, from, to); });
+    }
     function keepFocus(fn) {
       var a = (typeof document !== 'undefined') ? document.activeElement : null, key = a && a.getAttribute ? a.getAttribute('data-fk') : null, el;
       fn();
@@ -323,6 +335,7 @@
       ids = [{ id: '_all', label: L('anyCat') }].concat(Object.keys(cats).map(function (c) { return { id: c, label: word('money.' + c, lower(c)) }; }));
       return h('section', { class: 'p2-tapewrap', aria: { label: L('ledger') } }, [
         tag(L('ledger'), 'p2m-head'),
+        type(L('tapeWhat'), 'kt-small p2m-tapewhat'),
         KT().tabs({ list: ids, value: cat || '_all', label: L('cat'), idPrefix: 'p2c-', cls: 'p2m-cattabs', on: function (id) { cat = id === '_all' ? '' : id; keepFocus(render); } }),
         sh ? h('div', { class: 'p2m-tapefor' }, [
           type(L('tapeFor', { show: SB.time.fmt(sh.day, 'short') }).toUpperCase(), 'kt-small'),
@@ -379,6 +392,15 @@
       ]);
     }
 
+    /* the nearest step toward booking paying the bills: the next room up's first want, else more shows a month */
+    function nearestStep(s) {
+      var nu = safe(function () { return SB.Rooms && SB.Rooms.nextUp ? SB.Rooms.nextUp(s) : null; }, null), w = null, n = 0, day = (s.clock && num(s.clock.day)) ? s.clock.day : 0, m = SB.time.month(day), y = SB.time.year(day);
+      if (nu && nu.wants && nu.wants.length) w = nu.wants.filter(function (x) { return !x.met && x.text; })[0] || null;
+      if (w) return L('stepRoom', { text: w.text });
+      n = safe(function () { return (SB.Shows.list(s, { status: ['PLAYED'] }) || []).filter(function (x) { return SB.time.month(x.day) === m && SB.time.year(x.day) === y; }).length; }, 0);
+      return L('stepShows', { n: n });
+    }
+
     /* ---------------- the day job: a time card ---------------- */
     function dayJob(s, bv) {
       var inc = safe(function () { return SB.Money.showIncome(s, 3); }, null),
@@ -394,6 +416,7 @@
           ], ['tl'], 'tcard')),
         inc && inc.bills > 0 ? type(L('bookingPaid', { amount: money(inc.perMonth), bills: money(inc.bills) }), 'p2m-help kt-strip kt-pencil') : null,
         inc && inc.bills > 0 ? type(L(inc.covers ? 'bookingCovers' : 'bookingShort'), 'p2m-help kt-strip kt-pencil') : null,
+        inc && inc.bills > 0 && !inc.covers ? type(nearestStep(s), 'p2m-help kt-strip kt-pencil') : null,
         KT().tabs({ list: Object.keys(SB.Enums.DAY_JOB).map(function (key) { return { id: key, label: word('dayJob.' + key, lower(key)) }; }), value: next, label: L('change'), idPrefix: 'p2d-', cls: 'p2m-djtabs',
                     on: function (key) { if (next !== key) act(function (x) { return SB.Week.setDayJob(x, key); }); } })
       ]);

@@ -346,7 +346,8 @@
       if (mode == null) mode = savedPaste ? 'paste' : (show.flyer && show.flyer.recipe ? 'roll' : (spec.plain || readOnly ? 'roll' : 'paste'));
       if (SB.Pasteup && (!paste || (readOnly && savedPaste))) {
         var g0 = rec && rec.got ? rec.got : {}, ink0 = g0.inks && g0.inks[0];
-        paste = savedPaste ? SB.Pasteup.clean(savedPaste) : SB.Pasteup.empty(g0.paper, ink0 && SB.Pasteup.inkOk(ink0, g0.paper || 'copyWhite') ? ink0 : 'toner');
+        /* a flyer made from the to-do list has no saved sheet: lay it out, so the mat shows it and PRINT IT works (R3) */
+        paste = SB.Pasteup.openSheet(savedPaste, !!(show.promo && show.promo.flyer), spec, g0.paper, ink0 && SB.Pasteup.inkOk(ink0, g0.paper || 'copyWhite') ? ink0 : 'toner');
       }
       naming = !readOnly && !!s.player && s.player.bookingName === '' && !!(SB.UI.setupWidgets && SB.UI.setupWidgets.name) && !!SB.Game.setBookingName;
     }

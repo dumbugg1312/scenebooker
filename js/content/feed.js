@@ -14,8 +14,10 @@
  *                        nights share a cause it splits: ROOM_FIT.DOWN (the room was too big for the crowd) and
  *                        DOWN_FULL (too small: people turned away, or 90 percent full or more); FLYER_INFO.DOWN_<FACT>
  *                        (DOORS VENUE AGES PRICE: the first fact the flyer left out), else the plain DOWN.
+ *                        HOSPITALITY.UP_FED / DOWN_NOFOOD: the food lines, only on a night the show fed the bands / did not (slots.fed).
  * any.UP|DOWN            the fallback for a cause with no lines of its own.
- * band.THANKS|SORE       BAND posts from a band on the bill, by how they were looked after.
+ * band.THANKS|SORE       BAND posts from a band on the bill, by how they were looked after. THANKS_FED: the thanks that
+ *                        mention food, used only when the show really fed the bands (show.prep.food).
  * job.ANY                a post noticing a job done late or skipped (carries that job's lesson).
  * settle.ANY             a post noticing how the money was settled (carries the settle lesson).
  * morning.STORY          the morning after: a story from the night.
@@ -23,6 +25,15 @@
  * oldhead.UP|DOWN|TOWN   OLDHEAD posts comparing the scene to what it was, after a good or bad night, or any day.
  * outoftown.SHOW|TOWN    OUTOFTOWN posts from somebody who isn't from here, about the show or the town.
  * town                   TOWN posts with no show behind them.
+ * regulars               the four named regulars (SB.Crowd.named, round 3 B6). Slots: {name} the regular's first name,
+ *                        {room} the room ({room} in DOOR.LIST is the room that filled up the night they wrote their name
+ *                        down), {band} the top band on the bill, {town}, {dow}, {n} how many came.
+ *   DOOR.<FIRST|BACK|LONG_TIME|NEW|LIST>  a ticker line as the doors open (the game's own voice, a full sentence):
+ *                        FIRST came last time too, BACK missed one, LONG_TIME missed more or a long while, NEW the first
+ *                        time they come (you meet them), LIST the one from the notebook passed down a full door's line.
+ *   POST.<GOOD|ROUGH|FULL> the regular's post after a show they came to, in the feed's lowercase post register.
+ *   GONE.<MOVED|TURNED_AWAY|NOT_MY_BANDS|BUSY> the one text a regular sends when they stop coming, in their own words.
+ *   SUBJECT              the subject of that text.
  * Data only: one assignment, no functions. A later writer grows this into the full catalogue.
  */
 SB.Content.feed = {
@@ -439,15 +450,27 @@ SB.Content.feed = {
         "a bunch of the regulars skipped it and the room felt flat without them"
       ]
     },
+    /* HOSPITALITY fires on food and on a floor, so the lists split on what the show really did (fix list F30, G35):
+     * UP and DOWN say nothing about food; UP_FED only on a night the show fed the bands (show.prep.food set);
+     * DOWN_NOFOOD only on a night it did not. */
     HOSPITALITY: {
       UP: [
-        "the touring band got fed and a floor to sleep on. that's how you get them to come back",
-        "the touring band got a hot meal, a place to shower and a floor to sleep on. they're talking about it online",
-        "somebody made pasta for the whole bill in the back of the room. that's what gets bands to come back",
+        "the touring band got a floor to sleep on and a place to shower. that's how you get them to come back",
         "the van parked in front of the house all night and nobody had to worry about it. whoever hosted them got it right",
+        "the touring band had a floor waiting for them before they'd even loaded in. they're talking about it online"
+      ],
+      UP_FED: [
+        "the touring band got fed before they played. that's how you get them to come back",
+        "the touring band got a hot meal before their set and nobody had to ask for it. they're talking about it online",
+        "somebody made pasta for the whole bill in the back of the room. that's what gets bands to come back",
         "we'd driven all day and somebody handed us a plate before we had our gear in. i'd drive back for that"
       ],
       DOWN: [
+        "heard the touring band slept in their van. we're better than that",
+        "the touring band asked three people where to sleep and nobody had an answer",
+        "someone from the band was asking me for a charger and a place to park. nobody was looking out for them"
+      ],
+      DOWN_NOFOOD: [
         "heard the touring band slept in their van. we're better than that",
         "the touring band asked three people where to sleep and nobody had an answer",
         "no food, no water, no place to crash. the touring band got a good set in and a long drive home",
@@ -461,7 +484,7 @@ SB.Content.feed = {
         "the bands got paid at the end of the night and everybody counted it in front of each other. no mystery",
         "someone ran the door honestly and gave every band their cut. that's the whole thing",
         "the band said it was the best pay on the whole tour. that gets repeated",
-        "we got paid in cash and a sandwich. we'll be back"
+        "we got paid in cash before we left the building. we'll be back"
       ],
       DOWN: [
         "heard the bands barely got gas money. that's how towns get skipped",
@@ -631,13 +654,18 @@ SB.Content.feed = {
   band: {
     THANKS: [
       "thank you {town}! {room} was so good to us. we'll be back",
-      "got fed, got paid, got treated right. {town} you are the real deal",
       "one of the best nights of this run. thank you to everybody who came out and bought a shirt",
       "{band}, {town}, {room}. what a night. we'll be sore tomorrow and happy about it",
-      "thanks for looking after us and thanks for the snacks. we're coming back",
       "best crowd we've had on this run. you made us feel like we were home",
       "every person that bought a shirt, we saw you. we're going to spend it on gas and eat well tonight",
       "wow. the promoter told us what to expect and it was even better. {town} knows how to do this"
+    ],
+    /* only on a night the show really fed the bands (show.prep.food set) */
+    THANKS_FED: [
+      "got fed, got paid, got treated right. {town} you are the real deal",
+      "thanks for looking after us and thanks for the snacks. we're coming back",
+      "somebody made us a real dinner before load in and we haven't stopped talking about it. thank you {town}",
+      "{room} had food waiting for us when we pulled in, and after six hours in the van that meant a lot. thank you"
     ],
     SORE: [
       "kind of a weird night in {town}. thanks to the few who came out",
@@ -781,5 +809,90 @@ SB.Content.feed = {
     "who has an extra extension cord. we have a show on friday and the outlet's across the lot",
     "the carport at the end of my street would hold forty people. someone should talk to the guy who owns it",
     "the free show in the park was surprisingly good. why isn't there more of it"
-  ]
+  ],
+  regulars: {
+    DOOR: {
+      FIRST: [
+        "{name} is first in line again, with exact change.",
+        "{name} is already out front when you set up the table, and holds the cash box lid down so it doesn't blow shut.",
+        "{name} pays, gets a stamp, and goes straight to the same spot by the wall as last time.",
+        "{name} is out front before doors again, and asks who's playing first so they can tell the people behind them.",
+        "{name} hands over the money folded in half, the way they always do, and asks if you need a hand with anything."
+      ],
+      BACK: [
+        "{name} is back, and brought two people from work.",
+        "{name} is back after missing the last one, and says it was a double shift and they were sick about it.",
+        "{name} is back in line, with a friend who has never been to a show here.",
+        "{name} is back, pays, and asks if {band} is the band their cousin keeps talking about.",
+        "{name} shows up again and says they weren't going to miss two in a row."
+      ],
+      LONG_TIME: [
+        "{name} is in line. You haven't seen them in a while, and they say work has been eating their nights.",
+        "{name} is here for the first time in weeks, and says somebody sent them a picture of the flyer.",
+        "{name} turns up after a long time away and asks if you still do the door yourself.",
+        "{name} is back after a long stretch, and says they almost forgot how loud {room} gets.",
+        "{name} walks up to the door like they never left and asks what they missed."
+      ],
+      NEW: [
+        "Somebody named {name} pays with exact change and asks if you do these every month.",
+        "{name} is first in line, says a friend told them about {band}, and asks your name.",
+        "{name} introduces themself at the door and says they live a few streets over and heard it from the porch last time.",
+        "{name} pays, then waits by the door to ask when the next one is so they can ask for the night off.",
+        "{name} gets here early, helps you move the table so the door can swing, and says they'll be back."
+      ],
+      LIST: [
+        "{name} was on your list from the night {room} filled up.",
+        "{name} wrote their name in the notebook the night {room} was full, and tonight they're first through the door.",
+        "{name} says they were the one outside {room} who wrote their name down twice to be sure.",
+        "{name} is here. They were in that line outside {room}, and they say they've been waiting for the next one since.",
+        "{name} shows you the picture they took of your notebook page the night {room} filled up."
+      ]
+    },
+    POST: {
+      GOOD: [
+        "i've been to most of these now and last night was one of the best. {band} was worth leaving work early for",
+        "same spot by the wall as always and i didn't move all night. {room} sounded great",
+        "brought my roommate to her first one last night and now she wants to know when the next one is",
+        "went home with my ears ringing and a flyer for the next one in my pocket. good {dow}",
+        "{n} people at {room} and i think i knew half of them by the end of the night"
+      ],
+      ROUGH: [
+        "not the best one i've been to. it dragged in the middle and a lot of people left early, but i'll be at the next one",
+        "kind of a quiet night at {room}. i stayed for all of it anyway because i like the people who put these on",
+        "last night didn't really come together, but the ones before it were good, so i'm not worried",
+        "i mostly stood around waiting for it to get going and it never really did. {band} tried hard though",
+        "small crowd last night and you could tell the bands felt it, so i clapped extra loud to make up for it"
+      ],
+      FULL: [
+        "got there early and good thing, because by the second band there was a line out past the mailbox at {room}",
+        "{room} was packed so tight last night i couldn't get to the back for my jacket until it was over",
+        "never seen that many people at one of these. i felt bad for everybody stuck outside",
+        "it was so full at {room} last night that people were watching through the window. glad i always get there early",
+        "packed in like that it was hot as anything, and i'd do it again tomorrow"
+      ]
+    },
+    GONE: {
+      MOVED: [
+        "I moved in with my sister across the bay, so I won't make many more. {room} was the best part of my week.",
+        "I got a job two hours north and I start Monday, so this is me saying thanks. I'll come down when I can, but it won't be often.",
+        "We're moving at the end of the month because the rent went up again. I wanted you to know I wasn't just skipping your shows."
+      ],
+      TURNED_AWAY: [
+        "I've come twice now and both times the door was already shut by the time I got to the front. I get it, but I'm not going to keep driving over to stand outside.",
+        "Two times in a row I got to the front of the line and it was full. I'll probably wait and see if you get a bigger room.",
+        "I know it's not your fault the place is small, but I've been left on the sidewalk twice and my friends have stopped wanting to come with me."
+      ],
+      NOT_MY_BANDS: [
+        "The last few shows haven't really been my kind of thing, so I've been staying home. If you book something like the first one I came to, I'm there.",
+        "I'm not mad about anything, the bands just haven't been ones I'd go out for lately. Text me when there's a louder one.",
+        "I looked at the last few flyers and none of them were really for me, so I've been skipping. I still tell people about your shows."
+      ],
+      BUSY: [
+        "Sorry I keep missing them. I picked up nights at the warehouse and I'm asleep by the time the doors open.",
+        "My kid started school and the weekends are all practices and birthday parties now, so I don't know when I'll make it out again.",
+        "I haven't been because I'm taking night classes, and they run late on the nights you do shows. I miss it."
+      ]
+    },
+    SUBJECT: ["A text from {name}"]
+  }
 };

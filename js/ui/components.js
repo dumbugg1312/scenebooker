@@ -504,6 +504,7 @@
       live.forEach(function (x, i) { if (x.id === s.id) letter = String.fromCharCode(65 + (i % 26)); });
     }
     top = s.bill && s.bill.billing && s.bill.billing[0];
+    if (!top && st && s.bill && SB.Shows && typeof SB.Shows.billing === 'function' && st.shows && st.shows[s.id]) { try { top = SB.Shows.billing(st, s.id)[0]; } catch (e) { top = null; } }
     if (top) band = lookup('bands', top);
     return h('span', { class: 'sb-showbadge sb-size-' + (p.size || 20), title: band ? band.name : null }, [
       h('span', { class: 'sb-showbadge-letter', text: letter || '·' }),

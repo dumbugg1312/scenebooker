@@ -9,8 +9,8 @@ SB.Content.notebook = {
   family: {
     aff:     { title: '{a} and {b}', WORKS: 'They share a crowd here. Put them together.', DOESNT: 'The crowds don\'t mix here.',
                DEPENDS: 'Some of the crowd crosses over, but most of it stays with its own band.', NEUTRAL: 'Nobody knows yet.' },
-    draw:    { title: '{band|A band}', WORKS: '{band|A band} brings {lo} to {hi} here, a little more than expected.', DOESNT: '{band|A band} brings {lo} to {hi} here. Less than the name suggests.',
-               DEPENDS: '{band|A band} draws {lo} to {hi} people here, depending on the night.', NEUTRAL: '{band|A band} draws {lo} to {hi} people here.' },
+    draw:    { title: '{band|A band}', WORKS: '{band|A band} brings {lo} to {hi} here on their own, a little more than expected.', DOESNT: '{band|A band} brings {lo} to {hi} here on their own. Less than the name suggests.',
+               DEPENDS: '{band|A band} draws {lo} to {hi} here on their own, depending on the night.', NEUTRAL: '{band|A band} draws {lo} to {hi} here on their own.' },
     cross:   { title: '{band} outside their crowd', WORKS: 'People who don\'t like {a|their sound} still come out for them.',
                DOESNT: 'Only their own crowd comes. Nobody else stays for the set.', DEPENDS: 'Some people outside their crowd come. It depends on the bill.',
                NEUTRAL: 'Nobody knows yet who comes for them besides their own people.' },
@@ -388,5 +388,27 @@ SB.Content.notebook = {
 
   pages: { CROWDS: 'Crowds', BANDS: 'Bands', ROOMS: 'Rooms', NIGHTS: 'Nights', HEAR: 'How people hear', DOOR: 'The door', TOWNS: 'Towns',
            MOVING: 'What\'s moving', PEOPLE: 'People', HOW: 'How it works', LIST: 'Not booking' },
-  because: 'because: {when}, {room}'
+  because: 'because: {when}, {room}',
+  /* the bill page (round 4, Q6 and G11): the one line under the crowd guess that says why it moved when a band goes on or comes off the
+   * draft, and the break-even said beside the guess in people and in money. {d} is the signed change at the middle of the range ("+12",
+   * "-8"); {n} an unsigned number of people. Every cause here is one the page's own numbers can back (see billWhy in ui/screens/shows.js). */
+  billWhy: {
+    over:     '{d}: {band} would fill {room} past what it holds.',
+    newCrowd: '{d}: {band} bring their own crowd, new to this bill.',
+    shared:   '{d}: {band} share a lot of their crowd with {other}, so they add less than their draw.',
+    off:      '{d}: {band} came off the bill.',
+    mixHurts: '{n} fewer: {band} and {other} don\'t pull the same people.',
+    plain:    '{d} with {band} on the bill.',
+    onSmall:  'No real change with {band} on the bill.',
+    offSmall: 'No real change with {band} off the bill.',
+    onFull:   'No real change with {band} on the bill, because {room} was already past what it holds.',
+    offFull:  'No real change with {band} off the bill, because {room} is still past what it holds.',
+    order:    '{d} with the bands in the new order.',
+    orderSmall: 'No real change from the new order.',
+    need:     'You need {n} paid to cover what you\'ve promised.',
+    needNone: 'Nothing you\'ve promised depends on the door, so even the low guess covers it.',
+    lowShort: 'At the low guess, {gap} comes from you.',
+    highShort: 'Even at the high guess, {gap} comes from you.',
+    covers:   'Even the low guess covers it.'
+  }
 };

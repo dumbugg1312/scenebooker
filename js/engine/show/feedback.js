@@ -46,6 +46,8 @@ SB.module('Feedback', function (SB) {
   function topBand(state, show) {
     var billing = show.bill.billing, slots = show.bill.slots, i;
     if (billing && billing.length && state.bands[billing[0]]) return state.bands[billing[0]];
+    var nm = SB.Jobs && typeof SB.Jobs.showName === 'function' ? SB.Jobs.showName(state, show) : null;
+    if (nm) for (i = 0; i < slots.length; i++) if (state.bands[slots[i].bandId] && state.bands[slots[i].bandId].name === nm) return state.bands[slots[i].bandId];
     for (i = 0; i < slots.length; i++) if (slots[i].role === 'TOURING' && state.bands[slots[i].bandId]) return state.bands[slots[i].bandId];
     return slots.length ? state.bands[slots[0].bandId] : null;
   }
@@ -268,6 +270,20 @@ SB.module('Feedback', function (SB) {
     return V;
   }
 
+  /* round 4 (G27): why the posters did less than the usual does. 'FEW': fewer routes were walked than the usual walks;
+   * 'LATE': every route was walked, but the first run came after the usual day; null: neither (or no way to tell).
+   * Read only. The ratings screen reads it too, so its down line says the true one. */
+  function postersWhy(state, show) {
+    var p = (show && show.promo) || {}, u = null, ran = Object.keys(p.runs || {}), want, first = null, i;
+    try { u = SB.Forecast && SB.Forecast.usual && show && typeof show.day === 'number' ? SB.Forecast.usual(state, show) : null; } catch (err) { u = null; }
+    want = u && u.runs ? Object.keys(u.runs) : [];
+    if (!want.length) return null;
+    if (ran.length < want.length) return 'FEW';
+    for (i = 0; i < ran.length; i++) if (typeof p.runs[ran[i]].day === 'number' && (first === null || p.runs[ran[i]].day < first)) first = p.runs[ran[i]].day;
+    for (i = 0; i < want.length; i++) if (typeof u.runs[want[i]].day === 'number' && first !== null && first > u.runs[want[i]].day) return 'LATE';
+    return null;
+  }
+
   /* ---------------- slots for a comment (03-content 7) ---------------- */
 
   function slotsFor(state, show, c, fin, dem) {
@@ -313,6 +329,8 @@ SB.module('Feedback', function (SB) {
       case 'PROMO_EXIT': day = p.handouts && p.handouts.length ? p.handouts[0].day : null; break;
     }
     s.daysOut = typeof day === 'number' ? Math.max(0, show.day - day) : '';
+    /* round 4 (G27): why the posters cost the night, so a down line is true of the case (see postersWhy) */
+    if (c.cause === 'PROMO_POSTERS') { e = postersWhy(state, show); if (e === 'FEW') s.postersFew = true; else if (e === 'LATE') s.postersLate = true; }
     zs = Object.keys((dem && dem.byZone) || {});
     for (i = 0; i < zs.length; i++) { z = state.zones[zs[i]]; if (z && z.kind === 'FEEDER' && dem.byZone[zs[i]] > best) { best = dem.byZone[zs[i]]; s.town = z.name; } }
     s.count = Math.round(num(dem && dem.byReason && dem.byReason.REGULAR, 0));
@@ -496,7 +514,11 @@ SB.module('Feedback', function (SB) {
     /* a night that went over the room's size, or that nearly nobody came to, is told as that: never "a normal night" (playtest 2026-11-23) */
     var rm = roomOf(state, show), capN = rm ? num(rm.cap, 0) : 0, packed = fin.outcome.turnedAway > 0 && SB.text.has('strings.verdict.tier.PACKED'),
         empty = !packed && capN > 0 && fin.outcome.heads <= capN * 0.2 && SB.text.has('strings.verdict.tier.EMPTY');
-    if (packed) { tier = 'PACKED'; slots.turned = Math.round(fin.outcome.turnedAway); }
+    /* round 4 (G27): "you turned people away" is never said of a night the player let everyone in (show.night.overCap, or the
+     * result's own overCap). That night reads PACKED_IN, which says the room was over full and claims nobody was sent home. */
+    var letIn = !!((show.night && show.night.overCap) || (show.result && show.result.overCap));
+    if (packed && letIn && SB.text.has('strings.verdict.tier.PACKED_IN')) { tier = 'PACKED_IN'; slots.turned = 0; }
+    else if (packed) { tier = 'PACKED'; slots.turned = Math.round(fin.outcome.turnedAway); }
     if (empty) tier = 'EMPTY';
     vLine = SB.text.off ? '' : ((packed && fin.vsPar === 'ABOUT' ? '' : line(state, 'strings.verdict.count.' + fin.vsPar, slots) + ' ') + line(state, 'strings.verdict.tier.' + tier, slots)).replace(/^\s+|\s+$/g, '');
     return { ledger: rows, comments: comments, luck: luckOut, verdictLine: vLine, learned: learned, causes: list };
@@ -531,5 +553,5 @@ SB.module('Feedback', function (SB) {
     return out;
   }
 
-  return { causes: causes, build: build, debrief: debrief, flyerMissing: flyerMissing };
+  return { causes: causes, build: build, debrief: debrief, flyerMissing: flyerMissing, postersWhy: postersWhy };
 });

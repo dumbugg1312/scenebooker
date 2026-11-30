@@ -7,12 +7,15 @@
  *   list(state)          -> [{ id, type, where: 'HOME' | 'OUT', hours, cost, factor, label, benefit, note, ok, code, why }]
  *                           everything on offer tonight, at home first; `ok` false with the refusal's code and words
  *   can(state, id)       -> Result & { hours, cost, factor }   the checks of doIt, without doing it
- *   doIt(state, id)      -> Result & { records, text, hours, factor, callNight }   does it now. callNight: BED_EARLY
- *                           wants the night called at once (the caller calls it: Week.endNight / the lamp)
+ *   doIt(state, id)      -> Result & { records, text, hours, factor, callNight, card }   does it now. callNight: BED_EARLY
+ *                           wants the night called at once (the caller calls it: Week.endNight / the lamp).
+ *                           card: { type, where, met: { personId, name, role } | null, nights: [{ roomId, name, day }],
+ *                           regulars: the number won } is what the evening turned up, for the postcard (text is unchanged)
  *
  * ids are a type, or 'type:key' (SHOW:<otherShowId>, DROP_BY:<roomId>). SHOW and SHIFT are the old free jobs
  * GO_TO_SHOW and EXTRA_SHIFT, made and done through Week.addJob / Week.doNow so they keep their own effects.
- * Repeats: the same thing again inside Config.EVENING.days gives repeat[1], then repeat[2] of it (state.evening.log).
+ * Repeats: the same thing again inside Config.EVENING.days gives repeat[1], then repeat[2] of it (state.evening.log). The same place again: dropping by one room, or the art market and the
+ * record store each counted on their own (a different place is a fresh outing).
  * Tomorrow's extra hour is state.player.rested (Week reads it, like `tired`); steadier work tomorrow is
  * state.player.steady (a day number: Stress.slip reads that day one zone better).
  * Streams: 'evening' (who you meet, which band turns up).
@@ -60,10 +63,11 @@ SB.module('Evening', function (SB) {
     logOf(state).forEach(function (x) { if (x.t === type && (key == null || x.k === key) && (best === null || x.day > best)) best = x.day; });
     return best;
   }
+  function keyed(type) { return type === 'DROP_BY' || type === 'MARKET'; }
   function factorOf(state, type, key) {
     var R = C.EVENING.repeat, n;
     if (type === 'SHOW' || type === 'SHIFT' || type === 'FEED') return 1;                 // the old jobs: a show and a shift give the same every time
-    n = doneSince(state, type, type === 'DROP_BY' ? key : null, C.EVENING.days);
+    n = doneSince(state, type, keyed(type) ? key : null, C.EVENING.days);   // a different room, or the art market after the record store, is a fresh outing
     return R[Math.min(R.length - 1, n)];
   }
   function remember(state, type, key) {
@@ -200,7 +204,7 @@ SB.module('Evening', function (SB) {
 
   function view(state, o) {
     var factor = factorOf(state, o.type, o.key), r = check(state, o), w = words(state, o, factor);
-    return { id: o.id, type: o.type, where: o.where, hours: hoursOf(state, o), cost: costOf(state, o), factor: factor, opens: opensOf(o),
+    return { id: o.id, type: o.type, key: o.type === 'MARKET' ? o.key : null, where: o.where, hours: hoursOf(state, o), cost: costOf(state, o), factor: factor, opens: opensOf(o),
              label: w.label, benefit: w.benefit, note: r && r.code === E.REFUSE.ALREADY ? '' : w.note, ok: !r, code: r ? r.code : null, why: r ? r.why : '' };
   }
 
@@ -250,16 +254,17 @@ SB.module('Evening', function (SB) {
     return r ? L('evening.role.' + r, {}, r.toLowerCase()) : '';
   }
   /* the nights coming up at a room with nothing on them yet, Thursday to Saturday, as the owner would say them */
-  function openNights(state, room) {
+  function openDays(state, room) {
     var d0 = today(state) + 1, out = [], d, taken;
     for (d = d0; d < d0 + 21 && out.length < 3; d++) {
       if ([3, 4, 5].indexOf(SB.time.dow(d)) < 0) continue;              // Thursday to Saturday (SB.time.dow: 0 is Monday)
       taken = (state.otherShows || []).some(function (o) { return o.roomId === room.id && o.day === d; }) ||
               Object.keys(state.shows || {}).some(function (k) { var s = state.shows[k]; return s.roomId === room.id && s.day === d && s.status !== 'CANCELLED'; });
-      if (!taken) out.push(SB.time.fmt(d, 'short'));
+      if (!taken) out.push(d);
     }
     return out;
   }
+  function openNights(state, room) { return openDays(state, room).map(function (d) { return SB.time.fmt(d, 'short'); }); }
 
   /* SHOW and SHIFT: the old free job, made if need be and done tonight through Week.doNow */
   function viaJob(state, type, args, key) {
@@ -275,14 +280,14 @@ SB.module('Evening', function (SB) {
   }
 
   function doIt(state, id) {
-    var o = find(state, id), refuse, c, f, hours, recs = [], text = '', spent, d, r, x, m, ids, b, est, slots = {}, n;
+    var o = find(state, id), refuse, c, f, hours, recs = [], text = '', spent, d, r, x, m, ids, b, est, slots = {}, n, met = null, days = [];
     if (!o) return no(E.REFUSE.INVALID);
     refuse = check(state, o);
     if (refuse) return refuse;
     c = cfg(o.type); f = factorOf(state, o.type, o.key); hours = hoursOf(state, o);
     function push(v) { if (v) recs.push(v); }
     /* the feed is read on its own screen: nothing is spent and nothing is logged here */
-    if (o.type === 'FEED') return U.yes({ records: [], text: '', hours: 0, factor: 1, callNight: false, opens: opensOf(o) });
+    if (o.type === 'FEED') return U.yes({ records: [], text: '', hours: 0, factor: 1, callNight: false, opens: opensOf(o), card: cardOf(state, o, null, [], 0) });
 
     if (o.type === 'SHOW' || o.type === 'SHIFT') {
       d = o.type === 'SHOW' ? viaJob(state, 'GO_TO_SHOW', { otherShowId: o.key }, o.key) : viaJob(state, 'EXTRA_SHIFT', {}, null);
@@ -292,7 +297,7 @@ SB.module('Evening', function (SB) {
       text = o.type === 'SHOW' ? L('evening.SHOW.done', { what: words(state, o, 1).label.replace(/^Go to /, '') }) : L('evening.SHIFT.done');
       x = { t: E.REC.EVENING, day: today(state), half: 'NIGHT', showId: null, text: text, act: o.type, key: o.key, factor: 1 };
       SB.Week.log(state, [x]);
-      return U.yes({ records: (d.records || []).concat([x]), text: text, hours: d.hours, factor: 1, callNight: false });
+      return U.yes({ records: (d.records || []).concat([x]), text: text, hours: d.hours, factor: 1, callNight: false, card: cardOf(state, o, null, [], 0) });
     }
 
     if (hours > 0) {
@@ -351,11 +356,12 @@ SB.module('Evening', function (SB) {
         push(regulars(state, c.regulars * f));
         m = f >= 1 ? meetOne(state, ['MUSICIAN', 'REGULAR'].concat(HELPS)) : null;
         if (m) push(m.rec);
+        met = m;
         text = m ? L('evening.OPEN_MIC.met', { name: personName(state, m.id) }) : L('evening.OPEN_MIC.done');
         break;
       case 'DROP_BY':
         push(SB.Rooms.adjustRel(state, o.room.id, c.ownerRel * f, 'DROP_BY'));
-        n = openNights(state, o.room);
+        n = openNights(state, o.room); days = openDays(state, o.room);
         text = L('evening.DROP_BY.done', { name: personName(state, o.room.ownerId) || L('evening.DROP_BY.owner') }) +
                (n.length ? ' ' + L('evening.DROP_BY.open', { nights: n.join(', ') }) : '');
         break;
@@ -364,6 +370,7 @@ SB.module('Evening', function (SB) {
         m = f >= 1 ? meetOne(state, HELPS) : null;
         if (!m && f >= 1) m = meetOne(state, ['REGULAR', 'MUSICIAN']);
         if (m) push(m.rec);
+        met = m;
         x = m ? roleWord(state, m.id) : '';
         text = m ? L(x ? 'evening.MARKET.metHelp' : 'evening.MARKET.met', { name: personName(state, m.id), role: x }) : L('evening.MARKET.done');
         break;
@@ -375,12 +382,22 @@ SB.module('Evening', function (SB) {
         break;
     }
     if (c.name) push(SB.Game.adjustName(state, U.round(c.name * f, 2), 'EVENING'));   // out in the scene: your name gets around
-    remember(state, o.type, o.type === 'DROP_BY' ? o.key : null);
+    remember(state, o.type, keyed(o.type) ? o.key : null);
     if (f < 1 && text) text += ' ' + L(f >= 0.5 ? 'evening.repeat.halfDone' : 'evening.repeat.quarterDone');
     x = { t: E.REC.EVENING, day: today(state), half: 'NIGHT', showId: null, text: text, act: o.type, key: o.key, factor: f };
     recs.push(x);
     SB.Week.log(state, recs.filter(function (q) { return q && typeof q.n !== 'number'; }));
-    return U.yes({ records: recs, text: text, hours: hours, factor: f, callNight: o.type === 'BED_EARLY' });
+    return U.yes({ records: recs, text: text, hours: hours, factor: f, callNight: o.type === 'BED_EARLY',
+                   card: cardOf(state, o, met, days, recs.reduce(function (a, q) { return a + (q && q.t === E.REC.REGULARS && typeof q.won === 'number' ? q.won : 0); }, 0)) });
+  }
+
+  /* The evening as a postcard (round 3, B2 b): what it was and what it turned up, for the screen to write a sentence from.
+   * -> { type, where: 'HOME' | 'OUT', met: { personId, name, role } | null, nights: [{ roomId, name, day }], regulars: the number won } */
+  function cardOf(state, o, m, days, won) {
+    var p = m ? state.people && state.people[m.id] : null, role = '', room = o.room || null;
+    if (p) role = roleWord(state, m.id) || ((p.roles || [])[0] ? String(p.roles[0]).toLowerCase() : '');
+    return { type: o.type, key: o.type === 'MARKET' ? o.key : null, where: o.where, nights: room ? (days || []).map(function (d) { return { roomId: room.id, name: room.name, day: d }; }) : [],
+             regulars: Math.max(0, Math.round(won || 0)), met: p ? { personId: m.id, name: personName(state, m.id), role: role } : null };
   }
 
   /* Stress.slip reads this: a day after a workout, work is done one zone steadier */

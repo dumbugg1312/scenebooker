@@ -206,13 +206,19 @@ SB.module('Model', function (SB) {
       out.set1Mul = Math.max(0, num(m.set1Mul, 1)); out.touringMul = Math.max(0, num(m.touringMul, 1));
       out.reachMul = Math.max(0, num(m.reachMul, 1)); out.lateMin = Math.max(0, num(m.lateMin, 0)); out.riskMul = Math.max(0, num(m.riskMul, 1));
     }
-    if (show.label === 'BIG' && !usual && !o.noBigCut && LD && typeof LD.bigUnder === 'number') {
+    /* the guided first show is booked a week out on purpose (C.LEAD.GUIDED): its lead is a normal one, never the short-notice cut */
+    if (show.label === 'BIG' && !usual && !o.noBigCut && LD && typeof LD.bigUnder === 'number' && !guidedLead(state, show)) {
       booked = typeof show.confirmedDay === 'number' ? show.confirmedDay
         : (show.status === 'PLAYED' || show.status === 'CANCELLED' ? null : Math.min(show.day, num(state.clock && state.clock.day, show.day)));
       if (booked !== null && show.day - booked < LD.bigUnder) out.big = clamp(num(LD.bigCut, 1), 0, 1);
     }
     lens._card = { show: show, state: state, key: key, v: out };
     return out;
+  }
+
+  /* is this the guided first show (SB.Tutorial.guiding)? Reads only; false without the walkthrough module */
+  function guidedLead(state, show) {
+    try { return !!(show && show.id && SB.Tutorial && SB.Tutorial.guiding && SB.Tutorial.guiding(state, show.id)); } catch (e) { return false; }
   }
 
   function card(state, show, lens) {
@@ -304,7 +310,14 @@ SB.module('Model', function (SB) {
     var ask = CH.ADDRESS.kinds.indexOf(room.kind) >= 0 && X.address === 'ASK';
     var annOn = done(p.announce), flyerOn = !!(p.flyer && done(p.flyer.day)), quality = flyerOn ? num(p.flyer.quality, 1) : 0;
     if (flyerOn && X.card.tba && !p.flyer.tba) quality *= num(C.FLYER.TBA, 1);   // the bands left off the sheet: the TBA cut, once
-    var dAnn = annOn ? day - p.announce : 0, dFly = flyerOn && annOn ? day - Math.max(p.announce, p.flyer.day) : 0;
+    var dAnn = annOn ? day - p.announce : 0, dFly = flyerOn && annOn ? day - Math.max(p.announce, p.flyer.day) : 0, normal;
+    /* the guided first show lands a week out on purpose (C.LEAD.GUIDED, round 3 Q3): its word counts as out at a normal lead
+       (C.LEAD.BANDS.NORMAL), so being a week out is not the short-notice cut; every other show reads its own days */
+    if ((annOn || flyerOn) && guidedLead(state, show)) {
+      normal = (C.LEAD && C.LEAD.BANDS && C.LEAD.BANDS.NORMAL && C.LEAD.BANDS.NORMAL[0]) || 10;
+      if (annOn) dAnn = Math.max(dAnn, normal);
+      if (flyerOn && annOn) dFly = Math.max(dFly, normal);
+    }
     var nameK = CH.NAME_REACH.base + CH.NAME_REACH.span * Math.min(1, Math.max(0, followers) / CH.NAME_REACH.followers);
     var focus = state.player && state.player.focus, topGenre = B0.n ? GENRES[B0.gi[X.top]] : null;
     var spec = focus && focus.kind === 'SPECIALIST' && topGenre && focus.genres && focus.genres.indexOf(topGenre) >= 0 ? CH.ANNOUNCE_SPECIALIST : 1;

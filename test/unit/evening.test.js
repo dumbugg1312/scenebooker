@@ -95,6 +95,28 @@ module.exports = function (t) {
     t.eq(item(s, 'POST_PAGE').factor, 0.25, 'a third time: a quarter');
   });
 
+  H.section(t, 'the art market and the record store are different places', () => {
+    const s = game('eve-places');
+    const m = item(s, 'MARKET'), other = m.key === 'ART' ? 'SHOP' : 'ART', day = SB.Week.tonight(s).day != null ? SB.Week.tonight(s).day : s.clock.day;
+    s.evening = { log: [{ t: 'MARKET', k: other, day: s.clock.day }] };
+    t.eq(item(s, 'MARKET').factor, 1, 'an outing to the other place does not cut this one');
+    s.evening.log.push({ t: 'MARKET', k: m.key, day: s.clock.day });
+    t.eq(item(s, 'MARKET').factor, 0.5, 'the same place again: half');
+  });
+
+  H.section(t, 'a show keeps one name when its bill locks', () => {
+    const golden = require('../fixtures/golden.js');
+    const f = golden.build(SB, { notebook: true });
+    delete f.show.bill.billing;
+    f.show.bill.locked = false;
+    const before = SB.Jobs.showName(f.state, f.show), titleBefore = SB.Jobs.todo(f.state).filter(b => b.showId === 's1')[0];
+    SB.Shows.lock(f.state, 's1');
+    t.eq(SB.Jobs.showName(f.state, f.show), before, 'the name is the same after the bill locks');
+    t.eq(SB.Jobs.flyerSpec(f.state, 's1').billing[0].name, before, 'and it is the flyer headline');
+    const titleAfter = SB.Jobs.todo(f.state).filter(b => b.showId === 's1')[0];
+    t.ok(!titleBefore || !titleAfter || titleBefore.title === titleAfter.title, 'and the to-do title');
+  });
+
   H.section(t, 'once a week: stickers and dropping by', () => {
     const s = game('eve-week');
     const money = s.money.fund + (s.money.bank || 0), word = s.town.word, regs = s.regulars.total || 0;
@@ -159,6 +181,43 @@ module.exports = function (t) {
     t.ok(s.player.stress < st2, 'and eases stress');
   });
 
+  H.section(t, 'an evening out comes back as a postcard', () => {
+    const s = game('eve-card');
+    const home = SB.Evening.doIt(s, 'JOURNAL');
+    t.ok(home.card && home.card.type === 'JOURNAL' && home.card.where === 'HOME', 'an evening at home carries a card with its type and where');
+    t.eq([home.card.met, home.card.nights, home.card.regulars], [null, [], 0], 'and nothing met, learned or won');
+    t.ok(typeof home.text === 'string' && home.text.length > 0, 'the text is still there');
+    next(s);
+    const s2 = game('eve-card-market');
+    const peopleBefore = Object.keys(s2.people).filter(k => s2.people[k].rel != null);
+    const regsBefore = s2.regulars.total || 0;
+    const r = SB.Evening.doIt(s2, 'MARKET');
+    t.ok(r.card && r.card.type === 'MARKET' && r.card.where === 'OUT', 'the market card names the evening and says out');
+    const metNow = Object.keys(s2.people).filter(k => s2.people[k].rel != null && peopleBefore.indexOf(k) < 0);
+    if (metNow.length) {
+      t.ok(r.card.met && r.card.met.personId === metNow[0], 'someone was met: met names them');
+      t.ok(typeof r.card.met.name === 'string' && r.card.met.name.length > 0 && typeof r.card.met.role === 'string', 'with a name and a role');
+    } else t.note('nobody new to meet on this seed');
+    t.ok(r.card.regulars >= 0 && r.card.regulars <= Math.max(10, (s2.regulars.total || 0) - regsBefore + 1), 'regulars is the number won (' + r.card.regulars + ')');
+    const s3 = game('eve-card-mic');
+    let met = null, tries = 0, rr;
+    for (let i = 0; i < 6 && !met; i++) {
+      const s4 = game('eve-card-mic' + i);
+      rr = item(s4, 'OPEN_MIC') ? SB.Evening.doIt(s4, 'OPEN_MIC') : SB.Evening.doIt(s4, 'MARKET');
+      tries++;
+      if (rr && rr.card && rr.card.met) met = rr.card.met;
+    }
+    t.ok(met, 'the open mic met someone on one of ' + tries + ' seeds, and the card says who');
+    if (met) t.ok(met.personId && met.name && typeof met.role === 'string', 'a met person has an id, a name and a role');
+    const drop = ofType(s3, 'DROP_BY')[0];
+    if (drop) {
+      const rd = SB.Evening.doIt(s3, drop.id), room = s3.rooms[drop.id.split(':')[1]];
+      t.ok(rd.card && rd.card.type === 'DROP_BY', 'dropping by carries a card');
+      t.ok(rd.card.nights.every(n => n.roomId === room.id && n.name === room.name && typeof n.day === 'number' && [3, 4, 5].indexOf(SB.time.dow(n.day)) >= 0), 'open nights are { roomId, name, day } on Thursday to Saturday');
+      t.ok(rd.card.nights.every(n => rd.text.indexOf(SB.time.fmt(n.day, 'short')) >= 0), 'every night on the card is in the sentence too');
+    }
+  });
+
   H.section(t, 'a show in town: the old GO_TO_SHOW, done tonight', () => {
     const s = game('eve-show');
     let show = null, g = 0;
@@ -186,6 +245,29 @@ module.exports = function (t) {
     t.ok(r.ok !== false, 'a shift on a day off: done');
     t.eq(s.money.fund + (s.money.bank || 0), money + 88, 'Pensacola pays $88');
     t.eq(tonight(s).left, left - 6, 'six hours');
+  });
+
+  H.section(t, 'every evening has its own postcard words (round 3 fix)', () => {
+    // the postcard line for each kind of evening lives in js/ui/evening.js; read it as text so this runs without a browser
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../../js/ui/evening.js'), 'utf8');
+    const card = src.slice(src.indexOf('card: {'), src.indexOf('leadMet:'));
+    const s = game('eve-cards');
+    const L = SB.Evening.list(s);
+    const keys = Array.from(new Set(L.filter(v => !v.opens).map(v => v.type === 'MARKET' ? 'MARKET_' + v.key : v.type)));
+    keys.forEach(k => t.ok(new RegExp('\\b' + k + ':').test(card), 'the postcard has a line for ' + k));
+    t.ok(L.filter(v => v.type === 'MARKET').every(v => v.key === 'ART' || v.key === 'SHOP'), 'the market view says which face it has (' + L.filter(v => v.type === 'MARKET').map(v => v.key) + ')');
+    const m = L.filter(v => v.type === 'MARKET')[0];
+    const left = tonight(s).left;
+    const r = SB.Evening.doIt(s, 'MARKET');
+    if (r.ok !== false && left >= m.hours) t.eq(r.card.key, m.key, 'the postcard carries the same face as the button');
+    const art = /MARKET_ART: '([^']*)'/.exec(card), shop = /MARKET_SHOP: '([^']*)'/.exec(card);
+    t.ok(art && shop && !/record store/.test(art[1]) && /record store/.test(shop[1]), 'the record store postcard is about the record store, the art market one about the art market');
+  });
+
+  H.section(t, 'each job says what it did (the print run is not the flyer line)', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../../js/ui/evening.js'), 'utf8');
+    t.ok(!/same:\s*'Done\. That one keeps/.test(src), 'the old catch-all "keeps the people you already had coming" is gone');
+    t.ok(/x\.t === 'JOB_DONE'/.test(src), 'the ticked line is the job\'s own result record');
   });
 
   H.section(t, 'the night called: nothing more tonight', () => {

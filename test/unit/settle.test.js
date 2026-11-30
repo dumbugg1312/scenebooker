@@ -148,4 +148,23 @@ module.exports = function (t) {
     const sv = SB.Night.settleView(f.state, 's1');
     t.ok(sv.lines.some(l => l.k === 'GUARANTEE' && l.amount > 0), 'a guarantee is settled at stage 1');
   });
+
+  /* round 4 (G7): "You made $X" already holds the money that came out of the player's own pocket */
+  H.section(t, 'a gap covered from the pocket is inside what you made', () => {
+    const f = toSettle(g => { g.show.door.price = 1; g.state.money.fund = 900; });
+    const before = SB.Night.receipt(f.state, 's1');
+    t.ok(before.pocket > 0, 'a $1 door leaves a gap the pocket covers (' + before.pocket + ')');
+    const r = SB.Night.settle(f.state, 's1', { shortfall: 'POCKET', keep: 0, extraToLocals: 0, gas: 0 });
+    t.ok(r && r.ok !== false, 'it settles');
+    const rc = SB.Night.receipt(f.state, 's1'), res = f.state.shows.s1.result;
+    t.eq(rc.made, res.playerNet, 'made is the result\'s playerNet, with the pocket money already out of it');
+    t.eq(rc.made, rc.share - rc.spentBefore, 'made is the share less everything spent before');
+    t.ok(rc.spent.some(x => x.amount === rc.pocket), 'and the pocket money is one of the lines spent');
+    t.ok(rc.made < 0, 'it is a loss, not a "made"');
+    const ok = toSettle();
+    SB.Night.settle(ok.state, 's1', { shortfall: null });
+    const okr = SB.Night.receipt(ok.state, 's1');
+    t.eq(okr.pocket, 0, 'a night that pays its way takes nothing from the pocket');
+    t.eq(okr.made, okr.share - okr.spentBefore, 'and made still adds up');
+  });
 };

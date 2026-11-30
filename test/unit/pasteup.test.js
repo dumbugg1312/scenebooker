@@ -34,6 +34,16 @@ module.exports = function (t) {
     price: { text: '$5–10', noOneTurned: true }, ages: 'ALL', agesText: 'ALL AGES', families: { FAST: 0.5, EMO: 0.5 }
   };
 
+  /* ---- the sheet the craft mat opens on (round 4 recheck R3) ---- */
+  {
+    const fresh = P.openSheet(null, false, bar, 'goldenrod', 'toner');
+    t.ok(fresh.pieces.length === 0 && fresh.paper === 'goldenrod', 'no flyer made yet: the mat opens on an empty sheet');
+    const made = P.openSheet(null, true, bar, 'goldenrod', 'toner'), inf = P.info(made, null, bar);
+    t.ok(made.pieces.length > 0 && P.needs(bar).every(k => inf[k]), 'a flyer made from the to-do list (no saved sheet): the mat opens on the laid-out sheet, every fact on it');
+    const kept = P.openSheet(P.autoLayout(P.empty('copyWhite', 'toner'), bar, 1), true, bar, 'goldenrod', 'toner');
+    t.eq(kept.paper, 'copyWhite', 'a saved sheet is kept as it was');
+  }
+
   /* ---- what each show needs ---- */
   t.eq(P.needs(bar), ['bands', 'from', 'venue', 'date', 'doors', 'music', 'price', 'ages'], 'a touring show at a 21+ bar: from and ages, no house line');
   t.eq(P.needs(house), ['bands', 'venue', 'date', 'doors', 'music', 'price', 'rules'], 'a local house show: the house line, no ages, no from');
@@ -41,7 +51,7 @@ module.exports = function (t) {
   const sb = P.scraps(bar, null), byKey = k => sb.filter(s => s.key === k)[0];
   t.ok(byKey('bands') && byKey('bands').text === 'SLOW DEATH\nGULF ROT\nTHE MULLET KINGS', 'the bill as one stack, headliner first');
   t.ok(byKey('band0') && byKey('band2') && byKey('band1').band === 1, 'one scrap per band too');
-  t.eq(byKey('from0') && byKey('from0').text, 'FROM ATLANTA, GA', 'where the touring band is from');
+  t.eq(byKey('from0') && byKey('from0').text, 'SLOW DEATH, FROM ATLANTA, GA', 'the touring band is named, then where it is from');
   t.eq(byKey('ages') && byKey('ages').text, '21+', 'the ages scrap at a 21+ room');
   t.ok(byKey('ages').needed, 'ages needed at the bar');
   t.eq(byKey('doors').text, 'DOORS 7', 'doors worded');
@@ -85,6 +95,33 @@ module.exports = function (t) {
       t.eq(lay.paper, 'goldenrod', what + ': keeps the paper');
     }
   });
+  /* G38: LAY IT OUT FOR ME never prints a sheet its own checklist faults: over 40 seeds, every paper, and an ink that does not show
+     on the paper, every needed fact is on it and can be read (a long "from" line wraps instead of shrinking; a bad ink is swapped) */
+  {
+    const papers = ['copyWhite', 'newsprint', 'goldenrod', 'pastelPink', 'pastelBlue', 'pastelGreen', 'kraft', 'cardboard', 'blackStock'];
+    const nm = ['Slow Death', 'Hollow Pine Revival', 'X', 'Mildred And The Lost Weekend', 'Gulf', 'Four Hundred Hungry Ghosts Of The Gulf Coast'];
+    const hm = ['Atlanta, GA', 'Mobile, AL', 'New Orleans, LA', 'Gainesville, FL', 'Tuscaloosa, AL', 'Winston-Salem, North Carolina'];
+    const bad = [];
+    let ran = 0;
+    papers.forEach(paper => ['toner', 'fluorYellow', 'copyGray'].forEach(ink => {
+      for (let i = 0; i < 40; i++) {
+        const sp = JSON.parse(JSON.stringify(bar));
+        sp.seed = 'pu-' + i; sp.billing[0].name = nm[i % 6]; sp.billing[0].home = hm[(i * 7) % 6];
+        if (i % 3 === 0) sp.billing.push({ name: 'Fourth Slot Band', home: 'Pensacola', touring: false, genre: 'punk', family: 'FAST' });
+        if (i % 4 === 0) { sp.room = { name: 'The Yellow House', kind: 'HOUSE', address: 'ask a punk for the address' }; sp.ages = 'ALL'; sp.agesText = 'ALL AGES'; }
+        const l2 = P.autoLayout(P.empty(paper, ink), sp, i % 3), inf2 = P.info(l2, null, sp), miss = P.needs(sp).filter(k => !inf2[k]);
+        ran++;
+        if (miss.length) bad.push(paper + '/' + ink + '/' + i + ': ' + miss.join(','));
+        if (!P.inks(l2).ok) bad.push(paper + '/' + ink + '/' + i + ': ink does not show');
+      }
+    }));
+    t.eq(bad.slice(0, 5), [], 'LAY IT OUT FOR ME: no fact missing or unreadable over ' + ran + ' sheets (every paper, 40 seeds, three inks)');
+    const longFrom = Object.assign({}, bar, { billing: [Object.assign({}, bar.billing[0], { name: nm[5], home: hm[5] })].concat(bar.billing.slice(1)) });
+    const lf = P.autoLayout(P.empty('copyWhite', 'toner'), longFrom, 0).pieces.filter(p => p.role === 'from')[0];
+    t.ok(lf && lf.size >= P.MIN_READ && /\n/.test(lf.text), 'a long "from" line goes onto two lines and stays readable (size ' + (lf && lf.size) + ')');
+    t.eq(P.autoLayout(P.empty('copyWhite', 'fluorYellow'), bar, 0).ink, 'toner', 'an ink that does not show on the paper is swapped for one that does');
+    t.eq(P.autoLayout(P.empty('copyWhite', 'ballpointBlue'), bar, 0).ink, 'ballpointBlue', 'an ink that shows is kept');
+  }
   const a0 = JSON.stringify(P.autoLayout(P.empty(), bar, 0).pieces.map(p => [p.x, p.y, p.size])), a1 = JSON.stringify(P.autoLayout(P.empty(), bar, 1).pieces.map(p => [p.x, p.y, p.size]));
   t.ok(a0 !== a1, 'pressing again gives another arrangement');
 
@@ -165,6 +202,24 @@ module.exports = function (t) {
     t.eq(show.flyer.info.venue, true, 'everything else counts as on it');
     SB.Jobs.setFlyer(s, show.id, null, null);
     t.eq(show.flyer.info.doors, false, 'an old caller without extra leaves the facts alone');
+  });
+
+  H.section(t, 'loose ends: one PRESENTS, the show\'s doors time, the touring band by name', () => {
+    const pres = sp => P.scraps(sp, null).filter(x => x.key === 'presenter')[0];
+    t.eq(pres(bar).text, 'BACK GATE SHOWS PRESENTS', 'a plain booking name gets PRESENTS');
+    const already = pres(Object.assign({}, bar, { presenter: 'Back Gate Presents' }));
+    t.eq(already.text, 'BACK GATE PRESENTS', 'a booking name that already ends in Presents gets one PRESENTS');
+    t.eq(pres(Object.assign({}, bar, { presenter: 'Back Gate presents' })).text.match(/PRESENTS/g).length, 1, 'any case, still one');
+    // the doors time is the show's own (the field the night reads)
+    const noDoors = Object.assign({}, bar, { doors: null });
+    t.eq(P.scraps(noDoors, null).filter(x => x.key === 'doors')[0].text, 'DOORS 7', 'no show and no doors: the plain fallback');
+    const show6 = { bill: { doors: 18 * 60 } };
+    t.eq(P.scraps(noDoors, show6).filter(x => x.key === 'doors')[0].text, 'DOORS ' + SB.time.clock(18 * 60), 'the doors time comes from the show');
+    t.eq(P.scraps(bar, show6).filter(x => x.key === 'doors')[0].text, 'DOORS ' + SB.time.clock(18 * 60), 'and wins over the spec');
+    // one touring band: the piece names it
+    const one = P.scraps(bar, null).filter(x => x.role === 'from');
+    t.eq(one.length, 1, 'one from piece for one touring band');
+    t.ok(/^SLOW DEATH, FROM ATLANTA, GA$/.test(one[0].text), 'it reads "{band}, FROM {home}"');
   });
 };
 

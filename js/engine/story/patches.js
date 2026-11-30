@@ -164,6 +164,42 @@ SB.module('Patches', function (SB) {
     });
   }
 
+
+  /* ---------------- almost sewn on (round 3 Q8, F12) ---------------- */
+
+  /* the patches that count something: how far along the player is, and what the count is out of. Shame patches
+   * (four people, out of pocket, the couch, week-of flyer, cops) and anything hidden are not here on purpose. */
+  var COUNTED = {
+    YOU_ARE_THE_DOOR: function (x) { return [x.played, N.door]; },
+    ANSWER_EVERYONE: function (x) { return (x.c.repliesRun || 0) / N.answerReplies < (x.c.answerRun || 0) / N.answerWeeks ? [x.c.answerRun || 0, N.answerWeeks, (x.c.repliesRun || 0) / N.answerReplies] : [x.c.answerRun || 0, N.answerWeeks]; },
+    FLYER_SAME_DAY: function (x) { return [x.c.flyerSameDay || 0, N.flyerSameDay]; },
+    SECOND_TO_LAST: function (x) { return [x.c.secondToLast || 0, N.secondToLast]; },
+    DONE_BY_1030: function (x) { return [x.c.doneBy || 0, N.doneBy]; },
+    SAME_ROOM_25: function (x) { var m = 0; Object.keys(x.byRoom).forEach(function (k) { m = Math.max(m, x.byRoom[k]); }); return [m, N.sameRoom]; },
+    SHOWS_50: function (x) { return [x.played, 50]; },
+    SHOWS_100: function (x) { return [x.played, 100]; },
+    SHOWS_250: function (x) { return [x.played, 250]; },
+    TEN_YEARS: function (x) { return [Math.floor(x.week), N.tenYears]; }
+  };
+
+  /* nearest(state, n = 3) -> up to n unearned patches nearest to done: [{ id, name, have, need, text }]. Reads only. */
+  function nearest(state, n) {
+    var x, out = [], earned = (state && state.patches) || {}, cnt = (typeof n === 'number' && n > 0) ? Math.floor(n) : 3;
+    if (!state || typeof state !== 'object') return out;
+    x = context(state); x.week = week(state);
+    Object.keys(COUNTED).forEach(function (id) {
+      var r, have, need, def = SB.Content && SB.Content.story && SB.Content.story.patches && SB.Content.story.patches[id], t, frac;
+      if (earned[id]) return;
+      r = COUNTED[id](x); have = Math.max(0, Math.round(r[0])); need = r[1];
+      frac = r.length > 2 ? Math.min(r[2], have / need) : have / need;
+      if (!(have > 0) || have >= need) return;
+      t = SB.text.has('strings.patchNear.' + id) ? SB.text.label('patchNear.' + id, { have: have, need: need }) : '';
+      out.push({ id: id, name: (def && def.name) || id, have: have, need: need, text: t || ((def && def.name) || id) + ': ' + have + ' of ' + need, frac: frac });
+    });
+    out.sort(function (a, b) { return (b.frac - a.frac) || (a.id < b.id ? -1 : 1); });
+    return out.slice(0, cnt).map(function (o) { return { id: o.id, name: o.name, have: o.have, need: o.need, text: o.text }; });
+  }
+
   /* the next card to land on the desk (reads only), and "it has been sewn on" */
   function nextToast(state) { var q = state && state.story && state.story.toasts; return q && q.length ? q[0] : null; }
   function toastShown(state, id) {
@@ -174,6 +210,6 @@ SB.module('Patches', function (SB) {
 
   return { check: check, all: all,
            /* beyond the manifest */
-           afterShow: afterShow, replied: replied, weekly: weekly, nextToast: nextToast, toastShown: toastShown,
+           afterShow: afterShow, replied: replied, weekly: weekly, nextToast: nextToast, toastShown: toastShown, nearest: nearest,
            IDS: DEFS.map(function (d) { return d.id; }) };
 });

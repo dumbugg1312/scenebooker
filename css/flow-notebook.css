@@ -96,3 +96,20 @@
   .nb-tabs { justify-content: flex-start; padding-left: calc(var(--p) * 16); flex-wrap: wrap; }
   .nb-dday { min-height: calc(var(--p) * 64); }
 }
+
+/* ---------- the asks (round 3): the roster's word and its reasons, CALL THEM, a no with its reason ----------
+ * The word is the loudest part and the reasons are two small lines under it, in toner. Never a number. */
+.fs-yes { display: flex; flex-direction: column; gap: calc(var(--p) * 1); margin: calc(var(--p) * 3) 0 calc(var(--p) * 1); }
+.fs-yesword { font-size: calc(var(--fs) * 11.5); line-height: 1.2; color: var(--toner); }
+.fs-yes.is-long .fs-yesword, .fs-yes.is-booked .fs-yesword { color: var(--toner-mid); font-style: italic; }
+.fs-yes.is-likely .fs-yesword { font-weight: 700; }
+.fs-yeswhy { display: flex; flex-direction: column; gap: calc(var(--p) * 1); }
+.fs-yesline { font-size: calc(var(--fs) * 10.5); line-height: 1.25; color: var(--toner-mid); padding-left: calc(var(--p) * 8); position: relative; }
+.fs-yesline::before { content: "-"; position: absolute; left: 0; }
+.fs-yesline.is-help::before { content: "+"; }
+.fs-askyes { margin: calc(var(--p) * 2) 0; }
+.fs-callcost { margin: calc(var(--p) * 2) 0 0; color: var(--toner-mid); }
+.fs-freefirst { font-style: italic; }
+
+/* a band that does not know you, asked inside a week: said on the row (shortNoteOf) */
+.fs-shortnote { margin: calc(var(--p) * 2) 0; color: var(--toner-mid); }

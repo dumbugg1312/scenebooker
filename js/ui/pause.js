@@ -13,6 +13,8 @@
   SB.Content.ui.pause = {
     label: 'Paused: options', title: 'PAUSED', resume: 'back to it',
     music: 'music', sound: 'sound', room: 'room sound', wobble: 'tape wobble', full: 'full screen', text: 'text size', motion: 'motion',
+    tours: 'tours', toursOn: 'on', toursOff: 'off', toursBack: 'TURN TOURS BACK ON', toursStop: 'TURN TOURS OFF',
+    toursBackSay: 'Turn the tours back on. Each one comes up by itself again', toursStopSay: 'Turn every tour off. No tour comes up by itself',
     texts: { s100: 'normal', s115: 'bigger', s130: 'big', s150: 'biggest' },
     motions: { auto: 'like the computer', reduce: 'reduced', full: 'full' },
     settings: 'settings, saves and how things work', quit: 'save and quit to the title', percent: '{n} percent'
@@ -73,6 +75,20 @@
     return box;
   }
 
+  /* the tours on or off: one plain button that says what pressing it does (TURN TOURS BACK ON when they are off) */
+  function toursSwitch() {
+    var TR = SB.UI.tour, state = h('span', { class: 'pm-tstate' }), btn;
+    function paint() {
+      var off = !!(TR.off && TR.off());
+      state.textContent = L(off ? 'toursOff' : 'toursOn');
+      btn.textContent = L(off ? 'toursBack' : 'toursStop');
+      btn.setAttribute('aria-label', L(off ? 'toursBackSay' : 'toursStopSay'));
+    }
+    btn = h('button', { type: 'button', class: 'pm-quit pm-tours-go pz-hl', data: { fk: 'pm-tours' }, on: { click: function () { TR.setOff(!(TR.off && TR.off())); paint(); } } });
+    paint();
+    return h('div', { class: 'pm-tours' }, [state, btn]);
+  }
+
   function fullNow() { return !!(D && (D.fullscreenElement || D.webkitFullscreenElement)); }
   function setFull(on) {
     var de = D && D.documentElement;
@@ -118,7 +134,9 @@
         row(L('text'), choices(L('text'), String(Number(p.get('textScale')) || 1), [[1, 's100'], [1.15, 's115'], [1.3, 's130'], [1.5, 's150']].map(function (k) { return [String(k[0]), L('texts.' + k[1])]; }),
           function (k) { p.set('textScale', Number(k)); })),
         row(L('motion'), choices(L('motion'), p.get('motion') === 'reduce' || p.get('motion') === 'full' ? p.get('motion') : 'auto',
-          ['auto', 'reduce', 'full'].map(function (k) { return [k, L('motions.' + k)]; }), function (k) { p.set('motion', k); }))
+          ['auto', 'reduce', 'full'].map(function (k) { return [k, L('motions.' + k)]; }), function (k) { p.set('motion', k); })),
+        /* every tour on or off (state.story.noTours: the same switch as NO MORE TOURS on a tour card), only with a game open */
+        game && SB.UI.tour && SB.UI.tour.setOff ? row(L('tours'), toursSwitch()) : null
       ]),
       /* stopping the walkthrough: asked once in place, then the menu closes (js/ui/story.js skipControl) */
       game && SB.UI.story && SB.UI.story.canSkip && SB.UI.story.canSkip() ? h('div', { class: 'pm-skip' }, SB.UI.story.skipControl('pm-skipbox', function () { close(); })) : null,

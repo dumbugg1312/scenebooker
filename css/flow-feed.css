@@ -69,3 +69,8 @@
 
 /* after the ratings: DONE */
 .fd-foot { flex: none; display: flex; justify-content: flex-end; padding-top: calc(var(--p) * 4); }
+
+/* a named regular's post (round 3, B6): their cut-out through the copier instead of a stamp, and a small typed tag */
+.fd-who--reg .kt-photo { margin: 0; --kt-rot: -3deg; box-shadow: calc(var(--p) * 2) calc(var(--p) * 2) 0 rgba(0, 0, 0, .45); }
+.fd-reg { padding: calc(var(--p) * 1) calc(var(--p) * 6); background: var(--toner); color: var(--pp-bond); font: 400 calc(var(--fs) * 12)/1.2 var(--f-gothic);
+  letter-spacing: .08em; text-transform: uppercase; transform: rotate(-2deg); }

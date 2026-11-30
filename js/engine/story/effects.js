@@ -645,6 +645,12 @@ SB.module('Effects', function (SB) {
         case 'CIRCLE_ADD': out = out.concat(circleAdd(state, eff, ctx)); break;
         case 'FLAG':
           if (typeof eff.key !== 'string') SB.fail('Effects.apply', 'FLAG needs a key');
+          /* on: 'NIGHT' marks tonight's show instead of the game (show.night[key]), e.g. listTaken when the notebook went
+           * down a full door's line (round 3, B6: SB.Crowd reads it); with no night on, nothing is marked */
+          if (eff.on === 'NIGHT') {
+            if (show && show.night && typeof show.night === 'object') show.night[eff.key] = eff.v === undefined ? true : eff.v;
+            break;
+          }
           state.flags = state.flags || {};
           state.flags[eff.key] = eff.v === undefined ? true : eff.v;
           break;
@@ -712,12 +718,29 @@ SB.module('Effects', function (SB) {
       n = SB.Crowd.loseRegulars(state, -pct, eff.only === 'CAME' && show ? { came: show.id } : null, 'EVENT');
       return [rec(state, E.REC.REGULARS, show ? show.id : null, '', { won: 0, lost: Math.round(n || 0), total: (state.regulars && state.regulars.total) || 0 })];
     }
+    /* round 3 (B2 c): `n` regulars won outright (a small text), spread over the player's own part of town like the ones
+     * there already, evenly with none yet (the same spread as an evening out) */
+    if (!pct && typeof eff.n === 'number' && eff.n > 0) return regularsN(state, eff.n, show);
     if (pct > 0 && state.regulars && state.regulars.by) {
       for (z in state.regulars.by) by[z] = state.regulars.by[z].map(function (row) { return row.map(function (x) { return x * pct; }); });
       n = SB.Crowd.addRegulars(state, by, 'EVENT');
       return [rec(state, E.REC.REGULARS, show ? show.id : null, '', { won: Math.round(n || 0), lost: 0, total: state.regulars.total || 0 })];
     }
     return [];
+  }
+
+  function regularsN(state, n, show) {
+    var R = state.regulars, zid = 'city', base, tot = 0, by = {}, G = E.GENRES.length, won;
+    if (!R || !state.zones || !state.zones[zid]) return [];
+    base = R.by && R.by[zid];
+    if (base) base.forEach(function (row) { row.forEach(function (x) { tot += x; }); });
+    by[zid] = [0, 1, 2].map(function (g) {
+      var row = [], s;
+      for (s = 0; s < G; s++) row.push(tot > 0 ? n * base[g][s] / tot : n * [0.3, 0.5, 0.2][g] / G);
+      return row;
+    });
+    won = SB.Crowd.addRegulars(state, by, 'EVENT');
+    return [rec(state, E.REC.REGULARS, show ? show.id : null, '', { won: Math.round(won || 0), lost: 0, total: Math.round(R.total || 0) })];
   }
 
   function job(state, show, eff) {
@@ -920,7 +943,7 @@ SB.module('Effects', function (SB) {
         break;
       case 'WORD': out.push({ k: 'WORD', v: eff.d, who: null }); break;
       case 'NAME': out.push({ k: 'NAME', v: eff.d, who: null }); break;
-      case 'REGULARS': out.push({ k: 'REGULARS', v: eff.pct || 0, who: null }); break;
+      case 'REGULARS': out.push({ k: 'REGULARS', v: eff.pct || eff.n || 0, who: null }); break;
       case 'SHOW_MOD':
         k = eff.key;
         if (k === 'qAdd') out.push({ k: 'Q', v: eff.v, who: null });

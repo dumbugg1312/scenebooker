@@ -6,16 +6,20 @@
  * Pure on state, no DOM, and it draws from no random stream.
  *
  *   TIME      the clock: a night at a time, everything costs time, 4 hours on a work night and 10 off, answers come
- *             overnight, the show date keeps coming. Five beats, each read with GOT IT (notify 'TIME').
+ *             overnight. Two beats, each read with GOT IT (notify 'TIME'). Calling the night ends the lesson too
+ *             (notify 'NIGHT' from SB.Week.endNight), and so does any look on a later day than the one it started on
+ *             (t.day0): the lesson can never keep the desk shut (round 4, G3).
  *   REQUEST   the phone opens: a band wants a date (their message read)
- *   VET       LISTEN, PAGE, AROUND, then WAIT for the answer the next morning (SB.Vet)
- *   ROOM      ASK the room about the date (SB.Rooms.askDates), WAIT for the answer
+ *   VET       LISTEN, PAGE, AROUND, then WAIT for the answer the next morning (SB.Vet). The to-do list (the evening
+ *             activities) opens with this step: it is the first night with nothing to do but call it a night (round 3, F1)
+ *   ROOM      ASK the room about the date (SB.Rooms.askDates). A house host answers the same night (hostTonight), so the
+ *             WAIT stage only shows for a room that answers overnight
  *   TAKE      TAKE the night (SB.Rooms.take), TELL the band it's on (SB.Mail.tellBand), HELD while the room wants something
  *   DRAFT     the notebook opens: a bill of three in the booker's order (SB.Card.setDraft); ORDER when it is out of order
  *   ASKS      LOCAL, KIDS, SOUND, then WAIT for every yes
  *   FLYER     the craft mat opens: NAME (a first-timer's booking name), MAKE (the paste-up), PRINT (the MAKE_FLYER job)
- *   WORD      the to-do list opens: PICK (the sheet of ways to spread the flyer, put away once), FIRST and MORE (two jobs
- *             for getting the word out), then FOR_YOU (something for you)
+ *   WORD      the to-do list is open already (VET): PICK (the sheet of ways to spread the flyer, put away once), FIRST and
+ *             MORE (two jobs for getting the word out), then FOR_YOU (something for you)
  *   WAIT      PLAY (skip ahead on the clock, or call it a night), EVE (the night before); the notebook's DATES page counts
  *             the nights. JOBS (more of the word tonight) only until PROMO_MAX jobs are out, so the guided room is not swamped
  *   DOOR      PLAY, OPEN, DOOR: the night itself
@@ -29,8 +33,10 @@
  * draw is picked to fill the guided room, not to swamp it (fitCloser): the town's biggest band in a carport turned half
  * the town away.
  * The desk has six things (spec 15 section 14.1) and fills in step by step: deskOpen / deskWhy (spec 15 section 12).
- * Beyond the manifest: STEPS, TARGET, OPENS, OPEN_AT, PROMO_MAX, showOf, cast, rig, floor, ask, keeps, undone, payout,
- * deskOpen, deskWhy.
+ * The first show lands a week out (C.LEAD.GUIDED, the opening's dates in js/content/legacy.js), so RIG_DAYS and the nudges
+ * are counted to fit before day 7.
+ * Beyond the manifest: STEPS, TARGET, OPENS, OPEN_AT, PROMO_MAX, hostTonight, showOf, guiding, lets, cast, rig, floor, ask,
+ * keeps, undone, payout, deskOpen, deskWhy, slots (the slots of its texts, with the host named as the room card names them).
  */
 SB.module('Tutorial', function (SB) {
   'use strict';
@@ -40,14 +46,19 @@ SB.module('Tutorial', function (SB) {
   var TARGET = { TIME: 'clock', REQUEST: 'phone', VET: 'phone', ROOM: 'phone', TAKE: 'phone', DRAFT: 'notebook', ASKS: 'notebook',
                  FLYER: 'paper', WORD: 'tonight', WAIT: 'lamp', DOOR: 'night', SETTLE: 'night', RATINGS: 'ratings', FEED: 'phone', FILES: 'drawer' };
   /* the desk object a step brings out (its deskNew note plays then) */
-  var OPENS = { REQUEST: 'phone', DRAFT: 'notebook', FLYER: 'paper', WORD: 'tonight', FILES: 'drawer' };
+  var OPENS = { REQUEST: 'phone', VET: 'tonight', DRAFT: 'notebook', FLYER: 'paper', FILES: 'drawer' };
   /* while the walkthrough is on, the step each of the six desk objects opens at (the flyer board when the flyer is up;
    * the settings are the PAUSE button, never greyed) */
-  var OPEN_AT = { phone: 'REQUEST', notebook: 'DRAFT', paper: 'FLYER', tonight: 'WORD', wall: 'WORD', drawer: 'FILES' };
+  var OPEN_AT = { phone: 'REQUEST', notebook: 'DRAFT', paper: 'FLYER', tonight: 'VET', wall: 'WORD', drawer: 'FILES' };
   /* an old save in the middle of the walkthrough (spec 14's steps): the nearest new step */
   var OLD = { ANSWER: 'REQUEST', HOLD: 'ROOM', BILL: 'DRAFT', SOUND: 'ASKS', FLYER: 'FLYER', PROMO: 'WORD', WAIT: 'WAIT', DOOR: 'DOOR',
               SETTLE: 'SETTLE', CLOSEOUT: 'RATINGS' };
-  var TIME_BEATS = 5, RIG_DAYS = 2, ROOM_DAYS = 1, NUDGE_DAYS = 2, BILL_MIN = 3, PROMO_MIN = 2, PROMO_MAX = 3;
+  /* TIME_BEATS: two beats before the phone rings (an old save part-way through five is finished at once: done() reads
+   * t.time >= TIME_BEATS). RIG_DAYS: days a band the texts name takes to say yes. ROOM_DAYS: the same for a room that is not
+   * a house (a house host answers the same night, HOST_TONIGHT). */
+  var TIME_BEATS = 2, RIG_DAYS = 2, ROOM_DAYS = 1, NUDGE_DAYS = 2, BILL_MIN = 3, PROMO_MIN = 2, PROMO_MAX = 3;
+  /* a house host answers the room's question the same night in the guided show too (SB.Mail reads SB.Tutorial.hostTonight) */
+  var HOST_TONIGHT = true;
   /* the local draw the guided show closes with: the biggest one in town whose public draw is at most this many times
    * what the guided room holds (spec 14 playtest: the top band in a 45-person carport drew 88 and turned 43 away) */
   var CLOSER_FIT = 1.9;
@@ -90,12 +101,22 @@ SB.module('Tutorial', function (SB) {
              closer: w.closer ? w.closer.id : null, kids: w.kids ? w.kids.id : null, sound: c.sound || null, host: c.host || null, roomId: c.roomId || null };
   }
   function keepCast(state, t) {
-    var c = cast(state), fit;
+    var c = cast(state), fit, closer, kids, room;
     if (!(c.closer && c.kids)) return;
     fit = fitCloser(state, c);
-    t.cast = { closer: fit || c.closer, kids: c.kids };
-    /* the Director's cast names the same closer (its texts and events bind 'closer') */
-    if (state.director && state.director.cast) state.director.cast.closer = t.cast.closer;
+    closer = fit || c.closer; kids = c.kids;
+    /* the card's usual order (SB.Card usualOrder) puts the bigger local last: when the band cast as the opener is the bigger
+     * draw and still fits the room, the two swap places, so the friend's order and the card's agree (round 3, F16) */
+    room = c.roomId && state.rooms ? state.rooms[c.roomId] : null;
+    if (drawOf(state, kids) > drawOf(state, closer) && room && room.cap && drawOf(state, kids) <= room.cap * CLOSER_FIT) { fit = closer; closer = kids; kids = fit; }
+    t.cast = { closer: closer, kids: kids };
+    /* the Director's cast names the same two (its texts and events bind 'closer' and 'kids') */
+    if (state.director && state.director.cast) { state.director.cast.closer = t.cast.closer; state.director.cast.kids = t.cast.kids; }
+  }
+  /* the band's public draw in the city, the number the card sorts the running order by */
+  function drawOf(state, id) {
+    var b = state.bands && state.bands[id];
+    try { return b && SB.Bands && SB.Bands.publicDraw ? (SB.Bands.publicDraw(state, b, 'city') || 0) : 0; } catch (e) { return 0; }
   }
   /* fitCloser(state, c): the local draw that fills the guided room without swamping it: a band in town, free on the
    * request's first date, not the kids' band or the touring one, with no bad news on it, and the biggest public draw at
@@ -272,7 +293,9 @@ SB.module('Tutorial', function (SB) {
         if (played(s) || s.night) return true;
         ids = draftOf(state, s);
         d = SB.Jobs && SB.Jobs.billDone ? SB.Jobs.billDone(state, s) : true;
-        return ids.length > 0 && ids.every(function (id) { return onBill(s, id); }) && d && !!(s.crew && s.crew.sound);
+        /* the craft mat opens once every band on the bill has said yes; a sound person still out does not hold it (round 4
+         * recheck R2: the NEXT strip already said to make the flyer while the mat was locked) */
+        return ids.length > 0 && ids.every(function (id) { return onBill(s, id); }) && d;
       case 'FLYER':
         if (!s) return false;
         if (s.promo && s.promo.flyer) {
@@ -385,6 +408,29 @@ SB.module('Tutorial', function (SB) {
     if (!t || !t.on || ((state.player && state.player.showsPlayed) || 0) > 0) return null;
     s = showOf(state, t);
     return s && (!showId || s.id === showId) ? s : null;
+  }
+
+  /* lets(state, what): may this thing arrive now? true whenever the walkthrough is not on. While walking (round 3, B2):
+   *   'SMALL'    a small text may come on a waiting night, once the room ask has gone out
+   *   'REQUEST'  one new band request may come, once the guided show's flyer is up
+   *   'EVENING'  the to-do list may be offered, once it is open on the desk
+   * anything else is held while walking. Reads only. */
+  function lets(state, what) {
+    var t, s, k, a;
+    if (!walking(state)) return true;
+    t = peek(state);
+    s = t ? showOf(state, t) : null;
+    if (what === 'SMALL') {
+      if (s && (s.roomId || booked(s))) return true;
+      for (k in (state.asks || {})) {
+        a = state.asks[k];
+        if (a && (a.kind === 'ROOM_DATES' || a.kind === 'ROOM_HOLD' || a.kind === 'ROOM_CONFIRM') && a.status !== 'WITHDRAWN') return true;
+      }
+      return false;
+    }
+    if (what === 'REQUEST') return !!s && !!(s.promo && s.promo.flyer);
+    if (what === 'EVENING') return deskOpen(state, 'tonight') === true;
+    return false;
   }
 
   /* rig(state, ask): an ask the texts told the player to send (the room's dates, the touring band's deal, the two locals,
@@ -507,6 +553,7 @@ SB.module('Tutorial', function (SB) {
     var t = tut(state), d = state.director || {};
     if (t.skipped || t.done !== null) return { ok: true, step: t.step };
     t.on = true; t.step = STEPS[0]; t.nudgedAt = today(state); t.showId = null; t.replied = false; t.wrong = {}; t.time = 0;
+    t.day0 = today(state);                              // the day the clock lesson began (notify: a later day ends it)
     t.requestId = d.firstRequestId || d.swapRequestId || null;
     advance(state, t);
     return { ok: true, step: t.step };
@@ -523,6 +570,18 @@ SB.module('Tutorial', function (SB) {
   }
 
   function say(path, ctx) { return !SB.text.off && SB.text.has(path) ? SB.text.line(path, ctx, null) : ''; }
+  /* The slots of the walkthrough's texts. The host is named the way the room card and the phone name them (their nickname
+   * when they have one, else first and last), so "Text Cowbell" is the same person in the friend's line and on the card
+   * (round 3 verify b, 11: the friend said "Text Brittany" while the card said "You text Cowbell"). */
+  function tutSlots(state) {
+    var o = SB.Chapters.slots(state, 'tutorial'), d = state.director || {}, cast = d.cast || {}, room, pid, p, nm;
+    room = cast.roomId && state.rooms ? state.rooms[cast.roomId] : null;
+    pid = cast.host || (room && room.ownerId);
+    p = pid && state.people ? state.people[pid] : null;
+    nm = p ? (p.nick || [p.first, p.last].filter(Boolean).join(' ')) : '';
+    if (nm) o.host = nm;
+    return o;
+  }
   function mailWaiting(state) { try { return !!(SB.Mail && SB.Mail.needsYou && SB.Mail.needsYou(state).length); } catch (e) { return true; } }
   /* the stage line said on the first day off, when the stage has one ('<stage>_OFF'): its path, or null */
   function offLine(step, g, state) {
@@ -553,13 +612,13 @@ SB.module('Tutorial', function (SB) {
    * text is the longer why under the line's "why?"; nudge the "you there?" once the step has sat NUDGE_DAYS days;
    * wrong the line for a step done badly (the bill out of order), else null; opens the desk object this step brought out. */
   function current(state) {
-    var t0 = peek(state), t, s, ctx, g, tx, step, r, tn, off, base;
+    var t0 = peek(state), t, s, ctx, g, tx, step, r, tn, off, base, held, nl;
     if (!t0 || !t0.on || !t0.step) return null;
     t = scratch(t0);
     s = showOf(state, t);
     r = raw(state, t, s);
     if (!r) return null;
-    ctx = SB.Chapters.slots(state, 'tutorial');
+    ctx = tutSlots(state);
     step = r.step; g = r.g;
     base = 'story.tutorial.steps.' + step;
     tx = g.stage ? say(base + '.stages.' + g.stage, ctx) : '';
@@ -569,6 +628,8 @@ SB.module('Tutorial', function (SB) {
       tn = tonightOf(state); off = tn && tn.off && (t.offDay === undefined || t.offDay === today(state)) ? offLine(step, g, state) : null;
       if (off) tx = say(off, ctx) || tx;
     }
+    held = !g.out && nudgeHeld(state, t, step, g, s);
+    nl = g.out || step === 'TIME' ? null : (say(base + '.nudges.' + g.stage, ctx) || say(base + '.nudge', ctx) || null);
     return { step: step, n: idx(step) + 1, of: STEPS.length,
              target: g.wait ? 'lamp' : (g.target || TARGET[step]),
              stage: g.stage, under: g.under || null, wait: !!g.wait,
@@ -576,9 +637,40 @@ SB.module('Tutorial', function (SB) {
              roomId: g.roomId || null, day: typeof g.day === 'number' ? g.day : null,
              showId: s ? s.id : null, requestId: (s && s.requestId) || t.requestId || null, opens: OPENS[step] || null,
              text: say(base + '.text', ctx), more: tx || null,
-             /* the wait's nudge is about mail: only when the phone has something that needs an answer */
-             nudge: !g.out && step !== 'TIME' && today(state) - (t.nudgedAt || 0) >= NUDGE_DAYS && !(g.wait && !mailWaiting(state)) ? (say(base + '.nudge', ctx) || null) : null,
+             /* the "you there?" once the step has sat NUDGE_DAYS days, unless the thing it asks about is done (held), and the
+              * line itself for the interface's own idle nudges (nudgeLine, null when held) */
+             nudge: !held && nl && today(state) - (t.nudgedAt || 0) >= NUDGE_DAYS ? nl : null,
+             nudgeLine: held ? null : nl, held: !!held,
              wrong: r.w || (t.wrong && t.wrong[step]) ? (say(base + '.wrong' + (t.wrong[step] && SB.text.has(base + '.wrong' + t.wrong[step]) ? t.wrong[step] : ''), ctx) || null) : null };
+  }
+
+  /* Is the thing this step's nudge asks about already done, or waiting on someone else? Then the nudge is held (round 3,
+   * F14: "Nobody's written back yet?" after everyone said yes; "text Seth" while the strip said call it a night). The WAIT
+   * step's own nudge is about mail, so it goes only while the phone has something that needs an answer. */
+  function nudgeHeld(state, t, step, g, s) {
+    var ids;
+    if (step === 'TIME') return true;
+    if (step === 'WAIT') return !mailWaiting(state);
+    if (g.wait) return true;                              // a stage that waits on someone else has nothing to nag about
+    switch (step) {
+      case 'REQUEST': return !!t.read || msgRead(state, t.requestId);
+      case 'ROOM': return !!s && (booked(s) || !!s.roomId || openOffers(state, s).length > 0 || !!pending(state, 'ROOM_DATES', s.id));
+      case 'TAKE': return !!s && booked(s) && told(state, t.requestId || s.requestId, s, cast(state).touring);
+      case 'ASKS':
+        ids = s ? draftOf(state, s) : [];
+        return !!s && ids.length > 0 && ids.every(function (id) { return onBill(s, id); });     // everyone has answered
+      case 'FLYER': return !!s && !!(s.promo && s.promo.flyer);
+      /* "open the doors" is for the moment before they are opened: once the night is on (or it is not yet the day) it says nothing */
+      case 'DOOR': return g.stage !== 'OPEN';
+      /* the phone's feed was opened (SB.Feed.read marks it) and nothing about this show is left unread: "go read a few" is done */
+      case 'FEED': return !!s && !feedUnread(state, s.id);
+    }
+    return false;
+  }
+  /* are there posts about this show the player has not looked at? (an old save with no feed: nothing unread) */
+  function feedUnread(state, showId) {
+    var n = state.feed && typeof state.feed.readN === 'number' ? state.feed.readN : 0;
+    return postsOf(state, showId).some(function (p) { return p && typeof p.n === 'number' && p.n > n; });
   }
 
   /* undone(state): while the walkthrough is on, the one thing tonight's step still has for the player to do tonight, as the
@@ -587,7 +679,7 @@ SB.module('Tutorial', function (SB) {
   function undone(state) {
     var c = current(state), tx;
     if (!c || !c.stage || c.wait || c.target === 'lamp' || c.step === 'TIME') return null;
-    tx = say('story.tutorial.undone.' + c.step + '_' + c.stage, SB.Chapters.slots(state, 'tutorial'));
+    tx = say('story.tutorial.undone.' + c.step + '_' + c.stage, tutSlots(state));
     return tx ? { step: c.step, stage: c.stage, thing: tx } : null;
   }
 
@@ -598,7 +690,7 @@ SB.module('Tutorial', function (SB) {
     if (!t || !t.on || !cur || cur.step !== 'SETTLE') return out;
     s = showOf(state, t);
     if (!s) return out;
-    c = cast(state); ctx = SB.Chapters.slots(state, 'tutorial');
+    c = cast(state); ctx = tutSlots(state);
     slots = (s.bill && s.bill.slots) || [];
     has.ROOM = !!s.roomId; has.SOUND = !!(s.crew && s.crew.sound); has.YOU = true;
     has.TOURING = slots.some(function (x) { return x.role === 'TOURING' || (!!c.touring && x.bandId === c.touring); });
@@ -624,17 +716,23 @@ SB.module('Tutorial', function (SB) {
   function deskWhy(state, id) {
     var key = String(id), ctx;
     if (deskOpen(state, id) !== false) return '';
-    ctx = SB.Chapters.slots(state, 'tutorial');
+    ctx = tutSlots(state);
     return say('story.tutorial.deskWhy.' + key, ctx) || say('story.tutorial.deskWhy.later', ctx);
   }
 
   /* Something happened: look again. eventName is one of
    *   TIME (or CLOCK)        one beat of the clock lesson was read (GOT IT)
+   *   NIGHT                  the night was called (SB.Week.endNight; SB.Night sends it too, with data.showId, when a show
+   *                          night begins). During the clock lesson it counts as getting the clock: the lesson ends there.
+   *                          On any other step it is a plain re-check.
    *   READ (data.requestId)  the band's message was opened      REPLY (data.requestId)  the player answered a request
    *   RATINGS                the rating screens were read       FILES                   the folder was opened
    *   FOR_YOU                something for yourself was done    NUDGED                  the "you there?" text was shown
  *   WORD_OUT               the get-the-word-out sheet was put away (its picks made or left as they came)
    *   anything else: just re-check
+   * The clock lesson has a second way out for a save already stuck in it (round 4, G3): t.day0 is the day the lesson began
+   * (start), and any notify on a later day ends the lesson. A save with no t.day0 (made before this) gets today's on its
+   * first notify, so the next night frees it. Optional: read with typeof t.day0 === 'number'.
    * -> { step, advanced: [steps just finished], done: bool }, or null when the walkthrough is off. */
   function notify(state, eventName, data) {
     var t = peek(state), adv, cur;
@@ -644,6 +742,11 @@ SB.module('Tutorial', function (SB) {
     if (!t.wrong) t.wrong = {};
     cur = stepOf(t);
     if ((eventName === 'TIME' || eventName === 'CLOCK') && cur === 'TIME') t.time = Math.min(TIME_BEATS, (t.time || 0) + 1);
+    if (cur === 'TIME') {
+      if (eventName === 'NIGHT') t.time = TIME_BEATS;                 // calling the night counts as getting the clock
+      if (typeof t.day0 !== 'number') t.day0 = today(state);          // an old save: the next night frees it
+      else if (today(state) > t.day0) t.time = TIME_BEATS;            // a later day than the lesson began on: it is over
+    }
     if ((eventName === 'READ' || eventName === 'REPLY') && (!t.requestId || !data.requestId || data.requestId === t.requestId)) { t.read = true; if (eventName === 'REPLY') t.replied = true; }
     if (eventName === 'RATINGS') t.ratings = true;
     if (eventName === 'FILES') t.files = true;
@@ -665,6 +768,7 @@ SB.module('Tutorial', function (SB) {
            /* beyond the manifest */
            STEPS: STEPS, TARGET: TARGET, OPENS: OPENS, OPEN_AT: OPEN_AT, TIME_BEATS: TIME_BEATS, PROMO_MAX: PROMO_MAX,
            showOf: function (state) { var t = peek(state); return t ? showOf(state, t) : null; },
+           hostTonight: HOST_TONIGHT, guiding: guiding, lets: lets,
            walking: walking, cast: cast, rig: rig, floor: floor, undone: undone, payout: payout, ask: ask, keeps: keeps,
-           deskOpen: deskOpen, deskWhy: deskWhy };
+           deskOpen: deskOpen, deskWhy: deskWhy, slots: tutSlots };
 });

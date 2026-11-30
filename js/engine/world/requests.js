@@ -581,7 +581,9 @@ SB.module('Requests', function (SB) {
       var first = arrival + r.int(lead[0], lead[1]), unsnapped = first;
       if (spec.calendar === 'ANY') first = weekendNear(first);
       else if (stage === 1 && kind === 'COLD' && r.chance(Q.STAGE1.weeknight)) first = weeknight(first);
-      if (first < arrival + minLead && !spec.lead) first = Math.max(unsnapped, arrival + minLead);
+      /* never inside the minimum lead, whoever asked for the lead (a scripted rescue wrote [5, 6]; the weekend snap can pull a
+       * night a day or two closer): the rooms refuse a night under minLead days from the day the band wrote */
+      if (first < arrival + minLead) first = Math.max(unsnapped, arrival + minLead);
       var n = rescue ? 1 : r.int(Q.DATES[0], Q.DATES[1]), i;
       dates = [];
       for (i = 0; i < n; i++) dates.push(first + i);
@@ -592,7 +594,11 @@ SB.module('Requests', function (SB) {
     delete route.nextPoint;
     if (route.stops) route.stops.sort(function (a, c) { return a.day - c.day; });
 
-    var short = firstDay - arrival < (C.SHORT_NOTICE_DAYS || C.JOBS.ANNOUNCE.ideal) || spec.shortNotice === true;   // 1.11: only inside about three weeks
+    /* the guided first show lands a week out on purpose (C.LEAD.GUIDED, round 3 Q3): it is a normal lead there, so its band
+       does not write an apology for short notice and nothing downstream counts it as short */
+    var guidedFirst = spec.template === 'CAREFUL' && spec.from === 'PEER' && !!(state.director && state.director.guided && !state.director.firstRequestId) &&
+                      !!(SB.Tutorial && SB.Tutorial.walking && SB.Tutorial.walking(state)) && firstDay - arrival >= ((C.LEAD && C.LEAD.GUIDED && C.LEAD.GUIDED[0]) || 7);
+    var short = !guidedFirst && (firstDay - arrival < (C.SHORT_NOTICE_DAYS || C.JOBS.ANNOUNCE.ideal) || spec.shortNotice === true);   // 1.11: only inside about three weeks
     var replyBy = short ? Math.min(firstDay - 1, arrival + r.int(1, 2)) : Math.min(firstDay - 1, arrival + r.int(Q.REPLY_BY[0], Q.REPLY_BY[1]));
     if (typeof spec.replyBy === 'number') replyBy = Math.min(firstDay - 1, arrival + spec.replyBy);
     if (replyBy < arrival) replyBy = arrival;
@@ -728,14 +734,20 @@ SB.module('Requests', function (SB) {
     return out;
   }
 
+  /* The player's own live show on a night (round 3 F19): its id, or null. A date that holds one is not a clash with somebody
+   * else's night: the asking band can be put on your bill. */
+  function ownShowOn(state, day, requestId) {
+    var ids = Object.keys(state.shows || {}).sort(), i, s;
+    for (i = 0; i < ids.length; i++) {
+      s = state.shows[ids[i]];
+      if (s && s.day === day && s.requestId !== requestId && (s.status === 'DRAFT' || s.status === 'CONFIRMED')) return s.id || ids[i];
+    }
+    return null;
+  }
+
+  /* the busy rooms that night, other people's: the player's own show is no longer listed here (it is date.own) */
   function nightClash(state, day) {
     var out = [];
-    Object.keys(state.shows || {}).forEach(function (id) {
-      var s = state.shows[id];
-      if (s.day === day && (s.status === 'DRAFT' || s.status === 'CONFIRMED')) {
-        out.push((s.roomId && state.rooms[s.roomId] && state.rooms[s.roomId].name) || '');
-      }
-    });
     SB.Rooms.otherShows(state, day, day).forEach(function (o) {
       if (o.roomId && state.rooms[o.roomId]) out.push(state.rooms[o.roomId].name);
     });
@@ -756,18 +768,35 @@ SB.module('Requests', function (SB) {
       .concat(n.after.map(function (x) { return say('requests.biggerAfter', x); })).filter(Boolean);
   }
 
+  /* the contacts already asked about this band (a silent one, one still waiting, one that answered): ASK SOMEONE ELSE
+   * goes to a different person */
+  function askedContacts(state, q) {
+    var out = {};
+    Object.keys(state.asks || {}).forEach(function (k) {
+      var a = state.asks[k];
+      if (a && a.kind === 'CONTACT_VET' && a.status !== 'WITHDRAWN' && ((a.requestId || (a.payload && a.payload.requestId)) === q.id) && a.toId) out[a.toId] = true;
+    });
+    return out;
+  }
   function contactNear(state, q) {
-    var b = band(state, q.bandId), pts = [];
+    var b = band(state, q.bandId), pts = [], skip = askedContacts(state, q);
     if (b && b.place && typeof b.place.lat === 'number') pts.push(b.place);
     var found = null;
     Object.keys(state.contacts || {}).forEach(function (cid) {
       var c = state.contacts[cid];
-      if (found || !c.place || typeof c.place.lat !== 'number') return;
+      if (found || skip[cid] || !c.place || typeof c.place.lat !== 'number') return;
       var names = (q.route && q.route.stops || []).map(function (s) { return s.name; });
       if (names.indexOf(c.place.name) >= 0) { found = cid; return; }
       pts.forEach(function (p) { if (!found && SB.geo.drive(p, c.place) <= C.TOUR.legMaxMinutes) found = cid; });
     });
     return found;
+  }
+
+  /* The first night a show can still be asked about for this request (null: a show of your own): a show needs
+   * C.VENUE.minLead days to come together, counted from the day the band wrote, and the room needs two days to answer. */
+  function earliest(state, q) {
+    var lead = (C.VENUE && C.VENUE.minLead) || 6;
+    return q ? Math.max(today(state) + 2, (typeof q.day === 'number' ? q.day : today(state)) + lead) : today(state) + lead;
   }
 
   function view(state, id) {
@@ -798,16 +827,18 @@ SB.module('Requests', function (SB) {
       band: b ? SB.Bands.card(state, q.bandId) : null,
       message: msg,
       dates: (q.dates || []).map(function (d) {
-        return { day: d, clash: nightClash(state, d), crowd: nightCrowd(state, q.bandId, d),
+        var own = ownShowOn(state, d, q.id), ownRoom = own && state.shows[own] ? state.shows[own].roomId : null;
+        return { day: d, soon: d < earliest(state, q), clash: nightClash(state, d), own: own, crowd: nightCrowd(state, q.bandId, d),
                  rooms: openRooms.map(function (rid) {
                    var c = SB.Rooms.calendar(state, rid, d, 1)[0];
-                   return { roomId: rid, name: state.rooms[rid].name, state: c ? c.state : 'OPEN' };
+                   return { roomId: rid, name: state.rooms[rid].name, state: c ? c.state : 'OPEN', mine: !!ownRoom && ownRoom === rid };
                  }) };
       }),
       route: route(state, id),
       ask: U.copy(q.ask),
       signals: seen ? (q.signals || []).map(function (k) { return { key: k, text: (sig[k] && sig[k].text) || k, good: !!(sig[k] && sig[k].good) }; }) : [],
       vet: vet,
+      earliest: earliest(state, q),
       /* spec 15: the three mandatory checks (SB.Vet.status), or null without SB.Vet */
       vetting: b && SB.Vet && SB.Vet.status ? SB.Vet.status(state, q.bandId) : null,
       flags: flags,
@@ -1013,6 +1044,32 @@ SB.module('Requests', function (SB) {
     q.status = 'ACCEPTED'; q.closedDay = today(state);
     if (showId) q.showId = showId;
     if (deal) q.acceptedDeal = U.copy(deal);
+  }
+
+
+  /* joinShow(state, requestId, showId) -> Result { records } (round 3 F19)
+   * A band asks for a night the player already holds: put them on that show's bill as a guest. The slot is a LOCAL one,
+   * guest: true, paid FLAT, its fee the guarantee (or gas money) the request asked for, so the settle pays them like any
+   * local and its sums do not change. Refused when the request is gone, the show is not live, the show is not on one of
+   * the nights they asked for, the bill already has four bands, or the band is already on it or busy that night. */
+  var MAX_BILL = 4;      // move to config: bands on one bill
+  function joinShow(state, requestId, showId) {
+    var q = state.requests && state.requests[requestId], show = showOf(state, showId), slots, sl, i, fee, ask, text, b;
+    if (!q || (!OPEN[q.status])) return U.no('INVALID', SB.text.label('joinShow.gone'));
+    if (!show || (show.status !== 'DRAFT' && show.status !== 'CONFIRMED') || (q.dates || []).indexOf(show.day) < 0) return refuse(state, 'INVALID');
+    slots = (show.bill && show.bill.slots) || [];
+    for (i = 0; i < slots.length; i++) if (slots[i].bandId === q.bandId) return refuse(state, 'ALREADY');
+    if (slots.length >= MAX_BILL) return U.no('TOO_MANY', SB.text.label('joinShow.full'));
+    if (SB.Bands && SB.Bands.isFree && !SB.Bands.isFree(state, q.bandId, show.day)) return refuse(state, 'BUSY');
+    ask = q.ask || {};
+    fee = Math.max(0, Math.round(+ask.guarantee || +ask.gas || 0));
+    SB.Shows.addBand(state, showId, q.bandId, { role: 'LOCAL', pay: 'FLAT', fee: fee });
+    sl = ((showOf(state, showId).bill || {}).slots || []).filter(function (x) { return x.bandId === q.bandId; })[0];
+    if (sl) { sl.guest = true; sl.role = 'LOCAL'; sl.pay = 'FLAT'; sl.fee = fee; sl.confirmed = true; }
+    accept(state, requestId, showId, null);
+    b = band(state, q.bandId);
+    text = SB.text.label('joinShow.joined', { band: b ? b.name : '', night: SB.time.fmt(show.day, 'long') });
+    return U.yes({ records: [rec(state, 'NOTE', { requestId: requestId, bandId: q.bandId }, text, showId)] });
   }
 
   function pass(state, id, tone, referTo) {
@@ -1310,9 +1367,9 @@ SB.module('Requests', function (SB) {
   }
 
   return {
-    get: get, list: list, view: view, route: route, vet: vet, answerAsk: answerAsk, pass: pass, accept: accept,
+    get: get, list: list, view: view, route: route, vet: vet, answerAsk: answerAsk, pass: pass, accept: accept, joinShow: joinShow,
     daily: daily, weekly: weekly, create: create,
     /* extras (not in the manifest) */
-    trim: trim, closedOn: closedOn
+    trim: trim, closedOn: closedOn, earliest: earliest
   };
 });

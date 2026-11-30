@@ -27,13 +27,44 @@ SB.module('Ratings', function (SB) {
                       left: acc ? num(acc.left, 0) : null } };
   }
 
-  function rows(res) {
+  /* The gear (an id of C.GEAR) that would have helped a cause or a piece of luck, or null: not a loss, not a cause gear
+   * touches, or the booker already has it. Only causes that exist in SB.Enums.CAUSE are mapped; weather is luck, not a cause.
+   * Sound: only where the booker brings the sound (C.GEAR.ownKinds; SB.Gear.pa and soundAdd do nothing in a room with its own
+   * PA), and in the order the gear helps most: the PA first, then the mics, then the monitor. What else gear sells is not a
+   * cause: the cash box stops theft (a night's incident), the mattress is for houseguests, the printer is a cheaper print run. */
+  var GEAR_OF_CAUSE = { SOUND: ['PA', 'MICS', 'MONITOR'] };
+  var GEAR_OF_LUCK = { HEAT: 'FANS', RAIN: 'TENT' };
+  function gearFor(state, show, cause, d, luckKey) {
+    var id = null, room, list, i;
+    if (!(d < 0) || !state || !C.GEAR) return null;
+    if (luckKey) id = GEAR_OF_LUCK[luckKey] || null;
+    else if (E.CAUSE[cause] && GEAR_OF_CAUSE[cause]) {
+      room = show && show.roomId && state.rooms ? state.rooms[show.roomId] : null;
+      if (!room || (C.GEAR.ownKinds || []).indexOf(room.kind) < 0) return null;
+      list = GEAR_OF_CAUSE[cause];
+      for (i = 0; i < list.length && !id; i++) if (C.GEAR[list[i]] && !(SB.Gear && SB.Gear.has(state, list[i]))) id = list[i];
+    }
+    if (!id || !C.GEAR[id] || (SB.Gear && SB.Gear.has(state, id))) return null;
+    return id;
+  }
+
+  /* The clicker against the cash box (round 3). A player who pressed and ended far from the paid count did not keep a good
+   * count, whatever the model's door leak says: such a night earns no praise for the count, and is left out of the rows. */
+  var DOOR_GAP = { min: 3, ofPaid: .15 };
+  function doorGapBig(res) {
+    var c = res && res.clicker, paid = res ? num(res.paidHeads, num(res.paid, 0)) : 0;
+    if (!c || !c.mine || typeof c.n !== 'number') return false;
+    return Math.abs(c.n - paid) > Math.max(DOOR_GAP.min, DOOR_GAP.ofPaid * paid);
+  }
+
+  function rows(res, state, show) {
     var price = num(res.door && res.door.price, 0), lessons = (res.irl && res.irl.lessons) || EMPTY, whatIf = {}, out = [];
     ((res.irl && res.irl.whatIf) || EMPTY).forEach(function (w) { whatIf[w.cause] = w; });
     (res.causes || EMPTY).forEach(function (c) {
       var d, n, step, key, w, slots;
       if (!c || !E.CAUSE[c.cause]) return;
       d = num(c.d, 0); if (Math.abs(d) < MIN_ROW) return;
+      if (c.cause === 'DOOR_COUNT' && d > 0 && doorGapBig(res)) return;     // the clicker was far off the cash box: no praise for the count
       n = Math.round(Math.abs(d)); step = stepOf(c.cause); key = 'cause:' + c.cause; w = whatIf[c.cause] || null;
       slots = { n: n, money: w && w.money !== null ? w.money : null, gen: null };
       out.push({ cause: c.cause, step: step, part: PART_OF[step] || 'DOOR', hidden: !!c.hidden, d: Math.round(d * 10) / 10, heads: d > 0 ? n : -n,
@@ -41,6 +72,7 @@ SB.module('Ratings', function (SB) {
                  dollars: price > 0 && !NOT_HEADS[c.cause] ? Math.round(d * price) : null, notHeads: !!NOT_HEADS[c.cause],
                  labelKey: 'ratings.cause.' + c.cause, lesson: lessons.indexOf(key) >= 0 ? key : null,
                  line: textOf('irl.cause.' + c.cause + '.line'),
+                 gear: c.hidden ? null : gearFor(state, show, c.cause, d, null),
                  whatIf: d < 0 && !c.hidden ? textOf('irl.cause.' + c.cause + '.whatIf', slots) : '',
                  unknown: d < 0 && c.hidden ? textOf('irl.cause.' + c.cause + '.unknown', { n: n }) : '' });
     });
@@ -88,8 +120,73 @@ SB.module('Ratings', function (SB) {
     return { id: 'BANDS', titleKey: 'ratings.BANDS.title', bands: list, room: D && D.room ? { rel: pair(D.room.rel) } : null, measured: !!D };
   }
 
-  function you(res) {
-    var Y = res.deltas && res.deltas.you, bars = [], keys = ['name', 'word', 'regulars', 'followers', 'vibe', 'stress', 'cash'];
+  function money0(state) { var m = (state && state.money) || {}; return { fund: Math.round(num(m.fund, 0)), bank: Math.round(num(m.bank, 0)) }; }
+  /* What the show did to the booker's cash, in the receipt's own figure ("You made $X": SB.Night.receipt), not the difference of
+   * two snapshots (that one also counts the costs that left the cash before the night and the other things that moved it).
+   * to: what the booker has now (the show fund and the bank, as the screens that name them say); from: before the show's money;
+   * other: whatever else moved the cash since the show's day (pay, a bill), kept apart so it never reads as the show's. */
+  function cashBar(state, show, res, showId, pair) {
+    var rc = null, made, pots, to, other = 0, led, i;
+    if (!state || !state.money) return null;
+    try { rc = SB.Night && SB.Night.receipt ? SB.Night.receipt(state, showId) : null; } catch (e) { rc = null; }
+    made = rc && typeof rc.made === 'number' ? rc.made : num(res.playerNet, null);
+    if (made === null) return null;
+    pots = money0(state); to = pots.fund + pots.bank;
+    led = state.money.ledger || EMPTY;
+    for (i = 0; i < led.length; i++) {
+      if (led[i] && typeof led[i].day === 'number' && show && led[i].day >= show.day && led[i].showId !== showId && led[i].cat !== 'MOVE') other += num(led[i].amount, 0);
+    }
+    other = Math.round(other); made = Math.round(made);
+    return { k: 'cash', labelKey: 'ratings.you.cash', from: to - made - other, to: to, made: made, other: other, bank: pots.bank, fund: pots.fund };
+  }
+  /* the named regulars, from the same list the folder shows (SB.Crowd.tally), not the crowd's head count */
+  function regularsBar(state, showId) {
+    var T, names;
+    if (!state || !state.regulars || !Array.isArray(state.regulars.named) || !SB.Crowd || typeof SB.Crowd.tally !== 'function') return null;
+    T = SB.Crowd.tally(state, showId);
+    names = function (ids) { return ids.map(function (id) { var p = state.people && state.people[id]; return (p && (p.first || p.nick)) || ''; }).filter(Boolean); };
+    return { k: 'regulars', labelKey: 'ratings.you.regulars', from: T.before, to: T.after, named: true, came: names(T.came), left: names(T.left),
+             of: (C.REGULARS_NAMED && C.REGULARS_NAMED.n) || 4 };
+  }
+
+  /* round 4 (G28): the cause of a bar's move, from what the night logged (result.deltas.why, built in night.js), or null when it was not recorded.
+   * bar.whyKey is one of WHY_KEYS, bar.whyD the size of that cause (signed, in the bar's own units), both null when the cause cannot be known.
+   *   stress   any key of SB.Enums.STRESS (OVERTIME, RAN_SHOW, AFTER_SHIFT, DUD, GREAT_NIGHT, INCIDENT, COVERED, HOUSEGUEST, ...): the
+   *            cause that moved it most, the way it went (the words are SB.Content.strings stress.cause.<KEY>)
+   *   name     SMALL_SHOW (fell, and the crowd was under the usual), GOOD_SHOW (rose, and the crowd was at or over the usual),
+   *            CLEAN_NIGHT (rose for a night with nothing wrong), DECAY (the idle drift)
+   *   word     HOSTED_WELL, HOSTED_BADLY (how the touring bands were looked after), DECAY
+   * Every other bar (regulars, followers, vibe, cash) has none. */
+  var WHY_KEYS = { name: ['SMALL_SHOW', 'GOOD_SHOW', 'CLEAN_NIGHT', 'DECAY'], word: ['HOSTED_WELL', 'HOSTED_BADLY', 'DECAY'], stress: Object.keys(E.STRESS || {}) };
+  var CROWD_UNDER = { WELL_UNDER: true, UNDER: true };
+  function whyKeyOf(bar, kind, e, res) {
+    var up = e.d > 0;
+    if (kind === 'stress') return E.STRESS && E.STRESS[e.k] ? e.k : null;
+    if (kind === 'name') {
+      if (e.k === 'BEAT') { if (up) return CROWD_UNDER[res.vsPar] ? null : 'GOOD_SHOW'; return CROWD_UNDER[res.vsPar] ? 'SMALL_SHOW' : null; }
+      if (e.k === 'CLEAN' && up) return 'CLEAN_NIGHT';
+      if (e.k === 'IDLE') return 'DECAY';
+      return null;
+    }
+    if (kind === 'word') { if (e.k === 'HOSTED') return up ? 'HOSTED_WELL' : 'HOSTED_BADLY'; return null; }
+    return null;
+  }
+  function withWhy(bar, res) {
+    var why = res.deltas && res.deltas.why, list = why && Array.isArray(why[bar.k]) ? why[bar.k] : null, dir = bar.to - bar.from, i, e, key;
+    bar.whyKey = null; bar.whyD = null;
+    if (!list || !dir || (bar.k !== 'stress' && bar.k !== 'name' && bar.k !== 'word')) return bar;
+    for (i = 0; i < list.length; i++) {      // biggest first: the first one that moved the bar the way it went and has a name
+      e = list[i];
+      if (!e || (e.d > 0) !== (dir > 0)) continue;
+      key = whyKeyOf(bar, bar.k, e, res);
+      if (key) { bar.whyKey = key; bar.whyD = e.d; return bar; }
+      return bar;                              // the biggest cause has no name: say nothing rather than name a smaller one
+    }
+    return bar;
+  }
+
+  function you(res, state, show, showId) {
+    var Y = res.deltas && res.deltas.you, bars = [], keys = ['name', 'word', 'regulars', 'followers', 'vibe', 'stress', 'cash'], rb, cb;
     if (Y) keys.forEach(function (k) { if (Y[k]) bars.push({ k: k, labelKey: 'ratings.you.' + k, from: pair(Y[k])[0], to: pair(Y[k])[1] }); });
     else {
       if (res.name) bars.push({ k: 'name', labelKey: 'ratings.you.name', from: num(res.name.from, 0), to: num(res.name.to, 0) });
@@ -97,6 +194,15 @@ SB.module('Ratings', function (SB) {
       if (res.regulars) bars.push({ k: 'regulars', labelKey: 'ratings.you.regulars', from: 0, to: num(res.regulars.won, 0) - num(res.regulars.lost, 0), net: true });
       if (res.followers) bars.push({ k: 'followers', labelKey: 'ratings.you.followers', from: num(res.followers.from, 0), to: num(res.followers.to, 0) });
     }
+    rb = regularsBar(state, showId);
+    if (rb) bars = bars.filter(function (b) { return b.k !== 'regulars'; }).concat([rb]);
+    if (Y && Y.cash) {
+      cb = cashBar(state, show, res, showId, Y.cash);
+      if (cb) bars = bars.map(function (b) { return b.k === 'cash' ? cb : b; });
+    }
+    bars = bars.map(function (b) { return withWhy(b, res); });
+    /* keep the order the screen reads in */
+    bars.sort(function (a, b) { return keys.indexOf(a.k) - keys.indexOf(b.k); });
     return { id: 'YOU', titleKey: 'ratings.YOU.title', bars: bars, measured: !!Y };
   }
 
@@ -105,7 +211,7 @@ SB.module('Ratings', function (SB) {
   function build(state, showId) {
     var show = state && state.shows && state.shows[showId], res = show && show.result, all, right, work, lessons, unk;
     if (!res) return { showId: showId, screens: [] };
-    all = rows(res);
+    all = rows(res, state, show);
     right = all.filter(function (r) { return r.d > 0; });
     work = all.filter(function (r) { return r.d < 0 && !r.hidden; });
     unk = res.irl && res.irl.unknown ? { cause: res.irl.unknown.cause, n: num(res.irl.unknown.n, 0), text: textOf('irl.cause.' + res.irl.unknown.cause + '.unknown', { n: num(res.irl.unknown.n, 0) }) } : null;
@@ -118,11 +224,11 @@ SB.module('Ratings', function (SB) {
       { id: 'BOOKED', titleKey: 'ratings.BOOKED.title', marks: marks(res, all), of: MARKS },
       { id: 'RIGHT', titleKey: 'ratings.RIGHT.title', rows: right, luck: (res.luck || EMPTY).filter(function (l) { return num(l.d, 0) > 0; }).map(function (l) { return { k: l.k, d: l.d, text: l.text || '' }; }) },
       { id: 'WORK', titleKey: 'ratings.WORK.title', rows: work, unknown: unk, lessons: lessons,
-        luck: (res.luck || EMPTY).filter(function (l) { return num(l.d, 0) < 0; }).map(function (l) { return { k: l.k, d: l.d, text: l.text || '' }; }) },
+        luck: (res.luck || EMPTY).filter(function (l) { return num(l.d, 0) < 0; }).map(function (l) { return { k: l.k, d: l.d, text: l.text || '', gear: gearFor(state, show, null, num(l.d, 0), l.k) }; }) },
       bands(state, res),
-      you(res)
+      you(res, state, show, showId)
     ] };
   }
 
-  return { build: build, PARTS: PARTS, PART_OF: PART_OF };
+  return { build: build, PARTS: PARTS, PART_OF: PART_OF, WHY_KEYS: WHY_KEYS, doorGapBig: doorGapBig };
 });

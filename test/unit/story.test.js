@@ -48,7 +48,7 @@ module.exports = function (t) {
     /* the desk has six things (spec 15 section 14.1): the walkthrough knows only those, and points at nothing retired */
     const SIX = ['phone', 'notebook', 'paper', 'tonight', 'wall', 'drawer'];
     t.eq(Object.keys(sb.Tutorial.OPEN_AT).sort(), SIX.slice().sort(), 'the walkthrough opens the six desk things and nothing else');
-    t.eq(SIX.map(id => sb.Tutorial.OPEN_AT[id]), ['REQUEST', 'DRAFT', 'FLYER', 'WORD', 'WORD', 'FILES'], 'the phone at REQUEST, the notebook at DRAFT, the craft mat at FLYER, the to-do list and the flyer board at WORD, the folder at FILES');
+    t.eq(SIX.map(id => sb.Tutorial.OPEN_AT[id]), ['REQUEST', 'DRAFT', 'FLYER', 'VET', 'WORD', 'FILES'], 'the phone at REQUEST, the notebook at DRAFT, the craft mat at FLYER, the to-do list at VET (the first waiting night), the flyer board at WORD, the folder at FILES');
     t.ok(Object.keys(sb.Tutorial.TARGET).every(k => SIX.concat(['clock', 'lamp', 'night', 'ratings']).indexOf(sb.Tutorial.TARGET[k]) >= 0), 'every step points at one of the six, the clock or a screen (' + JSON.stringify(sb.Tutorial.TARGET) + ')');
     t.ok(Object.keys(sb.Tutorial.OPENS).every(k => SIX.indexOf(sb.Tutorial.OPENS[k]) >= 0), 'and brings out only the six');
     t.ok(['calendar', 'clip0', 'clips', 'tin', 'mug', 'stickers', 'keys', 'map', 'book', 'flyers', 'jacket'].every(id => sb.Tutorial.deskOpen(s, id) === false), 'a retired object is never open while walking');
@@ -90,6 +90,57 @@ module.exports = function (t) {
     t.ok(!!sb.Tutorial.current(s2), 'a new game is mid-walkthrough');
     sb.Tutorial.skip(s2); sb.Chapters.markSeen(s2, 'TUTORIAL_SKIP');
     t.ok(sb.Tutorial.current(s2) === null && s2.story.seen.indexOf('TUTORIAL_SKIP') >= 0, 'skipped mid-way: no step, and the skip text is read');
+  });
+
+  /* ---------------- round 3: a week out, two beats, the seal, the cast's order (w2-walk) ---------------- */
+  H.section(t, 'the guided show lands a week out', () => {
+    const s = H.newGame(sb, { seed: 'story-week' }), q = s.requests[s.story.tutorial.requestId];
+    t.ok(q && q.dates[0] - q.day >= 7 && q.dates[0] - q.day <= 8, 'the opening band asks for nights 7 to 8 days out (' + (q && q.dates.join(',')) + ' from day ' + (q && q.day) + ')');
+    t.ok(q && !q.shortNotice, 'and it is not called short notice');
+    t.eq(sb.Config.LEAD.GUIDED, [7, 8], 'the lead comes from C.LEAD.GUIDED');
+    const k = H.newGame(sb, { seed: 'story-week', tutorial: false }), kq = k.requests[Object.keys(k.requests)[0]];
+    t.ok(kq && kq.dates[0] - kq.day >= 10, 'a player who skipped the walkthrough keeps the month-out dates (' + (kq && kq.dates.join(',')) + ')');
+  });
+  H.section(t, 'the clock lesson is two beats, and an old save in the middle of five does not stick', () => {
+    const s = H.newGame(sb, { seed: 'story-beats' }), T = s.story.tutorial;
+    t.eq(sb.Tutorial.TIME_BEATS, 2, 'two beats');
+    T.time = 1; t.eq(sb.Tutorial.current(s).stage, 'B2', 'one read: the second beat');
+    T.time = 4; T.step = 'TIME';
+    t.ok(sb.Tutorial.current(s).step === 'REQUEST', 'a save that had read four of five goes on to the phone');
+    sb.Tutorial.notify(s, 'CHECK');
+    t.eq(T.step, 'REQUEST', 'and notify() writes it down');
+    T.time = 0; T.step = 'TIME';
+    sb.Tutorial.notify(s, 'TIME'); sb.Tutorial.notify(s, 'TIME'); sb.Tutorial.notify(s, 'TIME');
+    t.eq(T.time, 2, 'and the count never goes past the beats');
+  });
+  H.section(t, 'lets(): the seal on the waiting nights', () => {
+    const s = H.newGame(sb, { seed: 'story-lets' }), k = H.newGame(sb, { seed: 'story-lets', tutorial: false });
+    ['SMALL', 'REQUEST', 'EVENING', 'ANYTHING'].forEach(w => t.ok(sb.Tutorial.lets(k, w) === true, 'lets(' + w + ') is true with the walkthrough off'));
+    t.ok(['SMALL', 'REQUEST', 'EVENING'].every(w => sb.Tutorial.lets(s, w) === false), 'all three are held on day 0 of the walkthrough');
+    t.ok(sb.Tutorial.lets(s, 'ANYTHING') === false, 'and an unknown thing is held while walking');
+    const before = JSON.stringify(s); sb.Tutorial.lets(s, 'SMALL'); t.eq(JSON.stringify(s), before, 'lets() only reads');
+    s.story.tutorial.step = 'VET'; s.story.tutorial.time = 2;
+    t.ok(sb.Tutorial.lets(s, 'EVENING') === true, 'the evening opens with the first waiting night (VET)');
+    s.asks = s.asks || {}; s.asks.rq = { id: 'rq', kind: 'ROOM_DATES', status: 'SENT', toId: 'r1', showId: null };
+    t.ok(sb.Tutorial.lets(s, 'SMALL') === true, 'a small text may come once the room has been asked');
+    t.ok(sb.Tutorial.lets(s, 'REQUEST') === false, 'a request waits for the flyer');
+    s.shows = s.shows || {};
+    const rid = s.story.tutorial.requestId;
+    s.shows.sx = { id: 'sx', day: 7, status: 'CONFIRMED', requestId: rid, roomId: 'r1', hold: null, night: null, bill: { slots: [], times: [], locked: false }, crew: {}, promo: { flyer: { day: 3 } }, jobs: [] };
+    s.story.tutorial.showId = 'sx';
+    t.ok(sb.Tutorial.lets(s, 'REQUEST') === true, 'and it comes once the guided show\'s flyer is up');
+  });
+  H.section(t, 'the friend\'s order and the card\'s usual order agree', () => {
+    let swaps = 0;
+    ['story-ord-1', 'story-ord-2', 'story-ord-3', 'story-ord-4', 'story-ord-5', 'story-ord-6', 'story-ord-7', 'story-ord-8'].forEach(seed => {
+      const g = H.newGame(sb, { seed: seed }); sb.Tutorial.notify(g, 'STEP');
+      const c = sb.Tutorial.cast(g), room = g.rooms[c.roomId], d = id => sb.Bands.publicDraw(g, g.bands[id], 'city');
+      t.ok(d(c.kids) <= d(c.closer) || d(c.kids) > room.cap * 1.9, seed + ': the band that opens is not a bigger draw than the one that closes (' + Math.round(d(c.kids)) + ' / ' + Math.round(d(c.closer)) + ')');
+      if (g.story.tutorial.cast && g.story.tutorial.cast.kids !== g.director.cast.kids) t.ok(false, seed + ': the Director\'s cast and the walk\'s cast name different bands');
+    });
+    t.ok(/smaller locals first/.test(sb.Content.story.tutorial.steps.DRAFT.text) && /second to last/.test(sb.Content.story.tutorial.steps.DRAFT.text) && /biggest local/.test(sb.Content.story.tutorial.steps.DRAFT.text),
+         'the friend says what the card\'s rule says: smaller locals first, the touring band second to last, the biggest local closing');
+    t.ok(/second to last/.test(sb.Content.story.tutorial.steps.DRAFT.stages.DRAFT) && /second to last/.test(sb.Content.story.tutorial.steps.DRAFT.stages.ORDER), 'and both stage lines say it');
   });
 
   /* ---------------- the guided band waits for a slow offer ---------------- */
@@ -171,7 +222,8 @@ module.exports = function (t) {
     const tell = (ev, data) => sx.Tutorial.notify(s, ev || 'STEP', data);
     const cur = () => sx.Tutorial.current(s), at = () => { const c = cur(); return c ? c.step + ':' + c.stage : null; };
     const ok = (r, what) => { t.ok(r && r.ok !== false, what + (r && r.ok === false ? ' (' + r.code + ': ' + r.why + ')' : '')); return r; };
-    const evening = () => { for (let g = 0; g < 80; g++) { const st = s.clock.stop; if (st && ['EVENING', 'END_OF_WEEK', 'SHOW_NIGHT', 'SETTLE'].indexOf(st.kind) >= 0) return st; sx.Week.step(s); } return null; };
+    /* a small text on a waiting night (round 3, B2) stops the clock as a decision: answered with its first option */
+    const evening = () => { for (let g = 0; g < 80; g++) { const st = s.clock.stop; if (st && st.kind === 'DECISION') { sx.Week.decide(s, st.decision.id, st.decision.options.filter(o => o.enabled !== false)[0].id); continue; } if (st && ['EVENING', 'END_OF_WEEK', 'SHOW_NIGHT', 'SETTLE'].indexOf(st.kind) >= 0) return st; sx.Week.step(s); } return null; };
     const weekTurn = () => {
       sx.Week.close(s);
       let n = sx.Week.nextWeek(s);
@@ -186,11 +238,13 @@ module.exports = function (t) {
     const hear = () => { const c = cur(); if (c && c.more) said.push(c.step + ':' + c.stage + ' ' + c.more); return c; };
     evening();
 
-    // TIME: the clock, five beats, nothing else open
-    for (let i = 1; i <= 5; i++) { const c = look(); hear(); t.ok(c.step === 'TIME' && c.stage === 'B' + i && c.target === 'clock', 'beat ' + i + ' of the clock lesson (' + at() + ')'); tell('TIME'); }
-    t.ok(/down here/.test(Tx.steps.TIME.stages.B1), 'the first beat says the clock is down here');
-    t.ok(/four hours/.test(Tx.steps.TIME.stages.B3) && /ten/.test(Tx.steps.TIME.stages.B3) && /overnight/.test(Tx.steps.TIME.stages.B4) && /costs time/.test(Tx.steps.TIME.stages.B2) && /show date/.test(Tx.steps.TIME.stages.B5),
-         'the beats say: everything costs time, 4 hours on a work night and 10 off, answers overnight, the show date is coming');
+    // TIME: the clock, two beats, nothing else open (round 3, Q5: it was five)
+    t.eq(sx.Tutorial.TIME_BEATS, 2, 'the clock lesson is two beats');
+    for (let i = 1; i <= 2; i++) { const c = look(); hear(); t.ok(c.step === 'TIME' && c.stage === 'B' + i && c.target === 'clock', 'beat ' + i + ' of the clock lesson (' + at() + ')'); tell('TIME'); }
+    t.ok(/down here/.test(Tx.steps.TIME.stages.B1) && /costs time/.test(Tx.steps.TIME.stages.B1), 'the first beat says the clock is down here and that everything costs time');
+    t.ok(/four hours/.test(Tx.steps.TIME.stages.B2) && /ten/.test(Tx.steps.TIME.stages.B2) && /overnight/.test(Tx.steps.TIME.stages.B2) && /call it a night/.test(Tx.steps.TIME.stages.B2) && /show date/.test(Tx.steps.TIME.text),
+         'the beats say: everything costs time, 4 hours on a work night and 10 off, answers overnight, call it a night; the show date is in the why');
+    t.ok(!Tx.steps.TIME.stages.B3 && !Tx.steps.TIME.stages.B5, 'and the old third to fifth beats are gone');
     t.eq(opened.TIME, '', 'during the clock lesson nothing on the desk is open');
     t.ok(/clock/.test(sx.Tutorial.deskWhy(s, 'notebook') + ' ') || sx.Tutorial.deskWhy(s, 'notebook').length > 0, 'a greyed object says when it opens: "' + sx.Tutorial.deskWhy(s, 'notebook') + '"');
 
@@ -208,26 +262,35 @@ module.exports = function (t) {
     }
     t.ok(at() === 'VET:WAIT' && cur().target === 'lamp', 'the answer comes in the morning: call it a night');
     hear();
+    // round 3 (F1): the to-do list is open on the first waiting night, and the line says so
+    t.ok(sx.Tutorial.deskOpen(s, 'tonight') === true && sx.Tutorial.deskOpen(s, 'wall') === false && sx.Tutorial.deskOpen(s, 'paper') === false, 'the to-do list is open on the first waiting night, the flyer board and the craft mat are not');
+    t.ok(/to-do list/.test(cur().more) && /call it a night/.test(cur().more), 'and the line points at it: "' + cur().more + '"');
+    t.ok(sx.Tutorial.lets(s, 'EVENING') === true && sx.Tutorial.lets(s, 'SMALL') === false && sx.Tutorial.lets(s, 'REQUEST') === false, 'lets(): the evening yes, a small text and a new request not yet');
+    t.ok(cur().opens === 'tonight', 'the desk note for the to-do list comes with the vetting (' + cur().opens + ')');
     t.ok(!s.bands[q.bandId].hid.bad && !s.bands[c0.closer].hid.bad && !s.bands[c0.kids].hid.bad, 'the guided band and the two locals carry no bad news');
     night();
-    // ROOM, TAKE: the house answers the next morning with the guided night open
+    // ROOM, TAKE: the house answers the same night with the guided night open (round 3, F1)
     t.eq(at(), 'ROOM:ASK', 'looked into: ask the room');
     hear();
-    ok(sx.Rooms.askDates(s, cur().roomId, { requestId: q.id }), 'the room is asked about the dates'); tell();
-    t.eq(at(), 'ROOM:WAIT', 'and it answers overnight');
+    t.eq(sx.Tutorial.hostTonight, true, 'a house host answers the same night in the guided show too');
     const d0 = s.clock.day;
-    night();
-    t.ok(at() === 'TAKE:TAKE' && s.clock.day === d0 + 1 && [11, 12].indexOf(cur().day) >= 0, 'the next morning the room offers a guided night (' + cur().day + ')');
+    t.ok(sx.Tutorial.lets(s, 'SMALL') === false, 'no small text before the room is asked');
+    ok(sx.Rooms.askDates(s, cur().roomId, { requestId: q.id }), 'the room is asked about the dates'); tell();
+    t.ok(at() === 'TAKE:TAKE' && s.clock.day === d0 && [7, 8].indexOf(cur().day) >= 0, 'the same night the room offers a guided night, a week out (' + cur().day + ')');
+    t.ok(cur().day - q.day >= 7 && cur().day - q.day <= 9 && !q.shortNotice, 'it lands 7 to 9 days after the band wrote, and the band does not call it short notice');
+    t.ok(sx.Tutorial.lets(s, 'SMALL') === true, 'once the room is asked a small text may come on a waiting night');
     hear();
     ok(sx.Rooms.take(s, cur().roomId, cur().showId, cur().day), 'the night is taken'); tell();
     t.eq(at(), 'TAKE:TELL', 'then tell the band');
+    T.nudgedAt = s.clock.day - 5;
+    t.ok(/tell /.test(cur().nudge || '') && !/take the night/.test(cur().nudge || ''), 'its nudge is about telling the band, not about taking the night: "' + cur().nudge + '"');
     hear();
     ok(sx.Mail.tellBand(s, q.id), 'the band is told'); tell();
     const sid = cur().showId, sh = s.shows[sid];
     t.ok(sh.status === 'CONFIRMED', 'the show is booked');
     // DRAFT: the notebook opens; order is taught
     t.ok(look().step === 'DRAFT' && cur().opens === 'notebook', 'then the notebook (' + at() + ')');
-    t.eq(opened.DRAFT, 'phone notebook', 'the notebook is open now');
+    t.eq(opened.DRAFT, 'phone notebook tonight', 'the notebook is open now (the to-do list has been since the first wait)');
     t.eq(cur().target, 'notebook', 'and the tape goes on it');
     hear();
     ok(sx.Card.setDraft(s, sid, { order: [c0.touring, c0.kids, c0.closer] }), 'a bill out of order'); tell();
@@ -235,6 +298,8 @@ module.exports = function (t) {
     hear();
     ok(sx.Card.setDraft(s, sid, { order: [c0.kids, c0.touring, c0.closer] }), 'put in order'); tell();
     // ASKS: the locals and sound, then wait for every yes
+    T.nudgedAt = s.clock.day - 5;
+    t.ok(cur().nudge && !cur().held, 'two idle days at ASKS with nobody asked: the friend nudges ("' + cur().nudge + '")');
     for (let g = 0; g < 5 && cur().step === 'ASKS' && cur().stage !== 'WAIT'; g++) {
       const c = hear();
       if (c.stage === 'SOUND') ok(sx.Mail.ask(s, 'CREW', c.personId, { showId: sid, role: 'sound', pay: { kind: 'CASH', amount: 0 } }), 'sound is asked');
@@ -242,9 +307,21 @@ module.exports = function (t) {
       tell();
     }
     t.ok(at() === 'ASKS:WAIT' && sx.Tutorial.deskOpen(s, 'paper') === false, 'everybody asked: wait, the craft mat still greyed');
+    T.nudgedAt = s.clock.day - 5;
+    t.ok(cur().nudge === null && cur().nudgeLine === null && cur().held === true, 'everybody is asked: the nudge about asking is held, however long it has been');
     t.ok(sx.Tutorial.deskWhy(s, 'paper').length > 0, 'and it says when it opens');
+    /* round 4 recheck R2: every band said yes, only the sound person is still out: the mat is open, and the strip agrees */
+    {
+      const k = copy(s), ks = k.shows[sid];
+      k.asks && Object.keys(k.asks).forEach(a => { if (k.asks[a].kind === 'BAND_PLAY') k.asks[a].status = 'DONE'; });
+      ks.bill.slots = [c0.kids, c0.touring, c0.closer].map(b => ({ bandId: b, confirmed: true }));
+      ks.crew = {};
+      t.ok(Object.keys(k.asks || {}).some(a => k.asks[a].kind === 'CREW' && (k.asks[a].status === 'SENT' || k.asks[a].status === 'QUEUED')), 'the sound person has not answered');
+      t.ok(sx.Tutorial.deskOpen(k, 'paper') === true && sx.Tutorial.deskWhy(k, 'paper') === '', 'every band is in, sound still out: the craft mat is open');
+      t.ok(sx.Tutorial.current(k).step === 'FLYER', 'and the walkthrough is at the flyer');
+    }
     for (let g = 0; g < 4 && cur().step === 'ASKS'; g++) night();
-    t.ok(s.clock.day - d0 <= 3 && sh.bill.slots.length === 3, 'every band and sound said yes within two days (' + sh.bill.slots.map(x => x.bandId).join(' ') + ')');
+    t.ok(s.clock.day - d0 <= 2 && sh.bill.slots.length === 3, 'every band and sound said yes within two days (' + sh.bill.slots.map(x => x.bandId).join(' ') + ')');
     t.ok(!sx.Card.troubles(s, sid).length, 'and no trouble comes after a yes on the guided show');
     // FLYER: the craft mat
     t.ok(look().step === 'FLYER' && cur().target === 'paper', 'then the flyer, on the craft mat (' + at() + ')');
@@ -274,10 +351,15 @@ module.exports = function (t) {
     }
     t.ok(jobsDone <= sx.Tutorial.PROMO_MAX, 'the guide asks for no more than ' + sx.Tutorial.PROMO_MAX + ' jobs for the word (' + jobsDone + ')');
     t.ok(at() === 'DOOR:OPEN' && s.clock.day === sh.day, 'show night (' + at() + ', day ' + s.clock.day + ')');
-    t.eq(Object.keys(s.requests).length, 1, 'nothing else arrived while the show was walked through');
+    T.nudgedAt = s.clock.day - 5;
+    t.ok(!cur().held && /open the doors/.test(cur().nudge || ''), 'before the doors are opened on the night, the nudge to open them stands');
+    t.ok(Object.keys(s.requests).length <= 2, 'at most one new request arrived while the show was walked through (' + Object.keys(s.requests).length + ')');
     for (let g = 0; g < 4 && !(s.clock.stop && s.clock.stop.kind === 'SHOW_NIGHT'); g++) { sx.Week.endNight(s); evening(); }
     let step = sx.Night.begin(s, sid), guard = 0; tell();
     t.eq(at(), 'DOOR:DOOR', 'you are the door');
+    // round 3 recheck: "it's time to open the doors" was said at 8:25 with the doors open since six
+    T.nudgedAt = s.clock.day - 5;
+    t.ok(cur().held === true && cur().nudge === null && cur().nudgeLine === null, 'the doors are open: no "open the doors" nudge, however long it has been');
     while (step && step.stop && step.stop.kind === 'DECISION' && guard++ < 12) { const d = step.stop.decision; step = sx.Night.next(s, sid, { decisionId: d.id, optionId: L2.firstEnabled(d) }); }
     tell();
     t.ok(at() === 'SETTLE:SETTLE' && cur().target === 'night' && !sx.Tutorial.deskOpen(s, 'tin'), 'then the envelope, on the night screen (no tin on the desk)');
@@ -295,6 +377,11 @@ module.exports = function (t) {
     t.eq(at(), 'RATINGS:READ', 'then the ratings');
     hear(); tell('RATINGS');
     t.eq(at(), 'FEED:TAP', 'then the feed');
+    // round 3 recheck: "go read a few on the phone" was said after the feed was read
+    T.nudgedAt = s.clock.day - 5;
+    t.ok(sx.Feed.list(s, { showId: sid, fresh: true }).length > 0 && !cur().held && /read a few/.test(cur().nudge || ''), 'posts nobody has looked at: the friend nudges to go read them');
+    sx.Feed.read(s);
+    t.ok(cur().held === true && cur().nudge === null && cur().nudgeLine === null, 'the feed was opened: that nudge is held, and the line still says to tap a post');
     hear();
     const lp = sx.Feed.list(s, { showId: sid }).find(p => p.lessonKey);
     t.ok(!!lp, 'a post about the show carries a lesson');
@@ -316,7 +403,7 @@ module.exports = function (t) {
     const oc = sx.Tutorial.current(o);
     t.ok(oc && ['TAKE', 'DRAFT'].indexOf(oc.step) >= 0, 'an old save at BILL reads as a new step (' + (oc && oc.step) + ')');
     sx.Tutorial.notify(o, 'STEP');
-    t.ok(sx.Tutorial.STEPS.indexOf(o.story.tutorial.step) >= 0 && o.story.tutorial.time === 5, 'and notify() writes the new step down, the clock lesson counted as had');
+    t.ok(sx.Tutorial.STEPS.indexOf(o.story.tutorial.step) >= 0 && o.story.tutorial.time === sx.Tutorial.TIME_BEATS, 'and notify() writes the new step down, the clock lesson counted as had');
   });
 
   /* ---------------- the walkthrough, played ---------------- */
@@ -410,10 +497,10 @@ module.exports = function (t) {
     const lines = [['stayUp', T.stayUp]];
     t.ok(/stay up/.test(T.stayUp), 'staying up has its line');
     ['FIRST_OFF', 'MORE_OFF'].forEach(g => t.ok(/ten hours/.test(T.steps.WORD.stages[g] || ''), 'WORD:' + g + ' says a day off has ten hours'));
-    t.ok(/ten hours/.test(T.steps.WAIT.stages.PLAY_OFF || '') && /mail/.test(T.steps.WAIT.stages.PLAY) && /call it a night/.test(T.steps.WAIT.stages.PLAY), 'the wait: answer the mail, then call it a night; a day off has ten hours');
+    t.ok(/ten hours/.test(T.steps.WAIT.stages.PLAY_OFF || '') && /mail/.test(T.steps.WAIT.stages.PLAY_OFF) && /to-do list/.test(T.steps.WAIT.stages.PLAY) && /call it a night/.test(T.steps.WAIT.stages.PLAY), 'the wait: the to-do list for the evening, or call it a night; a day off has ten hours and the mail');
     t.eq(Object.keys(T.steps.SETTLE.tabs || {}), ['ROOM', 'SOUND', 'TOURING', 'LOCALS', 'YOU'], 'paying out has a line for each part of the envelope, in the order it is paid');
     Object.keys(T.steps.SETTLE.tabs || {}).forEach(k => lines.push(['SETTLE.tabs.' + k, T.steps.SETTLE.tabs[k]]));
-    const want = { TIME: ['B1', 'B2', 'B3', 'B4', 'B5'], REQUEST: ['READ'], VET: ['LISTEN', 'PAGE', 'AROUND', 'WAIT'], ROOM: ['ASK', 'WAIT'], TAKE: ['TAKE', 'TELL', 'HELD'],
+    const want = { TIME: ['B1', 'B2'], REQUEST: ['READ'], VET: ['LISTEN', 'PAGE', 'AROUND', 'WAIT'], ROOM: ['ASK', 'WAIT'], TAKE: ['TAKE', 'TELL', 'HELD'],
                    DRAFT: ['DRAFT', 'ORDER'], ASKS: ['LOCAL', 'KIDS', 'BAND', 'SOUND', 'WAIT'], FLYER: ['NAME', 'MAKE', 'PRINT', 'WAIT'], WORD: ['FIRST', 'MORE', 'FOR_YOU', 'WAIT'],
                    WAIT: ['JOBS', 'PLAY', 'EVE'], DOOR: ['PLAY', 'OPEN', 'DOOR'], SETTLE: ['SETTLE'], RATINGS: ['READ'], FEED: ['TAP'], FILES: ['OPEN'] };
     t.eq(Object.keys(want), sb.Tutorial.STEPS, 'every step of the walkthrough is checked');
@@ -666,5 +753,102 @@ module.exports = function (t) {
     const C = sb.Content.feedback;
     const hasOrderText = JSON.stringify(C || {}).indexOf('second to last') >= 0;
     t.ok(hasOrderText, 'the feedback content has a line that says second to last');
+  });
+  /* ---------------- what the friend and the reminder say is true (round 3, verify runs a and b) ---------------- */
+  H.section(t, 'the friend and the reminder: one name for the host, the stop that says what is left, no sheet that is not there', () => {
+    const load = require('../load.js');
+    const SB = H.fresh({ packs: ['pensacola'], text: true });
+    try { load.run('js/ui/components.js'); load.run('js/ui/story.js'); } catch (e) { t.fail('the story screen file loads in Node: ' + e.message); return; }
+    const S = SB.UI.story, C = SB.Content.story.tutorial, A = C.after;
+    function toEvening(g) {
+      for (let k = 0; k < 80; k++) {
+        const st = g.clock.stop;
+        if (st && st.kind === 'EVENING') return st;
+        const r = SB.Week.step(g);
+        if (r.stop && r.stop.kind === 'DECISION') SB.Week.decide(g, r.stop.decision.id, r.stop.decision.options.filter(o => o.enabled !== false)[0].id);
+      }
+      return null;
+    }
+
+    // 1. the clock stays on SHOW_NIGHT after the show: the line follows the show, not the stop
+    const g = H.newGame(SB, { seed: 'fix-clock-1', tutorial: false });
+    toEvening(g);
+    const room = Object.keys(g.rooms)[0], day = g.clock.day;
+    g.shows.f1 = { id: 'f1', status: 'CONFIRMED', by: 'player', day: day, roomId: room, zoneId: g.rooms[room].zoneId, bill: { slots: [], locked: false }, jobs: [] };
+    g.clock.stop = { kind: 'SHOW_NIGHT', showId: 'f1' };
+    const tn = { stop: 'SHOW_NIGHT', day: day };
+    t.ok(/on tonight/.test(S.closedLine(tn, g).t), 'before the doors the line says the show is on tonight');
+    g.shows.f1.night = { ended: true };
+    t.ok(/over/.test(S.closedLine(tn, g).t) && !/on tonight/.test(S.closedLine(tn, g).t), 'with the doors shut it says the show is over and the envelope is waiting');
+    g.shows.f1.status = 'PLAYED'; g.shows.f1.night = null;
+    const after = S.closedLine(tn, g);
+    t.ok(!/on tonight/.test(after.t) && !/Go to the night screen/.test(after.t), 'once the show is played it does not say it is on tonight ("' + after.t + '")');
+    t.ok(/done/.test(after.t) && /PLAY ON/.test(after.t), 'it says the show is done and what moves the day on');
+    t.eq(after.after, true, 'and says it is the after');
+    const rem = S.reminder(g);
+    t.ok(!/on tonight|night screen/.test(rem.list[0].text), 'the standing NEXT line after the show does not send you back to the night screen ("' + rem.list[0].text + '")');
+
+    // 2. "it still has no room", and "do that tonight" only when tonight can do it
+    const f = H.newGame(SB, { seed: 'fix-clock-2', tutorial: false });
+    toEvening(f);
+    const r2 = Object.keys(f.rooms)[0], d2 = f.clock.day, b2 = Object.keys(f.bands)[0];
+    Object.keys(f.requests || {}).forEach(k => { f.requests[k].status = 'PASSED'; });
+    f.shows.l1 = { id: 'l1', status: 'CONFIRMED', by: 'player', day: d2 + 2, roomId: r2, zoneId: f.rooms[r2].zoneId, bill: { slots: [], locked: false }, jobs: [] };
+    let one = S.firsts(f, {});
+    t.ok(one && /it still has no bands\./.test(one.text) && /Do that tonight before anything else/.test(one.text), 'a show with no bands says it still has none, and to do that tonight');
+    t.ok(!/it's still has|still has no bands\. Do that tonight.*still has/.test(one.text), 'with no "it\'s still has" in it');
+    [ 'LATE', 'LATE_WAIT', 'LATE_HOURS', 'LATE_SOON' ].forEach(k => t.ok(A[k] && !/it's still/.test(A[k]) && /\{n\} days out/.test(A[k]), 'after.' + k + ' reads right'));
+    t.ok(!/Do that tonight/.test(A.LATE_WAIT) && !/Do that tonight/.test(A.LATE_SOON) && !/Do that tonight/.test(A.LATE_HOURS), 'only LATE says to do it tonight');
+    // an ask for the bands is already out: nobody can fix it tonight
+    f.asks.l1a = { id: 'l1a', kind: 'BAND_PLAY', toId: b2, showId: 'l1', status: 'SENT', payload: {}, answer: null };
+    delete f.seenKeys;
+    one = S.firsts(f, {});
+    t.ok(one && /still has no bands/.test(one.text) && !/Do that tonight/.test(one.text) && /morning/.test(one.text), 'with an answer on its way it says to wait for the phone');
+    delete f.asks.l1a;
+    // no hours left
+    const tn2 = SB.Week.tonight(f);
+    SB.Week.spend(f, tn2.left + 1);
+    one = S.firsts(f, {});
+    t.ok(one && !/Do that tonight/.test(one.text) && /first thing tomorrow/.test(one.text), 'with no hours left it says tomorrow');
+    // a room that is too late to ask for
+    const h = H.newGame(SB, { seed: 'fix-clock-3', tutorial: false });
+    toEvening(h);
+    Object.keys(h.requests || {}).forEach(k => { h.requests[k].status = 'PASSED'; });
+    h.shows.l2 = { id: 'l2', status: 'DRAFT', by: 'player', day: h.clock.day + 3, roomId: null, zoneId: null, bill: { slots: [], locked: false }, jobs: [] };
+    one = S.firsts(h, {});
+    t.ok(one && /still has no room/.test(one.text) && !/Do that tonight/.test(one.text) && /at least \d+ days/.test(one.text), 'a show three days out with no room is too late to ask for one, and says so');
+
+    // 3. the friend never points at a sheet that is not open, or a skip button that is not there
+    const real = SB.Tutorial.current;
+    const T = C.steps;
+    try {
+      const mk = (step, stage, more) => ({ step: step, n: 9, of: 15, target: 'tonight', stage: stage, wait: false, bandId: null, showId: 'f1', jobId: null, text: T[step].text, more: more, held: false, nudge: null, nudgeLine: null, wrong: null, opens: null });
+      const w = H.newGame(SB, { seed: 'fix-clock-4', tutorial: true });
+      SB.Tutorial.current = () => mk('WORD', 'PICK', T.WORD.stages.PICK);
+      SB.UI.wordOut = { isOpen: () => false };
+      let m = S.messages(w);
+      t.ok(m && /to-do list/.test(m.list[0].text) && !/press DONE/.test(m.list[0].text), 'the sheet is shut: the friend says how to open it, not "press DONE" ("' + (m && m.list[0].text) + '")');
+      SB.UI.wordOut = { isOpen: () => true };
+      m = S.messages(w);
+      t.ok(m && /press DONE/.test(m.list[0].text), 'the sheet is open: the friend talks about the sheet');
+      SB.Tutorial.current = () => mk('WAIT', 'PLAY', T.WAIT.stages.PLAY);
+      const sp = SB.Week.skipPlan;
+      SB.Week.skipPlan = () => null;
+      m = S.messages(w);
+      t.ok(m && /call it a night/.test(m.list[0].text) && !/skip/.test(m.list[0].text), 'no skip on the clock tonight: the friend does not say to skip ("' + (m && m.list[0].text) + '")');
+      SB.Week.skipPlan = () => ({ day: 9, stopDay: 9, why: 'SHOW', showDay: 9, nights: 3 });
+      m = S.messages(w);
+      t.ok(m && /skip ahead/.test(m.list[0].text), 'with a skip on the clock the friend says so');
+      SB.Week.skipPlan = sp;
+    } finally { SB.Tutorial.current = real; delete SB.UI.wordOut; }
+
+    // 4. one name for the host: the nickname the room card and the phone use
+    const n = H.newGame(SB, { seed: 'fix-clock-5', tutorial: true });
+    const host = n.director.cast.host || (n.rooms[n.director.cast.roomId] || {}).ownerId, p = n.people[host];
+    if (!p) { t.fail('the guided show has a host person'); return; }
+    p.first = 'Brittany'; p.last = 'Whitfield'; p.nick = 'Cowbell';
+    t.eq(SB.Tutorial.slots(n).host, 'Cowbell', 'the friend names the host by the nickname the room card uses');
+    p.nick = null;
+    t.eq(SB.Tutorial.slots(n).host, 'Brittany Whitfield', 'with no nickname, by the full name the card uses');
   });
 };

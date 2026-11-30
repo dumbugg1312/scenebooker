@@ -5,7 +5,8 @@
  * the spot (SB.Jobs.pickWordOut), and only what is ticked goes on the to-do, each with the day it is due. A way
  * already started stays ticked; one too late (the zine, the station) or with nobody to send to says why.
  *
- *   SB.UI.wordOut.open(showId)    the sheet for that show (it opens by itself when the flyer is made)
+ *   SB.UI.wordOut.open(showId)    the sheet for that show (it opens by itself when the flyer is made, from the craft mat or the to-do)
+ *   SB.UI.wordOut.isOpen()        is it up now
  *
  * data-fk: wo-<KEY> on each way, wo-done on the button that closes it.
  */
@@ -15,6 +16,7 @@
   SB.Content.ui.wordout = {
     title: 'Get the word out', label: 'Ways to get the word out',
     sub: '{show}, {when}. Tick the ways you want. Each goes on your to-do with the day it is due.',
+    ticked: 'These are ticked for a show this size. Untick what you won\'t do.',
     rule: 'Best a week or more before the night. The earlier people hear, the more of them come.',
     notReady: 'Make the flyer first. Everything here spreads it.',
     when: { today: 'tonight', one: 'tomorrow', many: '{n} days out' },
@@ -23,7 +25,7 @@
     done: 'done', open: 'how you get the word out',
     ways: {
       POST:    { label: 'Post it online', says: 'Your page, and the bands share it with theirs. Friends get asked, and a reminder goes up the week of.' },
-      FLYERS:  { label: 'Put flyers up around town', says: 'Print a stack at the copy shop, then hang them on your routes: record stores, coffee shops, poles.' },
+      FLYERS:  { label: 'Put flyers up around town', says: 'Print a stack at the copy shop, then one walk puts them up on your routes, as far as the night goes. Record stores, coffee shops, poles.' },
       ZINE:    { label: 'Get it in the zine', says: 'The local zine’s calendar. Kids and the middle crowd read it.' },
       RADIO:   { label: 'A spot on community radio', says: 'They read it out the week of. Old heads and the night shift hear it.' },
       ADDRESS: { label: 'Flyer your address list', says: 'A flyer in the door of everyone on your list. People who feel invited come.' }
@@ -87,6 +89,7 @@
     return h('div', { class: 'ev-body' }, [
       h('p', { class: 'ev-left', text: L('sub', { show: titleOf(s, showId), when: whenOf(v.daysOut) }) }),
       v.ready ? null : h('p', { class: 'ev-why', text: L('notReady') }),
+      h('p', { class: 'wo-ticked', text: L('ticked') }),
       h('p', { class: 'wo-rule', text: L('rule') }),
       h('ul', { class: 'wo-list' }, v.items.map(row))
     ]);
@@ -123,5 +126,8 @@
   /* after the flyer is made (js/art/flyerdesk.js): the sheet opens by itself (the walkthrough's WORD step starts on it) */
   function afterFlyer(id) { open(id); }
 
-  SB.UI.wordOut = { open: open, redraw: redraw, afterFlyer: afterFlyer };
+  /* is the sheet up now? (the walkthrough's reminder reads this: it must not say "press DONE" with nothing to press) */
+  function isOpen() { return !!closeFn; }
+
+  SB.UI.wordOut = { open: open, redraw: redraw, afterFlyer: afterFlyer, isOpen: isOpen };
 })(SB);

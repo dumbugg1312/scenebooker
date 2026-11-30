@@ -71,3 +71,15 @@
 .sf-cred { padding: calc(var(--p) * 1) 0; }
 .sf-credby { color: var(--toner-mid); }
 .sf-credlink { color: var(--ink-ball); text-decoration: underline; text-underline-offset: calc(var(--p) * 2); }
+
+/* the folder's REGULARS page (js/ui/screens/files.js, prefix fl-reg; the folder's other pages are in css/files.css):
+   each regular a cut-out through the copier taped beside their name, handle and count; one who stopped coming fades */
+.fl-regs { list-style: none; margin: calc(var(--p) * 14) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--p) * 250), 1fr)); gap: calc(var(--p) * 20) calc(var(--p) * 26); }
+.fl-reg { display: flex; align-items: flex-start; gap: calc(var(--p) * 14); }
+.fl-reg .kt-photo { flex: none; margin: 0; }
+.fl-reg-info { min-width: 0; display: flex; flex-direction: column; gap: calc(var(--p) * 3); padding-top: calc(var(--p) * 6); font: 400 calc(var(--fs) * 14)/1.35 var(--f-type); }
+.fl-reg-name { font: 400 calc(var(--fs) * 22)/1.05 var(--f-gothic); letter-spacing: .03em; }
+.fl-reg-handle { font-weight: 700; }
+.fl-reg-line { font-style: italic; }
+.fl-reg.is-gone { opacity: .62; }
+.fl-reg.is-gone .kt-photo { filter: grayscale(1); }

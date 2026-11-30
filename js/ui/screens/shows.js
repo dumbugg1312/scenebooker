@@ -15,15 +15,24 @@
 
   SB.Content.ui.shows = {
     title: 'Shows',
-    none: 'No shows on the way. Start one yourself, or answer a band\'s message on the phone.',
+    none: 'No shows on the way. Press START A SHOW, or answer a band\'s message on the phone.',
     newOwn: 'Start a show of your own',
     blank: 'NEW SHOW',
     create: 'START IT',
     earlier: 'An earlier night',
     later: 'A later night',
-    quick: 'Pick a night, or two',
+    quick: 'Start a show for one of these nights',
+    quickL: 'Start a show for {d}',
     q: { thisFri: 'this Fri', thisSat: 'this Sat', nextFri: 'next Fri', nextSat: 'next Sat' },
     startShow: 'START A SHOW',
+    wrote: '{band} wrote about {d}. Their message is on the phone.',
+    openPhone: 'OPEN THE PHONE',
+    openPhoneL: 'Open the phone and read what {band} wrote',
+    noTour: 'Touring bands write to you first, and none is waiting right now. A show with local bands can start any night.',
+    startShowFor: 'START A SHOW FOR {d}',
+    also: 'ALSO ASK ABOUT {d}',
+    alsoL: 'Ask the rooms about {d} as well',
+    alsoOnL: 'Stop asking the rooms about {d}',
     startShowL: 'Start a show for {d}, then open the phone to ask rooms about it',
     or: ' or ',
     alsoAsk: 'You\'ll ask the rooms about {d} as well.',
@@ -106,6 +115,7 @@
     on: '{name} is on it',
     busy: '{name} is busy',
     asked: 'Asked {name}. Waiting to hear back.',
+    dayOfNeeds: 'It can\'t go up until the show is announced.',
     queued: 'Asking {name}: the message goes out tonight.',
     askedShort: 'asked, waiting',
     queuedShort: 'goes out tonight',
@@ -149,8 +159,10 @@
     roomsLater: 'ROOMS YOU CAN REACH LATER',
     roomsLaterNone: '',
     keep: 'Keep it',
-    evenMoved: 'That puts your break-even at {n} paid. Your guess for the night is {lo} to {hi}.',
-    guessMoved: 'Your guess for the night is now {lo} to {hi} people. It was {lo0} to {hi0}.',
+    evenMoved: 'That puts your break-even at {n} paid. Crowd guess is {lo} to {hi}.',
+    guessMoved: 'Crowd guess is now {lo} to {hi} (it was {lo0} to {hi0}).',
+    paBet: 'The house PA is free, and {often} it squeals at the worst moment. Paid sound doesn\'t.',
+    paOften: 'about one night in {n}',
     soundHouse: 'HOUSE PA, $0',
     soundHouseL: 'The house PA, or a friend on sound: no pay, no ask',
     soundHouseOn: 'The house PA, or a friend on sound',
@@ -198,20 +210,21 @@
     out0: 'no messages go out tonight', out1: '1 message goes out tonight', outN: '{n} messages go out tonight',
     theirNights: 'THE NIGHTS THEY ASKED FOR',
     holdAsked: 'You asked {room} to hold {d}.',
-    holdQueued: 'The message goes out tonight.', holdSent: 'Asked on {day}. You hear back overnight.',
+    holdQueued: 'The message goes out tonight.', holdSent: 'Asked on {day}. They usually answer within {n} days.',
     theyAsk: 'They asked for {deal}.',
     toOffer: 'THE OFFER', toOfferL: 'Open the offer to the touring band',
     page: 'PAGE', bandPage: 'Open {name}\'s page',
     order: 'RUNNING ORDER', earlier: 'EARLIER', later: 'LATER', earlierL: 'Move {name} earlier in the night', laterL: 'Move {name} later in the night',
     booked: 'BOOKED',
     billPlaying: 'PLAYING, IN THIS ORDER: DRAG ONE OR USE THE ARROWS', billPlaying1: 'PLAYING', billAsked: 'ASKED, WAITING TO HEAR BACK', billOpen: 'STILL OPEN',
-    moneyHave: 'You have {have} in the bank.', moneyFund: 'The show fund has {have}.', moneyOwe: 'Promised so far for this show: {owe}.',
+    moneyHave: 'You have {have} in the cash box and the bank.', moneyFund: 'The show fund has {have}.', moneyOwe: 'Promised so far for this show: {owe}.',
     droppedL: '{band} dropped: {why}.', putBack: 'PUT THEM BACK', putBackL: 'Put {band} back on the bill, on the same terms',
     bigger: 'BIGGER', smaller: 'SMALLER',
     another: '+ ANOTHER BAND', anotherL: 'Ask another band for the {slot} slot',
     peel: 'TAKE THEM OFF',
     takeIt: 'TAKE IT', takeItL: 'Take what they came back with',
     takeBack: 'TAKE IT BACK', takeBackL: 'Take back the ask',
+    takeBackFree: 'TAKE IT BACK, NO HARD FEELINGS', takeBackFreeL: 'Take back the ask. They have had their time, so it costs you nothing with them.',
     /* the seven steps (design/spec/11-booking-pipeline.md): one stamp each, the current one unfolded */
     steps: 'The show, step by step',
     step: { DATE: 'DATE', ROOM: 'ROOM', DEAL: 'THE DEAL', BILL: 'BILL', CREW: 'CREW', ANNOUNCE: 'ANNOUNCE', NIGHT: 'SHOW NIGHT' },
@@ -232,7 +245,9 @@
            ready: 'ready for the night', soon: 'nothing to do till the night', wants: 'they want: {need}', yours: 'yours in the morning' },
     offerRow: 'OFFER', soon: 'IN {n} DAYS', soon1: 'TOMORROW', soon0: 'TONIGHT',
     asked: 'ASKED {day}', tonightWord: 'TONIGHT',
-    askedSince: 'Asked {name} on {day}. You hear back overnight.',
+    askedSince: 'Asked {name} on {day}. If they\'re going to answer, it\'s by {due}.',
+    askedSinceNoDue: 'Asked {name} on {day}.',
+    queuedCall: 'Call them and you hear tonight.',
     next: 'NEXT',
     nextL: 'What to do next',
     nx: {
@@ -269,13 +284,17 @@
       noMsg: '{why} Call it a night.',
       early: 'Nothing on this show can be done yet. {job}. {why}',
       jobTomorrow: '{job} waits for tomorrow night: call it a night.',
-      waiting: 'Waiting on {names}: you hear back overnight.',
+      waiting: 'Waiting on {names}. Call one of them from their row, or call it a night.',
+      waitingDue: 'Waiting on {names}. Their answers come by {due}.',
+      waitingPlain: 'Waiting on {names}. Call it a night to hear what they say.',
       heldYours: '{room} has what it asked for, so the night is yours in the morning.',
       held2: '{room} has you #{n} in line: you hear if it opens up.',
       nothing: 'Nothing more to do on this show tonight. Call it a night.',
       nothingPhone: 'Nothing more to do on this show tonight. {n} on your phone need an answer, or call it a night.',
       keepOn: 'Everything is in hand: call it a night till the show.',
-      notOpen: 'This evening is over.',
+      showIn: 'Your show is {dow}, in {n} days.',
+      showTomorrow: 'Your show is {dow}, tomorrow.',
+      showToday: 'Your show is tonight.',
       showNight: 'It\'s show night: press GO TO THE SHOW on the clock, then open the doors.'
     },
     look: 'HOW IT LOOKS', lookL: 'How the night looks: the crowd you can expect', lookBack: 'BACK TO {row}', lookBackL: 'Back to {row}',
@@ -320,7 +339,7 @@
     ownPay: 'your band, plays for nothing',
     running: 'The local bands on this bill want {n} in all, paid from the door at the end of the night.',
     /* what a yes looks like, in words (fix list 2.19) */
-    yesWord: { LIKELY: 'They usually say yes to a night like this.', GOOD: 'Good odds of a yes.', EVEN: 'Could go either way.', LONG: 'A long shot: they are booked a lot or this bill is not for them.', BOOKED: 'They are already booked that night.', OWN: 'Your own band.' },
+    yesWord: { LIKELY: 'They usually say yes to a night like this.', GOOD: 'Good odds of a yes.', EVEN: 'Could go either way.', LONG: 'A long shot.', BOOKED: 'They are already booked that night.', OWN: 'Your own band.' },
     answerLate: 'May not answer before the show.',
     answerNever: 'Cannot answer before the show.',
     callIt: 'CALL THEM',
@@ -428,7 +447,9 @@
       door: 'Say who works the door. At most house shows that\'s you.',
       flyer: 'Make the flyer on the craft mat.',
       word: 'Get the word out. The jobs for it are on tonight\'s to-do list.',
-      waiting: 'Waiting on {names}. You hear back overnight.'
+      waiting: 'Waiting on {names}. Call one of them from their row, or call it a night.',
+      waitingDue: 'Waiting on {names}. Their answers come by {due}.',
+      waitingPlain: 'Waiting on {names}. Call it a night to hear what they say.'
     },
     go: { phone: 'OPEN THE PHONE', mat: 'OPEN THE CRAFT MAT', todo: 'OPEN THE TO-DO LIST', word: 'PICK THE WAYS', roster: 'GO TO THE ROSTER', crew: 'GO TO THE CREW', see: 'GO TO WHAT HAPPENED', fill: 'FILL THE SLOT', doorMe: 'I WILL', goWith: 'GO WITH THEM' },
     goL: { word: 'Pick how you get the word out', goWith: 'Take the bands who said no off the bill and open the craft mat', phone: 'Open the phone', mat: 'Open the craft mat to make the flyer', todo: 'Open tonight\'s to-do list', roster: 'Go to the roster and pick a band',
@@ -438,10 +459,15 @@
     rosterHint: 'Drag a band onto the bill, or press them to put them in the next open slot.',
     rosterNone: 'You don\'t know any local bands yet. Answer bands on the phone, or go see a show.',
     rosterNoFit: 'No band you know fits that.',
+    noAnswer: 'NO ANSWER',
+    neverWrote: '{band} never wrote back.',
+    askElse: 'ASK SOMEONE ELSE', askElseL: 'Take {band} off the bill and pick another band, the ones free that night first',
+    askOther: 'ASK ANOTHER BAND', askOtherL: 'Take {band} off the bill and pick another band, the ones free that night first',
+    freeFirst: 'The bands free that night are at the top.',
     genres: 'What they play', allGenres: 'EVERY KIND', genreL: 'Only {g} bands',
     crowds: 'Who comes', allCrowds: 'EVERY CROWD', crowdL: 'Only bands with a lot of {g} in their crowd',
     crowdChip: { KIDS: 'YOUNG', MIDDLE: 'MID', OLD: 'OLDHEADS' },
-    crowdWord: { KIDS: 'young kids', MIDDLE: 'people in their twenties and thirties', OLD: 'oldheads' },
+    crowdWord: { KIDS: 'young kids', MIDDLE: 'people in their twenties and thirties', OLD: 'old heads, who have been going to shows for years' },
     crowdSay: 'Their crowd: {who}.', crowdGuess: 'Their crowd, as far as you can tell: {who}.', crowdMixed: 'a bit of everybody',
     sort: 'Sort', sortBy: { pull: 'BY PULL', name: 'BY NAME' }, sortL: 'Sort the roster {by}',
     acoustic: 'ACOUSTIC', acousticL: 'They play acoustic.',
@@ -461,6 +487,8 @@
     onBill: 'ON THE BILL', onBillL: 'They\'re on the bill already.', putL: 'Press to put them in the next open slot.',
     bill: 'THE BILL', billL: 'The bill, in running order',
     free: 'Drafting is free. Asking costs time.',
+    slot3L: 'Slot 3 is open. Three bands is usual, and two can play the night.',
+    slot4: 'Optional: drag a band here', slot4L: 'A fourth band is optional. Drag one here if you want one.',
     slot: 'SLOT {n}', slotName: { OPEN: 'OPENS', MIDDLE: 'MIDDLE', CLOSE: 'CLOSES' },
     slotEmpty: 'Drag a band here', slotEmptyL: 'Slot {n} is empty. Go to the roster and pick a band for it.',
     slotL: 'Slot {n}: {band}, {state}{time}. Opens their page.',
@@ -476,12 +504,23 @@
     mathNone: 'Put a band on the bill and the notebook works out what it does.',
     order: { UP: 'USUAL', DOWN: 'NOT USUAL', FLAT: '-' }, kept: 'KEPT', none: '-',
     dir: { UP: 'helps', DOWN: 'hurts', FLAT: 'about even', Q: 'you don\'t know yet' },
-    together: 'All together, this bill moves the crowd by x{m}.',
+    fewer: 'about {n} fewer', more: 'about {n} more', same: 'no real change',
+    togetherMore: 'All together, this bill brings about {n} more people.', togetherFewer: 'All together, this bill brings about {n} fewer people.',
+    togetherSame: 'All together, this bill makes no real change to the crowd.',
     night: 'THE NIGHT AS IT LOOKS',
-    heads: 'About {lo} to {hi} people.',
+    heads: 'Crowd guess: {lo} to {hi} people', headsOne: 'Crowd guess: about {lo} people',
+    guessCount: 'Counting {names}.', guessCountIf: 'Counting {names}, if they all say yes.',
+    guessOver: 'More than the room holds: expect a line.',
+    guessUnder: { SHORT_NOTICE: 'Short notice is costing you about {n} people.', WEEKNIGHT: 'A weeknight is costing you about {n} people.',
+                  NO_FLYER: 'No flyer up yet is costing you about {n} people.', BILL: 'This bill doesn\'t pull together: about {n} fewer people.' },
     door: 'At {price} a head, that\'s about {lo} to {hi} at the door.',
     doorDonation: 'It\'s a donation at the door, so the money is anybody\'s guess.',
     owed: 'You owe {n} at the end of the night even if nobody comes.',
+    owedAll: 'If everyone you\'ve drafted says yes: {n}.',
+    oweGloss: 'These are your promised costs: what you\'ve promised to pay whatever the door does.',
+    oweTerms: { ROOM: 'what the room asks for the night', SOUND: 'what the room asks for sound', HOST: 'the host\'s share' }, oweMeal: 'a meal for the touring band',
+    heads0: 'Crowd guess: not enough out there yet to guess.', heads0L: 'Nobody would hear about this show yet. Make the flyer and pick the ways to get the word out, and the guess fills in.',
+    oweIf: 'if they say yes', oweDone: 'already paid', oweParts: 'What it is made of', oweL: 'Press to see what makes up this number',
     upfrontTotal: '{n} of that goes out up front, when the bands say yes.',
     noRoomYet: 'Once a room has given you the night, the notebook can guess the crowd.',
     asksHead: 'THE ASKS',
@@ -489,7 +528,8 @@
     asksEarly: 'Most bookers wait until the room is booked before they ask the bands.',
     check: 'CHECK THEIR SCHEDULE', checkL: 'Check whether {band} are free that night',
     ask: 'ASK THEM', askL: 'Ask {band} to play',
-    askAgain: 'ASK AGAIN', askAgainL: 'Ask {band} again',
+    shortNote: '{n} days is short notice for a band that doesn\'t know you.', shortNote1: 'Tomorrow is short notice for a band that doesn\'t know you.', shortNoteWell: '{n} days is short notice for a band that doesn\'t know you well.', shortNoteWell1: 'Tomorrow is short notice for a band that doesn\'t know you well.',
+    askAgain: 'ASK AGAIN', askAgainL: 'Ask {band} again', askAgainLater: 'There isn\'t time left tonight to ask {band} again.',
     sched: { FREE: 'Free that night.', LOTS: 'Free that night, but they\'ve been playing a lot.', BUSY: 'They already have something that night.' },
     badBlood: 'ASK ABOUT BAD BLOOD', badBloodL: 'Ask around whether anybody on this bill has a problem with anybody else on it',
     beefKnown: '{a} and {b} don\'t get along. {why}',
@@ -1234,6 +1274,14 @@
   /* does this extra control come out yet (SB.Rungs.SHOWS): unguided games and games without the rung table get everything */
   var DOOR_SET = {}, DOOR_GAME = null;   // shows whose door was set to you once; taking yourself off it sticks (per game: show ids restart at s1)
   function rungShows(s, feature) { try { return SB.Rungs && SB.Rungs.shows ? SB.Rungs.shows(s, feature) : true; } catch (e) { return true; } }
+  /* the craft mat's own rule, for every button here that opens it: it opens once every band on the bill has said yes (Jobs.billDone) and the desk
+   * lets it open (the walkthrough greys it first). -> '' when it is open, else the one line saying why not. */
+  function matWhy(s, show) {
+    var r = null, done = safe(function () { return SB.Jobs.billDone(s, show); }, false);
+    try { r = SB.Rungs && SB.Rungs.locked ? SB.Rungs.locked(s, 'paper') : null; } catch (e) { r = null; }
+    if (r && r.locked) return r.why || FS('flyerWait');
+    return done ? '' : FS('flyerWait');
+  }
   function confirmCard(text, yes, no, onYes, extra) {
     var close = SB.UI.card(h('div', { class: 'sb-confirm cb-confirm' }, [
       h('p', { class: 'cb-typed', text: text }),
@@ -1300,7 +1348,7 @@
       if (!s) { root.appendChild(C().Empty({})); return; }
       live = safe(function () { return SB.Shows.list(s, { status: ['DRAFT', 'CONFIRMED'] }); }, []);
       past = safe(function () { return SB.Shows.list(s, { status: ['PLAYED', 'CANCELLED'] }); }, []).reverse();
-      tomorrow = s.clock.day + 1;
+      tomorrow = SB.Requests && SB.Requests.earliest ? Math.max(s.clock.day + 1, SB.Requests.earliest(s, null)) : s.clock.day + 1;   // the first night the rooms will take (today + minLead), not tomorrow
       /* the own-show date opens on the first Friday with two weeks of lead (fix-list 4.3: the scene books Thursday to Saturday) */
       if (ownDay == null || ownDay < tomorrow) { ownDay = friOnOrAfter(tomorrow + 13); ownPicked = false; }
       if (ownDay2 != null && ownDay2 < tomorrow) ownDay2 = null;
@@ -1310,7 +1358,7 @@
          flyers lie along the foot (every played one with the box open) */
       root.appendChild(h('div', { class: 'nb-hub is-shows' }, [hubTabs(), h('div', { class: 'nb-hub-body' }, h('div', { class: 'cb-shows', style: { '--cb-zoom': kids.length <= 2 ? '1.15' : kids.length === 3 ? '1.05' : '.95', '--cb-zoom-next': kids.length <= 2 ? '1.9' : '1.6' } }, [
         h('h1', { class: 'cb-sr', text: T('shows', 'title') }),
-        !live.length ? piece('cb-hintslip', 'white', [h('p', { class: 'cb-typed', text: T('shows', 'none') })]) : null,
+        !live.length ? piece('cb-hintslip', 'white', [h('p', { class: 'cb-typed', text: T('shows', 'none') })].concat(touringHint(s))) : null,
         h('div', { class: 'cb-clips' }, kids),
         past.length ? h('div', { class: 'cb-shelf' + (showPast ? ' is-open' : '') }, [shoebox(s, past), h('div', { class: 'cb-pastrow' }, (showPast ? past : past.slice(0, 5)).map(function (x, i) {
           var out = K().paper(4, 4, 92, 74, { seed: 'pf' + x.id, stock: x.status === 'CANCELLED' ? 'newsprint' : 'white', rot: i % 2 ? 3 : -3, sx: 3, sy: 4,
@@ -1355,6 +1403,20 @@
         thumb ? h('div', { class: 'cb-clip-flyer', aria: { hidden: 'true' } }, thumb) : null
       ]);
     }
+    /* where the next touring band comes from (round 4, G4): they write to you. A request waiting on the phone is named with a way to it; with none
+       waiting, the page says so. Requests arrive at the start of a week (Requests.weekly), so nothing here promises a day. */
+    function touringHint(s) {
+      var q = null, b, d;
+      safe(function () { return SB.Requests.list(s, { status: ['NEW', 'REPLIED', 'NEGOTIATING'] }); }, []).forEach(function (id) {
+        var x = s.requests[id];
+        if (!x || x.kind === 'LOCAL_ASK' || !x.bandId || !s.bands[x.bandId] || !x.dates || !x.dates.length) return;
+        if (!q || (num(x.replyBy) && (!num(q.replyBy) || x.replyBy < q.replyBy))) q = x;
+      });
+      if (!q) return [h('p', { class: 'cb-typed cb-small', data: { fk: 'no-tour' }, text: T('shows', 'noTour') })];
+      b = s.bands[q.bandId].name; d = SB.time.fmt(q.dates[0], 'short');
+      return [h('p', { class: 'cb-typed cb-small', data: { fk: 'tour-waiting' }, text: T('shows', 'wrote', { band: b, d: d }) }),
+              D.act(T('shows', 'openPhone'), T('shows', 'openPhoneL', { band: b }), 'tour-phone', function () { SB.UI.go('inbox', { requestId: q.id }); }, { size: 13 })];
+    }
     function friOnOrAfter(d) { return d + ((4 - SB.time.dow(d)) + 7) % 7; }   // dow 0 is Monday, 4 Friday
     /* this Fri / this Sat / next Fri / next Sat: one press each (fix-list 4.3) */
     function quickDays(tomorrow) {
@@ -1362,18 +1424,22 @@
       return [{ k: 'thisFri', day: f }, { k: 'thisSat', day: sat }, { k: 'nextFri', day: f + 7 }, { k: 'nextSat', day: sat + 7 }];
     }
     function blank(s, tomorrow) {
-      var w = 230, ht = 380, out = D.clipboard(w, ht, 'blank', { paper: 'bone' });   // taller since 4.3 put the weekend-night tabs on it
+      var w = 230, ht = 440, out = D.clipboard(w, ht, 'blank', { paper: 'bone' }), day2 = ownDay + 1;   // taller since 4.3 put the weekend-night tabs on it
       out += D.marker(T('shows', 'blank'), w / 2, 70, 22, { anchor: 'middle', seed: 'blank' });
       out += '<g transform="translate(68 88)">' + datePage(ownDay, 96) + '</g>';
-      function move(d) { ownPicked = true; ownDay = Math.max(tomorrow, Math.min(tomorrow + 83, ownDay + d)); if (ownDay2 === ownDay) ownDay2 = null; render(); }
-      /* a local show starts here (spec 15 section 0): a night or two, then the phone's room list to ask about them */
-      function quick(day) {
-        if (!ownPicked) { ownPicked = true; ownDay = day; ownDay2 = null; }
-        else if (day === ownDay) { if (ownDay2 != null) { ownDay = ownDay2; ownDay2 = null; } }
-        else if (day === ownDay2) ownDay2 = null;
-        else ownDay2 = day;
-        render();
+      function mdUp(d) { return SB.time.fmt(d, 'md').toUpperCase(); }
+      /* the arrows pick the night on the page; a second night, when the toggle is on, stays the night after it */
+      function move(d) { ownPicked = true; ownDay = Math.max(tomorrow, Math.min(tomorrow + 83, ownDay + d)); if (ownDay2 != null) ownDay2 = ownDay + 1; render(); }
+      /* a local show starts here (spec 15 section 0): the night, then the phone's room list to ask about them. One press: the show is made (or the
+         draft for that night is picked up again) and the phone opens on its rooms. Round 4 (Q2 part 4, G10): the date chips do this on the spot. */
+      function startOn(days) {
+        var day = days[0], dup = null, k, o, r;
+        for (k in (st().shows || {})) { o = st().shows[k]; if (!o.requestId && !o.roomId && o.day === day && o.status === 'DRAFT') { dup = o; break; } }
+        if (dup) { SB.UI.go('inbox', { rooms: dup.id, days: days }); return; }
+        r = act(function (x) { return SB.Shows.create(x, { own: true, day: day, tags: [], benefitFor: null }); });
+        if (r && r.ok !== false && r.showId) SB.UI.go('inbox', { rooms: r.showId, days: days });
       }
+      function also() { ownPicked = true; ownDay2 = ownDay2 != null ? null : ownDay + 1; render(); }
       var days = [ownDay].concat(ownDay2 != null ? [ownDay2] : []).sort(function (a, b) { return a - b; });
       return h('div', { class: 'cb-clipwrap cb-blank' }, [
         D.art(out, w, ht),
@@ -1381,18 +1447,13 @@
           D.tabs({ label: SB.time.fmt(ownDay, 'short'), items: [
             { text: '<', label: T('shows', 'earlier'), fk: 'own-prev', onClick: function () { move(-1); } },
             { text: '>', label: T('shows', 'later'), fk: 'own-next', onClick: function () { move(1); } }] }),
+          /* the four weekend nights: each starts the show for that night at once */
           D.tabs({ label: T('shows', 'quick'), items: quickDays(tomorrow).map(function (q) {
-            return { text: T('shows', 'q.' + q.k), label: T('shows', 'q.' + q.k) + ': ' + SB.time.fmt(q.day, 'short'), fk: 'own-' + q.k, on: ownDay === q.day || ownDay2 === q.day,
-                     onClick: function () { quick(q.day); } };
+            return { text: T('shows', 'q.' + q.k) + ' · ' + mdUp(q.day), label: T('shows', 'quickL', { d: SB.time.fmt(q.day, 'short') }), fk: 'own-' + q.k, onClick: function () { startOn([q.day]); } };
           }) }),
-          ownDay2 != null ? h('p', { class: 'cb-typed cb-small', text: T('shows', 'alsoAsk', { d: SB.time.fmt(ownDay2, 'short') }) }) : null,
-          D.act(T('shows', 'startShow'), T('shows', 'startShowL', { d: days.map(function (d) { return SB.time.fmt(d, 'short'); }).join(T('shows', 'or')) }), 'own-go', function () {
-            var day = days[0], dup = null, k, o, r;
-            for (k in (st().shows || {})) { o = st().shows[k]; if (!o.requestId && !o.roomId && o.day === day && o.status === 'DRAFT') { dup = o; break; } }
-            if (dup) { SB.UI.go('inbox', { rooms: dup.id, days: days }); return; }
-            r = act(function (x) { return SB.Shows.create(x, { own: true, day: day, tags: [], benefitFor: null }); });
-            if (r && r.ok !== false && r.showId) SB.UI.go('inbox', { rooms: r.showId, days: days });
-          }, { size: 14, tut: 'start-show' })
+          D.tickThing({ on: ownDay2 != null, text: T('shows', 'also', { d: SB.time.fmt(day2, 'dow3').toUpperCase() }), size: 18, fk: 'own-also',
+                        label: ownDay2 != null ? T('shows', 'alsoOnL', { d: SB.time.fmt(day2, 'short') }) : T('shows', 'alsoL', { d: SB.time.fmt(day2, 'short') }), onClick: also }),
+          D.act(T('shows', 'startShowFor', { d: mdUp(ownDay) }), T('shows', 'startShowL', { d: days.map(function (d) { return SB.time.fmt(d, 'short'); }).join(T('shows', 'or')) }), 'own-go', function () { startOn(days); }, { size: 13, tut: 'start-show' })
         ])
       ]);
     }
@@ -1495,11 +1556,24 @@
    * throws. A played or cancelled show is the night's record instead. */
   var STAGES = ['VET', 'ROOM', 'TOLD', 'BILL', 'ASKS', 'FLYER', 'WORD', 'NIGHT'], MAX_BILL = 4, GK = ['KIDS', 'MIDDLE', 'OLD'];
   function FS(key, ctx) { return T('spread', key, ctx); }
-  function short(t, max) { t = String(t || ''); return t.length > max ? t.slice(0, max - 2).replace(/\s+$/, '') + '..' : t; }
+  /* the bill page's cause lines (round 4, Q6): a change of fewer than this many people is "no real change"; a band whose crowd is at
+   * least NEW_SHARE new to the bill "brings their own"; one that overlaps another band's crowd by at least SHARED_SHARE "shares" it; a
+   * pair whose sound fit is under PAIR_HURTS does not pull the same people. All 'move to config'. */
+  var BILL_SMALL = 3, NEW_SHARE = 0.55, SHARED_SHARE = 0.75, PAIR_HURTS = 0.36;
+  function BW(key, ctx) { return SB.text.label('notebook.billWhy.' + key, ctx); }
+  /* a long name cut at a word, never in the middle of one ("DAD LEARNED TO T.."): the whole name wraps up to `max` letters, then whole words and a dot dot */
+  function shortWords(t, max) {
+    var w, out = '', i;
+    t = String(t || '');
+    if (t.length <= max) return t;
+    w = t.split(/\s+/);
+    for (i = 0; i < w.length; i++) { if ((out ? out + ' ' + w[i] : w[i]).length > max - 2) break; out = out ? out + ' ' + w[i] : w[i]; }
+    return (out || t.slice(0, max - 2)) + '..';
+  }
 
   function mountShow(root, params) {
     var showId = params && params.showId, row0 = params && params.row && params.row !== 'bill' ? String(params.row) : null,
-        ui = { noTime: null, editPrice: false, deal: null, effort: null, genre: '', crowd: '', sort: 'pull', details: !!row0, focus: null },
+        ui = { noTime: null, bwhy: null, editPrice: false, deal: null, effort: null, genre: '', crowd: '', sort: 'pull', details: !!row0, focus: null },
         sel = row0,                                                    // the detail row whose picker is open (THE DETAILS)
         cur = [],                                                      // the bill as last drawn: what a drop or an arrow works on
         selDay = null, tonightV = null, canMsg = null, confirmedLock = false, firstDraw = true, lastStat = null, mode = 'show';
@@ -1619,6 +1693,83 @@
     function slotKey(bill, e) { var i = bill.indexOf(e), n = bill.length; return n < 2 ? 'CLOSE' : (i === 0 ? 'OPEN' : (i === n - 1 ? 'CLOSE' : 'MIDDLE')); }
     function slotKeyAt(i, n) { return n < 2 ? 'CLOSE' : (i === 0 ? 'OPEN' : (i === n - 1 ? 'CLOSE' : 'MIDDLE')); }
 
+    /* ---------------- why the guess moved (round 4, Q6) ---------------- */
+    /* the bands counted in the guess for state x: the bill as drawn, minus bands that said no or pulled out */
+    function liveNow(x) {
+      var v = safe(function () { return SB.Shows.view(x, showId); }, null);
+      return v ? liveIds(safe(function () { return billNow(x, v); }, []) || []) : [];
+    }
+    function midOf(g) { return Math.round((g.lo + g.hi) / 2); }
+    function signed(d) { return (d > 0 ? '+' : (d < 0 ? '-' : '')) + Math.abs(d); }
+    /* how much of band `id`'s crowd the other bands do not already reach, and which one it overlaps most: from the public crowd on the
+       roster stickers (what the player can know), only when both sides are known; null when the page cannot tell */
+    function crowdOf(x, id, others) {
+      var rows = safe(function () { return SB.Card.roster(x, showId, {}); }, []) || [], by = {}, me, miss = [1, 1, 1], tot = 0, fresh = 0, best = null, bestN = -1, any = false;
+      rows.forEach(function (r) { by[r.id] = r; });
+      me = by[id];
+      if (!me || !me.crowdKnown) return null;
+      others.forEach(function (o) {
+        var r = by[o], g, sh = 0;
+        if (!r || !r.crowdKnown) return;
+        any = true;
+        for (g = 0; g < 3; g++) { miss[g] *= 1 - Math.max(0, Math.min(1, r.crowd[g])); sh += Math.min(me.crowd[g], r.crowd[g]); }
+        if (sh > bestN) { bestN = sh; best = o; }
+      });
+      if (!any) return null;
+      me.crowd.forEach(function (c, g) { tot += c; fresh += c * miss[g]; });
+      if (!(tot > 0)) return null;
+      return { fresh: fresh / tot, other: best, shared: bestN / tot };
+    }
+    /* the one line under the new guess: the change at the middle of the range and the cause the page's own numbers back, or just the change.
+       ids0/g0 are the bands and guess from before, ids1/g1 from after. -> { key, text } or null */
+    function billWhy(x, ids0, g0, ids1, g1) {
+      var added = ids1.filter(function (i) { return ids0.indexOf(i) < 0; }), gone = ids0.filter(function (i) { return ids1.indexOf(i) < 0; }),
+          d, band, other, small, c, worst, name, key = ids1.join('|'), room, ctx;
+      if (!g0 || !g1 || !x.bands) return null;
+      d = midOf(g1) - midOf(g0); small = Math.abs(d) < BILL_SMALL;
+      name = function (id) { return x.bands[id] ? bandWord(x.bands[id].name) : ''; };
+      room = x.rooms && x.shows[showId] && x.rooms[x.shows[showId].roomId] ? x.rooms[x.shows[showId].roomId].name : '';
+      ctx = { d: signed(d), n: Math.abs(d) };
+      if (added.length === 1 && !gone.length) {
+        band = added[0]; ctx.band = name(band);
+        if (small) return { key: key, text: BW(g0.over && g1.over ? 'onFull' : 'onSmall', Object.assign({ room: room }, ctx)) };
+        if (g1.over && !g0.over) return { key: key, text: BW('over', Object.assign({ room: room }, ctx)) };
+        c = d > 0 ? crowdOf(x, band, ids1.filter(function (i) { return i !== band; })) : null;
+        if (c && c.fresh >= NEW_SHARE) return { key: key, text: BW('newCrowd', ctx) };
+        if (c && c.other && c.shared >= SHARED_SHARE) return { key: key, text: BW('shared', Object.assign({ other: name(c.other) }, ctx)) };
+        if (d < 0) {
+          worst = null;
+          ids1.forEach(function (i) {
+            var p = i === band ? null : safe(function () { return SB.Card.pair(x, band, i); }, null);
+            if (p && (p.clash || p.fit < PAIR_HURTS) && (!worst || p.fit < worst.fit)) worst = { id: i, fit: p.fit };
+          });
+          if (worst) return { key: key, text: BW('mixHurts', Object.assign({ other: name(worst.id) }, ctx)) };
+        }
+        return { key: key, text: BW('plain', ctx) };
+      }
+      if (gone.length === 1 && !added.length) {
+        ctx.band = name(gone[0]);
+        return { key: key, text: small ? BW(g0.over && g1.over ? 'offFull' : 'offSmall', Object.assign({ room: room }, ctx)) : BW('off', ctx) };
+      }
+      if (!added.length && !gone.length) {
+        if (ids0.join('|') === key) return null;
+        return { key: key, text: small ? BW('orderSmall', ctx) : BW('order', ctx) };
+      }
+      ctx.band = name(added[0] || gone[0]);
+      return { key: key, text: small ? BW('orderSmall', ctx) : BW('plain', ctx) };
+    }
+    /* act() for a press that puts a band on the draft or takes one off: the guess from before is kept, and the line saying why it moved
+       is made against the guess from after. It stays until the draft changes again (no timer). */
+    function actBill(f) {
+      return act(function (x) {
+        var ids0 = liveNow(x), g0 = ids0.length ? guessOf(x, ids0) : null, r = f(x), ids1, g1;
+        if (r && r.ok === false) return r;
+        ids1 = liveNow(x); g1 = ids1.length ? guessOf(x, ids1) : null;
+        ui.bwhy = safe(function () { return billWhy(x, ids0, g0, ids1, g1); }, null);
+        return r;
+      });
+    }
+
     /* drafting costs no time: SB.Card.setDraft writes show.bill.draft; bands that said yes keep the same running order */
     function writeDraft(ids, o) {
       var s = st(), show = s && s.shows ? s.shows[showId] : null, conf, want, moved;
@@ -1628,7 +1779,7 @@
       conf.forEach(function (id) { if (want.indexOf(id) < 0) want.push(id); });
       moved = want.join('|') !== conf.join('|');
       function go() {
-        var r = act(function (x) {
+        var r = actBill(function (x) {
           var r1 = SB.Card.setDraft(x, showId, { order: ids }), r2;
           if (r1 && r1.ok === false) return r1;
           if (moved && SB.Shows.setBill) { r2 = SB.Shows.setBill(x, showId, { order: want }); if (r2 && r2.ok === false) return r2; }
@@ -1674,12 +1825,12 @@
       if (!e || e.touring) return;
       if (e.confirmed) {
         confirmCard(FS('offSure', { band: e.band.name }), FS('offYes'), FS('offNo'), function () {
-          act(function (x) { var r = SB.Shows.dropBand(x, showId, e.id, 'PLAYER'); if (r && r.ok === false) return r; SB.Card.setDraft(x, showId, { order: ids }); return r; });
+          actBill(function (x) { var r = SB.Shows.dropBand(x, showId, e.id, 'PLAYER'); if (r && r.ok === false) return r; SB.Card.setDraft(x, showId, { order: ids }); return r; });
         });
         return;
       }
       if (a && OPEN_ASK[a.status] && SB.Mail && SB.Mail.withdraw) {
-        act(function (x) { var r = SB.Mail.withdraw(x, a.id); if (r && r.ok === false) return r; return SB.Card.setDraft(x, showId, { order: ids }); });
+        actBill(function (x) { var r = SB.Mail.withdraw(x, a.id); if (r && r.ok === false) return r; return SB.Card.setDraft(x, showId, { order: ids }); });
         if (o && o.focus) focusOn(o.focus);
         return;
       }
@@ -1780,7 +1931,7 @@
       put('NIGHT', days <= 0 ? 'TODO' : 'NOT', '', days > 0 ? T('card', days === 1 ? 'inDay' : 'inDays', { n: days }) : T('card', 'tonight'));
       return STAGES.map(function (k) { return out[k]; });
     }
-    function stampText(sg) { return sg.st === 'WAIT' ? (sg.who ? FS('st.WAIT', { name: short(sg.who, 16).toUpperCase() }) : FS('st.WAIT0')) : FS('st.' + sg.st); }
+    function stampText(sg) { return sg.st === 'WAIT' ? (sg.who ? FS('st.WAIT', { name: shortWords(sg.who, 30).toUpperCase() }) : FS('st.WAIT0')) : FS('st.' + sg.st); }
     /* the strip shows the six parts of a show (user 2026-11-28: touring band > venue > locals > flyer > word out > show);
      * each part stamps from the steps inside it: looking into the band and telling them it's on are the touring band,
      * the bill and the asks are the locals */
@@ -1811,15 +1962,32 @@
       }));
     }
 
+    /* what you owe if nobody comes: the notebook's own number (Forecast.owe, promised parts only), the same one the phone prints */
+    function oweNow(s, ex) {
+      var o = safe(function () { return SB.Forecast.owe(s, showId); }, null);
+      return o && num(o.promised) ? o.promised : (ex && num(ex.total) ? ex.total : 0);
+    }
+    /* the evening is shut: the strip's own reason (the week is done, a message needs an answer first...) and how far off this show is.
+     * Never the bare "this evening is over", which read as "your show is gone". Once the night is called it is the page's own line. */
+    function closedText(s, show) {
+      var tn = tonightV, x, t, n;
+      if (!tn || tn.called) return T('card', 'nx.nothing');
+      x = safe(function () { return SB.UI.story.closedLine(tn, s); }, null);
+      t = x && x.t ? x.t : T('card', 'nx.nothing');
+      if (tn.stop === 'SHOW_NIGHT' || tn.stop === 'SETTLE' || (x && x.showSaid)) return t;     // those lines already speak about the show
+      n = daysTo(s, show.day);
+      if (n <= 0) return t + ' ' + T('card', 'nx.showToday');
+      return t + ' ' + (n === 1 ? T('card', 'nx.showTomorrow', { dow: SB.time.fmt(show.day, 'dow') }) : T('card', 'nx.showIn', { dow: SB.time.fmt(show.day, 'dow'), n: n }));
+    }
     /* ---------------- NEXT: the one thing to do now, with its one button ---------------- */
     function nextOf(s, v, bill, stages) {
-      var by = {}, show = v.show, tour = tourIdOf(s, show), tb = tour ? s.bands[tour] : null, q = reqOf(s, show), names = [], ri, e, tr, vs, sa, i,
+      var by = {}, show = v.show, tour = tourIdOf(s, show), tb = tour ? s.bands[tour] : null, q = reqOf(s, show), names = [], ri, e, tr, vs, sa, i, ws, due,
           N = function (k, c) { return FS('nx.' + k, c); }, booked = show.status === 'CONFIRMED' || !!show.roomId, asks = asksFor(s, showId);
       stages.forEach(function (sg) { by[sg.key] = sg; });
       function night(t) { return { text: t, night: true }; }
       function phone(t, p) { return { text: t, btn: { text: FS('go.phone'), label: FS('goL.phone'), fn: function () { SB.UI.go('inbox', p || {}); } } }; }
       function thread() { return q && q.messageId ? { messageId: q.messageId } : {}; }
-      if (tonightV && !tonightV.open) return night(T('card', tonightV.called ? 'nx.nothing' : 'nx.notOpen'));
+      if (tonightV && !tonightV.open) return night(closedText(s, show));
       if (daysTo(s, show.day) <= 0) return night(T('card', 'nx.showNight'));
       if (by.VET && by.VET.st === 'TODO' && tb) return phone(N('vet', { band: bandWord(tb.name) }), thread());
       if (by.ROOM && by.ROOM.st === 'TODO' && (!by.VET || by.VET.st === 'DONE')) {
@@ -1859,13 +2027,20 @@
         else return { text: N('sound'), btn: { text: FS('go.crew'), label: FS('goL.crew'), fn: function () { sel = 'sound'; focusOn('details'); } } };
       }
       if (show.status === 'CONFIRMED' && show.crew && !show.crew.floor) return { text: N('door'), btn: { text: FS('go.doorMe'), label: T('show', 'youWork'), fn: function () { act(function (x) { return SB.Shows.setCrew(x, showId, 'floor', 'player'); }); } } };
-      if (by.FLYER && by.FLYER.st === 'TODO') return { text: N('flyer'), btn: { text: FS('go.mat'), label: FS('goL.mat'), fn: function () { SB.UI.go('flyerdesk', { showId: showId }); } } };
+      if (by.FLYER && by.FLYER.st === 'TODO' && !matWhy(s, show)) return { text: N('flyer'), btn: { text: FS('go.mat'), label: FS('goL.mat'), fn: function () { SB.UI.go('flyerdesk', { showId: showId }); } } };
       if (by.WORD && by.WORD.st === 'TODO') return { text: N('word'), btn: { text: FS('go.todo'), label: FS('goL.todo'), fn: openTodo } };
       if (by.VET && by.VET.st === 'WAIT' && tb) return night(N('vetWait', { band: bandWord(tb.name) }));
       stages.forEach(function (sg) { if (sg.st === 'WAIT' && sg.who && sg.key !== 'VET' && names.indexOf(sg.who) < 0) names.push(sg.who); });
       bill.forEach(function (x) { if (x.state === 'WAIT' && names.indexOf(x.band.name) < 0) names.push(x.band.name); });
       names = names.filter(Boolean);
-      if (names.length) return night(N('waiting', { names: names.slice(0, 3).join(', ') }));
+      if (names.length) {
+        /* the promise is true (round 4, Q1): a band that can be called from its row is named as such; otherwise the last day an answer can come */
+        ws = bill.filter(function (x) { return x.state === 'WAIT' && x.ask && !x.band.isPlayer; }).map(function (x) { return waitOf(s, x.ask); });
+        due = ws.reduce(function (m, w) { return num(w.dueDay) && (m === null || w.dueDay > m) ? w.dueDay : m; }, null);
+        if (ws.some(function (w) { return w.canCall; })) return night(N('waiting', { names: names.slice(0, 3).join(', ') }));
+        if (due !== null) return night(N('waitingDue', { names: names.slice(0, 3).join(', '), due: dueWord(s, due) }));
+        return night(N('waitingPlain', { names: names.slice(0, 3).join(', ') }));
+      }
       i = safe(function () { return SB.Mail.needsYou(s).length; }, 0);
       return night(i ? T('card', 'nx.nothingPhone', { n: i }) : T('card', 'nx.nothing'));
     }
@@ -1893,9 +2068,14 @@
         if (ui.crowd && GK.indexOf(ui.crowd) >= 0 && !((r.crowd || [])[GK.indexOf(ui.crowd)] >= 0.6)) return false;
         return true;
       });
+      if (ui.freeFirst) {
+        var day = v.show.day, freeNow = function (r) { return !!safe(function () { return SB.Bands.isFree(s, r.id, day); }, true); };
+        rows = rows.filter(freeNow).concat(rows.filter(function (r) { return !freeNow(r); }));
+      }
       return [
         h('h2', { class: 'fs-head', aria: { label: FS('roster') } }, D.word(FS('roster'), 22)),
         h('p', { class: 'cb-typed cb-small fs-note', text: FS('rosterHint') }),
+        ui.freeFirst ? h('p', { class: 'cb-typed cb-small fs-note fs-freefirst', role: 'status', text: FS('freeFirst') }) : null,
         all.length ? h('div', { class: 'fs-filters' }, [
           genres.length > 1 ? D.tabs({ label: FS('genres'), size: 11, items: [{ text: FS('allGenres'), label: FS('allGenres'), on: !ui.genre, fk: 'g-all', onClick: function () { ui.genre = ''; render(); } }].concat(genres.sort().map(function (g) {
             var nm = word('genre.' + g + '.name', g);
@@ -1905,7 +2085,7 @@
             return { text: FS('crowdChip.' + g), label: FS('crowdL', { g: FS('crowdWord.' + g) }), on: ui.crowd === g, fk: 'c-' + g, onClick: function () { ui.crowd = ui.crowd === g ? '' : g; render(); } };
           })) }),
           D.tabs({ label: FS('sort'), size: 11, items: ['pull', 'name'].map(function (k) {
-            return { text: FS('sortBy.' + k), label: FS('sortL', { by: FS('sortBy.' + k).toLowerCase() }), on: ui.sort === k, fk: 'sort-' + k, onClick: function () { ui.sort = k; render(); } };
+            return { text: FS('sortBy.' + k), label: FS('sortL', { by: FS('sortBy.' + k).toLowerCase() }), on: ui.sort === k, fk: 'sort-' + k, onClick: function () { ui.sort = k; ui.freeFirst = false; render(); } };
           }) })
         ]) : null,
         !all.length ? h('p', { class: 'cb-typed fs-empty', text: FS('rosterNone') }) : (!rows.length ? h('p', { class: 'cb-typed fs-empty', text: FS('rosterNoFit') }) : null),
@@ -1922,12 +2102,43 @@
       var who = GK.filter(function (g, k) { return ((r.crowd || [])[k] || 0) >= 0.6; }).map(function (g) { return FS('crowdWord.' + g); });
       return FS(r.crowdKnown ? 'crowdSay' : 'crowdGuess', { who: who.length ? who.join(', ') : FS('crowdMixed') });
     }
+    /* the slot a band would be asked for: where they sit on the bill now, else where pressing them would put them (pressOn) */
+    function slotFor(id) {
+      var e = cur.filter(function (x) { return x.id === id; })[0], live = liveIds(cur), n, locals, hasTour, idx;
+      if (e) return slotKey(cur, e);
+      n = live.length + 1; hasTour = cur.some(function (x) { return x.touring && live.indexOf(x.id) >= 0; });
+      locals = live.length - (hasTour ? 1 : 0);
+      idx = hasTour && n < 3 ? locals : n - 1;
+      return slotKeyAt(idx, n);
+    }
+    /* the roster's word for how an ask would go, and the one or two real reasons under it (SB.Bands.yesWords). The number is never shown. */
+    function yesOf(s, id) { return SB.Bands && SB.Bands.yesWords ? safe(function () { return SB.Bands.yesWords(s, id, showId, slotFor(id)); }, null) : null; }
+    function yesLines(w) { return w && w.k && SB.text.has('ui.bill.yesWord.' + w.k) ? { word: T('bill', 'yesWord.' + w.k), why: (w.why || []).slice(0, 2).map(function (x) { return x && x.text; }).filter(Boolean) } : null; }
+    function yesEl(w, cls) {
+      var y = yesLines(w);
+      if (!y) return null;
+      return h('span', { class: 'fs-yes ' + (cls || '') + ' is-' + String(w.k).toLowerCase() }, [
+        h('span', { class: 'fs-yesword', text: y.word }),
+        y.why.length ? h('span', { class: 'fs-yeswhy' }, y.why.map(function (t, i) { return h('span', { class: 'fs-yesline' + (w.why[i] && w.why[i].dir > 0 ? ' is-help' : ''), text: t }); })) : null
+      ]);
+    }
+    /* the roster's reasons without the short-notice one, when the row says it on a line of its own */
+    function sansShort(w, sn) {
+      return w && sn && w.why ? { k: w.k, yes: w.yes, why: w.why.filter(function (x) { return !x || x.k !== 'SHORT_NOTICE'; }) } : w;
+    }
+    function yesSay(w) { var y = yesLines(w); return y ? [y.word].concat(y.why).join(' ') : ''; }
+    /* an ask that went out and was not answered in the time a band takes: taking it back costs nothing */
+    function overdueOf(s, a) { return !!a && a.status === 'SENT' && safe(function () { return !!(SB.Mail.waiting(s).filter(function (x) { return x.id === a.id; })[0] || {}).overdue; }, false); }
+    /* ASK ANOTHER BAND: off the bill, and the roster opens with the bands free that night first */
+    function askOther(e) { ui.freeFirst = true; fillSlot(e); }
+
     /* one band on the roster: a sticker that drags onto the bill (or is pressed into the next open slot), then the
        half-hour check that vetting still wants, under it */
     function sticker(s, r, i, onIds, beefs) {
       var on = onIds.indexOf(r.id) >= 0, vs = r.vetted ? null : vetOf(s, r.id), pay = r.own ? payWords({ pay: 'FREE' }) : payWords(r.ask), stage = r.trust && r.trust.stage ? word('stage.' + r.trust.stage, lower(r.trust.stage)) : '',
           bf = beefs.filter(function (b) { return (b.a === r.id && onIds.indexOf(b.b) >= 0) || (b.b === r.id && onIds.indexOf(b.a) >= 0); })[0], other = bf ? nameOf(s, bf.a === r.id ? bf.b : bf.a) : '',
-          g = word('genre.' + r.genre + '.name', r.genre) + (r.genre2 ? ' / ' + word('genre.' + r.genre2 + '.name', r.genre2) : ''), marks = [], says = [], el, flag = vetOf(s, r.id);
+          g = word('genre.' + r.genre + '.name', r.genre) + (r.genre2 ? ' / ' + word('genre.' + r.genre2 + '.name', r.genre2) : ''), marks = [], says = [], el, flag = vetOf(s, r.id),
+          yw = on || r.own ? null : yesOf(s, r.id);
       if (r.acoustic) { marks.push(FS('acoustic')); says.push(FS('acousticL')); }
       if (r.promised) { marks.push(FS('promised')); says.push(FS('promisedL', { n: Math.max(0, (r.promiseBy || 0) - s.clock.day) })); }
       if (!r.vetted) { marks.push(FS('notVetted')); says.push(FS('notVettedL')); }
@@ -1938,8 +2149,8 @@
       if (flag && flag.flag) marks.push(FS('vetFlag'));
       el = h('button', { type: 'button', class: 'fs-stk pz-hl' + (on ? ' is-on' : '') + (i % 3 === 1 ? ' is-tilt1' : (i % 3 === 2 ? ' is-tilt2' : '')), disabled: on,
                          aria: { label: [r.name, g, crowdSay(r), r.pull ? FS('pullsL', { n: r.pull.text }) : FS('pullsNoneL'), FS('asksL', { pay: pay.long }),
-                                         r.upfront > 0 ? FS('upfrontL', { n: money(r.upfront) }) : '', stage ? FS('withYou', { stage: stage }) : ''].concat(says).concat([on ? FS('onBillL') : FS('putL')]).filter(Boolean).join(' ').replace(/\.\s*\./g, '.') },
-                         data: { fk: 'stk-' + r.id, tut: 'roster-band', 'tut-ref': r.id }, on: { click: function () { if (!on) pressOn(s, r.id); } } }, [
+                                         r.upfront > 0 ? FS('upfrontL', { n: money(r.upfront) }) : '', stage ? FS('withYou', { stage: stage }) : '', yesSay(yw)].concat(says).concat([on ? FS('onBillL') : FS('putL')]).filter(Boolean).join(' ').replace(/\.\s*\./g, '.') },
+                         data: { fk: 'stk-' + r.id, tut: 'roster-band', 'tut-ref': r.id }, on: { click: function () { if (!on) { ui.freeFirst = false; pressOn(s, r.id); } } } }, [
         h('span', { class: 'fs-stk-name', text: r.name }),
         h('span', { class: 'fs-stk-genre', text: String(g).toUpperCase() }),
         crowdBars(r),
@@ -1948,6 +2159,7 @@
           h('span', { class: 'fs-stk-ask', text: FS('asks', { pay: pay.short }) + (r.upfront > 0 ? ', ' + FS('upfront', { n: money(r.upfront) }) : '') }),
           stage ? h('span', { class: 'fs-stk-with', text: stage }) : null
         ]),
+        yesEl(yw, 'fs-stk-yes'),
         marks.length ? h('span', { class: 'fs-stk-marks' }, marks.map(function (m) { return h('span', { class: 'fs-mark' + (m === FS('notVetted') || m === FS('vetFlag') || m === FS('playing') || (bf && m.indexOf(String(other).toUpperCase()) >= 0) ? ' is-hot' : ''), text: m }); })) : null,
         on ? h('span', { class: 'fs-stk-on', text: FS('onBill') }) : null
       ]);
@@ -1957,7 +2169,9 @@
 
     /* ---------------- right page: THE BILL ---------------- */
     function arrowSvg(up) { return '<path d="' + (up ? 'M11 3L19 15H3Z' : 'M11 15L19 3H3Z') + '" fill="' + D.TONER + '" stroke="' + D.TONER + '" stroke-width="1.6" stroke-linejoin="round"/>'; }
-    function stateWord(e) { return FS('state.' + e.state, { name: short(String(e.band.name || '').toUpperCase(), 18) }); }
+    /* a no that was a silence which ran out (mail.js writes answer.why NO_ANSWER) */
+    function noAnswerOf(a) { return !!(a && a.answer && a.answer.why === 'NO_ANSWER'); }
+    function stateWord(e) { if (e.state === 'NO' && noAnswerOf(e.ask)) return FS('noAnswer'); return FS('state.' + e.state, { name: shortWords(String(e.band.name || '').toUpperCase(), 30) }); }
     function billPiece(s, v, bill) {
       var n = bill.length >= 3 ? Math.max(MAX_BILL, bill.length) : 3, locked = !!(v.show.bill && v.show.bill.locked), slots = [], i, bands = liveIds(bill).map(function (id) { return s.bands[id]; }).filter(Boolean);
       for (i = 0; i < n; i++) slots.push(slotEl(s, v, bill, i, locked));
@@ -1975,7 +2189,9 @@
       if (!e) {
         return h('li', { class: 'fs-slot is-empty', data: { drop: 'slot:' + i, tut: 'bill-slot', 'tut-ref': String(i) } }, [
           h('span', { class: 'fs-slothead', aria: { hidden: 'true' }, text: FS('slot', { n: i + 1 }) }),
-          h('button', { type: 'button', class: 'fs-slotempty pz-hl', data: { fk: 'slot-' + i }, aria: { label: FS('slotEmptyL', { n: i + 1 }) }, text: FS('slotEmpty'), on: { click: function () { focusOn('roster'); } } })
+          h('button', { type: 'button', class: 'fs-slotempty pz-hl' + (i === 3 ? ' is-optional' : ''), data: { fk: 'slot-' + i },
+                        aria: { label: i === 3 ? FS('slot4L') : (i === 2 && n === 2 ? FS('slot3L') : FS('slotEmptyL', { n: i + 1 })) },
+                        text: i === 3 ? FS('slot4') : FS('slotEmpty'), on: { click: function () { focusOn('roster'); } } })
         ]);
       }
       if (num(e.start)) time = FS('onAt', { t: SB.time.clock(e.start) });
@@ -2008,60 +2224,180 @@
     }
     function mathOf(s, v, ids) {
       var sh = v.show, key = JSON.stringify([ids, s.clock.day, sh.door, sh.roomId, sh.status, ((sh.bill && sh.bill.slots) || []).map(function (x) { return x.bandId + (x.solo ? '*' : ''); }),
-                                             sh.promo && sh.promo.flyer ? 1 : 0, sh.flyer && sh.flyer.info ? sh.flyer.info : null, s.notebook && s.notebook.beefs ? s.notebook.beefs.length : 0]);
+                                             sh.promo || 0, sh.crew || 0, sh.flyer && sh.flyer.info ? sh.flyer.info : null, s.notebook && s.notebook.beefs ? s.notebook.beefs.length : 0]);
       if (ui.mathKey !== key) {
         ui.mathKey = key;
         ui.fx = ids.length && SB.Card && SB.Card.factors ? safe(function () { return quietText(s, function () { return SB.Card.factors(s, showId, { bill: ids }); }); }, null) : null;
-        ui.night = ids.length && sh.roomId && SB.Forecast && SB.Forecast.what ? safe(function () {
-          return quietText(s, function () { var w = SB.Forecast.what(s, showId, { bill: ids }), c = w && w.call; return c && num(c.lo) && num(c.hi) ? { lo: c.lo, hi: c.hi } : null; });
-        }, null) : null;
+        /* the one crowd guess: the same call the toast reads, over the same bill */
+        ui.gs = ids.length && sh.roomId ? guessOf(s, ids) : null;
+        ui.night = ui.gs ? { lo: ui.gs.lo, hi: ui.gs.hi } : null;
       }
-      return { fx: ui.fx, night: ui.night };
+      return { fx: ui.fx, night: ui.night, gs: ui.gs };
     }
-    function bigOf(f) {
+    /* SB.Forecast.guess over these band ids, or null when it cannot say (no room yet) */
+    function guessOf(s, ids) {
+      return safe(function () {
+        var g = quietText(s, function () { return SB.Forecast.guess(s, showId, { bill: ids }); });
+        return g && num(g.lo) && num(g.hi) && s.shows[showId].roomId ? g : null;
+      }, null);
+    }
+    /* a multiplier said in people, from the middle of the crowd guess: what it adds to (mul over 1) or takes off (under 1) that middle */
+    function peopleOf(mul, gs) {
+      var mid = gs ? (gs.lo + gs.hi) / 2 : 0;
+      if (!num(mul) || !(mid > 0) || !(mul > 0)) return null;
+      return Math.round(Math.abs(mid - mid / mul));
+    }
+    function bigOf(f, gs) {
+      var n, say;
       if (f.id === 'ORDER') return FS('order.' + (f.dir || 'FLAT'));
       if (f.id === 'UPFRONT') return f.amount > 0 ? money(f.amount) : FS('none');
       if (f.id === 'PROMISE') return f.bandId ? FS('kept') : FS('none');
-      return 'x' + (num(f.mul) ? f.mul.toFixed(2) : '1.00');
+      n = peopleOf(f.mul, gs);
+      if (n === null) return FS('dir.' + (f.dir || 'FLAT'));            // no crowd guess yet: helps, hurts, about even
+      if (n < BILL_SMALL) return FS('same');            // a change of one or two people is not news
+      say = FS(f.mul < 1 ? 'fewer' : 'more', { n: n });
+      return say;
+    }
+    function togetherLine(fx, gs) {
+      var n = fx && fx.shown ? peopleOf(fx.shown.headsMul, gs) : null;
+      if (n === null) return null;
+      return FS(n < BILL_SMALL ? 'togetherSame' : (fx.shown.headsMul < 1 ? 'togetherFewer' : 'togetherMore'), { n: n });
     }
     function dirSvg(d) {
       if (d === 'UP') return '<path d="M8 2L15 13H1Z" fill="' + D.TONER + '"/>';
       if (d === 'DOWN') return '<path d="M8 14L15 3H1Z" fill="' + D.TONER + '"/>';
       return '<path d="M2 8H14" stroke="' + D.TONER + '" stroke-width="2.4"/>';
     }
+    /* "A, B and C" */
+    function nameList(names) {
+      return names.length < 2 ? (names[0] || '') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+    }
+    /* what the crowd guess says under its number: which bands it counts, a line when it is over the room, the top reason when it is far under */
+    function guessNotes(s, gs, bill) {
+      var out = [], yes = {}, names, pending;
+      if (!gs) return out;
+      bill.forEach(function (e) { if (e.confirmed) yes[e.id] = true; });
+      names = (gs.bands || []).filter(function (id) { return s.bands && s.bands[id]; });
+      pending = names.some(function (id) { return !yes[id]; });
+      if (names.length) out.push(h('p', { class: 'cb-typed cb-small fs-guessnote', data: { fk: 'guess-counts' }, text: FS(pending ? 'guessCountIf' : 'guessCount', { names: nameList(names.map(function (id) { return bandWord(s.bands[id].name); })) }) }));
+      if (gs.over) out.push(h('p', { class: 'cb-typed cb-small fs-guessnote is-over', data: { fk: 'guess-over' }, text: FS('guessOver') }));
+      if (gs.under && gs.under.k && num(gs.under.n)) out.push(h('p', { class: 'cb-typed cb-small fs-guessnote is-under', data: { fk: 'guess-under' }, text: FS('guessUnder.' + gs.under.k, { n: gs.under.n }) }));
+      return out;
+    }
+    /* a line of what is owed, named for where it comes from: the room's own terms, or the meal promised to a touring band */
+    function partLabel(p) {
+      if (p.why === 'TERMS' && (p.cat === 'ROOM' || p.cat === 'SOUND' || p.cat === 'HOST')) return FS('oweTerms.' + p.cat);
+      if (p.cat === 'FOOD') return FS('oweMeal');
+      return String(p.label || '');
+    }
+    /* what the player owes, split: promised for sure, and what it would be if every drafted band says yes. A press on either lists the parts. */
+    function oweEls(s, ids) {
+      var ow = safe(function () { return SB.Forecast.owe(s, showId, { bill: ids }); }, null), out = [], parts, rows;
+      if (!ow) return out;
+      function line(k, text, fk) {
+        return h('button', { type: 'button', class: 'cb-link pz-hl cb-typed fs-owebtn' + (ui.owe === k ? ' is-on' : ''), data: { fk: fk }, aria: { expanded: ui.owe === k ? 'true' : 'false', label: text + ' ' + FS('oweL') }, text: text,
+                             on: { click: function () { ui.owe = ui.owe === k ? null : k; render(); } } });
+      }
+      if (ow.promised > 0) out.push(line('now', FS('owed', { n: money(ow.promised) }), 'owe'));
+      if (ow.ifAll > ow.promised) out.push(line('all', FS('owedAll', { n: money(ow.ifAll) }), 'owe-all'));
+      if (ui.owe && out.length) {
+        parts = (ow.parts || []).filter(function (p) { return ui.owe === 'all' || p.promised || p.paid; });
+        rows = parts.filter(function (p) { return p.promised; }).concat(parts.filter(function (p) { return p.paid; }), parts.filter(function (p) { return !p.promised && !p.paid; }));
+        if (rows.length) out.push(h('div', { class: 'fs-oweparts', role: 'group', aria: { label: FS('oweParts') } }, [
+          h('p', { class: 'cb-typed cb-small fs-owegloss', text: FS('oweGloss') }),
+          h('ul', { class: 'fs-owelist' }, rows.map(function (p) {
+            return h('li', { class: 'cb-typed cb-small' + (p.promised || p.paid ? '' : ' is-maybe') }, [h('span', { class: 'fs-owelabel', text: partLabel(p) + (p.promised ? '' : ' (' + FS(p.paid ? 'oweDone' : 'oweIf') + ')') }), h('span', { class: 'fs-oweamt', text: money(p.amount) })]);
+          }))
+        ]));
+      }
+      return out;
+    }
+    /* the show as the break-even reads it: a touring band whose offer is still open is assumed on the bill (Forecast.assumeBill does the same) */
+    function assumedShow(s, show) {
+      var q = reqOf(s, show), band = q && q.bandId && s.bands ? s.bands[q.bandId] : null, slots = (show.bill && show.bill.slots) || [], c, k;
+      if (!band || slots.some(function (x) { return x.bandId === band.id; })) return show;
+      if (show.status !== 'DRAFT' && q.status !== 'NEW' && q.status !== 'REPLIED' && q.status !== 'NEGOTIATING') return show;
+      c = {}; for (k in show) if (Object.prototype.hasOwnProperty.call(show, k)) c[k] = show[k];
+      c.bill = {}; for (k in (show.bill || {})) if (Object.prototype.hasOwnProperty.call(show.bill, k)) c.bill[k] = show.bill[k];
+      c.bill.slots = slots.slice(); c.bill.slots.splice(slots.length ? slots.length - 1 : 0, 0, { bandId: band.id, role: band.local ? 'LOCAL' : 'TOURING', minutes: 30, pay: band.local ? 'FREE' : null, fee: 0, askId: null, confirmed: false });
+      c.bill.times = null; c.bill.ends = null;
+      return c;
+    }
+    /* what would come from the player's pocket if `paid` people paid at the door: the settle's own sums (Night.figureAt) with what is still
+       to come (Forecast.breakEven's extras) counted the way the break-even counts it. 0 when the door covers it; null when it cannot be worked out. */
+    function shortAt(s, show, extras, paid) {
+      var sh = assumedShow(s, show), st1 = s, snd = 0, extra = 0, f, k, c;
+      (extras || []).forEach(function (x) { if (x.k === 'SOUND') snd = x.amount; else extra += x.amount; });
+      if (snd > 0) {
+        try {
+          st1 = Object.create(s); st1.people = Object.assign({}, s.people || {});
+          st1.people.__usualSound = { id: '__usualSound', first: '', rate: snd, state: 'ACTIVE', roles: ['SOUND'] };
+          c = {}; for (k in sh) if (Object.prototype.hasOwnProperty.call(sh, k)) c[k] = sh[k];
+          c.crew = Object.assign({}, sh.crew || {}); c.crew.sound = '__usualSound';
+          if (!SB.Night.figureAt(st1, c, 0)) throw new Error('no figure');
+          sh = c;
+        } catch (e) { st1 = s; extra += snd; }
+      }
+      f = safe(function () { return SB.Night.figureAt(st1, sh, paid); }, null);
+      return f && num(f.net) ? Math.max(0, Math.round(extra - f.net)) : null;
+    }
+    /* the break-even beside the guess (Q6, G11): people who pay, then the money when the low guess falls short */
+    function evenEls(s, v, night) {
+      var show = v.show, out = [], b = safe(function () { return SB.Forecast.breakEven(s, showId, { bill: liveIds(cur) }); }, null), comps, lo, hi, gLo, gHi, say;
+      if (!b || b.hat || !(b.price > 0) || !num(b.even) || (show.door && show.door.donation)) return out;
+      comps = Math.max(0, Math.round(num(show.door && show.door.comps) ? show.door.comps : 0));
+      lo = Math.max(0, Math.round(night.lo) - comps); hi = Math.max(0, Math.round(night.hi) - comps);
+      say = [b.even > 0 ? BW('need', { n: b.even }) : BW('needNone')];
+      if (b.even > 0) {
+        gLo = lo < b.even ? shortAt(s, show, b.extras, lo) : 0;
+        if (gLo > 0) {
+          say.push(BW('lowShort', { gap: money(gLo) }));
+          gHi = hi < b.even ? shortAt(s, show, b.extras, hi) : 0;
+          if (gHi > 0) say.push(BW('highShort', { gap: money(gHi) }));
+        } else say.push(BW('covers'));
+      }
+      out.push(h('p', { class: 'cb-typed cb-small fs-evenline' + (gLo > 0 ? ' is-short' : ''), data: { fk: 'even-guess' }, text: say.join(' ') }));
+      return out;
+    }
     function mathPiece(s, v, bill) {
-      var ids = liveIds(bill), m = mathOf(s, v, ids), fx = m.fx, night = m.night, show = v.show, ex = safe(function () { return SB.Money.exposure(s, showId); }, null), owed = ex && num(ex.total) ? ex.total : 0,
-          price = show.door && !show.door.donation ? (show.door.price || 0) : 0, lines = [];
-      bill.forEach(function (e) {
-        var fee;
-        if (e.confirmed || e.touring || e.state === 'GONE' || e.state === 'NO') return;
-        fee = safe(function () { return SB.Bands.fee(s, e.id, showId); }, null);
-        if (fee && (fee.pay === 'FLAT' || fee.pay === 'GAS') && fee.amount > 0) owed += fee.amount;
-      });
+      var ids = liveIds(bill), m = mathOf(s, v, ids), fx = m.fx, night = m.night, gs = m.gs, show = v.show,
+          price = show.door && !show.door.donation ? (show.door.price || 0) : 0, lines = [], head = [], tail = [], together, none = false;
       if (!show.roomId) lines.push(FS('noRoomYet'));
       else if (night) {
-        lines.push(FS('heads', { lo: Math.round(night.lo), hi: Math.round(night.hi) }));
-        if (show.door && show.door.donation) lines.push(FS('doorDonation'));
+        /* a guess of nobody is not a guess: say what is missing instead of "about 0 people" and "$0 to $0 at the door" */
+        none = !(Math.round(night.hi) > 0);
+        head.push(h('p', { class: 'cb-typed fs-guess', role: 'status', data: { fk: 'guess' }, text: none ? FS('heads0') : FS(Math.round(night.hi) > Math.round(night.lo) ? 'heads' : 'headsOne', { lo: Math.round(night.lo), hi: Math.round(night.hi) }) }));
+        /* why it moved: said once under the guess, and kept until the draft changes again */
+        if (!none && ui.bwhy && ui.bwhy.key === ids.join('|') && ui.bwhy.text) head.push(h('p', { class: 'cb-typed cb-small fs-guessnote fs-guesswhy', role: 'status', data: { fk: 'guess-why' }, text: ui.bwhy.text }));
+        if (none) head.push(h('p', { class: 'cb-typed cb-small fs-guessnote', data: { fk: 'guess-none' }, text: FS('heads0L') }));
+        guessNotes(s, gs, bill).forEach(function (e) { head.push(e); });
+        /* the break-even beside the guess, in people who pay and in money */
+        if (!none) evenEls(s, v, night).forEach(function (e) { head.push(e); });
+        if (none) { /* no door money to work out from nobody */ }
+        else if (show.door && show.door.donation) lines.push(FS('doorDonation'));
         else if (price > 0) lines.push(FS('door', { price: money(price), lo: money(Math.round(night.lo * price)), hi: money(Math.round(night.hi * price)) }));
       }
-      if (owed > 0) lines.push(FS('owed', { n: money(owed) }));
-      if (fx && fx.upfront && fx.upfront.total > 0) lines.push(FS('upfrontTotal', { n: money(fx.upfront.total) }));
-      if (s.money && num(s.money.bank)) lines.push(T('card', 'moneyHave', { have: money(s.money.bank) }));
+      if (fx && fx.upfront && fx.upfront.total > 0) tail.push(FS('upfrontTotal', { n: money(fx.upfront.total) }));
+      if (s.money && (num(s.money.bank) || num(s.money.fund))) tail.push(T('card', 'moneyHave', { have: money((s.money.bank || 0) + (s.money.fund || 0)) }));
+      together = fx && fx.shown && ids.length ? togetherLine(fx, gs) : null;
       return piece('fs-math', 'bone', [
         h('h2', { class: 'fs-head', aria: { label: FS('math') } }, D.word(FS('math'), 20)),
         !fx || !fx.list || !fx.list.length ? h('p', { class: 'cb-typed cb-small', text: FS('mathNone') }) : h('ul', { class: 'fs-fx', aria: { label: FS('mathL') } }, fx.list.map(function (f) {
-          var known = f.known !== false, d = known ? (f.dir || 'FLAT') : 'Q';
+          var known = f.known !== false, d = known ? (f.dir || 'FLAT') : 'Q', big = known ? bigOf(f, gs) : '?';
           return h('li', { class: 'fs-fxrow is-' + d.toLowerCase() }, [
-            h('span', { class: 'fs-fxmul', text: known ? bigOf(f) : '?' }),
+            h('span', { class: 'fs-fxmul' + (big.length > 9 ? ' is-words' : ''), text: big }),
             h('span', { class: 'fs-fxdir', aria: { hidden: 'true' } }, known ? D.art(dirSvg(d), 16, 16) : null),
             h('span', { class: 'fs-fxlabel', text: f.label }),
             h('span', { class: 'cb-sr', text: ', ' + FS('dir.' + d) + '. ' }),
             h('p', { class: 'cb-typed cb-small fs-fxwhy', text: f.why || '' })
           ]);
         })),
-        fx && fx.shown && num(fx.shown.headsMul) && ids.length ? h('p', { class: 'cb-typed cb-small fs-together', text: FS('together', { m: fx.shown.headsMul.toFixed(2) }) }) : null,
+        together ? h('p', { class: 'cb-typed cb-small fs-together', text: together }) : null,
         h('h3', { class: 'fs-subhead', text: FS('night') }),
-        h('p', { class: 'cb-typed fs-nightline', role: 'status', text: lines.join(' ') })
+        head.length ? h('div', { class: 'fs-guessblock', data: { fk: 'guess-block' } }, head) : null,
+        lines.length ? h('p', { class: 'cb-typed fs-nightline', text: lines.join(' ') }) : null,
+        h('div', { class: 'fs-owe' }, oweEls(s, ids)),
+        tail.length ? h('p', { class: 'cb-typed cb-small fs-nightline', text: tail.join(' ') }) : null
       ], { label: FS('math') });
     }
 
@@ -2099,20 +2435,69 @@
         }))
       ], { label: FS('hole') });
     }
+    /* CALL THEM: the same ask by phone, an hour tonight, and the answer comes back tonight */
+    function callBtn(e, name, acts) {
+      acts.push(costAct({ text: T('bill', 'callIt'), label: T('bill', 'callItL', { name: name }), fk: 'call-' + e.id, hours: 1, size: 11, fn: function () { askBand(st(), e.id, slotKey(cur, e), false, true); } }));
+    }
+    /* CALL THEM on an ask that is already out (or written, not sent): Mail.callNow, one hour tonight, the answer tonight. A written ask gives its half hour
+       back, so the button is crossed out only when the hour does not fit even with that half hour returned */
+    function callWaitAct(s, e, a) {
+      var back = a.status === 'QUEUED' && a.paid && a.paid.day === s.clock.day && num(a.paid.hours) ? a.paid.hours : 0;
+      return costAct({ text: T('bill', 'callIt'), label: T('bill', 'callItL', { name: e.band.name }), fk: 'callwait-' + e.id, hours: 1, size: 11,
+        refusal: back ? fitsNow(s, Math.max(0.001, 1 - back)) : undefined, fn: function () { callWaiting(a.id); } });
+    }
+    function callWaiting(askId) {
+      var r = act(function (x) { return SB.Mail.callNow(x, askId); }), ca;
+      if (r && r.ok === false) { if (r.code === 'NO_TIME' || r.code === 'BURNT_OUT' || r.code === 'PHASE') ui.noTime = whyT(r); render(); }
+      else if (r) {
+        ui.noTime = null;
+        ca = safe(function () { return st().asks[askId]; }, null);
+        if (ca && ca.answer && ca.answer.text) SB.UI.toast(ca.answer.text, ca.status === 'YES' ? 'info' : 'no');
+      }
+    }
+    /* a band that does not know you, asked for a night under a week away: the row says it is short notice (a slope in Bands.judge, not a wall). Read from the
+       same numbers the odds use, so it shows whether or not the roster's reasons had room for it. Never on the guided first show, where the texts rig the yes. */
+    function shortNoteOf(s, id) {
+      var show = s.shows && s.shows[showId], sn;
+      if (!show || !SB.Forecast || !SB.Forecast.shortNotice || show.status === 'PLAYED' || show.status === 'CANCELLED') return null;
+      if (safe(function () { return SB.Tutorial && SB.Tutorial.guiding && SB.Tutorial.guiding(s, showId); }, false)) return null;
+      sn = safe(function () { return SB.Forecast.shortNotice(s, showId, id); }, null);
+      if (!sn || !sn.short) return null;
+      return FS('shortNote' + (sn.stranger ? '' : 'Well') + (sn.days <= 1 ? '1' : ''), { n: Math.max(2, sn.days) });
+    }
     function askRow(s, v, e) {
-      var b = e.band, name = b.name, vs = e.state === 'PENCIL' ? vetOf(s, e.id) : null, kids = [], sc, fee, pw, a = e.ask, acts = [];
+      var b = e.band, name = b.name, vs = e.state === 'PENCIL' ? vetOf(s, e.id) : null, kids = [], sc, fee, pw, a = e.ask, acts = [], called = false, yw, sn, cw;
       kids.push(h('span', { class: 'fs-askname', text: name }));
       kids.push(h('span', { class: 'fs-askstate is-' + e.state.toLowerCase(), text: stateWord(e) }));
-      if (e.state === 'WAIT' || e.state === 'COUNTER') { if (a) { kids.push(askStatus(s, a, name)); kids.push(askActs(a, null)); } }
+      sn = !b.isPlayer && (e.state === 'PENCIL' || e.state === 'WAIT') ? shortNoteOf(s, e.id) : null;
+      if (e.state === 'WAIT' || e.state === 'COUNTER') {
+        if (a) {
+          /* CALL THEM on a row that is still waiting (round 4, Q1): the hour tonight, the answer tonight; TAKE IT BACK stays beside it */
+          cw = !b.isPlayer && waitOf(s, a).canCall ? callWaitAct(s, e, a) : null;
+          kids.push(askStatus(s, a, name)); if (sn) kids.push(h('p', { class: 'cb-typed cb-small fs-shortnote', data: { fk: 'short-' + e.id }, text: sn })); kids.push(askActs(a, null, cw));
+          if (cw) called = true;
+        }
+      }
       else if (e.state === 'NO') {
-        if (a && a.answer && a.answer.text) kids.push(h('p', { class: 'cb-typed cb-small', text: '“' + a.answer.text + '”' }));
-        acts.push(costAct({ text: FS('askAgain'), label: FS('askAgainL', { band: name }), fk: 'again-' + e.id, hours: mailH(), size: 11, fn: function () { askBand(st(), e.id, slotKey(cur, e)); } }));
-        acts.push(D.act(FS('go.fill'), FS('goL.fill', { band: name }), 'fill-' + e.id, function () { fillSlot(e); }, { size: 11 }));
+        if (noAnswerOf(a)) {
+          kids.push(h('p', { class: 'cb-typed cb-small', text: FS('neverWrote', { band: name }) }));
+          acts.push(D.act(FS('askElse'), FS('askElseL', { band: name }), 'fill-' + e.id, function () { askOther(e); }, { size: 12 }));
+        } else {
+          if (a && a.answer && a.answer.text) kids.push(h('p', { class: 'cb-typed cb-small', text: '“' + a.answer.text + '”' }));
+          acts.push(D.act(FS('askOther'), FS('askOtherL', { band: name }), 'fill-' + e.id, function () { askOther(e); }, { size: 12 }));
+          /* a band that answered is not called: the call is for a band that has not been asked. ASK AGAIN shows only when tonight has the time
+             for it, so no button on an answered row ever says "not enough time" */
+          if (!a || !a.answer || a.answer.again !== false) {
+            if (fitsNow(s, mailH()).ok !== false) acts.push(costAct({ text: FS('askAgain'), label: FS('askAgainL', { band: name }), fk: 'again-' + e.id, hours: mailH(), size: 11, fn: function () { askBand(st(), e.id, slotKey(cur, e)); } }));
+            else kids.push(h('p', { class: 'cb-typed cb-small', text: FS('askAgainLater', { band: name }) }));
+          }
+        }
       } else if (e.state === 'GONE') {
         kids.push(h('p', { class: 'cb-typed cb-small', text: FS('droppedWhat', { band: name, why: (e.dropped && e.dropped.why) || '' }).replace(/:\s*\./, '.') }));
         if (e.dropped && e.dropped.willing && SB.Shows.putBack) acts.push(D.act(T('card', 'putBack'), T('card', 'putBackL', { band: name }), 'putback-' + e.id, function () { act(function (x) { return SB.Shows.putBack(x, showId, e.id); }); }, { size: 11 }));
         acts.push(D.act(FS('go.fill'), FS('goL.fill', { band: name }), 'fill-' + e.id, function () { fillSlot(e); }, { size: 11 }));
       } else if (e.state === 'PENCIL') {
+        if (sn) kids.push(h('p', { class: 'cb-typed cb-small fs-shortnote', data: { fk: 'short-' + e.id }, text: sn }));
         if (vs && !vs.vetted) kids.push(vetEl(b, vs, 'avet-'));
         else {
           sc = schedOf(s, e.id);
@@ -2120,30 +2505,35 @@
           fee = safe(function () { return SB.Bands.fee(s, e.id, showId); }, null); pw = payWords(fee);
           if (!b.isPlayer) kids.push(h('p', { class: 'cb-typed cb-small cb-paywords', text: name + ' ' + pw.long + (pw.k !== 'FREE' && SB.text.has('ui.bill.payWhen.' + pw.k) ? '. ' + T('bill', 'payWhen.' + pw.k) : '.') }));
           if (!sc) acts.push(costAct({ text: FS('check'), label: FS('checkL', { band: name }), fk: 'sched-' + e.id, hours: checkH(), size: 11, tut: 'check-sched', tutRef: e.id, fn: function () { runCheck(e.id); } }));
+          yw = b.isPlayer ? null : yesEl(sansShort(yesOf(s, e.id), sn), 'fs-askyes');
+          if (yw) kids.push(yw);
           acts.push(costAct({ text: FS('ask'), label: FS('askL', { band: name }), fk: 'ask-' + e.id, hours: mailH(), size: 11, tut: 'ask-band', tutRef: e.id, fn: function () { askBand(st(), e.id, slotKey(cur, e)); } }));
+          if (!b.isPlayer) { callBtn(e, name, acts); called = true; }
         }
       }
       if (acts.length) kids.push(h('div', { class: 'cb-row fs-askacts' }, acts));
+      if (called) kids.push(h('p', { class: 'cb-typed cb-small fs-callcost', text: T('bill', 'callCost') }));
       return h('li', { class: 'fs-ask is-' + e.state.toLowerCase(), data: { band: e.id } }, kids);
     }
 
     /* ---------------- the room, the flyer and the word: where they stand, and the button that goes there ---------------- */
     function standsPiece(s, v) {
       var show = v.show, ri = roomInfo(s, v), d = SB.time.fmt(show.day, 'short'), pj = promoJobs(v), np = pj.filter(function (j) { return j.status === 'DONE'; }).length,
-          flyer = show.promo && show.promo.flyer ? 'Made' : (show.flyer && show.flyer.recipe ? 'Pasted' : 'None'), done = safe(function () { return SB.Jobs.billDone(s, show); }, false), rt, ft, wt;
+          flyer = show.promo && show.promo.flyer ? 'Made' : (show.flyer && show.flyer.recipe ? 'Pasted' : 'None'), mw, rt, ft, wt;
       if (ri.k === 'booked') rt = FS('roomBooked', { room: ri.room ? ri.room.name : '', d: d });
       else if (ri.k === 'held') rt = ri.need ? FS('roomHeld', { room: ri.room ? ri.room.name : '', d: d, need: ri.need }) : FS('roomYours', { room: ri.room ? ri.room.name : '', d: d });
       else if (ri.k === 'offer') rt = FS('roomOffer', { room: ri.offer.room, nights: ri.offer.nights || '' });
       else if (ri.k === 'wait') rt = FS('roomWait', { rooms: ri.names.join(', ') });
       else rt = FS('roomNone');
-      ft = FS('flyer' + flyer) + (flyer !== 'Made' && !done ? ' ' + FS('flyerWait') : '');
+      mw = matWhy(s, show);
+      ft = FS('flyer' + flyer) + (flyer !== 'Made' && mw ? ' ' + mw : '');
       wt = flyer !== 'Made' || !pj.length ? FS('wordNone') : FS('wordLine', { n: np, of: pj.length });
       function line(head, text, btn) {
         return h('div', { class: 'fs-stand' }, [h('span', { class: 'fs-standhead', text: head }), h('p', { class: 'cb-typed cb-small', text: text }), btn]);
       }
       return piece('fs-stands', 'white', [
         line(FS('room'), rt, D.act(FS('go.phone'), FS('goL.phone'), 'go-phone', function () { SB.UI.go('inbox', { rooms: showId }); }, { size: 11 })),
-        line(FS('flyer'), ft, D.act(FS('go.mat'), FS('goL.mat'), 'go-mat', function () { SB.UI.go('flyerdesk', { showId: showId }); }, { size: 11 })),
+        line(FS('flyer'), ft, flyer !== 'Made' && mw ? null : D.act(FS('go.mat'), FS('goL.mat'), 'go-mat', function () { SB.UI.go('flyerdesk', { showId: showId }); }, { size: 11 })),
         line(FS('word'), wt, flyer === 'Made' && SB.UI.wordOut
           ? h('span', { class: 'fs-btns' }, [D.act(FS('go.word'), FS('goL.word'), 'go-word', function () { SB.UI.wordOut.open(showId); }, { size: 11 }),
                                              D.act(FS('go.todo'), FS('goL.todo'), 'go-todo', openTodo, { size: 11 })])
@@ -2175,7 +2565,7 @@
       paid = ((show.bill && show.bill.slots) || []).some(function (x) { return (x.fee || 0) > 0; });
       if (tourId || paid || (d.guarantee || 0) > 0) {
         ex = safe(function () { return SB.Money.exposure(s, showId); }, null);
-        rows.push({ key: 'deal', label: T('card', 'deal'), value: tourId || (d.guarantee || 0) > 0 ? word('deal.' + (d.shape || 'DOOR') + '.name', lower(d.shape || 'DOOR')) + ((d.guarantee || 0) > 0 ? ' ' + money(d.guarantee) : '') : T('card', 'owe', { amount: money(ex && num(ex.total) ? ex.total : 0) }),
+        rows.push({ key: 'deal', label: T('card', 'deal'), value: tourId || (d.guarantee || 0) > 0 ? word('deal.' + (d.shape || 'DOOR') + '.name', lower(d.shape || 'DOOR')) + ((d.guarantee || 0) > 0 ? ' ' + money(d.guarantee) : '') : T('card', 'owe', { amount: money(oweNow(s, ex)) }),
                     st: d.agreedDay != null ? 'YES' : null });
       }
       rows.push({ key: 'price', label: T('card', 'price'), value: (show.door.donation ? T('show', 'donation') : '$' + (show.door.price || 0)) + ' · ' + word('ages.' + show.door.ages, show.door.ages) });
@@ -2227,14 +2617,22 @@
     function whyT(r) { return (CK() ? CK().why(r) : (r && r.why)) || ''; }
     /* an action that takes time: a refusal for want of hours stays on the card (the foot), not only in a toast */
     /* a hire or a print run that moves the break-even says so (fix list 1.5): the new number and the guess it sits against */
-    function evenNow() { var b = safe(function () { return SB.Forecast.breakEven(st(), showId); }, null); return b && !b.hat && num(b.even) ? b : null; }
+    function evenNow(ids) {
+      var b = safe(function () { return SB.Forecast.breakEven(st(), showId, ids && ids.length ? { bill: ids } : undefined); }, null);
+      return b && !b.hat && num(b.even) ? b : null;
+    }
+    /* the crowd guess as { lo, hi } in whole people, over the bill on the card (the same call the math piece reads), or null */
+    function guessNow(ids) {
+      var g = ids && ids.length ? guessOf(st(), ids) : null;
+      return g ? { lo: Math.round(g.lo), hi: Math.round(g.hi) } : null;
+    }
     function movedAct(f) {
-      var a = evenNow(), r = act(f), b;
-      if (r && r.ok !== false && a) {
-        b = evenNow();
-        if (b && b.even !== a.even) SB.UI.toast(T('show', 'evenMoved', { n: b.even, lo: b.lo, hi: b.hi }), 'info');
-        /* a job that tells people moves the guess, and the move is said (fix-list 2.7) */
-        else if (b && num(b.lo) && num(b.hi) && (b.lo !== a.lo || b.hi !== a.hi)) SB.UI.toast(T('show', 'guessMoved', { lo: b.lo, hi: b.hi, lo0: a.lo, hi0: a.hi }), 'info');
+      var ids = liveIds(cur || []), a = evenNow(ids), g0 = guessNow(ids), r = act(f), b, g1;
+      if (r && r.ok !== false) {
+        b = evenNow(ids); g1 = guessNow(ids);
+        if (a && b && b.even !== a.even) SB.UI.toast(T('show', 'evenMoved', { n: b.even, lo: g1 ? g1.lo : Math.round(b.lo), hi: g1 ? g1.hi : Math.round(b.hi) }), 'info');
+        /* a job that tells people moves the guess, and the move is said (fix-list 2.7): by the same name the card uses */
+        else if (g0 && g1 && (g1.lo !== g0.lo || g1.hi !== g0.hi)) SB.UI.toast(T('show', 'guessMoved', { lo: g1.lo, hi: g1.hi, lo0: g0.lo, hi0: g0.hi }), 'info');
       }
       return r;
     }
@@ -2267,6 +2665,21 @@
     }
     function dayWordOf(s, day) { return !num(day) || day >= s.clock.day ? T('card', 'tonightWord') : SB.time.fmt(day, 'dow3').toUpperCase(); }
     function sinceOf(s, a) { return dayWordOf(s, a && num(a.queuedDay) ? a.queuedDay : (a ? a.sentDay : null)); }
+    /* round 4 (Q1, G1): an ask that is out: the last day an answer can come, and whether CALL THEM is on offer. SB.Mail.waiting and SB.Mail.outbox carry
+       both (dueDay, canCall); read with a fallback from the ask's own window, in case a row has neither */
+    function waitOf(s, a) {
+      var rows = safe(function () { return SB.Mail.waiting(s).concat(SB.Mail.outbox(s)); }, []), r = null, i, hi, band;
+      for (i = 0; i < rows.length; i++) if (rows[i] && rows[i].id === a.id) { r = rows[i]; break; }
+      band = s.bands ? s.bands[a.toId] : null;
+      hi = a.window && num(a.window.hi) ? a.window.hi : (r && r.window && num(r.window.hi) ? r.window.hi : null);
+      return {
+        canCall: r && typeof r.canCall === 'boolean' ? r.canCall
+          : (a.kind === 'BAND_PLAY' && (a.status === 'QUEUED' || a.status === 'SENT') && !(a.payload && a.payload.call) && !(band && (band.isPlayer || band.playerBand))),
+        dueDay: r && num(r.dueDay) ? r.dueDay : (a.status === 'SENT' && num(a.sentDay) && hi != null ? a.sentDay + Math.ceil(hi) : null)
+      };
+    }
+    /* "Friday", or "tonight" when the last chance is the night that is on now */
+    function dueWord(s, day) { return day <= s.clock.day ? T('card', 'tonightWord').toLowerCase() : SB.time.fmt(day, 'dow'); }
 
     /* the foot: what will not fit before it is due (this show's), the asks going out tonight; calling the show off is a small link.
        Tonight's clock and CALL IT A NIGHT are the pinned clock's (js/ui/nightclock.js). */
@@ -2350,6 +2763,7 @@
       }
       r = doAct(function (x) { return SB.Week.doNow(x, id, o); });
       if (!r || r.ok === false) return r;
+      if (j.type === 'MAKE_FLYER' && showId && SB.UI.wordOut && SB.UI.wordOut.afterFlyer) SB.UI.wordOut.afterFlyer(showId);   // the sheet of ways to spread it opens on top
       if (r.answer && r.answer.text) SB.UI.toast(r.answer.text, r.answer.status === 'NO' ? 'no' : 'info');
       (r.records || []).forEach(function (x) { if (x && x.t === 'OVERTIME' && x.text) SB.UI.toast(x.text, 'info'); });
       return r;
@@ -2426,18 +2840,22 @@
 
     /* an ask that is out (or about to go): how it stands; take what they came back with, or take the ask back */
     function askStatus(s, a, name) {
-      var t = a.status === 'QUEUED' ? T('show', 'queued', { name: name }) : (a.status === 'SENT' ? T('card', 'askedSince', { name: name, day: SB.time.fmt(num(a.queuedDay) ? a.queuedDay : a.sentDay, 'dow') }) : (a.status === 'COUNTER' ? name + ': ' + T('bill', 'counter') + '.' : (a.status === 'YES' ? name + ' ' + T('bill', 'yes') + '.' : name + ' ' + T('bill', 'no') + '.')));
+      var w = a.status === 'QUEUED' || a.status === 'SENT' ? waitOf(s, a) : null,
+          sentOn = SB.time.fmt(num(a.queuedDay) ? a.queuedDay : a.sentDay, 'dow'),
+          t = a.status === 'QUEUED' ? T('show', 'queued', { name: name }) + (w && w.canCall ? ' ' + T('card', 'queuedCall') : '') : (a.status === 'SENT' ? (w && num(w.dueDay) ? T('card', 'askedSince', { name: name, day: sentOn, due: dueWord(s, w.dueDay) }) : T('card', 'askedSinceNoDue', { name: name, day: sentOn })) : (a.status === 'COUNTER' ? name + ': ' + T('bill', 'counter') + '.' : (a.status === 'YES' ? name + ' ' + T('bill', 'yes') + '.' : name + ' ' + T('bill', 'no') + '.')));
       return h('p', { class: 'cb-typed', text: t + (a.answer && a.answer.text && a.status !== 'QUEUED' && a.status !== 'SENT' ? ' “' + a.answer.text + '”' : '') });
     }
-    function askActs(a, r) {
+    function askActs(a, r, call) {
+      var od = overdueOf(st(), a);
       return h('div', { class: 'cb-row' }, [
+        call || null,
         a.status === 'COUNTER' ? costAct({ text: T('card', 'takeIt'), label: T('card', 'takeItL'), fk: 'take-it', hours: mailH(), fn: function () {
           var p = Object.assign({}, a.payload || {}, { acceptCounter: a.id });
           delete p.inPerson;
           doAct(function (x) { return SB.Mail.ask(x, a.kind, a.toId, p); });
         } }) : null,
         r && r.kind === 'ask' ? D.act(T('card', 'another'), T('card', 'anotherL', { slot: r.label.toLowerCase() }), 'another', function () { pick('slot-' + r.slot); }, { size: 12 }) : null,
-        OPEN_ASK[a.status] ? D.act(T('card', 'takeBack'), T('card', 'takeBackL'), 'take-back', function () { act(function (x) { return SB.Mail.withdraw(x, a.id); }); }, { size: 11 }) : null
+        OPEN_ASK[a.status] ? D.act(T('card', od ? 'takeBackFree' : 'takeBack'), T('card', od ? 'takeBackFreeL' : 'takeBackL'), 'take-back', function () { act(function (x) { return SB.Mail.withdraw(x, a.id); }); }, { size: 11 }) : null
       ]);
     }
     function bandTop(c) {
@@ -2663,16 +3081,16 @@
     }
     function dealSection(s, v) {
       var d = v.deal || {}, ex = safe(function () { return SB.Money.exposure(s, showId); }, null), t = word('deal.' + (d.shape || 'DOOR') + '.words', lower(d.shape), { amount: d.guarantee || 0, pct: Math.round((d.pct || 0) * 100) }),
-          bills = ex && num(ex.total) ? Math.max(0, Math.min(8, Math.ceil(ex.total / 40))) : 0, out = '', i;
+          owed = oweNow(s, ex), bills = ex ? Math.max(0, Math.min(8, Math.ceil(owed / 40))) : 0, out = '', i;
       for (i = 0; i < bills; i++) out += K().paper(6 + i * 8, 8 + (i % 2) * 3, 56, 28, { seed: 'eb' + i, stock: '#b9c4a6', rot: -6 + i * 2, sx: 2, sy: 3, burn: 0.3, inner: '<path d="M' + (20 + i * 8) + ' 22h28" stroke="#141413" stroke-opacity=".4" stroke-width="5"/>' });
-      if (ex && num(ex.total)) out += D.marker(money(ex.total), 80 + bills * 8, 34, 22, { seed: 'ex' });
+      if (ex && owed) out += D.marker(money(owed), 80 + bills * 8, 34, 22, { seed: 'ex' });
       return piece('cb-deal', 'manila', [
         h('div', { class: 'cb-dealslip' }, [
           D.art(d.written ? K().path([[4, 24], [26, 4], [32, 10], [10, 30]], { seed: 'pen', sw: 2.4 }) + K().scrawl(6, 32, 36, { seed: 'sig', sw: 1.6 }) : K().heart(20, 18, 22, { seed: 'hs', fill: 'none' }), 46, 38),
           h('p', { class: 'cb-typed', text: t + ', ' + (d.written ? T('show', 'written') : T('show', 'handshake')) })
         ]),
         evenLine(null),
-        ex ? h('div', { class: 'cb-iou', role: 'img', aria: { label: T('show', 'exposure') + ': ' + (num(ex.total) ? money(ex.total) : '?') } }, [D.art(out, 220, 48),
+        ex ? h('div', { class: 'cb-iou', role: 'img', aria: { label: T('show', 'exposure') + ': ' + money(owed) } }, [D.art(out, 220, 48),
           h('p', { class: 'cb-typed cb-small', aria: { hidden: 'true' }, text: (ex.lines || []).map(function (l) { return (l.label || lower(l.cat)) + ' ' + money(l.amount || 0); }).join(' / ') })]) : null,
         costNote(ex)
       ], { label: T('show', 'deal') });
@@ -2681,7 +3099,12 @@
     function riders(list, labelKey, played) {
       if (!list || !list.length) return null;
       return piece('cb-riders', 'white', [D.word(T('show', labelKey), 13)].concat(list.map(function (r) {
-        var on = r.status === 'PROMISED' || r.status === 'DONE' || !!r.planned;
+        var on = r.status === 'PROMISED' || r.status === 'DONE' || !!r.planned, dof = null, needsNote = '', tk;
+        /* the post on the day (round 4, G34): ticked only when it will really go up. Until the show is announced it cannot, and the row says so */
+        if (r.type === 'DAY_OF_POST') {
+          dof = safe(function () { return SB.Jobs.dayOf(st(), showId); }, null);
+          if (dof) { on = !!dof.done; if (dof.why === 'NEEDS') needsNote = T('show', 'dayOfNeeds'); }
+        }
         /* 1.22: the food is two buttons, each with its price; pressing the one that is on takes it back */
         if (r.type === 'FOOD' && r.opt && r.opt.choices) return h('span', { class: 'cb-foodpair', role: 'group', aria: { label: r.label } }, r.opt.choices.map(function (c) {
           var mine = on && r.opt.chosen === c.key;
@@ -2689,9 +3112,10 @@
             onClick: function () { SB.UI.act(function (x) { return SB.Jobs.promise(x, r.id, !mine, c.key); },
               { say: !mine ? T('show', 'foodOn', { what: String(c.label).charAt(0).toLowerCase() + String(c.label).slice(1) }) : T('show', 'foodOff') }); } });
         }));
-        return D.tickThing({ on: on, disabled: r.status === 'DONE', fk: 'rd-' + r.id, text: r.label + (r.cost ? ' ' + money(r.cost.lo) : ''),
-          label: r.label + (r.cost ? ' (' + money(r.cost.lo) + (r.cost.hi !== r.cost.lo ? '-' + money(r.cost.hi) : '') + ')' : '') + (r.text && played ? '. ' + r.text : ''),     // how it went is told after the night, not while the promise still stands
+        tk = D.tickThing({ on: on, disabled: r.status === 'DONE' || !!(dof && !dof.can), fk: 'rd-' + r.id, text: r.label + (r.cost ? ' ' + money(r.cost.lo) : ''),
+          label: r.label + (r.cost ? ' (' + money(r.cost.lo) + (r.cost.hi !== r.cost.lo ? '-' + money(r.cost.hi) : '') + ')' : '') + (r.text && played ? '. ' + r.text : '') + (needsNote ? '. ' + needsNote : ''),     // how it went is told after the night, not while the promise still stands
           onClick: function () { SB.UI.act(function (x) { return SB.Jobs.promise(x, r.id, !on); }, { say: T('show', on ? 'riderOff' : 'riderOn', { what: r.label }) }); } });
+        return needsNote ? h('span', { class: 'cb-riderwrap' }, [tk, h('span', { class: 'cb-typed cb-small cb-whynot', data: { fk: 'dayof-needs' }, text: needsNote })]) : tk;
       })), { role: 'group', label: T('show', labelKey) });
     }
 
@@ -2737,8 +3161,19 @@
         }).concat(houseOpt ? [{ text: T('show', 'soundHouse'), label: T('show', 'soundHouseL'), on: cur === 'player', fk: 'cr-sound-house', disabled: cur === 'player',
                                 onClick: function () { movedAct(function (x) { return SB.Shows.setCrew(x, showId, 'sound', 'player'); }); } }] : []), size: 12 }) : null,
         houseOpt ? h('p', { class: 'cb-typed cb-small', text: T('show', 'soundHouseNote') }) : null,
+        houseOpt && role === 'sound' ? paBet(s) : null,
         anyAsk && noMsg ? h('p', { class: 'cb-typed cb-small cb-whynot', text: whyT(canMsg) }) : null
       ]);
+    }
+
+    /* the free house PA is a bet: about one night in five it squeals at the worst moment, and paid sound does not. Not on the guided show. */
+    function paBet(s) {
+      var r = safe(function () { return SB.Director.paRisk(s, showId); }, null), n, say;
+      if (!r || !r.risk || !(r.chance > 0)) return null;
+      if (safe(function () { return SB.Tutorial && SB.Tutorial.guiding && SB.Tutorial.guiding(s, showId); }, null)) return null;
+      n = Math.max(2, Math.round(1 / r.chance));
+      say = T('show', 'paOften', { n: ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || String(n) });
+      return h('p', { class: 'cb-typed cb-small fs-pabet', role: 'note', data: { fk: 'pa-bet' }, text: T('show', 'paBet', { often: say }) });
     }
 
     /* security: what the room says (required, recommended, or your call), what it is for, and the cost at a house */

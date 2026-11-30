@@ -101,7 +101,7 @@ function build(SB, opts) {
   const state = {
     v: SB.SAVE_VERSION, seed: 'golden-1', citySlug: 'pensacola',
     settings: { bills: true, fog: 'NORMAL', windows: 'NORMAL', pauseOnReplies: true, noText: true }, tune: null,
-    rng: SB.rng.init(), ids: { b: 10, p: 40, r: 20, s: 1, j: 100, o: 5 }, flags: { sawConfirmLine: true },
+    rng: SB.rng.init(), ids: { b: 10, p: 70, r: 20, s: 1, j: 100, o: 5 }, flags: { sawConfirmLine: true },
     clock: { day: DAY - 3, week: week, phase: 'PLAY', cursor: { dayIdx: 3, half: 'NIGHT' }, opened: DAY - 1, done: 0, sent: DAY - 1, stop: null, pending: [] },
     player: {
       bookingName: 'Carport Weather', mark: { v: 1, treatment: 'block', emblem: 'star', frame: 'box', seed: 'cw' },

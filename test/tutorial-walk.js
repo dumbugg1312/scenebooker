@@ -12,7 +12,8 @@
  * of the things this step is allowed to point at; then it is clicked. Waiting is CALL IT A NIGHT on the pinned night
  * clock; the called night is played to the next stop with the 'sb-play' { cmd: 'next' } event (js/ui/screens/week.js).
  * Every tour (js/ui/tour.js, spec 15 section 14.4) met on the way is played: NEXT to the end, each card checked (a title,
- * a body of 35 words at most, a why line, its lit part on the page, no tape under it); one is skipped with SKIP THE TOUR
+ * a body of 35 words at most, a why line, its lit part on the page, no tape under it, and since round 4 no layer over the
+ * page, a ring round the part, a card that is a note docked in a corner and leaves the keyboard alone); one is skipped with SKIP THE TOUR
  * and played again, one step is gone back over with BACK, and by the end every tour of HOW THINGS WORK has been met.
  * It also checks that the desk has exactly its six things and a greyed one does not open, that nothing asks SB.UI.go for
  * a retired route (spec 15 section 14.2), and that once the folder is opened the walkthrough is over and the setup
@@ -61,7 +62,34 @@
       var c = cur(), k = 'TUT_' + (c.step || '') + (c.stage ? '_' + c.stage : ''), all = SB.Content.story.coach || {};
       return all[k] ? k : 'TUT_' + (c.step || '');
     }
+    /* round 3 (F12): the patch card after the first show lists the patches within reach under ALMOST SEWN ON */
+    var nearSeen = 0;
+    function nearCheck() {
+      var c = q('.sy-card'), h, rows;
+      if (!c || c.getAttribute('data-patch') !== 'DOORS_AT_8' || c.getAttribute('data-near-checked')) return;
+      c.setAttribute('data-near-checked', '1');
+      h = c.querySelector('.sy-card-near-h'); rows = c.querySelectorAll('.sy-card-near-row');
+      if (!h || h.textContent !== 'ALMOST SEWN ON') fail('the hand-back patch card has no ALMOST SEWN ON list');
+      if (rows.length < 1 || rows.length > 3) fail('the hand-back patch card lists ' + rows.length + ' patches, not one to three');
+      Array.prototype.forEach.call(rows, function (r) { if (!/\d/.test(r.textContent) || /\{|\}|undefined/.test(r.textContent)) fail('a patch within reach has no count or a hole: "' + r.textContent + '"'); });
+      nearSeen++;
+      log.push('patch card: ALMOST SEWN ON ' + Array.prototype.map.call(rows, function (r) { return r.textContent; }).join(' | '));
+    }
+    /* round 3 (verify a and b): what the friend's strip says is true of the screen it is on. It never says to press DONE with no
+       sheet open, never says the show is on tonight once it has been played, and never says to skip ahead on a clock with no skip. */
+    var stripSeen = 0;
+    function stripCheck() {
+      var e = live('.sy-strip .sy-strip-text'), t, sh;
+      if (!e) return;
+      t = String(e.textContent || ''); stripSeen++;
+      if (/press DONE/.test(t) && cur().stage === 'PICK' && !live('.wo-card')) fail('the strip says to press DONE with no sheet open: "' + t + '"');
+      if (/skip ahead on the clock/.test(t) && !live('#nightclock .ck-skip')) fail('the strip says to skip ahead on the clock with no skip button on it: "' + t + '"');
+      sh = S() && S().shows && cur().showId ? S().shows[cur().showId] : null;
+      if (/on tonight|night screen/.test(t) && sh && sh.status === 'PLAYED') fail('the strip says the show is on tonight after it was played: "' + t + '"');
+    }
     function cuts() {
+      nearCheck();
+      stripCheck();
       for (var i = 0; i < 12 && q('.cs-root'); i++) { var c = SB.Chapters.nextCutscene(S()); seenCuts.push(c ? c.key : coachKey()); q('.cs-root .cs-skip').click(); flush(); }
       tours();
       noRetired();
@@ -79,7 +107,13 @@
     }
     function tourCard(id, steps) {
       var title = q('.tr .tr-title'), body = q('.tr .tr-body'), why = q('.tr .tr-why'), st, t;
-      if (!q('.tr .tr-block')) fail('the ' + id + ' tour has no dim layer');
+      /* round 4 (Q3, G5): no wash and no layer over the page; a ring round the part and a card that is a note, docked in a
+         corner, that leaves the keyboard alone */
+      if (q('.tr-block')) fail('the ' + id + ' tour put a blocking layer over the page');
+      if (!q('.tr .tr-hole')) fail('the ' + id + ' tour has no ring round its part');
+      if (!q('.tr .tr-card') || q('.tr .tr-card').getAttribute('role') !== 'note' || q('.tr .tr-card').getAttribute('aria-modal') !== null) fail('the ' + id + ' tour\'s card is not a plain note (role ' + (q('.tr .tr-card') && q('.tr .tr-card').getAttribute('role')) + ')');
+      if (['left', 'right'].indexOf(q('.tr .tr-card').getAttribute('data-side')) < 0) fail('the ' + id + ' tour\'s card is not docked in a corner (' + q('.tr .tr-card').getAttribute('data-side') + ')');
+      if (d.activeElement && d.activeElement.closest && d.activeElement.closest('.tr')) fail('the ' + id + ' tour took the keyboard');
       if (!title || !/\S/.test(title.textContent)) fail('a step of the ' + id + ' tour has no title');
       t = title.textContent;
       if (!body || !/\S/.test(body.textContent)) fail('the ' + id + ' tour\'s "' + t + '" has no body');
@@ -114,7 +148,8 @@
         pressed.push(at() + ' tour-next/' + id); q('.tr [data-tut="tour-next"]').click(); flush();
       }
       if (T.active()) fail('the ' + id + ' tour never ended');
-      if (!T.seen(id)) fail('the ' + id + ' tour was not marked seen');
+      /* a step whose part was not on screen stays unseen and plays later (round 3): only a tour shown whole must be seen */
+      if ((skip || seen.length >= steps.length) && !T.seen(id)) fail('the ' + id + ' tour was not marked seen');
       met[id] = { steps: steps.length, shown: Math.max(met[id] ? met[id].shown : 0, seen.length), skipped: skip || !!(met[id] && met[id].skipped),
                   unlit: steps.filter(function (x) { return seen.indexOf(x.step.title) < 0 && !(met[id] && met[id].lit.indexOf(x.step.title) >= 0); }).map(function (x) { return x.tour + ':' + x.step.title; }),
                   lit: seen.concat(met[id] ? met[id].lit : []) };
@@ -158,6 +193,12 @@
         if (x && /\{|\}|undefined|NaN/.test(x)) fail('a walkthrough line has a hole in it: "' + x + '"');
       });
       st = q('.sy-strip .sy-strip-text');
+      /* a strip that says anything but the phone must not label itself "Open the phone" (round 3 recheck: the craft mat note did) */
+      (function () {
+        var b = q('.sy-strip button.sy-strip-open'), lab = b && b.getAttribute('aria-label');
+        if (b && c.target && c.target !== 'phone' && c.target !== 'lamp' && c.target !== 'tonight' && lab) fail('the strip is a button about ' + c.target + ' but is labelled "' + lab + '"');
+        if (b && q('.sy-strip [data-fk="got-it"]') && lab && /Open the phone/.test(lab)) fail('a desk note with GOT IT is a button that opens the phone: "' + lab + '"');
+      })();
       if (st && c.text && c.text !== c.more && st.textContent.indexOf(c.text) >= 0) fail('the strip stacks the step\'s why on its line: "' + st.textContent + '"');
     }
     /* shown: connected, not hidden, no hidden or inert ancestor, not display:none */
@@ -237,7 +278,7 @@
         if (done()) return;
         if (!q('.cs-root')) { tours(); noRetired(); }
         if (q('.cs-root')) { c = SB.Chapters.nextCutscene(s); seenCuts.push(c ? c.key : coachKey()); q('.cs-root .cs-skip').click(); continue; }
-        if (q('.sy-card')) { cards.push(q('.sy-card').getAttribute('data-patch')); q('.sy-card .sy-card-go').click(); continue; }
+        if (q('.sy-card')) { nearCheck(); cards.push(q('.sy-card').getAttribute('data-patch')); q('.sy-card .sy-card-go').click(); continue; }
         e = live('#overlay .sb-check');
         if (e) { bs = e.querySelectorAll('button'); bs[bs.length - 1].click(); continue; }
         e = live('#overlay .sb-decision') || live('#overlay .cc-slap');
@@ -315,8 +356,8 @@
     /* need: a selector that must be on the page before the phase runs (the host waits for it: the night plays out in real time) */
     function phase(name, shot, run, need) { P.push({ name: name, shot: shot, need: need || null, run: function () { run(); log.push(name + ' -> ' + at() + ' (' + day() + ')'); } }); }
 
-    /* 1 TIME: five beats on the clock, each with GOT IT on the strip; the tape on the clock itself */
-    phase('time: the clock, five beats', '01-TIME', function () {
+    /* 1 TIME: two beats on the clock, each with GOT IT on the strip; the tape on the clock itself */
+    phase('time: the clock, two beats', '01-TIME', function () {
       var n, ok;
       if (S().director.queue.length) fail('a week event is queued while the first show is walked through');
       deskSix();
@@ -327,8 +368,9 @@
         ok = q('.sy-strip [data-fk="clock-ok"]');
         if (!ok) fail('beat ' + n + ' of the clock lesson has no GOT IT on the strip');
         if (q('.sy-strip .sy-strip-text') && q('.sy-strip .sy-strip-text').textContent.indexOf(cur().more) < 0) fail('the strip does not say beat ' + n + ': "' + q('.sy-strip').textContent + '"');
-        ok.click(); flush();
+        pressed.push(at() + ' clock-ok'); ok.click(); flush();
       }
+      if (SB.Tutorial.TIME_BEATS > 2) fail('the clock lesson is ' + SB.Tutorial.TIME_BEATS + ' beats, not two');
       goesTo('REQUEST');
     });
     /* 2 REQUEST: the phone opens; the band's message */
@@ -338,6 +380,15 @@
       if (!rq) fail('the walkthrough has no request to follow');
       follow('REQUEST', [hit('phone'), '.ph-row' + fk('c-q:' + rq)]);
       goesTo('VET');
+      /* round 3 (Q5): from a new game to the first real choice (the press on the band's message) is 12 presses or fewer,
+         the tour cards counted separately: another lane's tours cut those */
+      (function () {
+        var n = 0, tour = 0, i;
+        for (i = 0; i < pressed.length; i++) { n++; if (/ tour-(next|back|skip)\//.test(pressed[i])) tour++; if (/data-tut=req-row/.test(pressed[i])) break; }
+        log.push('presses to the first real choice: ' + n + ' (' + (n - tour) + ' without the tour cards, ' + tour + ' tour cards); the aim is 12 or fewer');
+        if (root.process && root.process.versions && root.process.versions.node) console.log('  presses from a new game to the first real choice: ' + n + ' (' + tour + ' of them tour cards; aim 12 or fewer)');
+        if (n - tour > 12) fail('the first real choice takes ' + (n - tour) + ' presses even without the tour cards');
+      })();
       if (SB.UI.route() !== 'inbox') fail('reading the message left the phone');
       if (!SB.Mail.inbox(S()).some(function (m) { return m.read && m.refs && m.refs.requestId === rq; }) && !S().mail.messages.some(function (m) { return m.read && m.id === S().requests[rq].messageId; })) fail('opening the band\'s message did not mark it read');
       ['messages', 'feed'].forEach(function (t) { var e = q('#main ' + tut('tab-' + t)); if (e && e.getAttribute('aria-selected') === null) fail('the phone\'s ' + t + ' tab has no aria-selected'); });
@@ -356,6 +407,15 @@
       expect('VET', 'WAIT');
       if (!cur().wait || !/night/i.test(cur().more || '')) fail('after the three checks the guide does not say to call it a night: "' + cur().more + '"');
       taped(NIGHT, 'the vet wait');
+      /* round 3 (F1): the first waiting night has something to do besides calling it a night: the to-do list is open */
+      (function () {
+        var o = SB.Desk.objects().filter(function (x) { return x.id === 'tonight'; })[0];
+        if (!o || o.locked) fail('the to-do list is still greyed on the first waiting night');
+        if (SB.Tutorial.deskOpen(S(), 'tonight') !== true || SB.Tutorial.lets(S(), 'EVENING') !== true) fail('the walkthrough does not say the to-do list is open on the first waiting night');
+        if (SB.Tutorial.deskOpen(S(), 'wall') !== false) fail('the flyer board came out before the flyer');
+        if (!/to-do/.test(cur().more || '')) fail('the first waiting night does not point at the to-do list: "' + cur().more + '"');
+        if (SB.Tutorial.lets(S(), 'SMALL') || SB.Tutorial.lets(S(), 'REQUEST')) fail('the walkthrough lets a small text or a new request in before the room is asked / the flyer is up');
+      })();
       follow('VET', []);
       goesTo('ROOM');
     });
@@ -364,7 +424,10 @@
       expect('ROOM', 'ASK');
       follow('ROOM', [tut('find-room'), tut('room-ask'), tut('room-row')], { stop: function () { return cur().stage !== 'ASK'; } });
       if (!SB.Tutorial.showOf(S())) fail('asking the room made no draft show');
-      if (cur().step === 'ROOM') { expect('ROOM', 'WAIT'); taped(NIGHT, 'the room wait'); follow('ROOM', []); }
+      /* round 3 (F1): the house host answers the same night, so the step is already on TAKE (no waiting stage) */
+      if (cur().step === 'ROOM') fail('the host did not answer the same night (' + at() + ')');
+      if (SB.Tutorial.hostTonight !== true) fail('SB.Tutorial.hostTonight is not true');
+      if (!SB.Tutorial.lets(S(), 'SMALL')) fail('a small text is still held after the room was asked');
       goesTo('TAKE');
     });
     /* 5 TAKE: the room's answer: TAKE the night (a yes is a yes), then TELL THEM IT'S ON */
@@ -374,6 +437,13 @@
       follow('TAKE', [tut('offer-take'), '.ph-row', tut('tell-band')], { stop: function () { return cur().stage === 'HELD'; } });
       s = show();
       if (!s || s.status !== 'CONFIRMED') fail('TAKE did not book the night (' + (s && s.status) + ')');
+      /* round 3 (Q3): the first show lands a week out: 7 to 9 days after the band wrote */
+      (function () {
+        var q0 = S().requests[cur().requestId || SB.Tutorial.cast(S()).requestId], n = q0 ? s.day - q0.day : -1;
+        if (!q0 || n < 7 || n > 9) fail('the guided show is ' + n + ' days after the request, not 7 to 9');
+        if (q0.shortNotice) fail('the guided request is flagged short notice');
+        log.push('the show is ' + n + ' days after the request (day ' + s.day + ')');
+      })();
       goesTo('DRAFT');
     });
     /* 6 DRAFT: the notebook's show page: the three bands from the roster into the bill, in the booker's order */
@@ -403,6 +473,8 @@
         inp = q('#main [data-tut="name-sheet"] input');
         if (!inp) fail('the name sheet has no field to type in');
         inp.value = 'Extension Cord Booking';
+        /* a real browser keeps NAME IT greyed until the field hears an input event */
+        if (typeof root.Event === 'function' && inp.dispatchEvent) inp.dispatchEvent(new root.Event('input', { bubbles: true }));
         press(q('#main [data-tut="name-sheet"] [data-fk="name-done"]'));
         if (S().player.bookingName !== 'Extension Cord Booking') fail('the name sheet did not save the booking name ("' + S().player.bookingName + '")');
         return true;
@@ -420,15 +492,24 @@
     });
     /* 10 WAIT: skip ahead to the show */
     phase('wait: the days to the show', '10-WAIT', function () {
+      var cl = SB.UI.story && SB.UI.story.closedLine, nx;
       expect('WAIT');
+      /* round 3 (F14): the closed-evening line is public and says how far the player's next show is */
+      if (typeof cl !== 'function') fail('SB.UI.story.closedLine is not exported');
+      nx = cl({ stop: 'END_OF_WEEK', day: S().clock.day }, S());
+      if (!nx.show || nx.show.day !== show().day || nx.show.days !== show().day - S().clock.day) fail('closedLine does not say where the next show is: ' + JSON.stringify(nx.show));
+      if (!/on tonight/.test(cl({ stop: 'SHOW_NIGHT', day: show().day }, S()).t) || /on tonight/.test(cl({ stop: 'SETTLE', day: show().day }, S()).t)) fail('SHOW_NIGHT says the show is on tonight, SETTLE does not');
+      if (!/over/.test(cl({ stop: 'SETTLE', day: show().day }, S()).t)) fail('SETTLE has no line of its own: "' + cl({ stop: 'SETTLE', day: show().day }, S()).t + '"');
       follow('WAIT', [tut('todo-do'), hit('tonight'), tut('next-go'), tut('nb-tab') + '[data-tut-ref="dates"]', '#nightclock .ck-skip', NIGHT], { max: 80 });
-      if (!S().story.tours || S().story.tours.dates === undefined) fail('the wait went by without the notebook\'s DATES page');
+      if (!pressed.some(function (x) { return /nb-tab\/dates/.test(x); })) fail('the wait went by without the notebook\'s DATES page');
       if (SB.UI.route() !== 'night') time(function () { return SB.UI.route() === 'night'; }, 'the night of the show');
       goesTo('DOOR');
       todoAway();
       if (show().status !== 'CONFIRMED') fail('the show is ' + show().status + ' on its night');
       if (seenCuts.some(function (k) { return !/^TUT_/.test(k); })) fail('a chapter scene played before the guided show: ' + seenCuts.join(', '));
-      if (Object.keys(S().requests).length !== 1) fail('another request arrived before the guided show was played');
+      /* round 3 (B2): once the flyer is up one new band may write; no more than that before the show is played */
+      if (Object.keys(S().requests).length > 2) fail('more than one new request arrived before the guided show was played (' + Object.keys(S().requests).length + ')');
+      if (Object.keys(S().requests).length === 2 && !(show().promo && show().promo.flyer)) fail('a second request arrived before the guided show\'s flyer was up');
     });
     /* 11 DOOR: you are the door */
     phase('door: open the doors', '11-DOOR', function () {
@@ -443,6 +524,9 @@
         e.click();
         flush();
       }
+      /* round 3 (B4 a): the guided night asks two or three calm things, and the walk answered each as it came up */
+      i = show().night && show().night.choices ? show().night.choices.length : 0;
+      if (i < 2 || i > 3) fail('the guided night asked ' + i + ' things, not two or three');
       goesTo('SETTLE');
     });
     /* 12 SETTLE: the pay sheet: PAY EVERYBODY, and the night goes straight to the ratings (no envelope keep-choice) */
@@ -467,6 +551,14 @@
       follow('FEED', [tut('feed-post'), tut('feed-file'), tut('feed-done'), tut('tab-feed'), hit('phone')], { max: 30 });
       goesTo('FILES');
       if (!S().feed.posts.some(function (p) { return p.filed !== null && p.filed !== undefined; })) fail('no post was filed');
+      /* the clock is still on the show's night after it was played: the line has to follow the show, not the stop */
+      (function () {
+        var stop = S().clock.stop, cl = SB.UI.story.closedLine, x, sid = stop && stop.showId;
+        if (!stop || stop.kind !== 'SHOW_NIGHT' || !sid || S().shows[sid].status !== 'PLAYED') return;
+        x = cl({ stop: 'SHOW_NIGHT', day: S().clock.day }, S());
+        if (/on tonight|night screen/.test(x.t)) fail('after the show the closed-evening line still says it is on tonight: "' + x.t + '"');
+        if (!/done/.test(x.t)) fail('after the show the closed-evening line does not say the show is done: "' + x.t + '"');
+      })();
     });
     /* 15 FILES: the drawer, where the lessons live */
     phase('files: the drawer', '15-FILES', function () {
@@ -515,16 +607,25 @@
       flush(); tours(); noRetired();
       if (SB.UI.route() === 'desk') deskSix();
       missed = TT() ? TT().list().filter(function (x) { return !met[x.id]; }).map(function (x) { return x.id; }) : [];
-      if (TT() && missed.length) fail('the guided show never met the tour' + (missed.length > 1 ? 's ' : ' ') + missed.join(', ') + ' (met ' + metOrder.join(', ') + ')');
+      /* round 3 (Q5): a tour plays when its part first matters, so the walk need not meet every one: the door, pay and
+         ratings tours come after their moment and the desk's six things one for each visit. It must meet a good few. */
+      if (TT() && metOrder.length < 6) fail('the guided show met only ' + metOrder.length + ' tours (' + metOrder.join(', ') + '), not met: ' + missed.join(', '));
+      if (TT() && missed.length) log.push('tours not met on the way: ' + missed.join(', '));
       if (TT() && !metOrder.some(function (id) { return met[id].skipped; })) fail('no tour was skipped with SKIP THE TOUR');
       if (TT() && !backDone) fail('no tour step was gone back over with BACK');
       log.push('tours ' + metOrder.map(function (id) { return id + ' ' + met[id].shown + '/' + met[id].steps + (met[id].skipped ? ' (skipped, then played)' : '') + (met[id].unlit.length ? ' [not on screen: ' + met[id].unlit.join('; ') + ']' : ''); }).join(', '));
       if (S().story.tutorial.done === null || S().story.tutorial.done === undefined) fail('the walkthrough did not finish');
       if (q('.sy-tape')) fail('the tape is still up after the last step');
+      /* round 3 (F24): the standing reminder reads "Next:", never "Text from next" */
+      Array.prototype.forEach.call(d.querySelectorAll('.sy-strip--next .sy-strip-open'), function (e) {
+        var a = e.getAttribute('aria-label') || '';
+        if (/text from next/i.test(a) || !/^Next: /.test(a)) fail('the reminder strip reads "' + a + '"');
+      });
+      if (cards.indexOf('DOORS_AT_8') >= 0 && !nearSeen) fail('the first patch card came up without its ALMOST SEWN ON list');
       if (typeof env.floor !== 'number') fail('the guided show kept no crowd floor');
       if (env.settle.paid < env.floor) fail('the guided show drew ' + env.settle.paid + ' paying, under its floor ' + env.floor);
       if (root.process && root.process.env && root.process.env.SB_WALK_DEBUG) console.log('  every press: ' + pressed.join(' / '));
-      log.push('settle ' + JSON.stringify(env.settle) + '; cutscenes ' + seenCuts.join(', ') + '; ' + pressed.length + ' presses');
+      log.push('settle ' + JSON.stringify(env.settle) + ' (floor ' + env.floor + ')' + '; cutscenes ' + seenCuts.join(', ') + '; ' + pressed.length + ' presses');
     });
 
     return { phases: P, log: log, at: at, pressed: pressed };

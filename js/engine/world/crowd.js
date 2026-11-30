@@ -404,6 +404,298 @@ SB.module('Crowd', function (SB) {
   }
 
   /* ------------------------------------------------------------------ */
+  /* four regulars with names (round 3, B6)                              */
+  /* ------------------------------------------------------------------ */
+
+  /* state.regulars.named = [{ personId, handle, since, shows, missed, last, lastShow, lastHow, turned, missFit, gone, cut,
+   * fromList }]: the game's named regulars, built on the first call (an old save too) from the REGULAR people WorldGen made.
+   * since: the day they first came (null until then: they are not known yet); shows: the player's shows they came to;
+   * missed: the player's shows in a row they missed since they were known; last / lastShow: the day and id of the last one
+   * they came to; lastHow: that night's verdict; turned: nights left outside at a full door (not counted on a night the
+   * player passed the notebook down the line); gone: null | { week, day, why, text }; cut: a cut-out id (SB.Cutouts, when
+   * the art is loaded) kept for the feed and the folder; fromList: the show whose notebook list they were on, or null.
+   * state.regulars.listed = null | { personId, showId, day, room }: somebody from that list, who comes to the next show.
+   * Whether a regular comes is a pure draw (SB.rng.hash of the seed, the person and the show), so doorLines, afterShow
+   * and the feed agree however often they ask. */
+  var TURNED_TO_LEAVE = 2;          // move to config: nights left outside at a full door before a regular stops coming
+  var LONG_GAP_DAYS = 42;           // move to config: a regular back after this long reads as LONG_TIME at the door
+  var DOOR_LINES = 2;               // move to config: named regulars said at the door, at most
+  var LIST_EXTRA = 1;               // move to config: how many past C.REGULARS_NAMED.n the notebook's list may add
+  var CUT_ROLES = [['kids', 'standing'], ['standing', 'adult', 'line'], ['older', 'standing']];
+  var GOOD_HOW = { GOOD: 1, TALKED: 1, WALL: 1 }, BAD_HOW = { ROUGH: 1, THIN: 1 }, EMPTY_N = [];
+
+  function namedConf() {
+    var N = C.REGULARS_NAMED || {};
+    return { n: N.n || 4, miss: N.missToLeave || 3, turned: N.turnedToLeave || TURNED_TO_LEAVE };
+  }
+  function seedOf(state) { return String(state.seed === undefined ? '' : state.seed); }
+  function unit(state, key) { return (SB.rng.hash(seedOf(state) + ':regulars:' + key) % 1000003) / 1000003; }
+  function firstName(p) { return (p && (p.first || p.nick)) || 'somebody'; }
+  function isActive(p) { return !!p && (!p.state || p.state === 'ACTIVE'); }
+  function namedList(state) {
+    var R = state.regulars;
+    if (!R) return null;
+    if (!Array.isArray(R.named)) R.named = [];
+    return R.named;
+  }
+  function liveNamed(state) { return (namedList(state) || []).filter(function (e) { return !e.gone; }); }
+  function entryOf(state, pid) {
+    var L = state.regulars && Array.isArray(state.regulars.named) ? state.regulars.named : EMPTY_N, i;
+    for (i = 0; i < L.length; i++) if (L[i].personId === pid) return L[i];
+    return null;
+  }
+
+  /* a cut-out from the existing pools for one regular: by generation, one person to a picture, none another named regular
+   * has. Reads SB.Cutouts (art data) only when it is loaded; null otherwise (the screens pick the same way). */
+  function cutOf(state, pid, used) {
+    var p = state.people && state.people[pid], cuts = typeof SB.Cutouts === 'object' && SB.Cutouts && SB.Cutouts.length ? SB.Cutouts : null, roles, pool = [], i, e;
+    if (!cuts) return null;
+    e = entryOf(state, pid);
+    if (e && e.cut) return e.cut;
+    roles = CUT_ROLES[p && (p.gen === 0 || p.gen === 1 || p.gen === 2) ? p.gen : 1];
+    used = used || (namedList(state) || []).map(function (x) { return x.cut; }).filter(Boolean);
+    for (i = 0; i < roles.length && !pool.length; i++) {
+      pool = cuts.filter(function (k) { return k.role === roles[i] && (k.frame === 'full' || k.frame === 'waist' || k.frame === 'close') && used.indexOf(k.id) < 0; });
+    }
+    if (!pool.length) return null;
+    return pool[SB.rng.hash(seedOf(state) + ':regcut:' + pid) % pool.length].id;
+  }
+
+  function handleFor(state, pid, taken) {
+    var h = SB.Feed && typeof SB.Feed.personHandle === 'function' ? SB.Feed.personHandle(state, pid) : 'regular' + pid, out = h, k = 2;
+    while (taken.indexOf(out) >= 0) out = h + k++;
+    return out;
+  }
+
+  function newEntry(state, pid) {
+    var L = namedList(state);
+    return { personId: pid, handle: handleFor(state, pid, L.map(function (e) { return e.handle; })), since: null, shows: 0, missed: 0, last: null,
+             lastShow: null, lastHow: null, turned: 0, missFit: 0, gone: null, cut: cutOf(state, pid), fromList: null, met: null };
+  }
+
+  /* REGULAR people nobody has named yet, in a fixed seeded order; with none left, WorldGen makes one */
+  function spares(state, not) {
+    var used = {}, out;
+    (namedList(state) || []).forEach(function (e) { used[e.personId] = 1; });
+    if (state.regulars.listed && state.regulars.listed.personId) used[state.regulars.listed.personId] = 1;
+    (not || []).forEach(function (id) { used[id] = 1; });
+    out = Object.keys(state.people || {}).filter(function (id) {
+      var p = state.people[id];
+      return !used[id] && isActive(p) && (p.roles || []).indexOf('REGULAR') >= 0;
+    });
+    out.sort(function (a, b) { return SB.rng.hash(seedOf(state) + ':regpick:' + a) - SB.rng.hash(seedOf(state) + ':regpick:' + b) || (a < b ? -1 : 1); });
+    return out;
+  }
+  function spare(state, not) {
+    var s = spares(state, not), types, ty, g, r;
+    if (s.length) return s[0];
+    if (!SB.WorldGen || typeof SB.WorldGen.person !== 'function') return null;
+    r = SB.rng.stream(state, 'crowd:named');
+    types = E.REGULAR_TYPE ? Object.keys(E.REGULAR_TYPE).filter(function (x) { return x !== 'SAILOR' && x !== 'OUT_OF_TOWNER'; }) : ['EVERYTHING'];
+    ty = r.pick(types);
+    g = ty === 'KID_WITH_RIDE' ? 0 : (ty === 'OLD_HEAD' ? 2 : (ty === 'EVERYTHING' ? r.int(0, 2) : 1));
+    return SB.WorldGen.person(state, { roles: ['REGULAR'], gen: g, zoneId: 'city', regularType: ty });
+  }
+  function fill(state) {
+    var N = namedConf(), L = namedList(state), pid, guard = 0;
+    if (!L) return;
+    while (liveNamed(state).length < N.n && guard++ < 12) {
+      pid = spare(state);
+      if (!pid) break;
+      L.push(newEntry(state, pid));
+    }
+  }
+
+  /** named(state) -> the game's named regulars still coming (C.REGULARS_NAMED.n of them), copies, in the order they were
+   *  named; built on the first call. named(state, { all: true }) also lists the ones who stopped coming. */
+  function named(state, opts) {
+    if (!state.regulars) return [];
+    namedList(state);
+    fill(state);
+    return (opts && opts.all ? state.regulars.named : liveNamed(state)).map(function (e) { return U.copy(e); });
+  }
+  /* the day a named regular was first met: at a show they came to (since), or at the door of a night still going (met) */
+  function metDay(e) {
+    var a = typeof e.since === 'number' ? e.since : null, b = typeof e.met === 'number' ? e.met : null;
+    return a === null ? b : (b === null ? a : Math.min(a, b));
+  }
+  /** known(state) -> copies of the named regulars the player has met (came to a show, or stood at the door of one), gone
+   *  ones too, newest known first. Reads only: an old save with no list yet has nobody known. */
+  function known(state) {
+    var L = state.regulars && Array.isArray(state.regulars.named) ? state.regulars.named : EMPTY_N;
+    return L.filter(function (e) { return e.shows > 0 || metDay(e) !== null; }).map(function (e) { return U.copy(e); })
+      .sort(function (a, b) { return (b.gone ? 0 : 1) - (a.gone ? 0 : 1) || (metDay(b) || 0) - (metDay(a) || 0); });
+  }
+  /** tally(state, showId) -> { before, after, came: [personId], left: [personId], names: [first name] }: how many named regulars
+   *  were coming before that show and after it, counted from the same list the folder shows (known), who came to it and who
+   *  stopped coming that night. The ratings read this, so the count and the names are the folder's. Reads only. */
+  function tally(state, showId) {
+    var show = state.shows && state.shows[showId], L = state.regulars && Array.isArray(state.regulars.named) ? state.regulars.named : EMPTY_N,
+        out = { before: 0, after: 0, came: [], left: [], names: [] }, day;
+    if (!show || typeof show.day !== 'number') return out;
+    day = show.day;
+    L.forEach(function (e) {
+      var m = metDay(e), p = state.people && state.people[e.personId];
+      if (m === null || (e.shows <= 0 && !e.met)) return;
+      if (m < day && (!e.gone || (e.gone.day >= day))) out.before++;
+      if (m <= day && (!e.gone || e.gone.day > day)) out.after++;
+      if (e.lastShow === showId) { out.came.push(e.personId); out.names.push(firstName(p)); }
+      if (e.gone && e.gone.day === day && e.lastShow !== showId) out.left.push(e.personId);
+    });
+    return out;
+  }
+  /** namedOf(state, personId) -> a copy of that person's named-regular entry, or null. Reads only. */
+  function namedOf(state, pid) { var e = pid ? entryOf(state, pid) : null; return e ? U.copy(e) : null; }
+  /** cameTo(state, showId) -> copies of the named regulars who came to that show (it is their last one). Reads only. */
+  function cameTo(state, showId) {
+    var L = state.regulars && Array.isArray(state.regulars.named) ? state.regulars.named : EMPTY_N;
+    return L.filter(function (e) { return showId && e.lastShow === showId; }).map(function (e) { return U.copy(e); });
+  }
+
+  function billIds(show) { return ((show && show.bill && show.bill.slots) || []).map(function (sl) { return sl.bandId; }).filter(Boolean); }
+
+  /* how well a bill fits one regular, 0..1: their two loved genres against the bands, at their generation */
+  function fitFor(state, show, p) {
+    var ids = billIds(show).filter(function (id) { return state.bands && state.bands[id]; }), loves = (p && p.taste && p.taste.loves) || [], fit = 0, g = p && (p.gen === 0 || p.gen === 1 || p.gen === 2) ? p.gen : 1;
+    if (!ids.length) return 0;
+    loves.forEach(function (genre) { if (E.GENRE_INDEX[genre] !== undefined) fit = Math.max(fit, fitOf(state, ids, g, genre)); });
+    if (p && p.regularType === 'EVERYTHING') fit = Math.max(fit, 0.7);
+    return U.clamp(fit, 0, 1);
+  }
+  function wantP(state, show, e) {
+    var p = state.people && state.people[e.personId], fit, wont, x;
+    if (!isActive(p)) return 0;
+    fit = fitFor(state, show, p);
+    wont = p.taste && p.taste.wont && billIds(show).some(function (id) { var b = state.bands && state.bands[id]; return b && b.genre === p.taste.wont; });
+    x = 0.3 + 0.55 * fit + (GOOD_HOW[e.lastHow] ? 0.08 : (BAD_HOW[e.lastHow] ? -0.12 : 0)) - (wont ? 0.2 : 0);
+    if (p.regularType === 'OUT_OF_TOWNER') x *= 0.75;
+    return U.clamp(x, 0.1, 0.95);
+  }
+  /* the list from a full door's notebook is met at the next show: in the place of somebody named but never met, or as one
+   * more than the four (LIST_EXTRA) when all four already come; fill() makes no new ones until there are fewer than four */
+  function placeable(state) {
+    var N = namedConf(), live = liveNamed(state);
+    return live.length < N.n + LIST_EXTRA || live.some(function (e) { return e.shows === 0; });
+  }
+
+  /* tonight(state, show) -> { wants: [entry], door: [entry], listed: { personId, room } | null }, pure */
+  function tonight(state, show) {
+    var live = liveNamed(state).slice(), R = state.regulars, L = R && R.listed, listed = null, wants, door;
+    live.sort(function (a, b) { return unit(state, 'order:' + show.id + ':' + a.personId) - unit(state, 'order:' + show.id + ':' + b.personId); });
+    wants = live.filter(function (e) { return unit(state, 'come:' + e.personId + ':' + show.id) < wantP(state, show, e); });
+    if (L && L.personId && L.showId !== show.id && state.people && isActive(state.people[L.personId]) && placeable(state)) listed = { personId: L.personId, room: L.room || '' };
+    door = wants.slice(0, Math.max(0, DOOR_LINES - (listed ? 1 : 0)));
+    return { wants: wants, door: door, listed: listed };
+  }
+
+  function doorKind(show, e) {
+    if (e.shows === 0) return 'NEW';
+    if (e.missed >= 2 || (typeof e.last === 'number' && typeof show.day === 'number' && show.day - e.last > LONG_GAP_DAYS)) return 'LONG_TIME';
+    return e.missed === 1 ? 'BACK' : 'FIRST';
+  }
+  function topBand(state, show) {
+    var n = SB.Jobs && typeof SB.Jobs.showName === 'function' ? SB.Jobs.showName(state, show) : null;
+    return n || 'the band';
+  }
+  function roomName(state, show) { var r = show && show.roomId && state.rooms ? state.rooms[show.roomId] : null; return r ? r.name : 'the show'; }
+  /* a regulars line, picked the same way every time it is asked for (a free-standing generator off the seed) */
+  function regLine(state, path, slots, key) {
+    var full = 'feed.regulars.' + path;
+    if (SB.text.off || !SB.text.has(full)) return '';
+    return SB.text.line(full, slots, SB.rng.make(seedOf(state) + ':regline:' + key));
+  }
+  function regSlots(state, show, pid, extra) {
+    var p = state.people && state.people[pid], o = { name: firstName(p), room: roomName(state, show), band: topBand(state, show),
+      town: (state.zones && state.zones.city && state.zones.city.name) || 'town', n: 0, dow: typeof show.day === 'number' ? SB.time.fmt(show.day, 'dow').toLowerCase() : 'night' }, k;
+    for (k in extra || {}) if (Object.prototype.hasOwnProperty.call(extra, k)) o[k] = extra[k];
+    return o;
+  }
+
+  /** doorLines(state, showId) -> at most two { text, personId } for the named regulars who come tonight, said as the doors
+   *  open (the night engine's hook). The same answer however often it is asked. */
+  function doorLines(state, showId) {
+    var show = state.shows && state.shows[showId], T, out = [], fixed, night;
+    if (!show || !state.regulars || !billIds(show).length) return out;
+    namedList(state); fill(state);
+    T = tonight(state, show);
+    night = show.night && typeof show.night === 'object' ? show.night : null;
+    /* on a night that is going, the first answer is kept: whoever stood at the door is the same people at the end of the
+     * night, in the folder and in the feed, whatever the draw would say by then */
+    fixed = night && Array.isArray(night.regDoor) ? night.regDoor : null;
+    if (fixed) T.door = fixed.map(function (pid) { return entryOf(state, pid); }).filter(function (e) { return e && !e.gone; });
+    else if (night) night.regDoor = T.door.map(function (e) { return e.personId; });
+    if (night) T.door.forEach(function (e) { if (typeof e.met !== 'number' && !(e.shows > 0)) e.met = typeof show.day === 'number' ? show.day : today(state); });
+    if (T.listed) out.push({ text: regLine(state, 'DOOR.LIST', regSlots(state, show, T.listed.personId, { room: T.listed.room || roomName(state, show) }), T.listed.personId + ':' + showId), personId: T.listed.personId });
+    T.door.forEach(function (e) {
+      out.push({ text: regLine(state, 'DOOR.' + doorKind(show, e), regSlots(state, show, e.personId), e.personId + ':' + showId), personId: e.personId });
+    });
+    return out.slice(0, DOOR_LINES);
+  }
+
+  function goneWhy(state, e) {
+    var p = state.people && state.people[e.personId], u = unit(state, 'why:' + e.personId);
+    if (e.turned >= namedConf().turned) return 'TURNED_AWAY';
+    if ((p && p.regularType === 'OUT_OF_TOWNER') || u < 0.25) return 'MOVED';
+    return e.missed > 0 && e.missFit / e.missed < 0.45 ? 'NOT_MY_BANDS' : 'BUSY';
+  }
+  function goodbye(state, show, e, why) {
+    var p = state.people && state.people[e.personId], room = e.lastShow && state.shows && state.shows[e.lastShow] ? roomName(state, state.shows[e.lastShow]) : roomName(state, show),
+        slots = regSlots(state, show, e.personId, { room: room }), text = regLine(state, 'GONE.' + why, slots, e.personId + ':gone');
+    e.gone = { week: week(state), day: today(state), why: why, text: text };
+    if (SB.Mail && typeof SB.Mail.post === 'function' && (text || SB.text.off)) {
+      SB.Mail.post(state, { kind: 'REGULAR', fromId: e.personId, fromName: firstName(p), subject: regLine(state, 'SUBJECT', slots, e.personId + ':subj'),
+                            body: text, day: today(state), refs: { showId: show.id } });
+    }
+  }
+
+  /* after one of the player's shows: who came, who was left outside, who has stopped coming, the notebook's list */
+  function namedAfter(state, show, outcome, verdict) {
+    var R = state.regulars, N = namedConf(), T, ta = Math.max(0, outcome.turnedAway || 0), heads = Math.max(0, outcome.heads || 0), listTaken = !!(show.night && show.night.listTaken),
+        inDoor = {}, wanted = {}, L, out = [], place, e, pid, i;
+    if (!R || !show.id || !state.shows || state.shows[show.id] !== show || !billIds(show).length) return out;
+    namedList(state); fill(state);
+    T = tonight(state, show);
+    T.door.forEach(function (x) { inDoor[x.personId] = 1; });
+    T.wants.forEach(function (x) { wanted[x.personId] = 1; });
+    /* anybody the door lines named on the night itself came, whatever the draw says now */
+    ((show.night && Array.isArray(show.night.regDoor)) ? show.night.regDoor : EMPTY_N).forEach(function (pid) { var x = entryOf(state, pid); if (x && !x.gone) { inDoor[pid] = 1; wanted[pid] = 1; } });
+    liveNamed(state).forEach(function (x) {
+      var p = state.people && state.people[x.personId];
+      if (wanted[x.personId]) {
+        if (!inDoor[x.personId] && ta > 0 && unit(state, 'outside:' + x.personId + ':' + show.id) < ta / Math.max(1, heads + ta)) {
+          if (!listTaken) x.turned = (x.turned || 0) + 1;           // the notebook went down the line: nobody holds it against you
+          return;
+        }
+        if (x.since === null || x.since === undefined) x.since = show.day;
+        x.shows = (x.shows || 0) + 1; x.missed = 0; x.missFit = 0; x.last = show.day; x.lastShow = show.id; x.lastHow = verdict || null;
+      } else if (x.shows > 0) {
+        x.missed = (x.missed || 0) + 1;
+        x.missFit = (x.missFit || 0) + fitFor(state, show, p);
+      }
+    });
+    /* the one from last time's list: met tonight, in the place of somebody named but never met, or an open place */
+    if (T.listed) {
+      L = namedList(state); place = -1;
+      for (i = 0; i < L.length && place < 0; i++) if (!L[i].gone && L[i].shows === 0) place = i;
+      e = newEntry(state, T.listed.personId);
+      e.since = show.day; e.shows = 1; e.last = show.day; e.lastShow = show.id; e.lastHow = verdict || null; e.fromList = R.listed.showId || null; e.listRoom = T.listed.room || '';
+      if (place >= 0) L.splice(place, 1, e); else L.push(e);
+      R.listed = null;
+    }
+    /* who has stopped coming: one text each, once */
+    liveNamed(state).forEach(function (x) {
+      if (x.shows > 0 && (x.missed >= N.miss || (x.turned || 0) >= N.turned)) goodbye(state, show, x, goneWhy(state, x));
+    });
+    /* the notebook passed down the line tonight: one of the people on it comes next time */
+    if (listTaken && !R.listed) {
+      pid = spare(state);
+      if (pid) R.listed = { personId: pid, showId: show.id, day: show.day, room: roomName(state, show) };
+    }
+    fill(state);
+    return out;
+  }
+
+  /* ------------------------------------------------------------------ */
   /* after a show (7.20)                                                 */
   /* ------------------------------------------------------------------ */
 
@@ -476,6 +768,7 @@ SB.module('Crowd', function (SB) {
       state.player.focus = computeFocus(state);
     }
     if (show.door && show.door.ages === 'ALL' && (show.zoneId || 'city') === 'city') countAllAges(state, show.id, show.day);
+    namedAfter(state, show, outcome, v);
     updateFaces(state);
     recount(state);
     out.push(rec(state, 'REGULARS', { won: Math.round(won), lost: Math.round(lost), total: Math.round(R.total) }, show.id));
@@ -588,6 +881,8 @@ SB.module('Crowd', function (SB) {
   return {
     cells: cells, regulars: regulars, addRegulars: addRegulars, loseRegulars: loseRegulars, load: load, loads: loads,
     showTier: showTier, bigger: bigger, near: near,
-    focus: focus, afterShow: afterShow, weekly: weekly
+    focus: focus, afterShow: afterShow, weekly: weekly,
+    /* round 3, B6: the four named regulars */
+    named: named, known: known, tally: tally, namedOf: namedOf, cameTo: cameTo, doorLines: doorLines, cutOf: function (state, pid) { return cutOf(state, pid); }
   };
 });

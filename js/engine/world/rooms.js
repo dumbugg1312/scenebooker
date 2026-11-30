@@ -1423,7 +1423,7 @@ SB.module('Rooms', function (SB) {
     /* a show needs minLead days to come together; a band's own dates count from the day they wrote (their ask
      * already left the room for it), and the room has to be able to answer before the night */
     earliest = q ? Math.max(today(state) + 2, (typeof q.day === 'number' ? q.day : today(state)) + minLead()) : today(state) + minLead();
-    if (days[0] < earliest) return vno(state, 'WINDOW', 'SOON', { days: minLead() });
+    if (days[0] < earliest) return vno(state, 'WINDOW', 'SOON', { days: Math.max(1, earliest - today(state)) });
     g = holdGate(state, room, null);
     if (!g.ok) return g;
     if (show && liveDateAsks(state, show.id, roomId).some(function (a) { return waitingAsk(a) || openOffer(a, today(state)); })) {
@@ -1542,6 +1542,98 @@ SB.module('Rooms', function (SB) {
     });
   }
 
+
+  /* ------------------------------------------------------------------ */
+  /* the next room up (round 3 B3)                                       */
+  /* ------------------------------------------------------------------ */
+
+  var FILL_SHARE = .5;       // move to config: a room wants to see you fill about this share of its own size
+  var CLUB_SHOWS = 3;        // the club's track record, as confirmNeeds reads it (three shows at ABOUT or better)
+
+  function nuText(state, k, slots) {
+    var p = 'strings.nextUp.' + k;
+    return SB.text.has(p) ? SB.text.label('nextUp.' + k, slots || {}) : '';
+  }
+  function stageWord(state, key) { var p = 'strings.nextUp.stage.' + key; return SB.text.has(p) ? SB.text.label('nextUp.stage.' + key, {}) : String(key).toLowerCase(); }
+  function onHandMoney(state) { var m = state.money || {}; return Math.max(0, m.fund || 0) + Math.max(0, m.bank || 0); }
+
+  /* The trust this room's hold gate asks for when no day is named (the same tests as holdGate), or null when it asks none. */
+  function trustNeed(room) {
+    var need = C.OWNER.stranger;
+    if (room.kind === 'BAR' || room.kind === 'CLUB') need = Math.max(need, C.OWNER.weeknights);
+    if ((room.kind === 'DIY' || room.kind === 'SHOP' || room.kind === 'OUTDOOR') && !(room.deposit > 0)) need = Math.max(need, C.OWNER.vouched);
+    return need;
+  }
+
+  /* nextUp(state) -> null | { roomId, name, cap, who, ready, wants: [{ k, have, need, met, text, action }] }
+   * The smallest room bigger than the biggest room the player has played that will not book them yet. k is FILL, SHOWS,
+   * RENT or TRUST. FILL, SHOWS and RENT carry numbers (heads, shows, dollars); TRUST carries stage words only. ready is
+   * the room's own gate (holdGate with no day, the deposit, a club's track record), so the card and the gate agree. */
+  function nextUp(state) {
+    var ids = roomIds(state), best = 0, bestRoom = null, bestHeads = 0, zone = 'city', cand = null, any = null, room, gate, wants = [], ready, who, slots, rv, need, d, have, i;
+    ids.forEach(function (rid) {
+      var r = state.rooms[rid];
+      if ((r.playerShows || 0) > 0 && (r.cap || 0) >= best) { best = r.cap || 0; bestRoom = r; zone = r.zoneId || 'city'; }
+    });
+    if (!bestRoom) return null;
+    Object.keys(state.shows || {}).forEach(function (id) {
+      var s = state.shows[id];
+      if (s.status === 'PLAYED' && s.result && typeof s.result.heads === 'number' && s.result.heads > bestHeads) bestHeads = Math.round(s.result.heads);
+    });
+    /* the bigger room, in the zone of the biggest room played; a first show at a feeder-zone house has none there, so the city is searched next */
+    function pick(zoneId) {
+      ids.forEach(function (rid) {
+        var r = state.rooms[rid], g, shut;
+        if (!r.open || (r.zoneId || 'city') !== zoneId || (r.cap || 0) <= best) return;
+        g = holdGate(state, r, null);
+        shut = !g.ok || (depositOf(r) > 0 && !SB.Money.canCover(state, depositOf(r)));
+        if (shut && (!cand || (r.cap || 0) < (cand.room.cap || 0))) cand = { room: r, gate: g, id: rid };
+        if (!any || (r.cap || 0) < (any.room.cap || 0)) any = { room: r, gate: g, id: rid };
+      });
+    }
+    pick(zone);
+    if (!cand && !any && zone !== 'city') { zone = 'city'; pick(zone); }
+    if (!cand) cand = any;     // every bigger room would book you: the smallest of them, ready
+    if (!cand) return null;
+    room = cand.room; gate = cand.gate; who = personName(state, room.ownerId) || room.name;
+    slots = { who: who, room: room.name, best: bestRoom.name };
+    rv = typeof room.ownerRel === 'number' ? room.ownerRel : C.OWNER.start;
+    /* trust, in words */
+    need = trustNeed(room);
+    if (rv < need) {
+      /* the stage asked for is always above the one the player stands at: the gate's own stage, or the next one up when both fall in the same stage */
+      var order = [E.STAGE.SOUR, E.STAGE.STRANGER, E.STAGE.WORKING, E.STAGE.TRUSTED, E.STAGE.ALLY], hk = stageOf(rv), hi = order.indexOf(hk),
+          nk = order[Math.min(order.length - 1, Math.max(hi + 1, order.indexOf(stageOf(need))))];
+      slots.have = stageWord(state, hk); slots.need = stageWord(state, nk);
+      wants.push({ k: 'TRUST', have: slots.have, need: slots.need, met: false, text: nuText(state, 'TRUST.text', slots), action: nuText(state, 'TRUST.action', slots) });
+    } else {
+      wants.push({ k: 'TRUST', have: stageWord(state, stageOf(rv)), need: stageWord(state, stageOf(rv)), met: true, text: nuText(state, 'TRUST.done', slots), action: '' });
+    }
+    /* a club wants a record */
+    if (room.kind === 'CLUB') {
+      have = trackRecord(state); d = depositOf(room);
+      slots.have = have; slots.need = CLUB_SHOWS;
+      wants.push({ k: 'SHOWS', have: have, need: CLUB_SHOWS, met: have >= CLUB_SHOWS || (d > 0 && SB.Money.canCover(state, d)),
+                   text: nuText(state, 'SHOWS.text', slots), action: nuText(state, 'SHOWS.action', slots) });
+    }
+    /* a deposit up front */
+    d = depositOf(room);
+    if (d > 0) {
+      have = onHandMoney(state);
+      slots.have = have; slots.need = d; slots.gap = Math.max(0, d - have);
+      wants.push({ k: 'RENT', have: have, need: d, met: SB.Money.canCover(state, d), text: nuText(state, 'RENT.text', slots), action: nuText(state, 'RENT.action', slots) });
+    }
+    /* what the room likes to see: a crowd. The gate is trust; this is how trust is earned, so it is met once the gate opens. */
+    need = Math.max(1, Math.round((room.cap || 0) * FILL_SHARE));
+    slots.have = bestHeads; slots.need = need;
+    wants.push({ k: 'FILL', have: bestHeads, need: need, met: bestHeads >= need || !!gate.ok, text: nuText(state, 'FILL.text', slots), action: nuText(state, 'FILL.action', slots) });
+    ready = wants.every(function (x) { return x.met; });
+    /* the order the card reads in */
+    i = { FILL: 0, SHOWS: 1, RENT: 2, TRUST: 3 };
+    wants.sort(function (a, b) { return i[a.k] - i[b.k]; });
+    return { roomId: cand.id, name: room.name, cap: room.cap || 0, who: who, ready: ready, wants: wants };
+  }
+
   return {
     get: get, list: list, card: card, calendar: calendar, facts: facts, howIn: function (state, roomId) { return howIn(state, getRoom(state, roomId, 'Rooms.howIn')); }, terms: terms, answerAsk: answerAsk, confirm: confirm, firmUp: firmUp,
     release: release, challenge: challenge, rel: rel, adjustRel: adjustRel, otherShows: otherShows, bookers: bookers,
@@ -1550,6 +1642,8 @@ SB.module('Rooms', function (SB) {
     crewRules: crewRules, insuranceCost: insuranceCost, insuranceBought: insuranceBought, securityRequired: securityRequired,
     /* spec 15 section 3: asking rooms about dates on the phone */
     askDates: askDates, take: take, passOffer: passOffer, offers: offers, hasCalendar: hasCalendar, publicCalendar: publicCalendar,
-    askable: askable, nights: nights
+    askable: askable, nights: nights,
+    /* round 3: what the next room up wants */
+    nextUp: nextUp
   };
 });

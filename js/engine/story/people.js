@@ -66,13 +66,20 @@ SB.module('People', function (SB) {
 
   function liveShow(s) { return s && s.status !== E.SHOW.PLAYED && s.status !== E.SHOW.CANCELLED; }
 
+  /* The band id of a show's headliner: the one the show goes by (SB.Jobs.showName), else the old last-slot rule. */
+  function headlinerId(state, show) {
+    var slots = (show && show.bill && show.bill.slots) || [], n = SB.Jobs && typeof SB.Jobs.showName === 'function' ? SB.Jobs.showName(state, show) : null, i, b;
+    if (n) for (i = 0; i < slots.length; i++) { b = state.bands && state.bands[slots[i].bandId]; if (b && b.name === n) return slots[i].bandId; }
+    return slots.length ? slots[slots.length - 1].bandId : null;
+  }
+
   /* The genre the top of the bill is known for: the first band of the billing order, else a touring slot. */
   function topGenre(state, show) {
     if (!show || !show.bill) return null;
     var id = (show.bill.billing && show.bill.billing[0]) || null, i;
     if (!id) {
       for (i = 0; i < (show.bill.slots || []).length; i++) if (show.bill.slots[i].role === E.BILL_ROLE.TOURING) id = show.bill.slots[i].bandId;
-      if (!id && show.bill.slots && show.bill.slots.length) id = show.bill.slots[show.bill.slots.length - 1].bandId;
+      if (!id) id = headlinerId(state, show);
     }
     var b = id && state.bands && state.bands[id];
     return b ? b.genre : null;
@@ -96,8 +103,7 @@ SB.module('People', function (SB) {
       date: show ? SB.time.date(show.day).d : null, dow: show ? SB.time.fmt(show.day, 'dow') : '',
       dateLong: show ? SB.time.fmt(show.day, 'long') : '',
       room: room ? room.name : '', show: room ? room.name : '',
-      band: show ? bandName(state, (show.bill && show.bill.billing && show.bill.billing[0]) ||
-                                   (show.bill && show.bill.slots && show.bill.slots.length ? show.bill.slots[show.bill.slots.length - 1].bandId : null)) : ''
+      band: show ? bandName(state, (show.bill && show.bill.billing && show.bill.billing[0]) || headlinerId(state, show)) : ''
     };
     if (extra) for (k in extra) o[k] = extra[k];
     return o;

@@ -13,11 +13,11 @@ SB.Content.eventsCard = SB.Content.card = {
   /* ---------------- a band's no, the plain reasons spec 15 adds ---------------- */
   no: {
     PLAYING_LOTS: {
-      KIDS:   ['we\'ve played like every weekend this month and we\'re kind of wiped. ask us again in a few weeks?',
+      KIDS:   ['we already have {n:words} shows around then and we\'re kind of wiped. ask us again in a few weeks?',
                'we have too many shows right now, honestly. we need a break before we burn out'],
       MIDDLE: ['We\'ve been playing a lot lately and we said we\'d take a few weeks off. Ask us again next month.',
                'We already have a few shows around then, so we\'re going to sit this one out.'],
-      OLD:    ['We\'ve played plenty this month. We\'re going to rest up for a bit.',
+      OLD:    ['We already have {n:words} shows around then. We\'re going to rest up for a bit.',
                'Too many shows already that month. Ask us later in the year.']
     },
     ON_THE_ROAD: {
@@ -30,6 +30,26 @@ SB.Content.eventsCard = SB.Content.card = {
       MIDDLE: ['We\'re going to pass. Last time we didn\'t get what we were told we\'d get, and that still bugs us.'],
       OLD:    ['I don\'t think so. We didn\'t get paid what we agreed on last time.']
     }
+  },
+
+  /* ---------------- the reasons under the roster's word (round 3, F27; SB.Bands.yesWords -> why) ----------------
+   * One line each, the game's own voice. Slots: {days} (soon / soonWord when the show is tonight or tomorrow; known when
+   * the band has worked with the player), {touring} the band at the top of the bill, {want} open / play the middle /
+   * close, {asked} opening / in the middle / closing, {n} their shows around then. */
+  read: {
+    SHORT_NOTICE:  ['The show is [?soon: {soonWord} | ?!soon: {days} days out] (?!known: and they don\'t know you yet).'],
+    BILL_MISMATCH: ['They don\'t mix with {touring}.'],
+    SLOT:          ['They want to {want}, and you have them {asked}.'],
+    PLAYING_LOTS:  ['They have {n} shows around then.'],
+    PLAYED_OUT:    ['They\'ll have just played when your show comes around.'],
+    STIFFED:       ['You paid them short last time.'],
+    ON_THE_ROAD:   ['They\'re out of town a lot.'],
+    MONEY:         ['They\'d want more than you\'re offering.'],
+    ROOM:          ['They only play all-ages rooms.'],
+    PAID_OVER:     ['You paid them over last time.'],
+    BILL_FIT:      ['They fit well with {touring}.'],
+    ROOM_GOOD:     ['They had a good night in this room.'],
+    KNOWS_YOU:     ['They know you by now.']
   },
 
   upfrontPaid: ['You sent them {amount:money} up front, like they asked. The rest is owed at the end of the night.'],

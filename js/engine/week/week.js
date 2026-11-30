@@ -527,14 +527,26 @@ SB.module('Week', function (SB) {
     if (c.phase === E.PHASE.OVER) return no(E.REFUSE.OVER);
     if (!c.stop || c.stop.kind !== E.STOP.EVENING) return no(E.REFUSE.PHASE);
     var settled = settleShowNight(state, c.day != null ? c.day : dayOf(state, todayIdx(state)));
+    if (settled.records.length) log(state, settled.records);     // a promise kept on the spot (the post on the day) is in the week's log
     c.stop = null;
-    return U.yes({ settled: settled });
+    /* the clock lesson cannot lock the desk: calling the night counts as getting the clock (round 4, G3) */
+    if (SB.Tutorial && SB.Tutorial.notify) SB.Tutorial.notify(state, 'NIGHT', null);
+    return U.yes({ settled: settled.lines, records: settled.records });
   }
 
   /* On a show's own night the press always plays the night (0.11): whatever is unfinished is settled on the spot. The bill
-   * locks with whoever said yes, and a job still open is marked missed (its own line says what that costs). -> [text] */
+   * locks with whoever said yes, and a job still open is marked missed (its own line says what that costs).
+   * A promise that rides on the night itself (C.JOBS mode PROMISE, rides RUN_SHOW: the post on the day, the band's food) is
+   * settled on the spot too, the way RUN_SHOW would a moment later: a ticked one is kept now (SB.Jobs.resolve: DONE, or
+   * skipped with JOB_BLOCKED when what it needs was never done or the money is not there), an unticked one is skipped as
+   * before, at the same cost as before. Skipping the ticked ones here was why a "post on the day" that was on never went up
+   * (round 3 F21, round 4 G34). -> { lines: [text of what was left undone], records: [what the kept promises logged] } */
+  function ridesTheNight(j) {
+    var c = C.JOBS[j.type] || {};
+    return c.mode === 'PROMISE' && c.rides === 'RUN_SHOW';
+  }
   function settleShowNight(state, day) {
-    var out = [], shows = myShowsOn(state, day), i, s, id, j, t;
+    var out = [], kept = [], shows = myShowsOn(state, day), i, s, id, j, t, recs;
     for (i = 0; i < shows.length; i++) {
       s = shows[i];
       if (!s || s.status !== 'CONFIRMED') continue;
@@ -544,11 +556,18 @@ SB.module('Week', function (SB) {
         if (!j || j.showId !== s.id || j.type === 'RUN_SHOW' || j.type === 'GO_TO_SHOW') continue;
         if (j.status !== 'TODO' && j.status !== 'PLANNED' && j.status !== 'PROMISED') continue;
         if ((C.JOBS[j.type] || {}).optional || j.type === 'THANKS' || j.type === 'DEBRIEF') continue;   // those come after the night
+        if (j.status === 'PROMISED' && ridesTheNight(j)) {
+          recs = null;
+          try { recs = SB.Jobs.resolve(state, id, { day: day, half: E.HALF.NIGHT, by: 'player' }); } catch (e2) { recs = null; }
+          addAll(kept, recs);
+          if (j.status === 'DONE') continue;              // the promise was kept
+          if (j.status === 'SKIPPED') { if (j.text) out.push(j.text); continue; }   // it could not be kept: its own line says so
+        }
         t = SB.Jobs.skip(state, id, day);
         if (t) out.push(t);
       }
     }
-    return out;
+    return { lines: out, records: kept };
   }
 
   /* ---- what is due when, and whether the hours are there ---- */
@@ -666,6 +685,128 @@ SB.module('Week', function (SB) {
     }
     if (next === null || next - today < 2) return null;
     return { day: next, nights: next - today };
+  }
+
+  /* Where a skip really stops (round 3, F6, Q6). Quiet names the day the next thing lands; the skip loop also halts at the week's
+   * close and at an evening where a job opens, so the button has to name the place it reaches, not the day it hopes for.
+   * -> null (when quiet() is null), or
+   *   { day: quiet's day, stopDay: where the skip really stops, why: 'SHOW' | 'ANSWER' | 'JOB' | 'WEEK_END',
+   *     showDay: the day of the player's next show (null when none), nights: the nights that play }
+   * stopDay is the earlier of the day the next thing lands, the evening a job's window opens, and the week's last evening; on
+   * WEEK_END the skip plays that last night and the week closes, so nights counts it. A view. */
+  function skipPlan(state) {
+    var q = quiet(state), today, weekEnd, jobDay = null, showDay = null, views, i, v, d, w, k, x, stop, why;
+    if (!q) return null;
+    today = dayOf(state, todayIdx(state));
+    weekEnd = state.clock.week * 7 + 6;
+    for (k in (state.shows || {})) {
+      x = state.shows[k];
+      if (!x || (x.by && x.by !== 'player') || (x.status !== 'CONFIRMED' && x.status !== 'DRAFT') || x.day <= today) continue;
+      if (showDay === null || x.day < showDay) showDay = x.day;
+    }
+    /* the first evening before the next thing when a job of the player's own opens (the skip loop halts there) */
+    views = dueViews(state);
+    for (d = today + 1; d < q.day && d <= weekEnd && jobDay === null; d++) {
+      for (i = 0; i < views.length && jobDay === null; i++) {
+        v = views[i];
+        if (!v || v.mode !== 'HOURS' || v.optional || v.hidden || v.covered || v.status !== 'TODO' || v.planned) continue;
+        try { w = SB.Jobs.window(state, v.id, d); } catch (e) { w = null; }
+        if (w && (w.state === 'OPEN' || w.state === 'CLOSING' || w.state === 'LATE')) jobDay = d;
+      }
+    }
+    stop = q.day; why = (showDay !== null && showDay === q.day) ? 'SHOW' : 'ANSWER';
+    if (jobDay !== null && jobDay < stop) { stop = jobDay; why = 'JOB'; }
+    if (weekEnd < stop) { stop = weekEnd; why = 'WEEK_END'; }
+    return { day: q.day, stopDay: stop, why: why, showDay: showDay, nights: stop - today + (why === 'WEEK_END' ? 1 : 0) };
+  }
+
+  /* The plain sentences the recap card shows for the night that ends on `day`: what came in overnight and through that day, read
+   * from the week's own log (answers, a request that arrived or left, a post about the show). Wording lives here for now
+   * ("move to content": js/content/strings.js). A view.
+   * Every night says one true thing (round 4, Q8, G15): when the log has none of those for a day this week has already reached
+   * (this week's Monday through today), exactly one fallback line is given, the first that is true:
+   *   a) another show happened in town that night (SB.Rooms.otherShows, confirmed or played, in a room of this town, on a
+   *      night that is over): "{band} played {room}." when a band on its bill is known by name, else "There was a show at {room}."
+   *   b) a helper did a job of the player's show that day (a HELPER_REPORT, or a JOB_DONE by somebody else, with text): that text
+   *   c) the day itself, off the week's shifts (the source the clock's schedule reads): the shift, or the day off, and that
+   *      nobody wrote (or who did, when the phone or the log holds a message of another kind from that day)
+   * Never the word "nothing", and no line is invented: a day this week has not reached yet, or one the week's log no longer
+   * holds (an earlier week), still gives []. -> [text], at least one for any day from this week's first through today. */
+  var NIGHT_SAY = {
+    BAND_YES: '{name} said yes.', BAND_NO: '{name} said no.', BAND_COUNTER: '{name} wrote back with a different deal.',
+    ROOM_YES: '{name} said yes. The night is yours.', ROOM_NO: '{name} said no.',
+    ANY_YES: '{name} wrote back and said yes.', ANY_NO: '{name} wrote back and said no.', ANY_COUNTER: '{name} wrote back with a change.',
+    SILENT: '{name} never wrote back.',
+    REQUEST: '{name} wrote asking for a show.',
+    WITHDRAWN: 'A band took its request back.', TOOK_OTHER: 'A band took another show.', LAPSED: 'A request ran out of time.',
+    POST: 'People posted about your show.',
+    /* the fallback for a night with none of the above (round 4, Q8) */
+    OTHER_SHOW: '{band} played {room}.', OTHER_ROOM: 'There was a show at {room}.',
+    QUIET_WORK: 'You worked your shift, and nobody wrote.', QUIET_OFF: 'A day off, and nobody wrote.',
+    /* the same two when a message of another kind came that day (a friend, a band's note): "nobody wrote" would be untrue */
+    MAIL_WORK: 'You worked your shift, and {name} wrote.', MAIL_OFF: 'A day off, and {name} wrote.'
+  };
+  /* the one true line for a night the log has no news for (see nightLines), or null when the day is not this week's to tell */
+  function quietNight(state, day) {
+    var W = state.week, c = state.clock || {}, idx, now, list, i, j, o, room, b, log, r, mine, wrote = null;
+    if (!W || typeof day !== 'number') return null;
+    idx = day - (c.week || 0) * 7;
+    now = typeof c.day === 'number' ? c.day : dayOf(state, todayIdx(state));
+    if (!isIdx(idx) || day > now) return null;
+    /* a) another show in town that night. Only a night that is over: tonight's show has not been played yet */
+    list = [];
+    if (day < now) { try { list = SB.Rooms.otherShows(state, day, day) || []; } catch (e) { list = []; } }
+    for (i = 0; i < list.length; i++) {
+      o = list[i];
+      if (!o || (o.status !== 'CONFIRMED' && o.status !== 'PLAYED')) continue;
+      room = o.roomId && state.rooms ? state.rooms[o.roomId] : null;
+      if (!room || !room.name) continue;
+      for (j = 0; j < (o.bands || []).length; j++) {
+        b = state.bands ? state.bands[o.bands[j]] : null;
+        if (b && b.name) return NIGHT_SAY.OTHER_SHOW.replace('{band}', b.name).replace('{room}', room.name);
+      }
+      return NIGHT_SAY.OTHER_ROOM.replace('{room}', room.name);
+    }
+    /* b) somebody did a job of your show for you that day */
+    log = W.log || [];
+    for (i = 0; i < log.length; i++) {
+      r = log[i];
+      if (!r || r.day !== day || !r.text || !r.showId) continue;
+      mine = state.shows && state.shows[r.showId];
+      if (!mine || (mine.by && mine.by !== 'player')) continue;
+      if (r.t === E.REC.HELPER_REPORT && r.outcome !== 'NOT_DONE_SILENT') return String(r.text);
+      if (r.t === E.REC.JOB_DONE && r.by && r.by !== 'player') return String(r.text);
+    }
+    /* c) the day itself */
+    list = (state.mail && state.mail.messages) || [];     // the phone itself: not every message is in the week's log
+    for (i = 0; i < list.length && wrote === null; i++) if (list[i] && list[i].day === day) wrote = list[i].fromName || 'somebody';
+    for (i = 0; i < log.length && wrote === null; i++) if (log[i] && log[i].day === day && log[i].t === E.REC.MESSAGE) wrote = log[i].fromName || 'somebody';
+    if (wrote !== null) return (isOff(W, idx) ? NIGHT_SAY.MAIL_OFF : NIGHT_SAY.MAIL_WORK).replace('{name}', wrote);
+    return isOff(W, idx) ? NIGHT_SAY.QUIET_OFF : NIGHT_SAY.QUIET_WORK;
+  }
+  function nightLines(state, day) {
+    var log = (state.week && state.week.log) || [], out = [], seen = {}, i, r, name, kind, st, q;
+    function put(text) { if (text && !seen[text]) { seen[text] = true; out.push(text); } }
+    function say(key, nm) { return NIGHT_SAY[key].replace('{name}', nm || 'Someone'); }
+    for (i = 0; i < log.length; i++) {
+      r = log[i];
+      if (!r || r.day !== day) continue;
+      if (r.t === E.REC.ASK_ANSWERED) {
+        name = r.toName; kind = r.kind; st = r.status;
+        if (r.silent || st === 'SILENT') put(say('SILENT', name));
+        else if (kind === 'BAND_PLAY' || kind === 'TERMS') put(say(st === 'YES' ? 'BAND_YES' : (st === 'COUNTER' ? 'BAND_COUNTER' : 'BAND_NO'), name));
+        else if (kind === 'ROOM_HOLD' || kind === 'ROOM_CONFIRM') put(say(st === 'YES' ? 'ROOM_YES' : (st === 'COUNTER' ? 'ANY_COUNTER' : 'ROOM_NO'), name));
+        else put(say(st === 'YES' ? 'ANY_YES' : (st === 'COUNTER' ? 'ANY_COUNTER' : 'ANY_NO'), name));
+      } else if (r.t === E.REC.MESSAGE && r.kind === 'REQUEST') {
+        put(say('REQUEST', r.fromName));
+      } else if (r.t === E.REC.REQUEST_GONE && NIGHT_SAY[r.why] && r.why !== 'PASSED') {
+        put(NIGHT_SAY[r.why]);
+      } else if (r.t === E.REC.NEWS && r.k === 'FEED' && r.showId && state.shows && state.shows[r.showId] && (!state.shows[r.showId].by || state.shows[r.showId].by === 'player') && state.shows[r.showId].day > day) {
+        put(NIGHT_SAY.POST);
+      }
+    }
+    if (!out.length) { q = quietNight(state, day); if (q) out.push(q); }
+    return out;
   }
 
   /* ------------------------------------------------------------------ */
@@ -1568,7 +1709,7 @@ SB.module('Week', function (SB) {
     setDayJob: setDayJob, phoneOff: phoneOff, check: check, startPlay: startPlay, step: step, decide: decide, close: close,
     payBills: payBills, nextWeek: nextWeek, log: log, raise: raise,
     /* the night clock (spec 10) */
-    tonight: tonight, canDoNow: canDoNow, doNow: doNow, endNight: endNight, crunch: crunch, quiet: quiet, daysTo: daysTo,
+    tonight: tonight, canDoNow: canDoNow, doNow: doNow, endNight: endNight, crunch: crunch, quiet: quiet, skipPlan: skipPlan, nightLines: nightLines, daysTo: daysTo,
     /* not in the manifest: E1a's own helpers, used by Game; fits / spend / refund are the clock as SB.Mail charges it */
     blankWeek: blankWeek, refreshHours: refreshHours, resetShape: resetShape, recap: recap,
     fits: fits, spend: spend, refund: refund, eveningOpen: eveningOpen, rest: rest, schedule: schedule, atWork: working
