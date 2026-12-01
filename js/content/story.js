@@ -407,7 +407,7 @@ SB.Content.story = {
     ] },
 
     DOOR: { kind: "SCENE", title: "It's yours if you want it", frames: [
-      { art: "DOOR_TABLE", caption: "{room}, a Saturday. You're on the door so {outgoing} can actually watch the last show in {town}.", lines: [
+      { art: "DOOR_TABLE", caption: "{room}, a Saturday, {outgoing}'s last show in {town}. You're on the door so {outgoing} can watch it.", lines: [
         { who: "outgoing", say: "Stamp a hand, click the clicker, and don't turn anybody away for money." } ] },
       { art: "STAGE_BAND", caption: "{band1} played too fast.", lines: [
         { who: "band1", say: "{outgoing} booked every show we've ever played. All three of them." } ] },
@@ -501,7 +501,7 @@ SB.Content.story = {
     ] },
 
     MORNING: { kind: "SCENE", title: "It's yours if you want it", frames: [
-      { art: "FLOOR_BOXES", caption: "Sunday, 9 a.m., on {outgoing}'s floor, after the last show in {town}. Half the place is in boxes.", lines: [] },
+      { art: "FLOOR_BOXES", caption: "Sunday, 9 a.m., on {outgoing}'s floor after {outgoing}'s last show in {town}. Half the place is in boxes.", lines: [] },
       { art: "STAGE_BAND", caption: "Last night at {room}, {band1} opened.", lines: [
         { who: "band1", say: "We wrote this one in {outgoing}'s kitchen, so it's kind of about {outgoing}." } ] },
       { art: "STAGE_BAND", caption: "{band2} drove in from {band2Home}.", lines: [

@@ -82,6 +82,34 @@
 .st-map { position: relative; width: 100%; transform: rotate(-.7deg); filter: drop-shadow(var(--sh-s) 0 var(--pitch)); }
 .st-map > .cb-art { display: block; }
 .st-map-over { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.st-map-over { touch-action: none; }   /* drag and pinch move the map, not the page */
+.st-map-over.is-dragging { cursor: grabbing !important; }
+/* the country is drawn sharp over the photocopied sheet; --z is the zoom (js/ui/screens/start.js paint), so the lines
+   stay the same width on screen however far in it goes */
+.st-geo { --z: 1; }
+.st-g-shadow { transform: translate(calc(5px / var(--z)), calc(6px / var(--z))); }
+.st-g-edge { stroke-width: calc(3.2px / var(--z)); }
+.st-g-inner { stroke-width: calc(2.4px / var(--z)); stroke-dasharray: calc(12px / var(--z)) calc(4px / var(--z)) calc(2.5px / var(--z)) calc(4px / var(--z)); }
+.st-g-road { stroke-width: calc(2.4px / var(--z)); stroke-dasharray: calc(9px / var(--z)) calc(4px / var(--z)); }
+.st-state-on { stroke-width: calc(4.2px / var(--z)); }
+.st-state-hover { stroke-width: calc(3.4px / var(--z)); }
+/* in, out, the whole map, the quick pick: printed on the sheet's foot (the bottom 80 of its 700), in the sheet's own
+   type and line weights, sized in sheet units (--mu) so they print at the scale of the title bar above (user 2026-12-01:
+   raised web buttons on a gas-station map were "out of aesthetic") */
+.st-map { --mu: calc(100cqw / 1040); container-type: inline-size; }
+.st-zoombar { position: absolute; left: calc(var(--mu) * 20); right: calc(var(--mu) * 20); top: calc(var(--mu) * 622); height: calc(var(--mu) * 62);
+  display: flex; align-items: center; gap: calc(var(--mu) * 10); }
+.st-zoom { all: unset; box-sizing: border-box; cursor: pointer; flex: none; height: calc(var(--mu) * 46); min-width: calc(var(--mu) * 46);
+  padding: 0 calc(var(--mu) * 14); display: flex; align-items: center; justify-content: center; white-space: nowrap;
+  background: transparent; color: var(--toner); border: calc(var(--mu) * 2.4) solid var(--toner);
+  font: 700 calc(var(--mu) * 21)/1 var(--f-type); letter-spacing: .03em; text-transform: uppercase; }
+.st-zoom-in, .st-zoom-out { padding: 0; font-size: calc(var(--mu) * 28); }
+.st-zoom-quick { background: var(--toner); color: var(--pp-bond); }
+.st-zoom:hover:not(:disabled), .st-zoom:focus-visible { background: var(--toner); color: var(--pp-bond); }
+.st-zoom-quick:hover, .st-zoom-quick:focus-visible { background: var(--pp-bond); color: var(--toner); }
+.st-zoom:disabled { opacity: .3; cursor: default; }
+.st-zoomhint { margin: 0 0 0 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 700 calc(var(--mu) * 16)/1 var(--f-type); color: #3a3935; }
 .st-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: st-draw 250ms steps(3, end) forwards; }
 @keyframes st-draw { to { stroke-dashoffset: 0; } }
 

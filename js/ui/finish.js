@@ -147,9 +147,10 @@
     /* the reads: nothing is written here */
     function measure() {
       if (!bar.isConnected) return null;
-      var sh = el.scrollHeight, ch = el.clientHeight;
-      /* only a box that really scrolls gets a bar: a card set to overflow: visible can run a few px long without one */
-      if (!(sh > ch + 2) || !/(auto|scroll)/.test(getComputedStyle(el).overflowY)) return { hide: true };
+      var sh = el.scrollHeight, ch = el.clientHeight, cs = getComputedStyle(el);
+      /* only a box that really scrolls gets a bar: a card set to overflow: visible can run a few px long without one,
+         and a card squeezed by less than its bottom padding still shows every word, so it gets none either */
+      if (!(sh > ch + (parseFloat(cs.paddingBottom) || 0) + 2) || !/(auto|scroll)/.test(cs.overflowY)) return { hide: true };
       if (!bw && !bar.hidden) bw = bar.offsetWidth;
       return { sh: sh, ch: ch, top: el.offsetTop, right: el.offsetLeft + el.offsetWidth, st: el.scrollTop, u: unit() };
     }

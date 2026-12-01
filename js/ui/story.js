@@ -1259,7 +1259,15 @@
     });
     d.addEventListener('scroll', function () { if (tapeEl && tapedEl) position(tapedEl); }, true);
     /* a thing that slaps or slides into place moves out from under the tape: put it back once it lands */
-    ['animationend', 'transitionend'].forEach(function (ev) { d.addEventListener(ev, function () { if (tapeEl && tapedEl) position(tapedEl); }, true); });
+    /* but not the thing's own hover lift: hovered, the YOUR SHOW GOES HERE flyer straightens and its box changes shape,
+       and the tape jumped to its top corner under the mixtape (user 2026-12-01). It is put back when the lift drops. */
+    ['animationend', 'transitionend'].forEach(function (ev) {
+      d.addEventListener(ev, function () {
+        if (!tapeEl || !tapedEl) return;
+        if (safe(function () { return tapedEl.matches(':hover, :focus-visible'); }, false)) return;
+        position(tapedEl);
+      }, true);
+    });
     if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', soon);
     if (typeof MutationObserver === 'function') {
       mo = new MutationObserver(function () { if (!tapedEl || !tapedEl.isConnected || !tapeEl) soon(); });

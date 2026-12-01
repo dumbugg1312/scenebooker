@@ -1,0 +1,109 @@
+"""Bake the US state outlines for the town-picking map into js/art/states.js.
+
+Source: us-atlas states-10m.json (US Census Bureau cartographic boundaries, TopoJSON), downloaded by hand:
+    curl -L -o states-10m.json https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json
+    python3 tools/map/bake_states.py states-10m.json
+
+Each shared border is simplified once, as an arc, and every state is rebuilt from those same arcs, so a state's
+fill, its outline and its neighbour's outline meet exactly. Out: SB.States = { arcs, inner, shapes } (see the
+header of the file it writes).
+"""
+import json, math, sys
+
+CODES = {'Alabama': 'AL', 'Alaska': 'AK', 'Arizona': 'AZ', 'Arkansas': 'AR', 'California': 'CA', 'Colorado': 'CO',
+         'Connecticut': 'CT', 'Delaware': 'DE', 'District of Columbia': 'DC', 'Florida': 'FL', 'Georgia': 'GA',
+         'Hawaii': 'HI', 'Idaho': 'ID', 'Illinois': 'IL', 'Indiana': 'IN', 'Iowa': 'IA', 'Kansas': 'KS',
+         'Kentucky': 'KY', 'Louisiana': 'LA', 'Maine': 'ME', 'Maryland': 'MD', 'Massachusetts': 'MA',
+         'Michigan': 'MI', 'Minnesota': 'MN', 'Mississippi': 'MS', 'Missouri': 'MO', 'Montana': 'MT',
+         'Nebraska': 'NE', 'Nevada': 'NV', 'New Hampshire': 'NH', 'New Jersey': 'NJ', 'New Mexico': 'NM',
+         'New York': 'NY', 'North Carolina': 'NC', 'North Dakota': 'ND', 'Ohio': 'OH', 'Oklahoma': 'OK',
+         'Oregon': 'OR', 'Pennsylvania': 'PA', 'Rhode Island': 'RI', 'South Carolina': 'SC', 'South Dakota': 'SD',
+         'Tennessee': 'TN', 'Texas': 'TX', 'Utah': 'UT', 'Vermont': 'VT', 'Virginia': 'VA', 'Washington': 'WA',
+         'West Virginia': 'WV', 'Wisconsin': 'WI', 'Wyoming': 'WY'}
+TOL = {'AK': 0.12}          # degrees; Alaska is drawn small in its inset
+TOL_DEFAULT = 0.025
+MIN_AREA = {'AK': 0.6, 'HI': 0.01}   # square degrees: smaller islands are dropped
+MIN_AREA_DEFAULT = 0.012
+
+
+def decode(topo):
+    sx, sy = topo['transform']['scale']; tx, ty = topo['transform']['translate']
+    out = []
+    for arc in topo['arcs']:
+        x = y = 0; pts = []
+        for dx, dy in arc:
+            x += dx; y += dy
+            pts.append((x * sx + tx, y * sy + ty))
+        out.append(pts)
+    return out
+
+
+def dp(pts, tol):
+    if len(pts) < 3: return list(pts)
+    keep = [False] * len(pts); keep[0] = keep[-1] = True
+    stack = [(0, len(pts) - 1)]
+    while stack:
+        a, b = stack.pop()
+        ax, ay = pts[a]; bx, by = pts[b]; dx, dy = bx - ax, by - ay; L = math.hypot(dx, dy)
+        best, bi = -1, -1
+        for i in range(a + 1, b):
+            px, py = pts[i]
+            d = abs(dy * px - dx * py + bx * ay - by * ax) / L if L else math.hypot(px - ax, py - ay)
+            if d > best: best, bi = d, i
+        if best > tol:
+            keep[bi] = True; stack += [(a, bi), (bi, b)]
+    return [p for p, k in zip(pts, keep) if k]
+
+
+def area(ring):
+    return abs(sum(ring[i][0] * ring[i - 1][1] - ring[i - 1][0] * ring[i][1] for i in range(len(ring)))) / 2
+
+
+def main(path):
+    topo = json.load(open(path))
+    arcs = decode(topo)
+    geoms = [g for g in topo['objects']['states']['geometries'] if g['properties']['name'] in CODES]
+    owner = {}                      # arc index -> set of state codes using it
+    for g in geoms:
+        code = CODES[g['properties']['name']]
+        polys = g['arcs'] if g['type'] == 'MultiPolygon' else [g['arcs']]
+        for poly in polys:
+            for ring in poly:
+                for a in ring: owner.setdefault(a if a >= 0 else ~a, set()).add(code)
+    simp = {}
+    for i, codes in owner.items():
+        tol = max(TOL.get(c, TOL_DEFAULT) for c in codes)
+        simp[i] = dp(arcs[i], tol)
+    shapes, used = {}, {}
+    for g in geoms:
+        code = CODES[g['properties']['name']]
+        polys = g['arcs'] if g['type'] == 'MultiPolygon' else [g['arcs']]
+        for poly in polys:
+            ring, refs = [], []
+            for a in poly[0]:                       # outer ring only: no state on this map needs its holes
+                seg = simp[a] if a >= 0 else simp[~a][::-1]
+                ring += seg[1:] if ring else seg
+                refs.append(a)
+            if any(x > 0 for x, _ in ring): continue        # the Aleutians past the date line
+            if area(ring) < MIN_AREA.get(code, MIN_AREA_DEFAULT) or len(ring) < 4: continue
+            shapes.setdefault(code, []).append(refs)
+            for a in refs: used.setdefault(a if a >= 0 else ~a, set()).add(code)
+    order = sorted(used)
+    new_id = {a: i for i, a in enumerate(order)}
+    flat = lambda pts: [v for x, y in pts for v in (round(x, 2), round(y, 2))]
+    remap = lambda a: new_id[a] if a >= 0 else ~new_id[~a]
+    out = {'arcs': [flat(simp[a]) for a in order],
+           'inner': [1 if len(used[a]) > 1 else 0 for a in order],
+           'shapes': {c: [[remap(a) for a in refs] for refs in shapes[c]] for c in sorted(shapes)}}
+    n = sum(len(a) for a in out['arcs']) // 2
+    js = ('/* Scene Booker - js/art/states.js. GENERATED by tools/map/bake_states.py from us-atlas states-10m.json\n'
+          ' * (US Census Bureau cartographic boundaries). Do not edit by hand.\n'
+          ' * arcs: each border once, as a flat [lon, lat, ...] run; inner[i] is 1 when arc i lies between two states\n'
+          ' * (0: coast or national border); shapes: each state as rings of arc numbers, ~n meaning arc n run backwards. */\n'
+          '(function () {\n  \'use strict\';\n  SB.States = ' + json.dumps(out, separators=(',', ':')) + ';\n})();\n')
+    open('js/art/states.js', 'w').write(js)
+    print('states', len(out['shapes']), 'arcs', len(order), 'points', n, 'bytes', len(js))
+
+
+if __name__ == '__main__':
+    main(sys.argv[1])

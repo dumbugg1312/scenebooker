@@ -19,7 +19,7 @@
 
   SB.Content.ui.start = {
     title: 'Scene Booker',
-    sub: 'real town. borrowed PA. somebody\'s living room. book the show.',
+    sub: 'Book shows in a real town, the way people actually do it.',
     cont: 'Continue',
     contWeek: 'week {n}',
     noName: 'No name yet',
@@ -28,7 +28,7 @@
     agoMin1: 'saved 1 minute ago', agoMin: 'saved {n} minutes ago',
     agoHour1: 'saved 1 hour ago', agoHour: 'saved {n} hours ago',
     agoDay1: 'saved yesterday', agoDay: 'saved {n} days ago',
-    newScene: 'New scene',
+    newScene: 'New game',
     newLabel: 'Your show goes here: start a new game',
     wayTop: 'your name presents',
     wayA: 'YOUR',
@@ -37,11 +37,11 @@
     wayFoot: 'BOOK A SHOW',
     wayInfo: 'ALL AGES · $5 · TBA',
     settings: 'Settings',
-    noSaves: 'No saved scenes yet.',
-    tapes: 'Saved scenes',
+    noSaves: 'No saved games yet.',
+    tapes: 'Saved games',
     allTapes: 'All tapes ({n})',
     fewTapes: 'Fewer tapes',
-    importK: 'Bring in a saved scene',
+    importK: 'Bring in a saved game',
     importStrip: 'Bring in a save',
     importHelp: 'Paste the text of an exported save, or pick the file.',
     importFile: 'Pick a save file',
@@ -54,8 +54,6 @@
   SB.Content.ui.city = {
     title: 'Pick a town',
     search: 'Find a town',
-    featured: 'featured',
-    first: 'start here',
     thin: 'Researched lightly. The map is right; the scene is a guess.', thinTag: 'rough',
     hard: 'What is hard here',
     rooms: 'Rooms',
@@ -81,7 +79,14 @@
     size: { SMALL: 'small', MID: 'mid-sized', LARGE: 'big', HUGE: 'huge' },
     map: 'Map of the researched towns',
     mapTitle: 'OFFICIAL ROAD MAP',
-    mapSub: 'click a state to see its towns · not to scale'
+    mapSub: 'click a state to see its towns',
+    zoomHint: 'scroll or pinch to zoom · drag to move',
+    zoomK: 'Map zoom',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    zoomAll: 'Whole map',
+    quickPick: 'Quick pick: Pensacola, FL',
+    quickPickSay: 'Quick pick: Pensacola, Florida'
   };
   SB.Content.ui.tune = {
     title: 'Your town',
@@ -125,11 +130,11 @@
     step: 'Step {n} of {of}',
     label: 'How to start, step {n} of {of}',
     start: ['New here? Press YOUR SHOW GOES HERE to start.',
-            'You will pick a town. Then you are at the last show of the person handing you the scene, and what you answer them sets up your game: your booking name, and how hard you want it.'],
+            'Scene Booker is a game about booking DIY shows in a real town. You line up the bands, find a room that will have you, make the flyer and get the word out. Then the night comes and you find out if anybody shows up.'],
     startTapes: 'The cassette tapes are saved games. Press one to pick up where you left off.',
     city: ['Pick the town you will book shows in.',
            'Click a dot on the map or a card in the list. The postcard tells you about that town: how big it is, what is hard about booking there, and what kinds of rooms it has.',
-           'First time? Pensacola, marked START HERE, is the best place to learn. When you have picked, press BOOK HERE.'],
+           'First time? QUICK PICK at the bottom of the map picks Pensacola, FL, the best place to learn. When you have picked, press BOOK HERE.'],
     tune: ['Tell the game about this town, if you know it.',
            'The map is real but the scene is a guess. If you know the town, tick what is true and press USE THESE. If you do not, press SKIP THIS. Anything left blank keeps the game\'s own guess.']
   };
@@ -478,10 +483,8 @@
 
   function cities() {
     var idx = (SB.CityIndex || []).slice();
-    idx.sort(function (a, b) {
-      var fa = a.slug === 'pensacola' ? 0 : (a.featured ? 1 : 2), fb = b.slug === 'pensacola' ? 0 : (b.featured ? 1 : 2);
-      return fa - fb || (a.name < b.name ? -1 : 1);
-    });
+    /* A to Z, every town alike: Pensacola has QUICK PICK on the map instead of a place at the top (user 2026-12-01) */
+    idx.sort(function (a, b) { return a.name < b.name ? -1 : 1; });
     return idx;
   }
 
@@ -509,66 +512,35 @@
     catch (e) { settle('no'); }
   }
 
-  /* the road map: one sheet, 1040 x 620; the country is drawn at (20, 44) in SB.geo's box */
-  var MAP = { w: 1040, h: 620, x: 20, y: 44 };
+  /* the road map: one sheet, 1040 x 700; the country is drawn at (20, 44) in SB.geo's box. The bottom 80 is the
+     sheet's foot, where the zoom buttons sit (user 2026-12-01: one sheet, using the space under the map) */
+  var MAP = { w: 1040, h: 700, x: 20, y: 44 };
+  /* the window the country shows through, under the title bar: zoom and drag move the country inside it, the sheet
+     (its title, folds and grid letters, photocopied once) stays put */
+  /* WIN is the window on the sheet, inset evenly from its cut edges (user 2026-12-01: it ran over the right edge and
+     left a gap on the left); HOME is the part of the country it shows zoomed out, the same shape, the whole of it */
+  var WIN = { x: 26, y: 50, w: 988, h: 554 }, HOME = { x: 10, y: 40, w: 1020, h: 1020 * 554 / 988 }, ZMAX = 10;
   function mapPts() {
     return cities().map(function (e) { var p = SB.geo.project(e.lat, e.lon); return { e: e, x: p.x + MAP.x, y: p.y + MAP.y }; });
   }
+  function inset(e) { return e.state === 'AK' || e.state === 'HI'; }
+  /* the sheet: paper, folds, grid letters, the title bar. The country itself is drawn sharp over it (mapGeo) so it can zoom. */
   var MAP_ART = null;
-  /* the lower 48, coarse, as lat/lon, clockwise from Cape Flattery: the outline a gas-station map would print */
-  var US48 = [[48.4, -124.7], [49, -123], [49, -95.2], [48.3, -89.6], [46.9, -84.8], [45.8, -84.4], [43.5, -82.5], [42.3, -83.1], [41.7, -82.6],
-    [42.6, -79.2], [43.3, -79], [43.6, -76.2], [45, -74.7], [45, -71.5], [47.4, -69.2], [47.1, -67.8], [44.8, -66.9], [43.7, -70.2], [42.6, -70.6],
-    [41.7, -70], [41.3, -72], [40.6, -74], [39.4, -74.4], [38.9, -74.9], [38.4, -75], [37, -76], [35.2, -75.5], [34.6, -76.9], [33.8, -78],
-    [32, -80.9], [30.4, -81.4], [28.5, -80.6], [26.7, -80], [25.2, -80.4], [25.1, -81.1], [26.6, -82.2], [27.9, -82.8], [29.1, -83], [30, -84.3],
-    [29.7, -85.4], [30.4, -86.5], [30.3, -88], [30.4, -89.4], [29.2, -89.2], [29.5, -91.5], [29.7, -93.8], [29.3, -94.8], [28, -97], [26, -97.2],
-    [26.4, -99], [27.5, -99.5], [29.4, -101], [29, -103], [29.8, -104.5], [31.8, -106.5], [31.8, -108.2], [31.3, -111], [32.5, -114.8], [32.5, -117.1],
-    [34, -118.5], [34.4, -120.5], [36.6, -121.9], [37.8, -122.5], [40.4, -124.4], [42, -124.3], [46.2, -124], [48.4, -124.7]];
   function mapArt() {
     if (MAP_ART) return MAP_ART;
-    var k = K(), pts = mapPts(), edge = '', land = '', dots = '', roads = '', seen = {}, inner = '', i, gx;
-    pts.forEach(function (p) {
-      var near = pts.filter(function (q) { return q !== p; }).map(function (q) { return { q: q, d: Math.hypot(q.x - p.x, q.y - p.y) }; })
-                    .sort(function (a, b) { return a.d - b.d; }).slice(0, 2);
-      near.forEach(function (n) {
-        var key = [p.e.slug, n.q.e.slug].sort().join('|');
-        if (seen[key] || n.d > 150) return;
-        seen[key] = true;
-        roads += 'M' + f(p.x) + ' ' + f(p.y) + 'L' + f(n.q.x) + ' ' + f(n.q.y);
-      });
-    });
-    land = US48.map(function (c) { var q = SB.geo.project(c[0], c[1]); return [q.x + MAP.x, q.y + MAP.y]; });
-    edge = k.polyD(land);
-    inner += '<path d="' + edge + '" transform="translate(5 6)" fill="#000" fill-opacity=".18"/>';
-    inner += k.poly(land, { seed: 'us48', fill: '#ddd2b6', sw: 3.2, wob: 1.6, over: 1.5 }) + '<path d="' + edge + '" fill="url(#dk-ht1)"/>';
-    inner += '<clipPath id="st-us-clip"><path d="' + edge + '"/></clipPath><path d="' + SB.stateLinesD(MAP.x, MAP.y) + '" clip-path="url(#st-us-clip)" fill="none" stroke="' + TONER + '" stroke-opacity=".8" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="12 4 2.5 4"/>';
-    pts.forEach(function (p) {
-      if (p.e.slug !== 'anchorage-ak' && !/HI$/.test(p.e.state)) return;
-      inner += k.rect(p.x - 34, p.y - 30, 68, 52, { seed: 'inset' + p.e.slug, sw: 2, fill: '#ddd2b6' }) + k.type(p.e.state, p.x - 28, p.y + 16, 11, { bold: true });
-    });
-    inner += '<path d="' + roads + '" fill="none" stroke="' + TONER + '" stroke-opacity=".6" stroke-width="2.4" stroke-dasharray="9 4"/>';
-    pts.forEach(function (p) {
-      var pc = p.e.slug === 'pensacola';
-      dots += '<circle cx="' + f(p.x) + '" cy="' + f(p.y) + '" r="' + (pc ? 9 : (p.e.featured ? 6 : 4.4)) + '" fill="' + TONER + '" stroke="' + PAPER + '" stroke-width="1.6"/>';
-    });
-    inner += dots;
-    /* fold creases and the index grid, as on a gas-station map */
+    var k = K(), inner = '', i, gx;
     inner += '<path d="M' + (MAP.w / 3) + ' 30V' + (MAP.h - 10) + 'M' + (MAP.w * 2 / 3) + ' 30V' + (MAP.h - 10) + 'M10 ' + (MAP.h / 2) + 'H' + (MAP.w - 10) + '" stroke="#000" stroke-opacity=".14" stroke-width="5"/>';
-    for (i = 0; i < 8; i++) { gx = 40 + i * 125; inner += k.type('ABCDEFGH'.charAt(i), gx, MAP.h - 14, 12, { bold: true, fill: '#55534d' }); }
+    for (i = 0; i < 8; i++) { gx = 40 + i * 125; inner += k.type('ABCDEFGH'.charAt(i), gx, WIN.y + WIN.h - 2, 12, { bold: true, fill: '#55534d' }); }
+    inner += '<path d="M14 ' + (WIN.y + WIN.h + 8) + 'H' + (MAP.w - 14) + '" stroke="' + TONER + '" stroke-width="2.4"/>';   /* the foot's rule */
     inner += '<path d="M20 12H420V40H20Z" fill="' + TONER + '"/>' + k.type(L('city', 'mapTitle'), 32, 32, 17, { fill: PAPER, bold: true });
     inner += k.type(L('city', 'mapSub'), 436, 31, 12, { bold: true, fill: '#3a3935' });
-    var pc = pts.filter(function (p) { return p.e.slug === 'pensacola'; })[0];
-    if (pc) {
-      inner += k.arrow(pc.x - 120, pc.y + 70, pc.x - 16, pc.y + 10, { seed: 'pc-arrow', sw: 4, head: 14 });
-      inner += k.marker('PENSACOLA', pc.x - 210, pc.y + 100, 26, { seed: 'pc-name' });
-    }
     MAP_ART = { svg: k.paper(4, 4, MAP.w - 8, MAP.h - 8, { seed: 'st-map', stock: 'bone', burn: 0.7, inner: inner }), w: MAP.w, h: MAP.h };
     return MAP_ART;
   }
-  /* State shapes on the road map. The game has no state outlines, only the dashed lines it draws, so the shapes are
-   * the closed areas those lines and the coast cut the land into (SB.lineFaces), each named for the state with the
-   * most towns inside it. Clicks and outlines use the same shapes, so what lights up is what was clicked.
-   * Alaska and Hawaii are their inset boxes. */
-  var STATE_GEO = null;
+  /* The states, from the Census outlines in js/art/states.js. Each border is one shared run, so a state's highlight,
+   * its printed line and its neighbour's line are the same line, and a click lands in the state that is drawn there.
+   * Alaska and Hawaii are drawn in their inset boxes (SB.geo.project puts them there). */
+  var GEO = null;
   function inside(poly, x, y) {
     var on = false, i, j;
     for (i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -576,54 +548,67 @@
     }
     return on;
   }
-  function stateGeo(pts) {
-    if (STATE_GEO) return STATE_GEO;
-    var pr = function (c) { var q = SB.geo.project(c[0], c[1]); return [q.x + MAP.x, q.y + MAP.y]; };
-    var land = US48.map(pr), shapes = {}, owned = {}, faces = [], low48, loose = [];
-    /* borders the map does not draw: through Lake Superior and down Lake Michigan (so the Upper Peninsula stays
-       Michigan), and up New York harbor (so the city is New York, not New Jersey) */
-    var water = [[[46.7, -92.1], [47.3, -90.6], [48.3, -89.6]], [[45.1, -87.6], [44.6, -87.05], [42.5, -87.05], [41.76, -87.25]],
-                 [[41, -73.9], [40.75, -74.05], [40.55, -74.05]]].map(function (run) { return run.map(pr); });
-    try { faces = SB.lineFaces ? SB.lineFaces(SB.stateLinesPts(MAP.x, MAP.y).concat(water, [land]), 20) : []; } catch (e) { faces = []; }
-    low48 = pts.filter(function (q) { return q.e.slug !== 'anchorage-ak' && !/HI$/.test(q.e.state); });
-    function add(code, poly) { (shapes[code] = shapes[code] || []).push(poly); owned[code] = true; }
-    faces.forEach(function (poly) {
-      var n = {}, best = null;
-      if (Math.abs(poly.reduce(function (s, a, i) { var b = poly[(i + 1) % poly.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0)) < 40) return;   /* slivers */
-      low48.forEach(function (q) { if (inside(poly, q.x, q.y)) n[q.e.state] = (n[q.e.state] || 0) + 1; });
-      Object.keys(n).forEach(function (c) { if (!best || n[c] > n[best]) best = c; });
-      if (best) add(best, poly); else loose.push(poly);
+  function lineD(pts) { return 'M' + pts.map(function (p) { return f(p[0]) + ' ' + f(p[1]); }).join('L'); }
+  function mapGeo(pts) {
+    if (GEO) return GEO;
+    var S = SB.States || { arcs: [], inner: [], shapes: {} }, arcs, shapes = {}, box = {}, d = {}, land = '', innerD = '', edgeD = '', roads = '', seen = {};
+    arcs = S.arcs.map(function (a) { var out = [], i, q; for (i = 0; i < a.length; i += 2) { q = SB.geo.project(a[i + 1], a[i]); out.push([q.x + MAP.x, q.y + MAP.y]); } return out; });
+    Object.keys(S.shapes).forEach(function (code) {
+      shapes[code] = S.shapes[code].map(function (refs) {
+        var ring = [];
+        refs.forEach(function (a) { var run = a >= 0 ? arcs[a] : arcs[~a].slice().reverse(); ring = ring.concat(ring.length ? run.slice(1) : run); });
+        return ring;
+      });
+      d[code] = shapes[code].map(function (r) { return K().polyD(r); }).join('');
+      land += d[code];
+      var b = [Infinity, Infinity, -Infinity, -Infinity];
+      shapes[code].forEach(function (r) { r.forEach(function (p) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); }); });
+      box[code] = b;
     });
-    /* a shape with no town inside (North Dakota, Maine: their dots sit on the line or past the rough coast) goes to the
-       nearest town whose state has no shape yet, or else to the nearest town */
-    loose.forEach(function (poly) {
-      var cx = 0, cy = 0, pick = function (list) { var b = null, bd = Infinity; list.forEach(function (q) { var d = Math.hypot(q.x - cx, q.y - cy); if (d < bd) { bd = d; b = q; } }); return b; }, q;
-      poly.forEach(function (p) { cx += p[0] / poly.length; cy += p[1] / poly.length; });
-      q = pick(low48.filter(function (t) { return !owned[t.e.state]; })) || pick(low48);
-      if (q) add(q.e.state, poly);
-    });
+    arcs.forEach(function (a, i) { if (S.inner[i]) innerD += lineD(a); else edgeD += lineD(a); });
+    /* the roads: each town to its two nearest, as the old map had them */
     pts.forEach(function (p) {
-      if (p.e.slug !== 'anchorage-ak' && !/HI$/.test(p.e.state)) return;
-      add(p.e.state, [[p.x - 34, p.y - 30], [p.x + 34, p.y - 30], [p.x + 34, p.y + 22], [p.x - 34, p.y + 22]]);
+      pts.filter(function (q) { return q !== p; }).map(function (q) { return { q: q, d: Math.hypot(q.x - p.x, q.y - p.y) }; })
+         .sort(function (a, b) { return a.d - b.d; }).slice(0, 2).forEach(function (n) {
+        var key = [p.e.slug, n.q.e.slug].sort().join('|');
+        if (seen[key] || n.d > 150) return;
+        seen[key] = true;
+        roads += 'M' + f(p.x) + ' ' + f(p.y) + 'L' + f(n.q.x) + ' ' + f(n.q.y);
+      });
     });
-    STATE_GEO = { land: land, shapes: shapes, d: {} };
-    return STATE_GEO;
+    GEO = { shapes: shapes, box: box, d: d, land: land, inner: innerD, edge: edgeD, roads: roads };
+    /* HOME goes round the drawn country (the Alaska and Hawaii boxes stand 10 out), centred, so the margin is the same
+       on both sides zoomed out and at either end of a drag (user 2026-12-01: "too much space on the left") */
+    var all = [Infinity, Infinity, -Infinity, -Infinity];
+    Object.keys(box).forEach(function (c) { var b = box[c], o = c === 'AK' || c === 'HI' ? 10 : 0; all = [Math.min(all[0], b[0] - o), Math.min(all[1], b[1] - o), Math.max(all[2], b[2] + o), Math.max(all[3], b[3] + o)]; });
+    if (all[0] < all[2]) { HOME.x = (all[0] + all[2]) / 2 - HOME.w / 2; HOME.y = (all[1] + all[3]) / 2 - HOME.h / 2; }
+    return GEO;
+  }
+  /* the part that never changes with zoom: line widths follow --z (css/cu-start.css), so they stay the same on screen */
+  function geoBase(pts) {
+    var g = mapGeo(pts), k = K(), out = '';
+    ['AK', 'HI'].forEach(function (c) {
+      var b = g.box[c];
+      if (b) out += k.rect(b[0] - 10, b[1] - 10, b[2] - b[0] + 20, b[3] - b[1] + 20, { seed: 'inset' + c, sw: 2, fill: '#ddd2b6' }) + k.type(c, b[0] - 4, b[3] + 6, 11, { bold: true });
+    });
+    out += '<path class="st-g-shadow" d="' + g.land + '" fill="#000" fill-opacity=".18"/>';
+    out += '<path d="' + g.land + '" fill="#ddd2b6"/>';   /* plain paper: a halftone screen here hid the town dots (user 2026-12-01) */
+    out += '<path class="st-g-inner" d="' + g.inner + '" fill="none" stroke="' + TONER + '" stroke-opacity=".8" stroke-linejoin="round"/>';
+    out += '<path class="st-g-edge" d="' + g.edge + '" fill="none" stroke="' + TONER + '" stroke-linejoin="round" stroke-linecap="round"/>';
+    out += '<path class="st-g-road" d="' + g.roads + '" fill="none" stroke="' + TONER + '" stroke-opacity=".6"/>';
+    return out;
   }
   function stateAt(pts, x, y) {
-    var g = stateGeo(pts), code, i, near = null, nd = Infinity;
-    for (code in g.shapes) for (i = 0; i < g.shapes[code].length; i++) if (inside(g.shapes[code][i], x, y)) return code;
-    if (!inside(g.land, x, y)) return null;
-    /* a sliver no shape covers: the nearest town's state */
-    pts.forEach(function (q) { var d = Math.hypot(q.x - x, q.y - y); if (d < nd) { nd = d; near = q; } });
-    return near ? near.e.state : null;
+    var g = mapGeo(pts), code, i, b;
+    for (code in g.shapes) {
+      b = g.box[code];
+      if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue;   /* outside its box: not this state, and no polygon walk */
+      for (i = 0; i < g.shapes[code].length; i++) if (inside(g.shapes[code][i], x, y)) return code;
+    }
+    return null;
   }
   /** SVG path data for a state's outline. */
-  function stateD(pts, code) {
-    var g = stateGeo(pts);
-    if (!g.shapes[code]) return '';
-    if (!g.d[code]) g.d[code] = g.shapes[code].map(function (poly) { return K().polyD(poly); }).join('');
-    return g.d[code];
-  }
+  function stateD(pts, code) { return mapGeo(pts).d[code] || ''; }
 
   /* circled three times in marker, each pass drawn on */
   function circled(x, y, ink) {
@@ -639,16 +624,183 @@
   var POST_PAPER = { goldenrod: 'goldenrod', kraft: '#C8A77A', newsprint: '#E6E1D3' };
 
   function mountCity(root) {
-    var sel = draft.slug || 'pensacola', stage, mapWrap, mapHead, rackCol, q = '', status = null, guideBox = h('div', { class: 'st-guidebox' }), mapBox, over, rackBox, rackBar, cardBox, search, alive = true, pts = [], shown = false,
+    /* picked: the player has chosen a town (or came back to one). Until then the map circles nothing; hovering a town
+       in the list (or QUICK PICK) circles it for a look (user 2026-12-01) */
+    var sel = draft.slug || 'pensacola', picked = !!draft.slug, peek = null, stage, mapWrap, mapHead, rackCol, q = '', status = null, guideBox = h('div', { class: 'st-guidebox' }), mapBox, over, rackBox, rackBar, cardBox, search, alive = true, pts = [], shown = false,
         stF = null, countBox = h('div', { class: 'st-countrow' });   /* stF: the state clicked on the map; the list shows only its towns */
     function probed(slug) { if (!alive) return; if (slug === sel) drawCard(false); drawRack(); }
+    /* ---- the map's view: a box in map units that the window shows; zoom shrinks it, a drag slides it ---- */
+    var markKey = '', markAt = null, nameBoxes = [], view = { x: HOME.x, y: HOME.y, w: HOME.w, h: HOME.h }, lay = {}, zoomBar = null, touches = {}, dragAt = null, moved = false, paintQ = 0, glideId = 0;
+    function zNow() { return HOME.w / view.w; }
+    function clampView(v) {
+      var w = Math.max(HOME.w / ZMAX, Math.min(HOME.w, v.w)), ht = w * HOME.h / HOME.w;
+      return { x: Math.max(HOME.x, Math.min(HOME.x + HOME.w - w, v.x)), y: Math.max(HOME.y, Math.min(HOME.y + HOME.h - ht, v.y)), w: w, h: ht };
+    }
+    function setView(v) { glideId += 1; view = clampView(v); paintSoon(); }
+    /* zoom by fac, keeping the map point `at` (or the middle) where it is on screen */
+    function zoomAt(fac, at) {
+      /* the width is held to the zoom limits first: worked out past the limit, the view slid sideways at every wheel
+         notch once fully in, off into the empty margin (user 2026-12-01: "it keeps zooming into nothingness") */
+      var w = Math.max(HOME.w / ZMAX, Math.min(HOME.w, view.w / fac)), ht = w * HOME.h / HOME.w;
+      if (Math.abs(w - view.w) < 1e-6) return;
+      at = at || { x: view.x + view.w / 2, y: view.y + view.h / 2 };
+      setView({ x: at.x - (at.x - view.x) / view.w * w, y: at.y - (at.y - view.y) / view.h * ht, w: w });
+    }
+    /* slide (and zoom) to a view over a quarter second; at once under reduced motion */
+    function glide(v) {
+      var to = clampView(v), from = view, t0 = null, id;
+      glideId += 1; id = glideId;
+      if (reduced() || typeof requestAnimationFrame !== 'function') { view = to; paint(); return; }
+      function step(ts) {
+        if (id !== glideId || !alive) return;
+        if (t0 === null) t0 = ts;
+        var k = Math.min(1, (ts - t0) / 280), e = 1 - Math.pow(1 - k, 3);
+        view = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, w: from.w + (to.w - from.w) * e, h: from.h + (to.h - from.h) * e };
+        paint();
+        if (k < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+    function wholeView() { return { x: HOME.x, y: HOME.y, w: HOME.w }; }
+    /* a state fills the window, but a tiny one (Rhode Island) is not blown up past 6x */
+    function stateView(code) {
+      var b = mapGeo(pts).box[code], pad = 24, w, ht;
+      if (!b) return null;
+      w = Math.max(b[2] - b[0] + pad * 2, (b[3] - b[1] + pad * 2) * HOME.w / HOME.h, HOME.w / 6); ht = w * HOME.h / HOME.w;
+      return { x: (b[0] + b[2]) / 2 - w / 2, y: (b[1] + b[3]) / 2 - ht / 2, w: w };
+    }
+    function paintSoon() {
+      if (paintQ) return;
+      paintQ = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(paint) : setTimeout(paint, 16);
+    }
+    function f2(n) { return Math.round(n * 100) / 100; }
+    function paint() {
+      var z = zNow();
+      paintQ = 0;
+      if (!lay.geo) return;
+      lay.geo.setAttribute('viewBox', [view.x, view.y, view.w, view.h].map(f2).join(' '));
+      lay.geo.style.setProperty('--z', String(f2(z)));
+      drawDots(z);
+      drawMark(z);
+      /* marks that keep their size on screen: scaled down around their own point as the map zooms in */
+      [lay.pc, lay.pick].forEach(function (g) {
+        var x = +g.getAttribute('data-x'), y = +g.getAttribute('data-y');
+        if (g.hasAttribute('data-x')) g.setAttribute('transform', 'translate(' + f2(x) + ' ' + f2(y) + ') scale(' + f2(1 / z) + ') translate(' + f2(-x) + ' ' + f2(-y) + ')');
+      });
+      lay.pc.style.display = markKey ? '' : 'none';
+      if (zoomBar) { zoomBar.inn.disabled = z >= ZMAX - 0.01; zoomBar.out.disabled = z <= 1.01; zoomBar.whole.disabled = z <= 1.01; }
+    }
+    /* The town that is picked (or hovered in the list, or under QUICK PICK) gets its name in big marker with an arrow
+     * to it (user 2026-12-01: every town, not only Pensacola, and well clear of everything). The name tries six spots
+     * a good way off the dot and takes the one that stays in view and covers the fewest towns, names and lines. */
+    /* how wide a name comes out in marker: drawn once off to the side and measured (hand lettering runs much wider than
+       the typewriter, so a guess from typeWidth let NEW HAVEN run off the map) */
+    var MARK_W = {}, MARK_X = {};
+    function markWidth(name, size) {
+      var k = name + '@' + size, g, was;
+      if (MARK_W[k]) return MARK_W[k];
+      try {
+        g = lay.pc; was = g.style.display; g.style.display = '';
+        g.insertAdjacentHTML('beforeend', '<g class="st-measure">' + K().marker(name, 0, size, size, { seed: 'mk-name' + name }) + '</g>');
+        var bb = g.lastChild.getBBox(); MARK_W[k] = bb.width || 0; MARK_X[k] = bb.x || 0;   /* its width, and how far its ink starts from x */
+        g.removeChild(g.lastChild); g.style.display = was;
+      } catch (e) { MARK_W[k] = 0; }
+      if (!MARK_W[k]) MARK_W[k] = name.length * size * 0.95;
+      return MARK_W[k];
+    }
+    function markTown() { return peek || (picked ? sel : null); }
+    function drawMark(z) {
+      var slug = markTown(), p = slug ? pts.filter(function (x) { return x.e.slug === slug; })[0] : null, s = 1 / z, best = null,
+          name, size = 26, w, ht, cands, key, lx, ly, sx, sy, dx, dy, len;
+      if (!p) { if (markKey) { lay.pc.innerHTML = ''; lay.pc.removeAttribute('data-x'); markKey = ''; } markAt = null; return; }
+      /* the same town and nearly the same view as last time: keep the spot (this runs every frame of a zoom or drag) */
+      if (markAt && markKey && markKey !== 'redo' && markAt.slug === slug && Math.abs(markAt.z / z - 1) < 0.12 &&
+          Math.abs(markAt.x - view.x) < view.w * 0.08 && Math.abs(markAt.y - view.y) < view.h * 0.08) return;
+      markAt = { slug: slug, z: z, x: view.x, y: view.y };
+      name = p.e.name.toUpperCase();
+      /* where the name could go: a grid of spots all round the dot, in whole-map units (the mark is scaled down round the
+         dot as the map zooms), at full size and two smaller. The nearest clear spot wins: no towns, no town names, no
+         land under it, inside the window. Open water a little further off (the Gulf for Pensacola) beats land next to
+         the dot, and a size smaller close by beats full size far away (user 2026-12-01) */
+      cands = [];
+      [[26, 0], [21, 5], [17, 11]].forEach(function (sz) {
+        var cw = markWidth(name, sz[0]) + 12, ch = sz[0] * 1.4, oy, ox, gap;
+        for (oy = -340; oy <= 300; oy += 20) for (ox = -cw - 340; ox <= 340; ox += 20) {
+          gap = Math.hypot(Math.max(ox, 0, -(ox + cw)), Math.max(oy, 0, -(oy + ch)));
+          if (gap >= 50) cands.push({ c: [ox, oy], gap: gap, size: sz[0], w: cw, ht: ch, cost: sz[1] });
+        }
+      });
+      cands.forEach(function (cd, i) {
+        var c = cd.c, bx = [p.x + c[0] * s, p.y + c[1] * s, p.x + (c[0] + cd.w) * s, p.y + (c[1] + cd.ht) * s], pad = 8 * s,
+            m = 14 * s, off = Math.max(0, view.x + m - bx[0]) + Math.max(0, bx[2] - view.x - view.w + m) + Math.max(0, view.y + m - bx[1]) + Math.max(0, bx[3] - view.y - view.h + m),
+            score = off * z * 200 + cd.gap * 0.1 + cd.cost, gx, gy;   /* never past the window's edge (user 2026-12-01: NEW HAVE[N]) */
+        if (best && score >= best.score) return;
+        pts.forEach(function (q) { if (q !== p && q.x > bx[0] - pad && q.x < bx[2] + pad && q.y > bx[1] - pad && q.y < bx[3] + pad) score += 40; });
+        if (best && score >= best.score) return;
+        nameBoxes.forEach(function (t) { if (!(bx[2] < t[0] || bx[0] > t[2] || bx[3] < t[1] || bx[1] > t[3])) score += 25; });
+        if (best && score >= best.score) return;
+        /* open water or bare paper beats land, where the name would cross coasts and state lines */
+        for (gx = 0; gx < 6; gx++) for (gy = 0; gy < 3; gy++) if (stateAt(pts, bx[0] + (bx[2] - bx[0]) * (gx + 0.5) / 6, bx[1] + (bx[3] - bx[1]) * (gy + 0.5) / 3)) score += 1.5;
+        if (!best || score < best.score) best = { i: i, c: c, score: score, size: cd.size, w: cd.w, ht: cd.ht };
+      });
+      size = best.size; w = best.w; ht = best.ht;
+      key = slug + '|' + best.i;
+      if (key === markKey) return;
+      markKey = key;
+      lx = p.x + best.c[0]; ly = p.y + best.c[1];
+      /* the arrow: from the edge of the name nearest the dot to just short of the dot */
+      sx = Math.max(lx + 20, Math.min(lx + w - 20, p.x)); sy = p.y < ly ? ly - 4 : (p.y > ly + ht ? ly + ht + 4 : ly + ht / 2);
+      if (sy === ly + ht / 2) sx = p.x < lx ? lx - 6 : lx + w + 6;
+      dx = p.x - sx; dy = p.y - sy; len = Math.max(1, Math.hypot(dx, dy));
+      lay.pc.innerHTML = K().arrow(sx, sy, p.x - dx / len * 18, p.y - dy / len * 18, { seed: 'mk-arrow' + slug, sw: 4, head: 14 }) +
+                         K().marker(name, lx + 6 - (MARK_X[name + '@' + size] || 0), ly + size * 1.15, size, { seed: 'mk-name' + name });
+      lay.pc.setAttribute('data-x', p.x); lay.pc.setAttribute('data-y', p.y);
+    }
+    /* the towns in view, and from 2x in, their names, the big towns first, never one name over another or over a dot */
+    var RANK = { HUGE: 0, LARGE: 1, MID: 2, SMALL: 3 };
+    /* map units per screen pixel at the whole-map view: town names are sized on screen, the sheet can be shown small */
+    function upx() { var r = over && over.getBoundingClientRect ? over.getBoundingClientRect() : null; return r && r.width ? MAP.w / r.width : 1; }
+    function drawDots(z) {
+      nameBoxes = [];
+      var s = 1 / z, u = Math.max(1, upx()), m = 40 * s, big = z > 1 ? 1.2 : 1, dots = '', names = '', taken = [], list;
+      list = pts.filter(function (p) { return p.x > view.x - m && p.x < view.x + view.w + m && p.y > view.y - m && p.y < view.y + view.h + m; });
+      list.forEach(function (p) {
+        var base = p.e.slug === 'pensacola' ? 9 : (p.e.featured ? 6 : 4.4), r = (z > 1 ? Math.max(base * big, 3.5 * u) : base) * s;   /* zoomed in, never under ~3.5px */
+        p.r = r;
+        taken.push([p.x - r, p.y - r, p.x + r, p.y + r]);
+        dots += '<circle cx="' + f2(p.x) + '" cy="' + f2(p.y) + '" r="' + f2(r) + '" fill="' + TONER + '" stroke="' + PAPER + '" stroke-width="' + f2(1.6 * s) + '"/>';
+      });
+      if (z >= 2) {
+        list.filter(function (p) { return p.e.slug !== markTown(); }).slice().sort(function (a, b) {
+          var ka = a.e.slug === sel ? -2 : (a.e.slug === 'pensacola' ? -1 : (a.e.featured ? 0 : 1) + (RANK[a.e.size] || 3)),
+              kb = b.e.slug === sel ? -2 : (b.e.slug === 'pensacola' ? -1 : (b.e.featured ? 0 : 1) + (RANK[b.e.size] || 3));
+          return ka - kb;
+        }).forEach(function (p) {
+          var size = 11 * u, w = (K().typeWidth(p.e.name, size) + 6 * u) * s, ht = 15 * u * s, gap = p.r + 3 * s, y = p.y - ht / 2, tries = [p.x + gap, p.x - gap - w], i, x, bx;
+          for (i = 0; i < tries.length; i++) {
+            x = tries[i]; bx = [x, y, x + w, y + ht];
+            if (!taken.some(function (t) { return !(bx[2] < t[0] || bx[0] > t[2] || bx[3] < t[1] || bx[1] > t[3]) && !(t[0] === p.x - p.r && t[1] === p.y - p.r); })) break;
+            bx = null;
+          }
+          if (!bx) return;
+          taken.push(bx); nameBoxes.push(bx);
+          names += '<rect x="' + f2(bx[0]) + '" y="' + f2(bx[1]) + '" width="' + f2(w) + '" height="' + f2(ht) + '" fill="' + PAPER + '" fill-opacity=".9"/>' +
+                   K().type(p.e.name, bx[0] + 3 * u * s, bx[1] + 11.5 * u * s, size * s, { bold: true });
+        });
+      }
+      lay.dots.innerHTML = names + dots;
+    }
+    function lookAt(slug) { if (peek === slug) return; peek = slug; drawOver(); }
     function drawOver() {
-      if (!over) return;
-      var p = pts.filter(function (x) { return x.e.slug === sel; })[0], out = '', d;
+      if (!lay.geo) return;
+      var at = peek || (picked ? sel : null), p = pts.filter(function (x) { return x.e.slug === at; })[0], d;
       /* the clicked state: highlighter over it, gone round in red marker */
-      if (stF && (d = stateD(pts, stF))) out += '<path class="st-state-on" d="' + d + '" fill="' + K().ink('fluorYellow') + '" fill-opacity=".38" stroke="' + K().ink('fireRed') + '" stroke-width="4.2" stroke-linejoin="round"/>';
-      if (p) out += circled(p.x, p.y, townInk(p.e));
-      over.innerHTML = out + '<g class="st-hover"></g>';
+      lay.state.innerHTML = stF && (d = stateD(pts, stF)) ? '<path class="st-state-on" d="' + d + '" fill="' + K().ink('fluorYellow') + '" fill-opacity=".38" stroke="' + K().ink('fireRed') + '" stroke-linejoin="round"/>' : '';
+      lay.pick.innerHTML = p ? circled(p.x, p.y, townInk(p.e)) : '';
+      if (p) { lay.pick.setAttribute('data-x', p.x); lay.pick.setAttribute('data-y', p.y); } else lay.pick.removeAttribute('data-x');
+      lay.hover.innerHTML = '';
+      markKey = markKey ? 'redo' : '';
+      paint();
     }
     function drawGuide() { if (!guideBox) return; SB.UI.clear(guideBox); var g = guide('city', sel); if (g) guideBox.appendChild(g); }
     function drawCard(land) {
@@ -661,19 +813,27 @@
     }
     function drawRack() { if (!rackBox) return; keepFocus(function () { SB.UI.clear(rackBox); rackBox.appendChild(rack()); if (rackBar) rackBar.place(); }); }
     function choose(slug) {
-      if (slug === sel) return;
-      sel = slug; status = null; probe(slug, probed);
+      if (slug === sel && picked) return;
+      sel = slug; picked = true; peek = null; status = null; probe(slug, probed);
       drawOver(); drawCard(true); drawRack();
+      /* picked from the list while zoomed in somewhere else: slide over to it */
+      var p = pts.filter(function (x) { return x.e.slug === slug; })[0];
+      if (p && zNow() > 1.01 && (p.x < view.x || p.x > view.x + view.w || p.y < view.y || p.y > view.y + view.h)) glide({ x: p.x - view.w / 2, y: p.y - view.h / 2, w: view.w });
     }
-    function mapAt(ev) {
-      var r = over.getBoundingClientRect();
-      if (!r || !r.width) return null;
-      return { x: (ev.clientX - r.left) / r.width * MAP.w, y: (ev.clientY - r.top) / r.height * MAP.h };
+    /* a point on screen in map units: through the sheet's own matrix (it is tilted a little), then the view */
+    function mapAtXY(cx, cy) {
+      var m = over && over.getScreenCTM ? over.getScreenCTM() : null, pt;
+      if (!m) return null;
+      pt = over.createSVGPoint(); pt.x = cx; pt.y = cy; pt = pt.matrixTransform(m.inverse());
+      if (pt.x < WIN.x || pt.x > WIN.x + WIN.w || pt.y < WIN.y || pt.y > WIN.y + WIN.h) return null;   /* the title bar or the foot */
+      return { x: view.x + (pt.x - WIN.x) * view.w / WIN.w, y: view.y + (pt.y - WIN.y) * view.h / WIN.h };
     }
+    function mapAt(ev) { return mapAtXY(ev.clientX, ev.clientY); }
+    /* the dot under the pointer: a fingertip reaches further than a mouse, and the reach stays the same on screen */
     function nearest(ev) {
-      var at = mapAt(ev), best = null, bd = 22;
+      var at = mapAt(ev), best = null, bd = (ev.pointerType === 'touch' || ev.pointerType === 'pen' ? 16 : 9) * Math.max(1, upx()) / zNow();
       if (!at) return null;
-      pts.forEach(function (p) { var d = Math.hypot(p.x - at.x, p.y - at.y); if (d < bd) { bd = d; best = p; } });
+      pts.forEach(function (p) { var d = Math.hypot(p.x - at.x, p.y - at.y); if (d < bd + (p.r || 0)) { bd = d; best = p; } });
       return best;
     }
     function stateUnder(ev) { var at = mapAt(ev); return at ? stateAt(pts, at.x, at.y) : null; }
@@ -691,6 +851,7 @@
       stF = code;
       drawCount(); drawOver();
       if (rackBox) { drawRack(); rackBox.scrollTop = 0; }
+      if (!code && zNow() > 1.01) glide(wholeView());
     }
     function rack() {
       /* `aka` in the index holds the other names people type for a town (NYC, San Francisco, St. Paul) */
@@ -701,11 +862,18 @@
       });
       if (!items.length) return h('p', { class: 'st-typed st-none', text: L('city', 'none') });
       return roving(h('ul', { class: 'st-rack', role: 'listbox', aria: { label: L('city', 'title') } }, items.map(function (e, i) {
-        var on = e.slug === sel, ps = packState(e.slug);
-        return h('li', { role: 'presentation' }, Kt().slip({ role: 'option', on: on, label: e.name + ', ' + e.state, fk: 'city-' + e.slug, seed: 'city-' + e.slug,
+        var on = e.slug === sel, ps = packState(e.slug), card;
+        card = Kt().slip({ role: 'option', on: on, label: e.name + ', ' + e.state, fk: 'city-' + e.slug, seed: 'city-' + e.slug,
           cls: 'st-rackcard' + (ps === 'no' ? ' is-no' : ''), struck: ps === 'no', paper: i % 2 ? 'white' : 'bone',
-          tag: e.slug === 'pensacola' ? L('city', 'first') : (e.featured ? L('city', 'featured') : null), note: e.thin ? L('city', 'thinTag') : null,
-          click: function () { choose(e.slug); }, keydown: rackKey }));
+          tag: null, note: e.thin ? L('city', 'thinTag') : null,
+          /* picked from the list: the map zooms to the town's state (user 2026-12-01) */
+          click: function () { choose(e.slug); var v = stateView(e.state); if (v && lay.geo) glide(v); }, keydown: rackKey });
+        /* hovered or tabbed to: the map circles the town for a look */
+        if (card && card.addEventListener) {
+          ['mouseenter', 'focus'].forEach(function (t) { card.addEventListener(t, function () { lookAt(e.slug); }); });
+          ['mouseleave', 'blur'].forEach(function (t) { card.addEventListener(t, function () { lookAt(null); }); });
+        }
+        return h('li', { role: 'presentation' }, card);
       })));
     }
     /* one tab stop for the whole list (the picked town); arrows move inside it, so BOOK HERE is a short Tab away (fix list 0.9) */
@@ -854,35 +1022,102 @@
                                  } });
     search = findField.field;
     try { pts = mapPts(); } catch (e) { pts = []; }
-    mapBox = h('div', { class: 'st-map', role: 'img', aria: { label: L('city', 'map') } });
+    mapBox = h('div', { class: 'st-map' });
     if (drawn()) {
       var m = mapArt();
-      mapBox.appendChild(fit(art(m.svg, m.w, m.h, 'st-map-art'), 540));
-      if (mapBox.insertAdjacentHTML) mapBox.insertAdjacentHTML('beforeend', '<svg class="st-map-over" viewBox="0 0 ' + MAP.w + ' ' + MAP.h + '" aria-hidden="true" focusable="false">' + K().defs() + '</svg>');
+      var artEl = fit(art(m.svg, m.w, m.h, 'st-map-art'), 548);   /* the sheet's full width (.st-mapwrap): at 540 the layer over it sat 4 off to the right */
+      artEl.setAttribute('role', 'img'); artEl.setAttribute('aria-label', L('city', 'map')); artEl.removeAttribute('aria-hidden');
+      mapBox.appendChild(artEl);
+      /* the sheet's own box (0 0 1040 620) holds the window, a nested svg whose viewBox is the view (see paint) */
+      if (mapBox.insertAdjacentHTML) mapBox.insertAdjacentHTML('beforeend', '<svg class="st-map-over" viewBox="0 0 ' + MAP.w + ' ' + MAP.h + '" aria-hidden="true" focusable="false">' + K().defs() +
+        '<svg class="st-geo" x="' + WIN.x + '" y="' + WIN.y + '" width="' + WIN.w + '" height="' + WIN.h + '" viewBox="' + [HOME.x, HOME.y, HOME.w, HOME.h].map(f2).join(' ') + '">' +
+        '<g class="st-g-base">' + geoBase(pts) + '</g><g class="st-g-state"></g><g class="st-g-dots"></g>' +
+        '<g class="st-g-pc" style="display:none"></g><g class="st-g-pick"></g><g class="st-hover"></g></svg></svg>');
       over = mapBox.querySelector ? mapBox.querySelector('.st-map-over') : null;
+      view = { x: HOME.x, y: HOME.y, w: HOME.w, h: HOME.h };   /* HOME is centred on the country once mapGeo has drawn it */
+      if (over) lay = { geo: over.querySelector('.st-geo'), state: over.querySelector('.st-g-state'), dots: over.querySelector('.st-g-dots'),
+                        pc: over.querySelector('.st-g-pc'), pick: over.querySelector('.st-g-pick'), hover: over.querySelector('.st-hover') };
       if (over && over.addEventListener) {
-        /* a click anywhere in a state shows only that state's towns; a click on a dot also picks the town */
+        /* a click on a dot picks the town (and shows its state's towns); a click anywhere else in a state zooms to the
+           state and shows only its towns. A drag or a pinch is not a click. */
         over.addEventListener('click', function (ev) {
-          var p = nearest(ev), s = p ? p.e.state : stateUnder(ev);
-          if (s) setState(s);
-          if (p) choose(p.e.slug);
+          var p, s;
+          if (moved) { moved = false; return; }
+          p = nearest(ev); s = p ? p.e.state : stateUnder(ev);
+          if (p) { if (s) setState(s); choose(p.e.slug); return; }
+          if (s) { setState(s); glide(stateView(s)); }
         });
-        over.addEventListener('mousemove', function (ev) {
-          var p = nearest(ev), g = over.querySelector('.st-hover'), s, at, t, w, line = '';
+        function hover(ev) {
+          var p = nearest(ev), g = lay.hover, s, at, t, w, line = '', z = zNow();
           if (!g) return;
           s = p ? p.e.state : stateUnder(ev);
           if (p) { t = p.e.name.toUpperCase(); at = { x: p.x, y: p.y }; }
           else if (s) { t = (SB.Cities.stateName(s) || s).toUpperCase(); at = mapAt(ev); }
-          over.style.cursor = t ? 'pointer' : '';
-          if (!t) { g.innerHTML = ''; return; }
+          over.style.cursor = t ? 'pointer' : (z > 1.01 ? 'grab' : '');
+          if (!t || !at) { g.innerHTML = ''; return; }
           /* the state under the pointer, traced in toner (the clicked one already has its red line) */
-          if (s && s !== stF) line = '<path class="st-state-hover" d="' + stateD(pts, s) + '" fill="' + TONER + '" fill-opacity=".07" stroke="' + TONER + '" stroke-width="3.4" stroke-linejoin="round"/>';
+          if (s && s !== stF) line = '<path class="st-state-hover" d="' + stateD(pts, s) + '" fill="' + TONER + '" fill-opacity=".07" stroke="' + TONER + '" stroke-linejoin="round"/>';
           w = K().typeWidth(t, 14) + 16;
-          g.innerHTML = line + '<path d="M' + f(at.x + 12) + ' ' + f(at.y - 30) + 'h' + f(w) + 'v24h' + f(-w) + 'Z" fill="' + TONER + '"/>' +
-            K().type(t, at.x + 20, at.y - 13, 14, { fill: PAPER, bold: true });
+          g.innerHTML = line + '<g transform="translate(' + f2(at.x) + ' ' + f2(at.y) + ') scale(' + f2(Math.max(1, upx()) * 0.85 / z) + ')"><path d="M12 -30h' + f(w) + 'v24h' + f(-w) + 'Z" fill="' + TONER + '"/>' +
+            K().type(t, 20, -13, 14, { fill: PAPER, bold: true }) + '</g>';
+        }
+        /* drag to slide the map, two fingers to pinch it; the pointer is held so a drag can leave the map */
+        over.addEventListener('pointerdown', function (ev) {
+          if (ev.button > 0) return;
+          touches[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+          dragAt = { x: ev.clientX, y: ev.clientY };
+          moved = false;
+          try { over.setPointerCapture(ev.pointerId); } catch (e) { /* fine */ }
         });
-        over.addEventListener('mouseleave', function () { var g = over.querySelector('.st-hover'); if (g) g.innerHTML = ''; });
+        over.addEventListener('pointermove', function (ev) {
+          var t = touches[ev.pointerId], ids = Object.keys(touches), a, b, d0, d1, before, after;
+          if (!t) { if (ev.pointerType === 'mouse') hover(ev); return; }
+          if (ids.length >= 2) {
+            a = touches[ids[0]]; b = touches[ids[1]]; d0 = Math.hypot(a.x - b.x, a.y - b.y);
+            t.x = ev.clientX; t.y = ev.clientY; d1 = Math.hypot(a.x - b.x, a.y - b.y);
+            if (d0 > 0) zoomAt(d1 / d0, mapAtXY((a.x + b.x) / 2, (a.y + b.y) / 2));
+            moved = true; return;
+          }
+          if (!moved && Math.hypot(ev.clientX - dragAt.x, ev.clientY - dragAt.y) < 6) return;
+          if (!moved) { moved = true; lay.hover.innerHTML = ''; over.classList.add('is-dragging'); }
+          before = mapAtXY(t.x, t.y); after = mapAtXY(ev.clientX, ev.clientY);
+          t.x = ev.clientX; t.y = ev.clientY;
+          if (before && after) setView({ x: view.x - (after.x - before.x), y: view.y - (after.y - before.y), w: view.w });
+        });
+        function lift(ev) {
+          delete touches[ev.pointerId];
+          if (!Object.keys(touches).length) over.classList.remove('is-dragging');
+        }
+        over.addEventListener('pointerup', lift);
+        over.addEventListener('pointercancel', function (ev) { lift(ev); moved = false; });
+        /* the wheel (and a trackpad pinch, which comes as the wheel with ctrl held) zooms on the pointer */
+        over.addEventListener('wheel', function (ev) {
+          var dy = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaY;
+          ev.preventDefault();
+          zoomAt(Math.max(0.8, Math.min(1.25, Math.exp(-dy * (ev.ctrlKey ? 0.01 : 0.0018)))), mapAt(ev));   /* a notch is a step, however far the browser says it went */
+        }, { passive: false });
+        over.addEventListener('mouseleave', function () { if (lay.hover) lay.hover.innerHTML = ''; });
       }
+      /* the zoom buttons, on the sheet's foot (user 2026-12-01: over the map they hid it, and the space under it was
+         empty): in, out, the whole map again, and how to zoom without them */
+      var zb = function (text, label, cls, on) { return h('button', { type: 'button', class: 'st-zoom pz-hl ' + cls, aria: { label: label }, title: label, text: text, on: { click: on } }); };
+      zoomBar = {
+        inn: zb('+', L('city', 'zoomIn'), 'st-zoom-in', function () { zoomAt(1.8); }),
+        out: zb('−', L('city', 'zoomOut'), 'st-zoom-out', function () { zoomAt(1 / 1.8); }),
+        whole: zb(L('city', 'zoomAll'), L('city', 'zoomAll'), 'st-zoom-all', function () { glide(wholeView()); }),
+        /* the quick pick (user 2026-12-01): Pensacola circled, Florida's towns in the list, the map on Florida */
+        quick: zb(L('city', 'quickPick'), L('city', 'quickPickSay'), 'st-zoom-quick', function () {
+          var e = entry('pensacola');
+          if (!e) return;
+          setState(e.state); choose('pensacola');
+          var v = stateView(e.state); if (v) glide(v);
+        })
+      };
+      ['mouseenter', 'focus'].forEach(function (t) { zoomBar.quick.addEventListener(t, function () { lookAt('pensacola'); }); });
+      ['mouseleave', 'blur'].forEach(function (t) { zoomBar.quick.addEventListener(t, function () { lookAt(null); }); });
+      zoomBar.el = h('div', { class: 'st-zoombar', role: 'group', aria: { label: L('city', 'zoomK') } },
+                     [zoomBar.inn, zoomBar.out, zoomBar.whole, zoomBar.quick, h('p', { class: 'st-zoomhint', text: L('city', 'zoomHint') })]);
+      mapBox.appendChild(zoomBar.el);
     }
     rackBox = h('div', { class: 'st-rackbox' });
     cardBox = h('div', { class: 'st-cardbox' });
