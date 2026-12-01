@@ -146,7 +146,7 @@
     if (!schedEl) return;
     el.appendChild(schedEl);
     /* above the clock when it sits low on the screen, below it when it sits high (beside the phone) */
-    safe(function () { var r = el.getBoundingClientRect(); schedEl.classList.toggle('is-below', r.top + r.height / 2 < (window.innerHeight || 0) / 2); }, null);
+    safe(function () { var r = el.getBoundingClientRect(); schedEl.classList.toggle('is-below', r.top + r.height / 2 < (SB.viewport.h() || 0) / 2); }, null);
   }
   function toggleSched(on) {
     var b;

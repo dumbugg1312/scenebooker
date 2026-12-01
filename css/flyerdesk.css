@@ -179,8 +179,8 @@
 .sb-fd-stage .sb-fd-let.sb-fd-reprint { left: 0; top: calc(var(--p) * 10); width: calc(var(--p) * 300); height: calc(var(--p) * 46); white-space: normal; line-height: 1.1; text-align: left; transform: rotate(-1deg); color: var(--toner); }
 /* the overnight slip, the new-patch card and the clock's one-liner sit over the bottom right of the stage: while the desk is
    open they keep to the top, so "Use this flyer" can always be pressed (0.10) */
-body:has(.sb-fd) .on-slip { bottom: auto; top: calc(var(--u) * 24); right: calc(var(--u) * 24); }
-body:has(.sb-fd) .nc-say { bottom: auto; top: 100%; margin: calc(var(--u) * 14) 0 0; }
+body.has-fd .on-slip { bottom: auto; top: calc(var(--u) * 24); right: calc(var(--u) * 24); }
+body.has-fd .nc-say { bottom: auto; top: 100%; margin: calc(var(--u) * 14) 0 0; }
 .sb-fd-stage .sb-fd-let { position: absolute; left: calc(var(--p) * 244); top: calc(var(--p) * 44); min-height: 0; height: calc(var(--p) * 34); padding: 0 calc(var(--p) * 12); border: 0; border-radius: 0; --paper: var(--pp-bond);
   font: calc(var(--fs) * 13)/1 var(--f-type); text-transform: uppercase; letter-spacing: .04em; color: var(--toner-mid); transform: rotate(3deg); }
 
@@ -199,3 +199,31 @@ body:has(.sb-fd) .nc-say { bottom: auto; top: 100%; margin: calc(var(--u) * 14) 
 
 /* the roll desk's way back to the paste-up (spec 15 section 6; the paste-up itself is css/flow-pasteup.css) */
 .sb-fd-stage .sb-fd-reroll.pu-backpaste { width: calc(var(--p) * 196); --paper: var(--pp-blue); }
+
+/* ---------------- a phone held sideways (html.sb-small): the craft mat ----------------
+   The mat's boxes are drawn in --p and its type has a floor, so at the stage's own scale the words would spill. The mat is
+   as wide as the window and as tall as the space between the bands; the paste-up inside it is drawn 1.9x bigger (its own
+   --p) so the words fit their boxes, and the mat scrolls in both directions (the sheet itself keeps its own touch drag). */
+html.sb-small body.sb-framed .cu-back--staged .cu-stage > .cu-obj.cu-obj.cu-obj.cu--mat {
+  zoom: 1; width: calc(100vw - var(--sa-l, 0px) - var(--sa-r, 0px) - 16px); height: calc(var(--u) * 770); }
+html.sb-small .cu--mat .cu-art { display: none; }
+html.sb-small .cu--mat .cu-in { --p: calc(var(--u) * 1.25 * 1.9); inset: 0; padding: 6px; display: block; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  background-color: #6f7440; background-image: linear-gradient(rgba(154, 154, 90, .4) 1px, transparent 1px), linear-gradient(90deg, rgba(154, 154, 90, .4) 1px, transparent 1px);
+  background-size: 30px 30px; box-shadow: 3px 4px 0 var(--pitch), 0 0 0 2px var(--toner); }
+html.sb-small .cu--mat .cu-host { display: block; width: max-content; min-width: 100%; }
+html.sb-small .cu--mat .sb-fd, html.sb-small .cu--mat .pu-stage { margin: 0; }
+/* the way back: a plain tab at the window's top right beside the mixtape, 40px, words at the floor */
+html.sb-small body.sb-framed .cu-back--staged .cu--mat .cu-down { position: fixed; top: 36px; right: calc(var(--sa-r, 0px) + 86px); left: auto; transform: none; z-index: 60;
+  width: 104px; min-height: 40px; box-sizing: border-box; padding: 6px 8px; background: var(--pp-white); color: var(--toner); box-shadow: 2px 3px 0 var(--toner);
+  font: 400 12px/1.15 var(--f-type); letter-spacing: .04em; text-transform: uppercase; text-align: left; }
+html.sb-small body.sb-framed .cu-back--staged .cu--mat .cu-down svg { display: none; }
+html.sb-small body.sb-framed .cu-back--staged .cu--mat .cu-down::after { content: "back to the desk"; }
+/* the small buttons on the mat: taller for a thumb (the picture rows have room under them) */
+html.sb-small .cu--mat .sb-fd-step { min-width: 32px; min-height: 36px; }
+html.sb-small .cu--mat .sb-fd-stage .sb-fd-reroll, html.sb-small .cu--mat .sb-fd-let, html.sb-small .cu--mat .sb-fd-stage .sb-fd-use,
+html.sb-small .cu--mat .sb-fd-stage .sb-fd-rollbtn { min-height: 40px; }
+html.sb-small .cu--mat .sb-fd-fix, html.sb-small .cu--mat .sb-fd-gen, html.sb-small .cu--mat .sb-fd-win { min-height: 32px; }
+html.sb-small .cu--mat .sb-fd-text summary { min-height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; }
+/* the paste-up's own clip would hide the little help words that sit on its edge; the mat's scroll box clips instead */
+html.sb-small .cu--mat .sb-fd { overflow: visible; }
+html.sb-small .cu--mat .wd-term.wd-term { padding: 9px 0; margin: -9px 0; }

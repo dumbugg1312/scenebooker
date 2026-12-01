@@ -33,7 +33,7 @@
   }
 
   function place() {
-    var W = window.innerWidth, H = window.innerHeight, r, x, y;
+    var W = SB.viewport.w(), H = SB.viewport.h(), r, x, y;
     if (!tipEl || tipEl.hidden) return;
     r = tipEl.getBoundingClientRect();
     x = lastX + GAP; y = lastY + GAP + 6;

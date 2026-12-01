@@ -1301,7 +1301,7 @@
   }
 
   /* the scrolled things a redraw rebuilds: their scroll is put back after it, so a press never makes the page jump */
-  var SCROLLERS = ['.fs-left', '.fs-right', '.fs-after', '.fs-pages', '.nb-hub-body'];
+  var SCROLLERS = ['.fs-spread', '.fs-left', '.fs-right', '.fs-after', '.fs-pages', '.nb-hub-body'];
   function scrollsOf(root) {
     var out = [], hold = root && root.closest ? root.closest('.cu-in') : null;
     if (hold) out.push({ el: hold, top: hold.scrollTop });

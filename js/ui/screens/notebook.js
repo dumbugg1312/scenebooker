@@ -547,8 +547,10 @@
       function gridView(grid, cs, lw) {
         var n = grid.colLabels.length, m = grid.rowsLabels.length, cells = [], btns = [], el, start = null, i, j;
         cs = Math.max(20, Math.min(cs, Math.floor((400 - lw) / n)));   /* the left page holds about 400p of grid: the squares give way, never the page's width */
+        var hh = 78;
+        if (document.documentElement.classList.contains('sb-small')) { cs = Math.max(cs, 40); hh = 130; }   /* a phone sideways: bigger squares, taller column heads; the page scrolls */
         el = h('div', { class: 'nb-grid', role: 'grid', aria: { label: pageName(page) },
-                         style: { gridTemplateColumns: pu(lw) + ' repeat(' + n + ', ' + pu(cs) + ')', gridTemplateRows: pu(78) + ' repeat(' + m + ', ' + pu(cs) + ')' } });
+                         style: { gridTemplateColumns: pu(lw) + ' repeat(' + n + ', ' + pu(cs) + ')', gridTemplateRows: pu(hh) + ' repeat(' + m + ', ' + pu(cs) + ')' } });
         el.appendChild(h('span', { class: 'nb-gcorner', aria: { hidden: 'true' } }));
         grid.colLabels.forEach(function (c) { el.appendChild(h('span', { class: 'nb-colh', role: 'columnheader', text: c })); });
         for (i = 0; i < m; i++) {
@@ -579,7 +581,7 @@
           nx.setAttribute('tabindex', '0'); focusCell = [r, c];
           try { nx.focus(); } catch (x) { /* fine */ }
         }
-        var wrapG = h('div', { class: 'nb-gridwrap' }, [h('span', { class: 'nb-ruling', aria: { hidden: 'true' }, style: { left: pu(lw), top: pu(78) } }, D().art(ruling(n, m, cs), n * cs + 3, m * cs + 3)), el]);
+        var wrapG = h('div', { class: 'nb-gridwrap' }, [h('span', { class: 'nb-ruling', aria: { hidden: 'true' }, style: { left: pu(lw), top: pu(hh) } }, D().art(ruling(n, m, cs), n * cs + 3, m * cs + 3)), el]);
         return wrapG;
       }
 

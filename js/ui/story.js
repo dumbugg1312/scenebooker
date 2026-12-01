@@ -838,8 +838,9 @@
     for (k in (s.shows || {})) {
       sh = s.shows[k];
       if (!sh || (sh.by && sh.by !== 'player') || (sh.status !== 'DRAFT' && sh.status !== 'CONFIRMED') || sh.day < day) continue;
-      v = safe(function () { return SB.Shows.view(s, sh.id); }, null);
-      ((v && v.jobs) || []).forEach(function (j) {
+      /* the jobs alone: the whole view would run the show's forecast for nothing the line says */
+      v = safe(function () { return SB.Jobs.forShow(s, sh.id); }, null);
+      (v || []).forEach(function (j) {
         if (j.status === 'TODO' && !j.optional && !j.hidden && !j.more && !j.covered && j.mode === 'HOURS' && j.window && j.window.state === 'LATE' && late.length < 2) late.push(String(j.label || '').toLowerCase());
       });
     }
@@ -861,6 +862,9 @@
    * empty (the owner's rule): a closed evening, a wait and a show night each say what to do.
    * -> a strip message like messages(), plus go: [route, params] for the desk's button, and no put-away */
   function reminder(s) {
+    return SB.Forecast && SB.Forecast.reading ? SB.Forecast.reading(s, function () { return reminderNow(s); }) : reminderNow(s);
+  }
+  function reminderNow(s) {
     var tn = safe(function () { return SB.Week.tonight(s); }, null), day = s.clock && typeof s.clock.day === 'number' ? s.clock.day : 0,
         n = safe(function () { return SB.Mail.needsYou(s).length; }, 0), shows, t, go = ['inbox'], pick = null, first = null, i, x, idle = false, vw;
     vw = safe(function () { return vetWork(s); }, { todo: null, waiting: null }) || { todo: null, waiting: null };
@@ -1023,7 +1027,8 @@
       case 'WORD':
         /* the sheet of ways: its DONE (the picks are made as they are pressed); shut, the show page's PICK THE WAYS */
         if (st === 'PICK') { list.push('.wo-card ' + fk('wo-done'), fk('go-word'), fk('td-wo-' + cur.showId)); break; }
-        if (st === 'FOR_YOU') list.push(tut('todo-activity'));
+        /* the first activity the player can do tonight (a greyed one, is-cant, only says why not), else any */
+        if (st === 'FOR_YOU') list.push(tut('todo-activity') + ':not(.is-cant):not([disabled])', tut('todo-activity'));
         else list.push(tut('todo-do', cur.jobId), tut('todo-job', cur.jobId), tut('todo-do'));
         /* the flyer just printed, on the show page: its go-there button takes the player to the to-do list */
         if (st !== 'FOR_YOU') list.push(tut('next-go', cur.showId), tut('next-go'));
@@ -1143,7 +1148,7 @@
   function position(el, fresh) {
     /* the tape is 134 x 55 phone units (css/story.css .sy-tape): every distance here is in those units, times k px */
     var k = SB.UI.unit ? SB.UI.unit() * 1.25 : 1, tw = TW * k, th = TH * k,
-        W = (typeof window !== 'undefined' && window.innerWidth) || 1280, H = (typeof window !== 'undefined' && window.innerHeight) || 800,
+        W = SB.viewport.w() || 1280, H = SB.viewport.h() || 800,
         r = safe(function () { return el.getBoundingClientRect(); }, null), sc, c, x, y, rot, top = 0, bot = H, pad = 6 * k, hw = tw / 2 + 4 * k, hh = tw / 2 * 0.5 + th / 2;
     if (!r || !tapeEl) return;
     sc = scroller(el);
@@ -1238,6 +1243,9 @@
     queued = true;
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(retape); else retape();
   }
+  /* SB.UI.story.retape: a tour that has just come up takes the tape down at once (waiting a frame left it showing under
+   * the tour's first card); anything else looks again on the next frame */
+  function retapeSoon() { if (touring()) dropTape(); soon(); }
   function listen() {
     var d = doc(), mo;
     if (!d || !d.addEventListener) return;
@@ -1312,11 +1320,33 @@
     return { text: t, kind: last.kind };
   }
   /* the strip gets its own band at the bottom: close-ups, the night and toasts make room for it (css/story.css) */
-  function band(on) {
-    var d = doc(), b = d && d.body, hgt;
-    if (!b) return;
+  /* The strip's height is read by a ResizeObserver, after the browser has laid the page out anyway: reading it here, on
+     every look at the game, made the browser lay the whole page out again each time (the slowest thing on a phone). */
+  var bandRO = null, bandFor = null;
+  function bandHeight(el) {
     /* its height plus its gap from the bottom (layout sizes: the slide-in animation does not count) */
-    hgt = on && stripEl ? Math.round((stripEl.offsetHeight || 60) + (parseFloat(safe(function () { return getComputedStyle(stripEl).bottom; }, '14')) || 14) + 12) : 0;
+    return Math.round((el.offsetHeight || 60) + (parseFloat(safe(function () { return getComputedStyle(el).bottom; }, '14')) || 14) + 12);
+  }
+  function band(on) {
+    var d = doc(), b = d && d.body;
+    if (!b) return;
+    if (!on || !stripEl) {
+      if (bandRO && bandFor) { try { bandRO.unobserve(bandFor); } catch (e) { /* fine */ } }
+      bandFor = null;
+      bandSet(b, false, 0);
+      return;
+    }
+    if (typeof ResizeObserver === 'function') {
+      if (bandFor === stripEl) return;                       // already watched: the observer keeps the band right
+      if (!bandRO) bandRO = new ResizeObserver(function () { var el = bandFor, bd = doc() && doc().body; if (el && el.isConnected && bd) bandSet(bd, true, bandHeight(el)); });
+      if (bandFor) { try { bandRO.unobserve(bandFor); } catch (e) { /* fine */ } }
+      bandFor = stripEl;
+      bandRO.observe(stripEl);                               // reports its size once the next layout is done, before it is painted
+      return;
+    }
+    bandSet(b, true, bandHeight(stripEl));
+  }
+  function bandSet(b, on, hgt) {
     if (b.classList.contains('sy-guiding') === !!on && b.getAttribute('data-sy-band') === String(hgt)) return;
     b.classList.toggle('sy-guiding', !!on);
     b.setAttribute('data-sy-band', String(hgt));
@@ -1468,7 +1498,7 @@
     var m = screenCoach(messages(s), route()), r = route(), cur = m && m.cur, d = doc(),
         /* the phone's list already shows the texts in full; inside a message it does not */
         dana = r === 'inbox' && d && d.querySelector ? d.querySelector('.sy-dana') : null,
-        onPhone = !!(dana && safe(function () { var b = dana.getBoundingClientRect(); return b.height > 0 && b.bottom > 0 && b.top < ((typeof window !== 'undefined' && window.innerHeight) || 800); }, false));
+        onPhone = !!(dana && safe(function () { var b = dana.getBoundingClientRect(); return b.height > 0 && b.bottom > 0 && b.top < (SB.viewport.h() || 800); }, false));
     if (cur && cur.opens && OBJ_ROUTE[cur.opens] && OBJ_ROUTE[cur.opens].indexOf(r) >= 0) mem.visited[cur.opens] = true;
     if (cur && reached(s, cur, r)) return;
     if (!m) { dropTape(); mem.step = null; mem.key = null; armNudge(null); standing(s, r); return; }
@@ -1719,6 +1749,6 @@
 
   listen();
 
-  SB.UI.extend({ story: { closedLine: closedLine, reminder: reminder, quietNight: quietNight, firsts: firsts, canSkip: canSkip, skipWalk: skipWalk, skipControl: skipControl, outgoing: outgoingName, welcomeBack: welcomeBack, retape: soon, pump: pump, opening: opening, openingAsk: openingAsk, phone: phone, chapters: chapters, rewatch: rewatch, messages: messages, point: point,
+  SB.UI.extend({ story: { closedLine: closedLine, reminder: reminder, quietNight: quietNight, firsts: firsts, canSkip: canSkip, skipWalk: skipWalk, skipControl: skipControl, outgoing: outgoingName, welcomeBack: welcomeBack, retape: retapeSoon, pump: pump, opening: opening, openingAsk: openingAsk, phone: phone, chapters: chapters, rewatch: rewatch, messages: messages, point: point,
                           busy: function () { return busy || playingCut(); } } });
 })(SB);

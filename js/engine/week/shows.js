@@ -187,7 +187,11 @@ SB.module('Shows', function (SB) {
     return out.sort(function (a, b) { return a.day - b.day || (a.id < b.id ? -1 : 1); });
   }
 
+  /* a view reads the show's guess for the card, the money and the break-even: SB.Forecast.reading works it out once */
   function view(state, showId) {
+    return SB.Forecast && SB.Forecast.reading ? SB.Forecast.reading(state, function () { return viewNow(state, showId); }) : viewNow(state, showId);
+  }
+  function viewNow(state, showId) {
     var show = getShow(state, showId, 'Shows.view'), terms = null, flags, rules = null;
     if (show.roomId && SB.Rooms && SB.Rooms.terms) terms = SB.Rooms.terms(state, show.roomId, show.id);
     if (SB.Rooms && SB.Rooms.crewRules) rules = SB.Rooms.crewRules(state, show.roomId, show.id);

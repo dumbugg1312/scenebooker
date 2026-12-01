@@ -293,3 +293,7 @@ p.sb-empty { display: inline-block; margin: var(--s1) 0; padding: calc(var(--p) 
 html textarea.sb-listdlg-why { box-sizing: border-box; width: 100%; min-height: calc(var(--p) * 96); padding: calc(var(--p) * 8) calc(var(--p) * 10) calc(var(--p) * 6); background: var(--kt-white); color: var(--kt-toner);
   border: 0; border-bottom: calc(var(--p) * 2) solid var(--kt-toner); border-radius: 0; font: 400 calc(var(--fs) * 14)/1.5 var(--f-type); resize: vertical; }
 html textarea.sb-listdlg-why:focus-visible { background: var(--kt-swipe); }
+
+/* ---------- a phone held sideways (html.sb-small): the settings pad and the cash tin take the middle band, unzoomed ---------- */
+html.sb-small body.sb-framed .cu-back--staged .cu-stage > .cu-obj.cu-obj.cu-obj.cu--pad { zoom: 1; width: calc(var(--u) * 1480); height: calc(var(--u) * 770); }
+html.sb-small body.sb-framed .cu-back--staged .cu-stage > .cu-obj.cu-obj.cu-obj.cu--tin { zoom: 1; width: calc(var(--u) * 1560); height: calc(var(--u) * 770); }

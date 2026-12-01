@@ -21,3 +21,6 @@
 
 /* six big things: the slip saying when one opens is set a little larger, and wraps inside a narrow one like the phone */
 .dk-hit.is-asking .dk-why { white-space: normal; max-width: calc(var(--u) * 300); font-size: calc(var(--u) * 19); }
+
+/* a phone held sideways (html.sb-small, 2026-11-30): the slip saying when a thing opens, in type at the floor */
+html.sb-small .dk-hit.is-asking .dk-why, html.sb-small .dk-why { font-size: calc(var(--fs) * 14.5); padding: 4px 8px; max-width: min(260px, 40vw); white-space: normal; }

@@ -43,3 +43,14 @@
 .sy-wb-head { margin: 0 0 calc(var(--p, 1px) * 8); font: 400 calc(var(--fs, 1px) * 24)/1 var(--f-gothic, inherit); text-transform: uppercase; letter-spacing: .06em; }
 .sy-wb-line, .sy-wb-show, .sy-wb-next { margin: 0 0 calc(var(--p, 1px) * 8); }
 .sy-wb-go { min-height: 40px; padding: calc(var(--p, 1px) * 8) calc(var(--p, 1px) * 16); cursor: pointer; text-transform: uppercase; letter-spacing: .08em; }
+
+/* ---------- a phone held sideways (html.sb-small, user 2026-11-30: readable first) ----------
+   The note is wide enough for its words at the floor, never taller than the window (it scrolls), with thumb-sized ways out. */
+html.sb-small .wd-note { width: min(300px, calc(100vw - 16px)); max-height: calc(var(--vh) - 16px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px 10px 8px; font-size: calc(var(--fs) * 14.5); line-height: 1.35; }
+html.sb-small .wd-head { font-size: calc(var(--fs) * 14.5); align-items: center; }
+html.sb-small .wd-x { min-width: 40px; min-height: 40px; margin: -8px -8px 0 0; }
+html.sb-small .wd-ok { min-height: 40px; padding: 0 14px; font-size: calc(var(--fs) * 13); }
+html.sb-small .wd-term.wd-term { padding: 4px 0; margin: -4px 0; }
+html.sb-small .sb-opt-mean { font-size: calc(var(--fs) * 14.5); }
+html.sb-small .sy-wb { max-width: min(440px, calc(100vw - 48px)); font-size: calc(var(--fs) * 15); }

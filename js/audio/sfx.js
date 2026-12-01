@@ -5,7 +5,8 @@
  * AudioContext through SB.Sfx.audio() and its pools through the CUES table.)
  * The clips are real recordings (Kenney, CC0) plus a few synthesized from how the thing physically sounds (a paper tear,
  * a pen, a phone buzzing on wood, keypad beeps, cassette hiss); all built by tools/sfx/build_sfx.py into
- * assets/sfx/sfx-data.js, which this file loads on its own after boot so it never holds up the page.
+ * assets/sfx/sfx-data.js and packed as lossless FLAC into assets/sfx/sfx-pack.bin (tools/sfx/pack.py). This file fetches
+ * the pack on its own after boot, so it never holds up the page, and reads the script only when the pack cannot be had.
  *
  * Every cue is a few layers drawn from pools of takes, never the same take twice in a row, each nudged in pitch and
  * level, panned to where the thing sits on screen, through a small room. Loudness lives only in the CUES table below.
@@ -249,48 +250,85 @@
     for (i = 0; i < n; i++) u[i] = bin.charCodeAt(i);
     return u.buffer;
   }
+  /* one clip into the pools; null (a clip that would not decode) is skipped */
+  function keep(k, buf) {
+    if (!buf) return;
+    buffers[k] = buf;
+    var p = k.slice(0, k.lastIndexOf('.'));
+    (pools[p] = pools[p] || []).push(k);
+  }
+  /* decode(bytes, cb): cb(AudioBuffer | null), once */
+  function decode(bytes, cb) {
+    var once = false, fin = function (b) { if (!once) { once = true; cb(b || null); } };
+    try {
+      var pr = ctx.decodeAudioData(bytes, fin, function () { fin(null); });
+      if (pr && pr.catch) pr.catch(function () { fin(null); });
+    } catch (e) { fin(null); }
+  }
+  /* the old way: a script of base64 WAV clips (the fallback when the pack cannot be had) */
   function decodeAll(data, after) {
     var keys = Object.keys(data.clips || {}), left = keys.length;
     if (!left) { if (after) after(); return; }
     keys.forEach(function (k) {
-      var done = function (buf) {
-        if (buf) {
-          buffers[k] = buf;
-          var p = k.slice(0, k.lastIndexOf('.'));
-          (pools[p] = pools[p] || []).push(k);
-        }
-        if (--left === 0 && after) after();
-      };
-      try {
-        var pr = ctx.decodeAudioData(b64ToBuf(data.clips[k]), done, function () { done(null); });
-        if (pr && pr.catch) pr.catch(function () { /* the callback already ran */ });
-      } catch (e) { done(null); }
+      var bytes;
+      try { bytes = b64ToBuf(data.clips[k]); } catch (e) { bytes = null; }
+      if (!bytes) { keep(k, null); if (--left === 0 && after) after(); return; }
+      decode(bytes, function (buf) { keep(k, buf); if (--left === 0 && after) after(); });
     });
+  }
+  /* the pack (tools/sfx/pack.py): the same clips as FLAC, lossless, in one binary file of about half the download, read
+     without a 9 MB script for the page to take in. cb(true) when every clip decoded; cb(false) sends the caller to the
+     script (an old browser without fetch, or one that cannot decode FLAC: the first clip tells) */
+  function loadPack(url, cb) {
+    if (typeof fetch !== 'function' || typeof DataView === 'undefined' || typeof TextDecoder === 'undefined') { cb(false); return; }
+    fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ': ' + r.status); return r.arrayBuffer(); }).then(function (ab) {
+      var dv = new DataView(ab), n, head, base, keys, left;
+      if (ab.byteLength < 8 || dv.getUint32(0, false) !== 0x53425031) throw new Error(url + ': not a pack');   // 'SBP1'
+      n = dv.getUint32(4, true);
+      head = JSON.parse(new TextDecoder('utf-8').decode(new Uint8Array(ab, 8, n)));
+      base = 8 + n; keys = Object.keys(head.clips || {}); left = keys.length;
+      if (!left) { cb(true); return; }
+      /* the first clip alone first: a browser that cannot read FLAC fails on it, and nothing is half loaded */
+      decode(ab.slice(base + head.clips[keys[0]][0], base + head.clips[keys[0]][0] + head.clips[keys[0]][1]), function (first) {
+        if (!first) { cb(false); return; }
+        keep(keys[0], first);
+        if (--left === 0) { cb(true); return; }
+        keys.slice(1).forEach(function (k) {
+          var at = head.clips[k];
+          decode(ab.slice(base + at[0], base + at[0] + at[1]), function (buf) { keep(k, buf); if (--left === 0) cb(true); });
+        });
+      });
+    }).catch(function (e) { SB.log && SB.log('warn', 'SB.Sfx', String(e && e.message || e) + ': the script instead'); cb(false); });
+  }
+  function script(src, onload, onerror) {
+    var s = D.createElement('script');
+    s.src = src; s.async = true; s.onload = onload; s.onerror = onerror;
+    D.head.appendChild(s);
   }
   function load() {
     if (loading || !D || !build()) return;
     loading = true;
-    var main = function () { decodeAll(W.SB_SFX_DATA, function () { ready = true; W.SB_SFX_DATA = null; }); loadCs(); };
-    if (W.SB_SFX_DATA) { main(); return; }
-    var s = D.createElement('script');
-    s.src = BASE + 'assets/sfx/sfx-data.js';
-    s.async = true;
-    s.onload = function () { if (W.SB_SFX_DATA) main(); };
-    s.onerror = function () { SB.log && SB.log('warn', 'SB.Sfx', 'assets/sfx/sfx-data.js did not load: no sound'); };
-    D.head.appendChild(s);
+    var done = function () { ready = true; loadCs(); };
+    if (W.SB_SFX_DATA) { decodeAll(W.SB_SFX_DATA, function () { W.SB_SFX_DATA = null; done(); }); return; }
+    loadPack(BASE + 'assets/sfx/sfx-pack.bin', function (ok) {
+      if (ok) { done(); return; }
+      script(BASE + 'assets/sfx/sfx-data.js', function () { if (W.SB_SFX_DATA) decodeAll(W.SB_SFX_DATA, function () { W.SB_SFX_DATA = null; done(); }); },
+             function () { SB.log && SB.log('warn', 'SB.Sfx', 'assets/sfx/sfx-data.js did not load: no sound'); });
+    });
   }
   /* the cutscenes' own clips, after the main ones: same format, same pools table; a missing file only warns */
   function loadCs() {
-    var done = function () { if (W.SB_CS_SFX_DATA) decodeAll(W.SB_CS_SFX_DATA, function () { W.SB_CS_SFX_DATA = null; }); };
-    if (W.SB_CS_SFX_DATA) { done(); return; }
-    var s = D.createElement('script');
-    s.src = BASE + 'assets/cutscene/cs-sfx-data.js';
-    s.async = true;
-    s.onload = done;
-    s.onerror = function () { SB.log && SB.log('warn', 'SB.Sfx', 'assets/cutscene/cs-sfx-data.js did not load: cutscenes use the desk sounds'); };
-    D.head.appendChild(s);
+    var fromScript = function () { if (W.SB_CS_SFX_DATA) decodeAll(W.SB_CS_SFX_DATA, function () { W.SB_CS_SFX_DATA = null; }); };
+    if (W.SB_CS_SFX_DATA) { fromScript(); return; }
+    loadPack(BASE + 'assets/cutscene/cs-sfx-pack.bin', function (ok) {
+      if (ok) return;
+      script(BASE + 'assets/cutscene/cs-sfx-data.js', fromScript,
+             function () { SB.log && SB.log('warn', 'SB.Sfx', 'assets/cutscene/cs-sfx-data.js did not load: cutscenes use the desk sounds'); });
+    });
   }
-  function wake() { if (ctx && ctx.state === 'suspended') { try { ctx.resume(); } catch (e) { /* next gesture */ } } }
+  /* iOS starts sound only from a tap's end (touchend / click), not a press, and leaves the context 'interrupted' after a call
+     or the app going away; both wake on the next gesture */
+  function wake() { if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) { try { ctx.resume(); } catch (e) { /* next gesture */ } } }
 
   /** one take from a pool, never the one played last */
   function take(pool) {
@@ -472,7 +510,7 @@
   function panOf(el) {
     var r, w;
     if (!el || !el.getBoundingClientRect || !W) return 0;
-    try { r = el.getBoundingClientRect(); w = W.innerWidth || 1; return Math.max(-0.6, Math.min(0.6, ((r.left + r.width / 2) / w * 2 - 1) * 0.6)); } catch (e) { return 0; }
+    try { r = el.getBoundingClientRect(); w = SB.viewport.w() || 1; return Math.max(-0.6, Math.min(0.6, ((r.left + r.width / 2) / w * 2 - 1) * 0.6)); } catch (e) { return 0; }
   }
 
   /* ---------------------------------------------------------------- */
@@ -650,6 +688,9 @@
     D.addEventListener('pointerdown', onPress, true);
     D.addEventListener('click', function (e) { if (e.detail === 0) onPress(e); }, true);   // a keyboard click
     D.addEventListener('keydown', wake, true);
+    D.addEventListener('touchend', wake, true);
+    D.addEventListener('pointerup', wake, true);
+    D.addEventListener('click', wake, true);
     D.addEventListener('pointerover', onOver, true);
     D.addEventListener('sb-play', onPlayCmd);
     var main = D.getElementById('main');

@@ -20,7 +20,26 @@
   var D = typeof document !== 'undefined' && document && document.addEventListener ? document : null;
   var FRAME = 83;                                    // one held frame: 12 a second
 
-  function unit() { return W ? Math.min((W.innerWidth || 1600) / 1600, (W.innerHeight || 1000) / 1000) : 1; }
+  /* the stage unit as the page has it (css/finish.css --u: the dynamic height, clear of a notch and the home bar), read off
+     a probe once per window size; the plain window sum when there is no page yet */
+  var probe = null, probeAt = '', probeU = 0;
+  function unit() {
+    var vw, vh, k, u;
+    if (!W) return 1;
+    vw = SB.viewport.w() || 1600; vh = SB.viewport.h() || 1000; k = vw + 'x' + vh;
+    if (k === probeAt && probeU) return probeU;
+    u = Math.min(vw / 1600, vh / 1000);
+    if (D && D.body) {
+      try {
+        if (!probe) { probe = D.createElement('div'); probe.setAttribute('aria-hidden', 'true'); probe.style.cssText = 'position:fixed;left:-9999px;top:0;height:0;visibility:hidden;pointer-events:none;width:calc(var(--u) * 1000)'; D.body.appendChild(probe); }
+        /* trusted only near the plain sum: a notch or home bar takes a few percent at most, and a fake DOM (the tests)
+           gives every box the same width */
+        if (probe.offsetWidth > 0) { var pu = probe.getBoundingClientRect().width / 1000; if (pu > u * 0.7 && pu <= u * 1.01) u = pu; }
+      } catch (e) { /* the plain sum */ }
+    }
+    probeAt = k; probeU = u;
+    return u;
+  }
   function reduced() {
     var r = D && D.documentElement, m;
     if (!r) return true;
@@ -41,6 +60,25 @@
     ['contextmenu', 'dragstart', 'selectstart'].forEach(function (ev) {
       D.addEventListener(ev, function (e) { if (inPz(e.target) && !typing(e.target)) e.preventDefault(); }, true);
     });
+  }
+
+  /* ---------------- small screens (2026-11-30): a phone held sideways ----------------
+     <html class="sb-small"> on a touch screen whose short side is 520px or less, or with ?small in the address (to check
+     on a desktop). css/finish.css gives type a floor there, and each screen's own sheet fits itself under html.sb-small. */
+  function small() {
+    var q = false, vw, vh;
+    try { if (/[?&]small\b/.test((W && W.location && W.location.search) || '')) return true; } catch (e) { /* fine */ }
+    try { q = !!(W.matchMedia && W.matchMedia('(pointer: coarse)').matches); } catch (e) { q = false; }
+    vw = SB.viewport.w() || 1600; vh = SB.viewport.h() || 1000;
+    return q && Math.min(vw, vh) <= 520;
+  }
+  function markSmall() { if (D && D.documentElement) D.documentElement.classList.toggle('sb-small', small()); }
+  if (D && W) {
+    markSmall();
+    /* only a real resize: story.js sends a synthetic one when its strip changes height, and dropping the cached size
+       for that would force a whole-page layout on a phone (the perf pass, 2026-11-30) */
+    W.addEventListener('resize', function (e) { if (e && e.isTrusted === false) return; SB.viewport.drop(); markSmall(); });
+    W.addEventListener('orientationchange', function () { SB.viewport.drop(); markSmall(); });
   }
 
   /* ---------------- job 5: the moves ---------------- */
@@ -78,28 +116,61 @@
   }
 
   /* ---------------- job 1: a drawn scrollbar ---------------- */
+  /* Bars are put right together, once a frame: every box is measured first, then every bar is moved. Measuring one box
+     right after moving another bar makes the browser lay the whole page out again, once per bar (slow on a phone). */
+  var pending = [], flushQ = 0, shared = null;
+  function flush() {
+    var list = pending, ms;
+    flushQ = 0; pending = [];
+    ms = list.map(function (b) { try { return b.measure(); } catch (e) { return null; } });
+    list.forEach(function (b, i) { try { b.apply(ms[i]); } catch (e) { /* fine */ } });
+  }
+  function queue(b) {
+    if (pending.indexOf(b) < 0) pending.push(b);
+    if (!flushQ) flushQ = W && W.requestAnimationFrame ? W.requestAnimationFrame(flush) : setTimeout(flush, 16);
+  }
+  function observer() {
+    if (shared === null) shared = typeof ResizeObserver === 'function' ? new ResizeObserver(function (entries) {
+      entries.forEach(function (en) { var b = en.target && en.target._pzBarOf; if (b) queue(b); });
+    }) : false;
+    return shared || null;
+  }
   function scrollbar(el) {
-    var bar, thumb, drag = null, ro = null;
+    var bar, thumb, drag = null, ro = observer(), me, bw = 0, watched = [];
     if (!D || !el || !el.parentNode) return null;
     if (el._pzBar) { el._pzBar.place(); return el._pzBar; }   // already has one: just put it right
     el.classList.add('pz-scroll');
     thumb = D.createElement('div'); thumb.className = 'pz-sb-thumb';
     bar = D.createElement('div'); bar.className = 'pz-sb'; bar.setAttribute('aria-hidden', 'true'); bar.appendChild(thumb);
     el.parentNode.insertBefore(bar, el.nextSibling);
-    function place() {
-      var sh = el.scrollHeight, ch = el.clientHeight, top = el.offsetTop, th, max, y;
-      if (!bar.isConnected) { if (ro) ro.disconnect(); return; }
+    function unwatch() { if (ro) watched.forEach(function (t) { try { ro.unobserve(t); } catch (e) { /* fine */ } if (t._pzBarOf === me) t._pzBarOf = null; }); watched = []; }
+    /* the reads: nothing is written here */
+    function measure() {
+      if (!bar.isConnected) return null;
+      var sh = el.scrollHeight, ch = el.clientHeight;
       /* only a box that really scrolls gets a bar: a card set to overflow: visible can run a few px long without one */
-      bar.hidden = !(sh > ch + 2) || !/(auto|scroll)/.test(getComputedStyle(el).overflowY);
-      if (bar.hidden) return;
-      bar.style.top = top + 'px'; bar.style.height = ch + 'px';
-      bar.style.left = (el.offsetLeft + el.offsetWidth - bar.offsetWidth) + 'px';
-      th = Math.max(ch * ch / sh, unit() * 44);
-      max = ch - th; y = sh - ch > 0 ? el.scrollTop / (sh - ch) * max : 0;
+      if (!(sh > ch + 2) || !/(auto|scroll)/.test(getComputedStyle(el).overflowY)) return { hide: true };
+      if (!bw && !bar.hidden) bw = bar.offsetWidth;
+      return { sh: sh, ch: ch, top: el.offsetTop, right: el.offsetLeft + el.offsetWidth, st: el.scrollTop, u: unit() };
+    }
+    /* the writes */
+    function apply(m) {
+      var th, max, y;
+      if (!bar.isConnected) { unwatch(); return; }
+      if (!m) return;
+      bar.hidden = !!m.hide;
+      if (m.hide) return;
+      if (!bw) bw = bar.offsetWidth;                          // first time shown: its width from the stylesheet
+      bar.style.top = m.top + 'px'; bar.style.height = m.ch + 'px';
+      bar.style.left = (m.right - bw) + 'px';
+      th = Math.max(m.ch * m.ch / m.sh, m.u * 44);
+      max = m.ch - th; y = m.sh - m.ch > 0 ? m.st / (m.sh - m.ch) * max : 0;
       thumb.style.height = th + 'px'; thumb.style.top = y + 'px';
     }
-    el.addEventListener('scroll', place, { passive: true });
-    if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(place); try { ro.observe(el); if (el.firstElementChild) ro.observe(el.firstElementChild); } catch (e) { /* fine */ } }
+    function now() { apply(measure()); }
+    me = { place: function () { queue(me); }, measure: measure, apply: apply };
+    el.addEventListener('scroll', now, { passive: true });
+    if (ro) { try { el._pzBarOf = me; ro.observe(el); watched.push(el); if (el.firstElementChild) { el.firstElementChild._pzBarOf = me; ro.observe(el.firstElementChild); watched.push(el.firstElementChild); } } catch (e) { /* fine */ } }
     thumb.addEventListener('pointerdown', function (e) {
       drag = { y: e.clientY, s: el.scrollTop }; bar.classList.add('is-dragging');
       try { thumb.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
@@ -118,27 +189,28 @@
       el.scrollBy({ top: (e.clientY < r.top ? -1 : 1) * el.clientHeight * 0.85, behavior: reduced() ? 'auto' : 'smooth' });
       sfx('slide', { gain: -8, el: bar, gap: 120 });
     });
-    place();
-    setTimeout(place, 60); setTimeout(place, 400);
-    el._pzBar = { place: place };
-    return el._pzBar;
+    queue(me);
+    setTimeout(me.place, 60); setTimeout(me.place, 400);
+    el._pzBar = me;
+    return me;
   }
 
   /* any box in the game that really scrolls up and down and has no drawn bar yet gets one; the browser's own bars are
-     hidden game-wide in css/finish.css. Looked for after the page changes, at most a few times a second. */
+     hidden game-wide in css/finish.css. Looked for after the page changes, at most a few times a second. All the boxes
+     are read first, then the bars are added (adding one between reads would lay the page out again for each box). */
   var sweepT = null;
   function sweep() {
     sweepT = null;
-    var root = D && D.querySelector('main') || (D && D.body), els, i, el, cs;
+    var root = D && D.querySelector('main') || (D && D.body), els, i, el, found = [];
     if (!root) return;
     els = root.querySelectorAll('*');
     for (i = 0; i < els.length; i++) {
       el = els[i];
       if (el._pzBar || el.scrollHeight <= el.clientHeight + 2 || !el.clientHeight) continue;
-      cs = getComputedStyle(el);
-      if (!/(auto|scroll)/.test(cs.overflowY)) continue;
-      try { scrollbar(el); } catch (e) { /* fine */ }
+      if (!/(auto|scroll)/.test(getComputedStyle(el).overflowY)) continue;
+      found.push(el);
     }
+    found.forEach(function (x) { try { scrollbar(x); } catch (e) { /* fine */ } });
   }
   function soon() { if (!sweepT) sweepT = setTimeout(sweep, 250); }
   if (D && W && typeof MutationObserver === 'function') {
@@ -148,6 +220,21 @@
       soon();
     };
     if (D.body) go(); else D.addEventListener('DOMContentLoaded', go);
+  }
+
+  /* ---------------- marks on body for what is open ---------------- */
+  /* body.has-phone / has-fd / has-column say the phone close-up, the flyer desk or a column close-up is on the page (a
+     close-up leaving in the ghost layer still counts). The stylesheets read these instead of body:has(...): a body:has rule
+     makes the browser style the whole page again after any change anywhere under body, many times a second on a phone. */
+  var HAS = [['.cu--phone', 'has-phone'], ['.sb-fd', 'has-fd'], ['.cu-back--column', 'has-column']];
+  function marks() {
+    var b = D && D.body;
+    if (!b) return;
+    HAS.forEach(function (x) { var on = !!D.querySelector(x[0]); if (b.classList.contains(x[1]) !== on) b.classList.toggle(x[1], on); });
+  }
+  if (D && typeof MutationObserver === 'function') {
+    var markGo = function () { try { new MutationObserver(marks).observe(D.body, { childList: true, subtree: true }); } catch (e) { /* fine */ } marks(); };
+    if (D.body) markGo(); else D.addEventListener('DOMContentLoaded', markGo);
   }
 
   /* ---------------- job 5: every screen leaves with a move ---------------- */

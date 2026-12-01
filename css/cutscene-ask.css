@@ -102,3 +102,19 @@
 .cs-togglenote { font: 400 calc(var(--fs) * 16)/1.35 var(--f-type); }
 /* on a question frame the scene caption is a one-line label, so the question has the room */
 .cs-k-scene .cs-words:has(.cs-ask) .cs-cap { font-size: calc(var(--fs) * 19); max-width: none; }
+
+/* a phone held sideways (html.sb-small): every answer is a 40px+ target, the notes and the foot line sit at the floor */
+html.sb-small .cs-reply { min-height: 40px; padding: 4px; }
+html.sb-small .cs-replies { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 6px 12px; }
+html.sb-small .cs-note, html.sb-small .cs-foot, html.sb-small .cs-name-help, html.sb-small .cs-togglenote { font-size: max(12px, calc(var(--fs) * 16)); }
+html.sb-small .cs-q { font-size: max(13px, calc(var(--fs) * 21)); max-width: 100%; }
+html.sb-small .cs-level, html.sb-small .cs-togglelab { font-size: max(11px, calc(var(--fs) * 16)); }
+html.sb-small .cs-toggle { min-height: 40px; }
+html.sb-small .cs-tick { width: 28px; height: 28px; }
+html.sb-small .cs-ask-name, html.sb-small .cs-ask-band { max-height: calc(100% - 4px); }
+html.sb-small .cs-namecard .st-stamp { min-width: 40px; min-height: 40px; }
+/* a question taller than the window (html.sb-small): the words were bottom-anchored with no top, so the question and the
+   first row's balloons rose off the top under the title tape. They stop under the tape and scroll inside; a short one
+   still sits at the bottom (the first child's auto margin, which unlike flex-end never pushes the top out of reach). */
+html.sb-small .cs-k-scene .cs-words { top: 56px; justify-content: flex-start; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-top: 26px; box-sizing: border-box; }
+html.sb-small .cs-k-scene .cs-words > :first-child { margin-top: auto; }

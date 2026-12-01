@@ -14,6 +14,18 @@
 
   function doc() { return (typeof document !== 'undefined') ? document : null; }
 
+  /* SB.viewport.w() / .h(): the window's size, read once and kept until it is resized. Reading innerWidth makes a phone's
+   * browser lay the page out again when anything changed, and the screens ask for it hundreds of times while they draw. */
+  SB.viewport = SB.viewport || (function () {
+    var W = typeof window !== 'undefined' && window && window.addEventListener ? window : null, w = 0, h = 0;
+    function read() { w = (W && W.innerWidth) || 0; h = (W && W.innerHeight) || 0; }
+    /* a resize the game sends itself (the strip's band) is no new window size: only the browser's own count */
+    function drop(e) { if (e && e.isTrusted === false) return; w = 0; h = 0; }
+    /* capture: forgotten before any other resize listener reads it */
+    if (W) { W.addEventListener('resize', drop, true); W.addEventListener('orientationchange', drop, true); }
+    return { w: function () { if (!w) read(); return w; }, h: function () { if (!h) read(); return h; }, drop: drop };
+  })();
+
   function appendKids(el, children) {
     var d = doc(), i, c;
     if (children === null || children === undefined || children === false) return;

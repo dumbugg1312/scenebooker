@@ -97,3 +97,39 @@
   .ev-post .ev-photo { width: 100%; height: auto; aspect-ratio: 236 / 168; }
   .ev-post-txt { padding-left: 0; border-left: 0; }
 }
+
+/* ---------------- a phone held sideways (html.sb-small): the evening sheet, the word-out sheet, the to-do list, the postcard ----------------
+   The sheet uses the side bleed (almost the window's width), sits between the top and bottom bands, scrolls inside itself and
+   keeps its way out on screen. Type stays on the floor (--fs); boxes and padding are plain px so words never spill. */
+html.sb-small .ev-card { width: min(calc(100vw - var(--sa-l, 0px) - var(--sa-r, 0px) - 24px), 840px); max-height: calc(var(--vh) - var(--sa-t, 0px) - var(--sa-b, 0px) - 100px);
+  padding: 12px 14px 10px; transform: none; box-shadow: 3px 4px 0 rgba(0, 0, 0, .75); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+html.sb-small .sb-framed .ev-card, html.sb-small .sb-card .ev-card { max-height: calc(var(--vh) - var(--sa-t, 0px) - var(--sa-b, 0px) - 100px); }
+html.sb-small .sb-card-frame:has(.ev-card) { padding-top: 0; }
+html.sb-small .ev-card .ev-title { font-size: 24px; margin: 0 0 6px; transform: none; padding-right: 150px; }
+html.sb-small .ev-card:has(> .tr-again) .ev-title { padding-right: 190px; }
+html.sb-small .ev-card .ev-done--top { top: 8px; bottom: auto; right: 12px; transform: none; }
+html.sb-small .ev-card:has(> .tr-again) .ev-done--top { right: 52px; }
+html.sb-small .ev-cols { gap: 10px; }
+html.sb-small .ev-col { gap: 6px; }
+html.sb-small .ev-k { font-size: 16px; padding-bottom: 2px; }
+html.sb-small .ev-item { grid-template-columns: 56px minmax(0, 1fr) auto; gap: 8px; padding: 6px 8px; min-height: 40px; align-items: center; transform: none; box-shadow: 1px 2px 0 rgba(0, 0, 0, .35); }
+html.sb-small .ev-item:nth-child(odd), html.sb-small .ev-item:nth-child(even) { transform: none; }
+html.sb-small .ev-photo { width: 56px; height: 46px; object-fit: cover; }
+html.sb-small .ev-txt { gap: 1px; }
+html.sb-small .ev-cost { padding-top: 0; }
+html.sb-small .ev-foot { margin-top: 8px; }
+html.sb-small .ev-done, html.sb-small .ev-post-ok, html.sb-small .ev-spare-take, html.sb-small .ev-spare-no { min-height: 40px; box-sizing: border-box; padding: 0 16px;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 16px; }
+html.sb-small .ev-card .ev-done:not(.ev-done--top) { bottom: -4px; }
+html.sb-small .ck-things { min-height: 40px; padding: 0 12px; display: inline-flex; align-items: center; }
+html.sb-small .ev-item.wo-item { grid-template-columns: 26px minmax(0, 1fr) auto; }
+html.sb-small .wo-card { width: min(calc(100vw - var(--sa-l, 0px) - var(--sa-r, 0px) - 24px), 840px); }
+html.sb-small .wo-box { width: 22px; height: 22px; border-width: 2px; }
+html.sb-small .wo-list { gap: 6px; }
+html.sb-small .td-wo { min-height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; padding: 0 8px; }
+/* the postcard: photo beside the words even in a narrow window (the 720px rule below stacks them, and a stacked card is taller than the sheet) */
+html.sb-small .ev-post-wrap { padding: 6px; align-items: start; }
+html.sb-small .ev-post { grid-template-columns: 120px minmax(0, 1fr); width: min(100%, 560px); gap: 10px; padding: 10px; transform: none; max-height: 100%; overflow: auto; box-shadow: 2px 3px 0 rgba(0, 0, 0, .55); }
+html.sb-small .ev-post .ev-photo { width: 120px; height: auto; aspect-ratio: 236 / 168; border-width: 3px; }
+html.sb-small .ev-post-txt { padding-left: 10px; border-left: 1px solid rgba(0, 0, 0, .3); gap: 4px; }
+html.sb-small .ev-spare-btns { gap: 8px; }

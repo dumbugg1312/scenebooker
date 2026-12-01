@@ -355,7 +355,8 @@
     var r, line;
     if (typeof f !== 'function') SB.fail('SB.UI.act', 'act needs a function');
     try { r = f(state); }
-    catch (e) { showError(e); return null; }
+    catch (e) { forgetReads(); showError(e); return null; }
+    forgetReads();
     if (r && r.ok === false) {
       if (r.why) toast(r.why, 'no');
       return r;
@@ -371,6 +372,8 @@
     return r;
   }
 
+  function forgetReads() { if (SB.Forecast && SB.Forecast.forget) { try { SB.Forecast.forget(); } catch (e) { /* fine */ } } }
+
   /* Act I on the desk (js/ui/story.js): the cutscene queue, Dana's texts and the tape arrow, the patch card */
   function storyPump() {
     if (!SB.UI.story || typeof SB.UI.story.pump !== 'function') return;
@@ -378,7 +381,8 @@
   }
 
   /** Redraw the desk and call the current screen's update. */
-  function refresh() {
+  function refresh() { reading(refreshNow); }
+  function refreshNow() {
     /* keep the keyboard on the control it was on, or the one that replaced it, when a press rebuilds a list (0.9) */
     var d = typeof document !== 'undefined' ? document : null, a = d ? d.activeElement : null, fk = null, ref = null, i, list, back;
     try {
@@ -435,7 +439,13 @@
     return !!(state && name !== 'desk' && !(def && def.full) && !(def && def.desk) && SB.DeskCloseup);
   }
 
-  function mount(name, params) {
+  /* a screen's drawing reads the game without changing it: inside SB.Forecast.reading the show guesses it asks for again
+     and again are worked out once (act() forgets them after a change) */
+  function reading(fn) {
+    return state && SB.Forecast && SB.Forecast.reading ? SB.Forecast.reading(state, fn) : fn();
+  }
+  function mount(name, params) { reading(function () { mountNow(name, params); }); }
+  function mountNow(name, params) {
     var main = el('main'), def = SB.UI.screens[name], hooks = null, title, host, was = current ? current.name : null;
     unmountCurrent();
     /* the outgoing close-up leaves with its move over the next screen (js/ui/finish.js) */

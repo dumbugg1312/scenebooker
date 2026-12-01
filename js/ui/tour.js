@@ -69,6 +69,7 @@
    * right, CASH_GAP above the cash envelope (CASH_H tall); it never passes DOCK_TOP, the middle of the stage. */
   var STAGE_W = 1600, STAGE_H = 1000;
   var DOCK_IN = 20, DOCK_V = 12, CASH_H = 147, CASH_GAP = 22, DOCK_TOP = 500;     // move to config
+  var SMALL_TOP = 140;   // a phone held sideways: the card may grow up to here, under the top band and the mixtape
 
   /* which tour is due, most specific first: a sheet on top of a screen wins over the screen under it */
   var DATES_ON = ['[data-tut="nb-tab"][data-tut-ref="dates"][aria-selected="true"]', '[data-tut="nb-tab"][data-tut-ref="dates"][aria-current="page"]',
@@ -286,8 +287,8 @@
 
   function h(tag, a, kids) { return SB.UI.h(tag, a, kids); }
   function unit() { try { return (SB.UI.unit && SB.UI.unit()) || 1; } catch (e) { return 1; } }
-  function vw() { return (W && W.innerWidth) || (D && D.documentElement && D.documentElement.clientWidth) || 1280; }
-  function vh() { return (W && W.innerHeight) || (D && D.documentElement && D.documentElement.clientHeight) || 800; }
+  function vw() { return (W && SB.viewport.w()) || (D && D.documentElement && D.documentElement.clientWidth) || 1280; }
+  function vh() { return (W && SB.viewport.h()) || (D && D.documentElement && D.documentElement.clientHeight) || 800; }
   function route() { try { return (SB.UI.route && SB.UI.route()) || ''; } catch (e) { return ''; } }
   function cutscene() { try { return !!(SB.Cutscene && SB.Cutscene.playing && SB.Cutscene.playing()); } catch (e) { return false; } }
 
@@ -501,7 +502,30 @@
     /* a narrow window (a phone held upright): the stage is a thin strip of it, so the card gets the lower half of the window */
     if (w <= 600 || a.b - a.t < 160) { a.t = Math.max(8, Math.min(a.t, hh * 0.45)); a.rb = a.b; }
     if (a.rb - a.t < 120) a.rb = a.b;
+    /* a phone held sideways (html.sb-small, 2026-11-30): its words are at the type floor, so the card stands from the window's
+     * own edge (clear of a notch) and may grow up to just under the top band; the right dock sits above the envelope as
+     * css/frame.css draws it there (57 tall, what is due riding above it) */
+    if (D.documentElement && D.documentElement.classList.contains('sb-small')) {
+      var ins = insets();
+      a.l = 8 + ins.l; a.r = w - 8 - ins.r;
+      a.t = Math.max(8, oy + SMALL_TOP * u);
+      a.rb = framed ? Math.max(a.t + 120, hh - 100) : a.b;
+    }
     return a;
+  }
+  /* the notch's inset at each side, measured once a layout with a throwaway box (env() is only readable through css) */
+  var insAt = '', insR = null;
+  function insets() {
+    var d, b, r = { l: 0, r: 0 }, k = vw() + 'x' + vh();
+    if (k === insAt && insR) return insR;          // once per window size: each read is a layout on a phone
+    try {
+      d = D.createElement('div');
+      d.style.cssText = 'position:fixed;top:0;height:0;left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px);visibility:hidden;pointer-events:none';
+      D.body.appendChild(d); b = d.getBoundingClientRect(); D.body.removeChild(d);
+      r.l = Math.max(0, b.left || 0); r.r = Math.max(0, vw() - (b.right || vw()));
+    } catch (e) { /* none */ }
+    insAt = k; insR = r;
+    return r;
   }
   /* the card's size at a dock: css gives each dock its width, the dock gives the tallest it may be */
   function sizeAt(side, cap) {

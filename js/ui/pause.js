@@ -93,7 +93,12 @@
   function setFull(on) {
     var de = D && D.documentElement;
     try {
-      if (on && de) (de.requestFullscreen || de.webkitRequestFullscreen).call(de);
+      if (on && de) {
+        var pr = (de.requestFullscreen || de.webkitRequestFullscreen).call(de);
+        /* a phone in full screen holds sideways (Android; elsewhere the lock is refused and nothing changes) */
+        var lock = function () { try { var o = typeof window !== 'undefined' && window.screen && window.screen.orientation; if (o && o.lock) { var q = o.lock('landscape'); if (q && q.catch) q.catch(function () { /* fine */ }); } } catch (e2) { /* fine */ } };
+        if (pr && pr.then) pr.then(lock, function () { /* fine */ }); else lock();
+      }
       else if (!on && D) (D.exitFullscreen || D.webkitExitFullscreen).call(D);
     } catch (e) { /* the browser said no */ }
   }

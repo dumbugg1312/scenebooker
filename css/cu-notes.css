@@ -240,3 +240,31 @@
 .nb-offer .nb-said { margin: calc(var(--p) * 2) 0; font: 400 calc(var(--fs) * 14)/1.45 var(--type); font-style: italic; }
 .nb-offer .nb-where { margin: calc(var(--p) * 2) 0 0; }
 .nb-offer.is-done .nb-who, .nb-offer.is-done .nb-what { color: var(--pencil); }
+
+/* ---------- a phone held sideways (html.sb-small, user 2026-11-30: readable first) ----------
+ * The book takes the whole middle band and the side bleed, unzoomed (frame.css zooms close-ups .83), with the type floor
+ * at 1px a unit inside it (12-unit text is 12px, the 10.5 labels 10.5px). Boxes stay in --p. */
+html.sb-small .cu-obj.cu--notebook, html.sb-small .cu-obj.cu--drawer, html.sb-small .cu-obj.cu--pad, html.sb-small .cu-obj.cu--tin {
+  --fs: max(calc(var(--p) * var(--scale, 1)), calc(1px * var(--scale, 1))); }
+html.sb-small body.sb-framed .cu-back--staged .cu-stage > .cu-obj.cu-obj.cu-obj.cu--notebook { zoom: 1; width: calc(var(--u) * 1720); height: calc(var(--u) * 770); }
+html.sb-small .nb-spread { grid-template-columns: minmax(0, 1fr) 10px minmax(0, 1fr); padding: 6px 8px 6px 8px; min-height: 0; }
+html.sb-small .nb-page { padding: 8px 12px 14px 26px; }
+html.sb-small .nb-ptitle { margin-bottom: 4px; }
+html.sb-small .nb-sub { margin: 8px 0 4px; }
+html.sb-small .nb-hub > .nb-spread { padding: 4px 8px 6px; }
+html.sb-small .nb-tabs { padding: 4px 12px 0 96px; gap: 6px; }
+html.sb-small .nb-tab { min-height: 34px; padding: 6px 14px 4px; font-size: 15px; }
+html.sb-small .nb-hub > .nb-ptabs { gap: 4px; padding: 4px 12px 0; }
+html.sb-small .nb-hub > .nb-ptabs .nb-ptab { min-height: 34px; padding: 0 8px; }
+html.sb-small .nb-hub > .nb-ptabs .nb-ptab-l { font-size: 12px; }
+html.sb-small .nb-hub-body, html.sb-small .nb-dates { margin: 4px 8px 6px; }
+html.sb-small .nb-hub-body { padding: 8px 12px 12px 28px; }
+html.sb-small .nb-dates { padding: 6px 10px 8px; }
+html.sb-small .nb-dday { min-height: 46px; }
+html.sb-small .nb-darrow { width: 44px; height: 40px; }
+html.sb-small .nb-dshow { min-height: 32px; }
+html.sb-small .nb-tab { min-height: 30px; padding: 4px 14px 2px; font-size: 14px; }
+html.sb-small .nb-tabs { padding-top: 2px; }
+html.sb-small .nb-colh { max-height: calc(var(--p) * 124); }
+html.sb-small .nb-open { min-height: 32px; display: inline-flex; align-items: center; }
+html.sb-small .nb-note { min-height: 32px; }

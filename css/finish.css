@@ -12,14 +12,23 @@
  * (index.html); the grain is <body class="pz-grain">. Close-ups are held on the stage by js/desk/closeup.js; a full
  * screen (start, the show night, cutscenes) puts its root in .sb-stage.
  */
+:root { --vh: 100vh; }
+@supports (height: 100dvh) { :root { --vh: 100dvh; } }
+/* a phone held sideways (html.sb-small, js/ui/finish.js): readable first. Type has a floor of 0.84px a unit, so the
+   body text (12-15 units) comes out 10-13px; each screen's sheet fits its boxes to that under html.sb-small. */
+html.sb-small { --fs: max(calc(var(--p) * var(--scale, 1)), calc(0.84px * var(--scale, 1))); }
 :root {
-  --u: min(calc(100vw / 1600), calc(100vh / 1000));
+  /* the window's height: the dynamic one where the browser has it, so a phone's browser bars never cover the stage's
+     bottom band (100vh on iOS is the height with the bars hidden). The stage keeps clear of a notch and the home bar. */
+  --sa-t: env(safe-area-inset-top, 0px);  --sa-r: env(safe-area-inset-right, 0px);
+  --sa-b: env(safe-area-inset-bottom, 0px); --sa-l: env(safe-area-inset-left, 0px);
+  --u: min(calc((100vw - var(--sa-l) - var(--sa-r)) / 1600), calc((var(--vh) - var(--sa-t) - var(--sa-b)) / 1000));
   --p: calc(var(--u) * 1.25);                    /* one px of the old 1280 x 800 layout */
   --fs: calc(var(--p) * var(--scale, 1));        /* type: --p times the text-size setting */
   /* how far the window runs past the stage on each side (user 2026-11-23: "no big black bars"): a screen's backdrop
      is drawn out by this much so the 16:10 stage sits in a whole picture, never between black bars */
   --bleed-x: calc((100vw - var(--u) * 1600) / 2);
-  --bleed-y: calc((100vh - var(--u) * 1000) / 2);
+  --bleed-y: calc((var(--vh) - var(--u) * 1000) / 2);
 
   /* copy paper, sampled from the 1987-96 flyers (design/reference/flyers-309-1987-1996.jpg) */
   --pp-white: #fbfaf3;   --pp-bond: #f3f0e6;   --pp-blue: #c2d0dc;  --pp-sky: #7bacd7;   --pp-green: #cde3bd;
@@ -162,7 +171,7 @@
    bottom; a close-up held on the stage keeps its place and shrinks a little to make room (zoom keeps its proportions),
    except the phone, which leaves the stage's left column free and has the strip there */
 .sy-strip {
-  left: calc((100vw - var(--u) * 1600) / 2 + var(--u) * 40); bottom: calc((100vh - var(--u) * 1000) / 2 + var(--u) * 18);
+  left: calc((100vw - var(--u) * 1600) / 2 + var(--u) * 40); bottom: calc((var(--vh) - var(--u) * 1000) / 2 + var(--u) * 18);
   max-width: calc(var(--u) * 980); font: 400 calc(var(--u) * 18 * var(--scale, 1))/1.4 var(--f-type);
   box-shadow: var(--sh-m) 0 var(--pitch); background: var(--pp-buff);
 }
@@ -175,10 +184,10 @@
 .sy-strip::before { left: calc(var(--u) * -32); top: calc(var(--u) * -11); width: calc(var(--u) * 80); height: calc(var(--u) * 25); }
 body.sy-guiding .cu-back--staged:not(.cu-back--column) .cu-stage { align-items: flex-start; padding-top: calc(var(--u) * 22); }
 body.sy-guiding .cu-back--staged:not(.cu-back--column) .cu-stage > .cu-obj { zoom: .84; }
-body:has(.cu-back--column) .sy-strip {
-  bottom: calc((100vh - var(--u) * 1000) / 2 + var(--u) * 46); max-width: calc(var(--u) * 470);
+body.has-column .sy-strip {
+  bottom: calc((var(--vh) - var(--u) * 1000) / 2 + var(--u) * 46); max-width: calc(var(--u) * 470);
 }
-body:has(.cu-back--column) .sy-strip-open { flex-direction: column; }
+body.has-column .sy-strip-open { flex-direction: column; }
 
 /* a full screen on the stage: 16:10, letterboxed on black, and nothing on it scrolls the window */
 body.is-full .sb-main:has(> .sb-stage) { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0; overflow: clip; background: var(--pitch); }

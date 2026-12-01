@@ -14,6 +14,10 @@
 //                                                       (2026-11-24): the start flow is right at 1.5 here, but the mid-game
 //                                                       shots came out laid out wrong in headless Chrome at 1.5 (fine in a
 //                                                       real browser), so check in-game screens at big text in a real one
+//   --size 844x390                                      the window size (default 1280x800); 844x390 is an iPhone held sideways
+//   --mobile                                            emulate a phone: touch, no mouse hover, device pixel ratio 2
+//   --floors                                            also list text under 12px and controls under 40px on their short side
+//                                                       (the small-screen floors, 2026-11-30); prints counts and the worst ones
 // No packages: Chrome is driven over its DevTools port with Node's own WebSocket and fetch (Node 22+), the way
 // test/tutshots.js does. ONE Chrome at a time on the whole machine: tools/.shots.lock (a directory) is taken first, waited
 // for when someone else holds it, and recovered when it is older than 10 minutes (or its owner is gone). Chrome, its
@@ -50,6 +54,13 @@ const SHOTS = [
   { name: 'show-confirmed', kind: 'mid', desc: 'a confirmed show with its jobs', go: ['show', '{showId: P.confirmed}'] },
   { name: 'bill', kind: 'mid', desc: 'the bill (the sticker sheet) of a confirmed show', go: ['bill', '{showId: P.confirmed}'] },
   { name: 'show-played', kind: 'mid', desc: "a played show's record", go: ['show', '{showId: P.played}'] },
+  { name: 'setup-ask', kind: 'mid', desc: 'the questions asked at the desk after the first show (GOING_AWAY_setup: how to keep going, the day job, your band)', go: ['desk', '{}'],
+    open: 'SB.Cutscene.play(JSON.parse(JSON.stringify(SB.Content.story.cutscenes.GOING_AWAY_setup)), { after: true, cold: false }, function () {}, { ask: true, widgets: SB.UI.setupWidgets || null })', expect: '.cs-root',
+    then: 'for (var i = 0; i < 40 && !document.querySelector(".cs-root .cs-reply"); i++) { var b = document.querySelector(".cs-root .cs-next:not([hidden]):not([disabled])"); if (b) b.click(); await new Promise(function (r) { setTimeout(r, 300); }); }' },
+  { name: 'ratings', kind: 'mid', desc: "a played show's ratings (how the night went, after the settle-up)", go: ['ratings', '{showId: P.played}'] },
+  { name: 'feed', kind: 'mid', desc: 'the feed on the phone (what people posted)', go: ['inbox', '{}'], open: 'var b = document.querySelector("[data-fk=\\"pane-FEED\\"]"); if (b) b.click()', expect: '.cu--phone' },
+  { name: 'wordout', kind: 'mid', desc: 'the get-the-word-out sheet of a confirmed show (over its show page)', go: ['show', '{showId: P.confirmed}'], open: 'SB.UI.wordOut.open(P.confirmed)', expect: '.wo-card' },
+  { name: 'todo', kind: 'mid', desc: "tonight's to-do list (the jobs due and the evening activities)", go: ['desk', '{}'], open: 'SB.UI.evening.open()', expect: '.ev-card' },
   { name: 'flyerdesk', kind: 'mid', desc: 'the flyer desk for a confirmed show', go: ['flyerdesk', '{showId: P.confirmed}'] },
   { name: 'bands', kind: 'mid', desc: 'the bands list (local tab)', go: ['bands', '{}'] },
   { name: 'band', kind: 'mid', desc: 'one band page (a band from the played show)', go: ['band', '{bandId: P.band}'] },
@@ -76,11 +87,13 @@ const SHOTS = [
 
 /* ------------------------------------------------------------------ arguments ------------------------------------------------------------------ */
 function parseArgs(argv) {
-  const a = { names: [], all: false, list: false, out: null, url: 'http://127.0.0.1:8792', reach: false, scale: null };
+  const a = { names: [], all: false, list: false, out: null, url: 'http://127.0.0.1:8792', reach: false, scale: null, w: 1280, h: 800, mobile: false, floors: false };
   for (let i = 0; i < argv.length; i++) {
     const x = argv[i];
     if (x === '--all') a.all = true; else if (x === '--list') a.list = true; else if (x === '--reach') a.reach = true;
     else if (x === '--scale') a.scale = Number(argv[++i]);
+    else if (x === '--size') { const m = String(argv[++i] || '').split('x').map(Number); a.w = m[0] || 1280; a.h = m[1] || 800; }
+    else if (x === '--mobile') a.mobile = true; else if (x === '--floors') a.floors = true;
     else if (x === '--out') a.out = argv[++i]; else if (x === '--url') a.url = argv[++i];
     else if (x.startsWith('--')) { console.error('unknown option ' + x); process.exit(2); }
     else a.names.push(x);
@@ -183,9 +196,9 @@ function buildStates(need) {
 }
 
 /* ------------------------------------------------------------------ Chrome ------------------------------------------------------------------ */
-async function launch() {
+async function launch(a) {
   profDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-shots-'));
-  chrome = cp.spawn(CHROME, ['--headless=new', '--remote-debugging-port=' + PORT, '--user-data-dir=' + profDir, '--window-size=1280,800',
+  chrome = cp.spawn(CHROME, ['--headless=new', '--remote-debugging-port=' + PORT, '--user-data-dir=' + profDir, '--window-size=' + a.w + ',' + a.h,
     '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--mute-audio', '--disable-extensions', '--disable-background-networking',
     '--disable-sync', '--disable-component-update', '--disable-breakpad', 'about:blank'], { stdio: 'ignore' });
   let tgt = null;
@@ -201,7 +214,9 @@ async function launch() {
     if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception && r.result.exceptionDetails.exception.description) || JSON.stringify(r.result.exceptionDetails));
     return r.result.result.value;
   };
-  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  await send('Emulation.setDeviceMetricsOverride', { width: a.w, height: a.h, deviceScaleFactor: a.mobile ? 2 : 1, mobile: !!a.mobile,
+    screenOrientation: a.w > a.h ? { type: 'landscapePrimary', angle: 90 } : { type: 'portraitPrimary', angle: 0 } });
+  if (a.mobile) { await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await send('Emulation.setEmitTouchEventsForMouse', { enabled: true, configuration: 'mobile' }); }
   await send('Network.enable'); await send('Network.setCacheDisabled', { cacheDisabled: true }); await send('Page.enable');
   return { send, ev, ws };
 }
@@ -285,6 +300,26 @@ const PAGE = `(function () {
     });
     return out;
   };
+  /* --floors: what is too small to read or press on a small screen. Text: any element with its own visible words under
+     12px. Controls: the short side of the box under 40px (an inline link in running text counts too: say so by eye). */
+  W.__floors = function () {
+    var vw = innerWidth, vh = innerHeight, small = [], taps = [], nText = 0, nTap = 0;
+    function vis(el, r) { var cs = getComputedStyle(el); return r.width > 1 && r.height > 1 && r.right > 0 && r.bottom > 0 && r.left < vw && r.top < vh && cs.visibility !== 'hidden' && +cs.opacity !== 0 && !el.closest('[inert], [aria-hidden="true"]'); }
+    function name(el) { return el.tagName.toLowerCase() + '.' + String(el.className && el.className.baseVal !== undefined ? el.className.baseVal : el.className).split(' ').filter(Boolean).slice(0, 2).join('.') + ' "' + (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 30) + '"'; }
+    Array.prototype.slice.call(document.querySelectorAll('body *')).forEach(function (el) {
+      if (!Array.prototype.some.call(el.childNodes, function (n) { return n.nodeType === 3 && n.textContent.trim(); })) return;
+      var r = el.getBoundingClientRect(); if (!vis(el, r)) return;
+      nText++; var f = parseFloat(getComputedStyle(el).fontSize); if (f < 12) small.push([f, name(el)]);
+    });
+    Array.prototype.slice.call(document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, [role=button], [tabindex]:not([tabindex="-1"])')).forEach(function (el) {
+      var r = el.getBoundingClientRect(); if (!vis(el, r) || el.disabled) return;
+      nTap++; var m = Math.min(r.width, r.height); if (m < 40) taps.push([m, name(el)]);
+    });
+    small.sort(function (x, y) { return x[0] - y[0]; }); taps.sort(function (x, y) { return x[0] - y[0]; });
+    return { text: nText, smallText: small.length, tap: nTap, smallTap: taps.length,
+      worstText: small.slice(0, 6).map(function (x) { return x[0].toFixed(1) + 'px ' + x[1]; }),
+      worstTap: taps.slice(0, 6).map(function (x) { return x[0].toFixed(0) + 'px ' + x[1]; }) };
+  };
   return 'ok';
 })()`;
 
@@ -307,7 +342,7 @@ async function main() {
     const t0 = Date.now(); built = buildStates(need); console.error('bot game played in ' + (Date.now() - t0) + ' ms');
   }
   await takeLock();
-  const { send, ev, ws } = await launch();
+  const { send, ev, ws } = await launch(a);
   const saved = [], skipped = [], reachBad = [];
   /* peak memory of Chrome and all its helpers (everything started with our temp profile), sampled every 1.5 s */
   let peakKB = 0;
@@ -316,7 +351,7 @@ async function main() {
   try {
     let ok = false;
     for (let t = 0; t < 6 && !ok; t++) {                       // a busy preview server can drop a script: load again
-      await send('Page.navigate', { url: a.url + '/index.html?t=' + Date.now() });
+      await send('Page.navigate', { url: a.url + '/index.html?t=' + Date.now() + (a.mobile && Math.min(a.w, a.h) <= 520 ? '&small' : '') });
       for (let i = 0; i < 40 && !ok; i++) {
         await sleep(400);
         ok = await ev("document.readyState === 'complete' && !!(window.SB && SB.UI && SB.UI.go && SB.verify && !SB.verify(['engine','cities','art','ui']).length && SB.Game && SB.Cutscene && SB.Scenes)").catch(() => false);
@@ -332,6 +367,12 @@ async function main() {
     if (built) { await ev('window.__T = ' + JSON.stringify(built.texts) + '; window.P = ' + JSON.stringify(built.P) + '; 1'); }
 
     const shot = async (name) => {
+      if (a.floors) {
+        const f = await ev('__floors()').catch(e => ({ err: e.message }));
+        if (f.err) console.error('floors ' + name + ': the check failed: ' + f.err);
+        else console.error('floors ' + name + ': text ' + f.smallText + '/' + f.text + ' under 12px, controls ' + f.smallTap + '/' + f.tap + ' under 40px' +
+          (f.worstText.length ? '\n  text: ' + f.worstText.join('\n        ') : '') + (f.worstTap.length ? '\n  taps: ' + f.worstTap.join('\n        ') : ''));
+      }
       if (a.reach) {
         const bad = await ev('__reach()').catch(e => ['the check failed: ' + e.message]);
         const off = bad.filter(x => x.startsWith('OFF')), under = bad.filter(x => !x.startsWith('OFF'));
@@ -377,8 +418,11 @@ async function main() {
         await sleep(2500);
       });
       await step('ask', async () => {
-        await ev('(function () { __click(".cs-root .cs-skip"); return 1; })()');
-        for (let i = 0; i < 30 && !(await ev('!!__q(".cs-root .cs-reply")')); i++) await sleep(250);
+        /* step the opening on to its first question (SKIP jumps past the questions to the desk) */
+        for (let i = 0; i < 200 && !(await ev('!!__q(".cs-root .cs-reply")')); i++) {
+          await ev('(function () { var b = __q(".cs-root .cs-next:not([hidden]):not([disabled])"); if (b) b.click(); return 1; })()'); await sleep(350);
+        }
+        if (!(await ev('!!__q(".cs-root .cs-reply")'))) throw new Error('the opening never asked its first question (on: ' + (await ev('(function () { var r = __q(".cs-root"); return r ? r.textContent.replace(/\\s+/g, " ").slice(0, 160) : "no cutscene, route " + SB.UI.route(); })()')) + ')');
         await ev('__settle(2000)');
       });
       await step('name', async () => {
@@ -413,6 +457,11 @@ async function main() {
         if (route !== 'desk') await ev('(function () { SB.UI.go(' + JSON.stringify(route) + ', ' + params + '); return 1; })()');
         await ev('__settle(1000)');
         if (s.tab) await ev('(function () { var t = document.getElementById("sf-tab-' + s.tab + '"); if (!t) throw new Error("no tab ' + s.tab + '"); t.click(); return 1; })()');
+        if (s.open) {
+          await ev('(function () { ' + s.open + '; return 1; })()'); await ev('__settle(1200)');
+          if (s.expect && !(await ev('!!__q(' + JSON.stringify(s.expect) + ')'))) { skip(s.name, 'nothing matching ' + s.expect + ' opened'); continue; }
+          if (s.then) { await ev('(async function () { ' + s.then + '; return 1; })()'); await ev('__settle(1500)'); }
+        }
         if (s.night === 'mid' || s.night === 'settle') {
           /* the night plays in real time; run it at "fast", open the doors, and stop at the first choice (mid) or the settle-up envelope */
           await ev('(function () { SB.UI.prefs.set("speed", "fast"); __click("[data-fk=\\"open\\"]"); return 1; })()');

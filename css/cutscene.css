@@ -209,3 +209,16 @@
 .cs-cap-panel .cs-step, .cs-cap-drop .cs-step { font-size: calc(var(--fs) * 15); }
 .cs-cap-panel .cs-step.is-here, .cs-cap-drop .cs-step.is-here { font-size: calc(var(--fs) * 21); }
 .cs-cap-drop.cs-cap-map { white-space: normal; }
+
+/* a phone held sideways (html.sb-small): the buttons are 40px, the bar uses the side bleed, the keyboard hint goes */
+html.sb-small .cs-btn { min-height: 40px; min-width: 40px; font-size: max(12px, calc(var(--fs) * 15)); padding: 0 16px; }
+html.sb-small .cs-hint { display: none; }
+html.sb-small .cs-count { font-size: max(11px, calc(var(--fs) * 16)); }
+html.sb-small .cs-box .cs-skip { top: 6px; right: calc(var(--bleed-x) * -1 + max(8px, env(safe-area-inset-right, 0px))); }
+html.sb-small .cs-box .cs-back { top: 6px; right: calc(var(--bleed-x) * -1 + max(8px, env(safe-area-inset-right, 0px)) + 108px); }
+html.sb-small .cs-bar { right: calc(var(--bleed-x) * -1 + max(8px, env(safe-area-inset-right, 0px))); bottom: 6px; gap: 10px; }
+html.sb-small .cs-strip { min-height: 40px; padding-block: 0; }
+html.sb-small .cs-who { font-size: max(11px, calc(var(--fs) * 19)); }
+html.sb-small .cs-cap, html.sb-small .cs-cap span, html.sb-small .cs-cap-panel, html.sb-small .cs-cap-panel span { font-size: max(12px, calc(var(--fs) * 19)); }
+html.sb-small .cs-k-scene .cs-cap { font-size: max(13px, calc(var(--fs) * 24)); }
+html.sb-small .cs-box { overflow: visible; }

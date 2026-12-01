@@ -11,9 +11,12 @@ body.at-desk { overflow: hidden; background: var(--pitch); }
   display: flex; align-items: center; justify-content: center;
   background: var(--pitch);
 }
-.dk-stage { position: relative; width: min(100vw, 160vh); aspect-ratio: 16 / 10; max-height: 100vh; background: var(--pitch); }
+.dk-stage { position: relative; aspect-ratio: 16 / 10;
+  /* the same stage as the root --u (clear of a notch and the home bar), spelled out: js/desk/scene.js sets --u on this very
+     element from its width, so a width read off --u here would hold on to whatever size it first measured */
+  width: min(calc(100vw - var(--sa-l) - var(--sa-r)), calc((var(--vh) - var(--sa-t) - var(--sa-b)) * 1.6)); background: var(--pitch); }
 .dk-art, .dk-art > svg, .dk-copy { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
-.dk-stage.is-copied > .dk-art { visibility: hidden; }
+.dk-stage.is-copied > .dk-art { display: none; }   /* display, not visibility: a hidden drawing is still styled on every page change (thousands of svg parts) */
 .dk-hits { position: absolute; inset: 0; z-index: 0; }   /* its own stack: the deck's clock slip (z 3) lies over the objects, never over what opens above the desk */
 body.at-desk:not(.is-closeup) .sb-main { display: none; }
 
@@ -31,7 +34,7 @@ body.at-desk:not(.is-closeup) .sb-main { display: none; }
   transition: transform 120ms steps(2, end), filter 120ms steps(2, end);
 }
 .dk-ink, .dk-ink > svg, .dk-cut, .dk-live, .dk-live > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
-.dk-obj.is-copied > .dk-ink { visibility: hidden; }
+.dk-obj.is-copied > .dk-ink { display: none; }   /* the same: the copy on the canvas is what shows */
 
 /* the label-maker strip (name) and the second strip (live state), same corner on every object. The name is always on
    (user 2026-11-28: the desk says where to click); the state shows what the drawing cannot */
@@ -161,7 +164,7 @@ body.is-closeup .sb-main { position: fixed; inset: 0; z-index: 30; padding: 0; o
 
 
 /* the desk shortcuts: the frame's top band, centred between stress and cred and the mixtape (css/frame.css) */
-.dk-bar { position: fixed; z-index: 40; top: max(0px, calc((100vh - var(--u) * 1000) / 2)); left: 50%; transform: translateX(-50%);
+.dk-bar { position: fixed; z-index: 40; top: max(0px, calc((var(--vh) - var(--u) * 1000) / 2)); left: 50%; transform: translateX(-50%);
   max-width: calc(var(--u) * 820); display: flex; flex-wrap: nowrap; justify-content: center; align-items: flex-start; gap: calc(var(--u) * 10); padding: 0; background: none; }
 .dk-bar-b { white-space: nowrap; }
 /* PAUSE: sound, saves and the settings (user 2026-11-28), toner on the paper strips, always last in the band */
@@ -169,3 +172,13 @@ body.is-closeup .sb-main { position: fixed; inset: 0; z-index: 30; padding: 0; o
 .dk-bar-b.dk-pause { background: var(--toner); color: var(--pp-bond); letter-spacing: .14em; font-size: calc(var(--u) * 13); padding: calc(var(--u) * 5) calc(var(--u) * 16) calc(var(--u) * 6);
   transform: none; clip-path: none; border: calc(var(--u) * 2) solid var(--pp-bond); border-top: 0; }
 .dk-bar-b.dk-pause:hover, .dk-bar-b.dk-pause:focus-visible { background: var(--pp-buff); color: var(--toner); }
+
+/* ---------- a phone held sideways (html.sb-small, user 2026-11-30: readable first) ----------
+   The shortcuts are the frame's top band: a thumb tall, in the room between stress and cred (left bleed) and the mixtape
+   (right bleed), on one line, 32 tall so the band stays the stage's top 82. The desk's name strips and state slips are type at the floor. */
+html.sb-small .dk-bar { top: max(0px, var(--sa-t)); max-width: calc(100vw - 196px); gap: 6px; }
+html.sb-small .dk-bar-b { min-height: 32px; display: inline-flex; align-items: center; padding: 2px 10px 1px; font-size: calc(var(--fs) * 14); }
+html.sb-small .dk-bar-b.dk-pause { min-height: 32px; padding: 0 12px 2px; font-size: calc(var(--fs) * 13); border-width: 2px; }
+html.sb-small .dk-strip { font-size: calc(var(--fs) * 13); padding: 3px 6px 2px; border-width: 1.5px; box-shadow: 2px 3px 0 var(--pitch); }
+html.sb-small .dk-state { font-size: calc(var(--fs) * 13); padding: 3px 6px; box-shadow: 2px 3px 0 var(--pitch); }
+html.sb-small .dk-strips { gap: 4px; }

@@ -246,3 +246,69 @@ body.sb-framed .cu--notebook .cu-down { right: auto; left: calc(var(--p) * 70); 
 .fs-offer.is-no .fs-offerline { color: var(--toner-mid); }
 .fs-offer.is-no .fs-offerwho { color: var(--toner-mid); }
 .fs-offer.is-taken .fs-offerwho { font-weight: 400; }
+
+/* ---------- a phone held sideways (html.sb-small, user 2026-11-30: readable first) ----------
+   The notebook is about 430px wide here, so the show page is ONE column that scrolls inside the book: the strip, the
+   roster, the bill and the math stacked, each at the type floor (a bigger --fs, since the notebook is zoomed). Drawn
+   text (.cb-art) is zoomed with it; the up/down arrows and TAKE OFF get 40px hit boxes. */
+html.sb-small .fs-spread, html.sb-small .fs-after, html.sb-small .cb-sheet {
+  --fs: max(calc(var(--p) * var(--scale, 1)), calc(1.18px * var(--scale, 1)));
+}
+html.sb-small .fs-spread .cb-art, html.sb-small .fs-after .cb-art { zoom: 1.4; }
+html.sb-small .fs-spread { display: block; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 6px 8px 14px; }
+html.sb-small .fs-top { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 6px 8px; margin-bottom: 8px; filter: drop-shadow(2px 2px 0 rgba(0, 0, 0, .6)); }
+html.sb-small .fs-top .cb-statstamp { margin-left: -14px; transform: none; }
+html.sb-small .fs-stages { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px 6px; }
+html.sb-small .fs-spread .fs-top .cb-showtitle .cb-art, html.sb-small .fs-spread .cb-showhead .cb-art { zoom: .85; }
+html.sb-small .fs-spread .cb-statstamp .cb-art { zoom: .9; }
+html.sb-small .fs-stagename { min-height: 0; font-size: calc(var(--fs) * 10); letter-spacing: 0; }
+html.sb-small .fs-stamp { padding: 1px 4px; font-size: calc(var(--fs) * 9.5); }
+html.sb-small .fs-next.cb-next { min-height: 40px; flex-wrap: wrap; }
+html.sb-small .fs-next .cb-nexttext { font-size: calc(var(--fs) * 12); flex: 1 1 140px; }
+html.sb-small .fs-pages { display: block; overflow: visible; }
+html.sb-small .fs-gutter { display: none; }
+html.sb-small .fs-page, html.sb-small .fs-spread .fs-after { overflow: visible; padding: 10px 10px 14px 26px; margin-bottom: 10px; height: auto;
+  background-image: linear-gradient(90deg, transparent 18px, var(--toner-soft) 18px, var(--toner-soft) 19.5px, transparent 19.5px); }
+html.sb-small .fs-spread .fs-after { height: auto; }
+html.sb-small .cu--notebook .nb-hub > .fs-after { overflow: auto; overscroll-behavior: contain; padding: 10px 10px 14px 26px;
+  background-image: linear-gradient(90deg, transparent 18px, var(--toner-soft) 18px, var(--toner-soft) 19.5px, transparent 19.5px); }
+html.sb-small .fs-filters .cb-thing { min-height: 40px; align-items: flex-end; }
+html.sb-small .fs-subhead { font-size: calc(var(--fs) * 12); margin-top: 10px; }
+html.sb-small .fs-note, html.sb-small .fs-empty { font-size: calc(var(--fs) * 11.5); }
+html.sb-small .fs-mark, html.sb-small .fs-askstate { font-size: calc(var(--fs) * 9.5); }
+html.sb-small .fs-filters { gap: 8px 10px; }
+html.sb-small .fs-roster { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+html.sb-small .fs-stk { padding: 8px 10px 9px; min-height: 40px; filter: drop-shadow(2px 2px 0 rgba(0, 0, 0, .55)); }
+html.sb-small .fs-stk-name { font-size: calc(var(--fs) * 15); }
+html.sb-small .fs-stk-genre, html.sb-small .fs-stk-pull, html.sb-small .fs-stk-facts { font-size: calc(var(--fs) * 10.5); }
+html.sb-small .fs-stk-on { font-size: calc(var(--fs) * 9.5); }
+html.sb-small .fs-bar-l { font-size: calc(var(--fs) * 9.5); }
+html.sb-small .fs-bar-t { height: 7px; }
+html.sb-small .fs-slots { gap: 6px; }
+html.sb-small .fs-slot { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "h h" "c c" "b k"; gap: 2px 8px; min-height: 0; padding: 4px; }
+html.sb-small .fs-slot > .fs-slothead { grid-area: h; font-size: calc(var(--fs) * 11); }
+html.sb-small .fs-slot > .fs-slotband, html.sb-small .fs-slot > .fs-slotempty, html.sb-small .fs-slot > .cb-thing { grid-area: c; }
+html.sb-small .fs-slot > .fs-slotctl { grid-area: k; justify-self: end; }
+html.sb-small .fs-slotempty { min-height: 40px; font-size: calc(var(--fs) * 11.5); }
+html.sb-small .fs-slotband { padding: 6px; min-height: 40px; }
+html.sb-small .fs-slotname { font-size: calc(var(--fs) * 15); }
+html.sb-small .fs-slotstate, html.sb-small .fs-slottime { font-size: calc(var(--fs) * 10.5); }
+html.sb-small .fs-slotctl { gap: 4px; }
+html.sb-small .fs-slotctl .cb-thing { min-width: 40px; min-height: 40px; justify-content: center; }
+html.sb-small .fs-slotctl .cb-act { margin-left: 4px; }
+html.sb-small .fs-fxrow { grid-template-columns: 56px 14px minmax(0, 1fr); }
+html.sb-small .fs-fxmul { font-size: calc(var(--fs) * 17); }
+html.sb-small .fs-fxmul.is-words { font-size: calc(var(--fs) * 12); }
+html.sb-small .fs-fxlabel { font-size: calc(var(--fs) * 11.5); }
+html.sb-small .fs-stand { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "h h" "p b"; gap: 2px 8px; }
+html.sb-small .fs-stand > .fs-standhead { grid-area: h; font-size: calc(var(--fs) * 11.5); }
+html.sb-small .fs-ask, html.sb-small .fs-offer { gap: 6px 8px; }
+html.sb-small .fs-askname { font-size: calc(var(--fs) * 13); }
+html.sb-small .fs-choices { gap: 10px; }
+html.sb-small .fs-choice { max-width: none; }
+html.sb-small .fs-details > summary { min-height: 40px; }
+html.sb-small .fs-owebtn { min-height: 32px; }
+html.sb-small .fs-spread .cb-thing, html.sb-small .fs-after .cb-thing { min-height: 40px; }
+html.sb-small .fs-spread .cb-thing.cb-mvbtn { min-width: 40px; }
+html.sb-small .fs-spread .cb-listen .cb-thing { min-height: 32px; }
+html.sb-small body.sb-framed .cu--notebook .cu-down { left: 8px; }

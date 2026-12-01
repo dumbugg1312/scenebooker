@@ -128,3 +128,52 @@
 .nt-env-paid { flex: 0 0 auto; align-self: center; padding: calc(var(--p) * 1) calc(var(--p) * 6); border: calc(var(--p) * 2) solid var(--toner); color: var(--toner); rotate: -5deg;
   font: 400 calc(var(--fs) * 11)/1.2 var(--f-gothic); letter-spacing: .12em; mix-blend-mode: multiply; pointer-events: none; }
 .nt-env-paid.mv-stamp { --mv-at: calc(var(--i, 0) * 260ms + 450ms); }
+
+/* ---------- phones held sideways (html.sb-small): the cards that ask for a decision or count the money take the whole window,
+   side bleed included, between the top band and the clock; they scroll inside themselves. The board no longer clips,
+   so the stage's own toner runs out to the window's edges. ---------- */
+html.sb-small .nt-stage { overflow: visible; }
+html.sb-small .nt-stage .nt-at--stop.is-note,
+html.sb-small .nt-stage .nt-at--stop.is-env,
+html.sb-small .nt-stage .nt-at--stop.is-env:not(.is-sheet),
+html.sb-small .nt-stage .nt-at--stop.is-sheet {
+  left: calc(50% - min(calc(50vw - 8px), 330px)); width: min(calc(100vw - 16px), 660px); top: 36px; height: auto; max-height: calc(100% - 36px - 60px);
+  overflow-x: clip; overflow-y: auto; padding: 4px 8px 8px; box-sizing: border-box; overscroll-behavior: contain; }
+html.sb-small .nt-stage .nt-at--stop.is-note { max-height: calc(100% - 36px - 56px); }
+html.sb-small .nt-stage:has(.nt-at--stop.is-sheet) .nc-now { max-width: calc(var(--p) * 452); }
+html.sb-small .nt-note { rotate: -1deg; padding: 12px 16px 10px; }
+html.sb-small .nt-note-title { font-size: calc(var(--fs) * 32); margin: 2px 0 6px; }
+html.sb-small .nt-stage .nt-at--stop.is-note .nt-note-title { font-size: calc(var(--fs) * 32); }
+html.sb-small .nt-stage .nt-at--stop.is-note .nt-note-body, html.sb-small .nt-note-body { font-size: calc(var(--fs) * 16); margin-bottom: 10px; }
+html.sb-small .nt-tabs { margin: 6px -6px -6px; }
+html.sb-small .nt-note .nt-tab { padding: 20px 10px 12px; font-size: calc(var(--fs) * 15); min-height: 44px; }
+html.sb-small .nt-tab-costs { gap: 3px 6px; }
+html.sb-small .nt-cost, html.sb-small .nt-tab-likely, html.sb-small .nt-tab-why { font-size: calc(var(--fs) * 14); }
+html.sb-small .nt-env .nt-tab, html.sb-small .nc-payout .nt-tab { min-height: 40px; font-size: calc(var(--fs) * 15); }
+/* the envelope and the pay sheet */
+html.sb-small .nt-env, html.sb-small .fn-sheet { padding: 8px 12px 10px; }
+html.sb-small .nt-stage .nt-at--stop .nt-env-h { top: -4px; }
+html.sb-small .fn-door-n { font-size: calc(var(--fs) * 34); }
+html.sb-small .fn-row { padding: 6px 0; }
+html.sb-small .fn-row-name { font-size: calc(var(--fs) * 16); }
+html.sb-small .fn-row-kind, html.sb-small .fn-door-k, html.sb-small .fn-paid-k { font-size: calc(var(--fs) * 13); }
+html.sb-small .fn-row-why, html.sb-small .fn-row-expects, html.sb-small .fn-tends, html.sb-small .fn-counts-loose,
+html.sb-small .fn-counts-note, html.sb-small .nt-env-say, html.sb-small .nt-env-label, html.sb-small .nt-env-door { font-size: calc(var(--fs) * 14); }
+html.sb-small .fn-row-amt, html.sb-small .fn-counts-l, html.sb-small .fn-count, html.sb-small .fn-rc-k, html.sb-small .fn-status { font-size: calc(var(--fs) * 16); }
+html.sb-small .fn-rc-why { font-size: calc(var(--fs) * 14); }
+html.sb-small .fn-step-btn { width: 40px; height: 40px; font-size: calc(var(--fs) * 22); }
+html.sb-small .fn-step-out { min-width: 72px; font-size: calc(var(--fs) * 15); }
+html.sb-small .fn-pay { min-height: 40px; padding: 10px 22px; font-size: calc(var(--fs) * 22); }
+html.sb-small .nt-callbtn { min-height: 40px; font-size: calc(var(--fs) * 16); }
+html.sb-small .nt-call { width: 260px; left: calc(var(--p) * 540); top: calc(var(--p) * 410); }
+html.sb-small .nt-call-k, html.sb-small .nt-call-hint { font-size: calc(var(--fs) * 14); }
+html.sb-small .fn-room-k { font-size: calc(var(--fs) * 14); }
+html.sb-small .fn-where, html.sb-small .fn-slip-head { font-size: calc(var(--fs) * 14); }
+html.sb-small .fn-slip-text { font-size: calc(var(--fs) * 18); }
+html.sb-small .nt-stage .nt-at--slip { left: calc(50% - min(calc(50vw - 8px), 260px)); width: min(calc(100vw - 16px), 520px); top: 60px; }
+html.sb-small .nt-stage .nt-at--result { left: 8px; width: calc(var(--p) * 540); }
+html.sb-small .nt-verdict { font-size: calc(var(--fs) * 16); }
+html.sb-small .nt-heads, html.sb-small .nt-gens, html.sb-small .nt-chit, html.sb-small .nt-scrapline, html.sb-small .nt-by { font-size: calc(var(--fs) * 14); }
+html.sb-small .nt-note .nt-tab { max-width: none; }
+html.sb-small .nt-note .nt-tab-n { font-size: calc(var(--fs) * 16); }
+html.sb-small .nt-stage .nt-at--stop.is-note, html.sb-small .nt-stage .nt-at--stop.is-env { z-index: 35; }

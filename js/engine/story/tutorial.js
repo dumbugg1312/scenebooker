@@ -575,7 +575,7 @@ SB.module('Tutorial', function (SB) {
 
   /* what to do right now inside the step: { stage, bandId, slot, personId, jobId, roomId, day, wait } */
   function stageOf(state, t, step, s) {
-    var c = cast(state), v, o, ids, i, want, job, K, alts;
+    var c = cast(state), v, o, ids, i, want, job, K, alts, tn;
     switch (step) {
       case 'TIME': return { stage: 'B' + Math.min(TIME_BEATS, (t.time || 0) + 1) };
       case 'REQUEST': return { stage: 'READ', bandId: c.touring };
@@ -633,7 +633,12 @@ SB.module('Tutorial', function (SB) {
         /* first the sheet of ways to spread the flyer (js/ui/wordout.js, C.WORD_OUT): looked at and put away once */
         if (s && !t.wordOut && s.promo && s.promo.flyer && !played(s) && !s.night) return { stage: 'PICK', showId: s.id };
         o = s ? telling(state, s) : { n: 0, next: null, fits: false };
-        if (o.n >= PROMO_MIN) return { stage: 'FOR_YOU' };
+        if (o.n >= PROMO_MIN) {
+          /* the night is already called (the hours ran out on the jobs): nothing off the list can be done tonight, so the
+           * thing to do is call it a night and pick something for yourself tomorrow evening */
+          tn = tonightOf(state);
+          return tn && (tn.called || tn.open === false) ? { stage: 'WAIT', wait: true } : { stage: 'FOR_YOU' };
+        }
         if (!o.next || !o.fits) return { stage: 'WAIT', jobId: o.next, wait: true };
         return { stage: o.n ? 'MORE' : 'FIRST', jobId: o.next };
       case 'WAIT':

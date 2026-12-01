@@ -291,3 +291,54 @@
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion="full"]) .ph, :root:not([data-motion="full"]) .ph * { transition: none; animation: none; }
 }
+
+/* ---------- a phone held sideways (html.sb-small, js/ui/finish.js): readable first ----------
+ * The phone lies on its side: a wide glass between the top and bottom bands, drawn at the same 460-wide virtual size and
+ * scaled up (.ph-shell), with its own --p (a bigger phone unit) and --fs (1px: type 12-15px, never the 0.84 floor of the stage). */
+html.sb-small body.sb-framed .cu-back--staged > .cu-stage > .cu--phone.cu--phone.cu--phone.cu--phone {
+  --p: min(.72px, calc((100vw - 200px) / 760)); --fs: 1px;
+  position: fixed; zoom: 1; transform: none;
+  left: 50%; top: 38px; margin-left: calc(var(--p) * -380);
+  width: calc(var(--p) * 760); height: max(220px, calc(100dvh - 104px));
+}
+html.sb-small .cu--phone .ph-shell { transform: scale(1.652); transform-origin: 0 0; }
+html.sb-small .cu--phone .ph-glass { top: calc(var(--p) * 32); right: calc(var(--p) * 25); bottom: calc(var(--p) * 22); left: calc(var(--p) * 25); }
+html.sb-small .cu--phone .ph-status { padding: calc(var(--p) * 3) calc(var(--p) * 12) calc(var(--p) * 3); }
+html.sb-small .cu--phone .ph-body { padding: calc(var(--p) * 8) calc(var(--p) * 20) calc(var(--p) * 12) calc(var(--p) * 14); }
+
+/* the back tab sits in the right bleed, plain words at the floor */
+html.sb-small body.sb-framed .cu-back--staged .cu--phone .cu-down {
+  top: 52px; right: auto; left: calc(100% + 12px); transform: rotate(2deg); width: 96px; min-height: 40px; padding: 6px 8px;
+  background: var(--pp-white); color: var(--toner); box-shadow: 2px 3px 0 var(--toner);
+  font: 400 12px/1.15 var(--f-type); letter-spacing: .04em; text-transform: uppercase; text-align: left;
+}
+html.sb-small body.sb-framed .cu-back--staged .cu--phone .cu-down svg { display: none; }
+html.sb-small body.sb-framed .cu-back--staged .cu--phone .cu-down::after { content: "back to the desk"; }
+
+/* the count of who needs an answer: a sticker in the left bleed, under STRESS and CRED */
+html.sb-small .cu--phone .ph-hero-need { left: calc(var(--p) * -166); top: calc(var(--p) * 120); width: calc(var(--p) * 150); padding: calc(var(--p) * 8) calc(var(--p) * 6) calc(var(--p) * 10); }
+html.sb-small .cu--phone .ph-hero-need .ph-hn-n { font-size: calc(var(--fs) * 64); padding: 0 calc(var(--p) * 10); }
+html.sb-small .cu--phone .ph-hero-need .ph-hn-t { font-size: calc(var(--fs) * 17); margin-top: calc(var(--p) * 3); }
+html.sb-small .cu--phone .ph-hero-need .ph-hn-go { font-size: calc(var(--fs) * 12); margin-top: calc(var(--p) * 4); }
+
+/* the list: two columns of rows, the filters one scrolling line of 40px tabs */
+html.sb-small .cu--phone .ph-convs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--p) * 10) calc(var(--p) * 14); }
+html.sb-small .cu--phone .ph-fringe--filters { display: flex; flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; gap: 4px; margin: 0 calc(var(--p) * -4) calc(var(--p) * 8); padding: calc(var(--p) * 4) calc(var(--p) * 2); }
+html.sb-small .cu--phone .ph-fringe--filters .ph-tab { flex: none; min-height: 40px; padding: 0 10px; font-size: calc(var(--fs) * 12.5); }
+html.sb-small .cu--phone .ph-row-by { font-size: calc(var(--fs) * 12); }
+html.sb-small .cu--phone .ph-gloss { font-size: calc(var(--fs) * 12); }
+
+/* controls: 40px tall tabs, 36px label-maker strips */
+html.sb-small .cu--phone .ph-tab, html.sb-small .cu--phone .ph-fringe--views .ph-tab, html.sb-small .cu--phone .ph-dock .ph-tab { min-height: 40px; }
+html.sb-small .cu--phone .ph-tab--pm, html.sb-small .cu--phone .ph-strip--mini { min-height: 36px; }
+html.sb-small .cu--phone .ph-strip--btn { display: inline-flex; align-items: center; min-height: 36px; }
+html.sb-small .cu--phone .ph-dock { padding: calc(var(--p) * 10) calc(var(--p) * 8) calc(var(--p) * 8); }
+html.sb-small .cu--phone .ph-head { padding: calc(var(--p) * 6) calc(var(--p) * 12); }
+html.sb-small .cu--phone .ph-head-row { flex-wrap: nowrap; }
+html.sb-small .cu--phone .ph-head-name { order: 0; flex: 1 1 0; }
+html.sb-small .cu--phone .ph-head-row > .ph-strip--btn:last-child:not(:first-child) { order: 0; margin-left: 0; }
+html.sb-small .cu--phone .ph-head-row { flex-wrap: wrap; }
+html.sb-small .cu--phone .ph-head-mark { margin: 0; }
+html.sb-small .cu--phone .ph-attach__c { width: calc(var(--p) * 210); }
+html.sb-small .cu--phone .ph-attach .kt-photo { max-width: calc(var(--p) * 260); }
+html.sb-small .cu--phone .ph-attach .kt-photo canvas, html.sb-small .cu--phone .ph-attach .kt-photo img { max-height: 110px; width: auto; max-width: 100%; }

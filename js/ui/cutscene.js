@@ -428,7 +428,7 @@ SB.module('Cutscene', function (SB) {
       }
       if (a.foot) el('p', 'cs-foot', wrap, fill(a.foot, slots));
       var at = idx;
-      setTimeout(function () { var b0 = row.querySelector('.cs-reply'); if (b0 && !done && idx === at) try { b0.focus(); } catch (e) { /* gone */ } }, still ? 0 : t + 200);
+      setTimeout(function () { var b0 = row.querySelector('.cs-reply'); if (b0 && !done && idx === at) try { b0.focus({ preventScroll: true }); } catch (e) { /* gone */ } }, still ? 0 : t + 200);
       return t + 700;
     }
     function answer(a, v, btn) {

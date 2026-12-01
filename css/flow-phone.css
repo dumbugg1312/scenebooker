@@ -135,3 +135,13 @@
 }
 .ph .ph-owed { display: flex; flex-direction: column; align-items: center; }
 .ph .ph-owed-parts { margin: 0 0 calc(var(--p) * 2); text-align: center; font-size: calc(var(--fs) * 12.5); }
+
+/* ---------- a phone held sideways (html.sb-small) ---------- */
+html.sb-small .ph .fp-pane { min-height: 40px; }
+html.sb-small .ph .fp-link { min-height: 32px; }
+html.sb-small .ph .fp-cal-d { min-height: 36px; }
+html.sb-small .ph .ph-tab.fp-extra, html.sb-small .ph .ph-tab.fp-chip { min-height: 36px; }
+html.sb-small .ph .ph-row-by, html.sb-small .ph .ph-gloss { font-size: calc(var(--fs) * 12); }
+html.sb-small .ph .fp-offer-go, html.sb-small .ph .fp-trouble { gap: 8px; }
+html.sb-small .ph .fp-panes { padding-top: 2px; }
+html.sb-small .ph .fp-pane { height: 40px; padding-top: 0; padding-bottom: 0; }

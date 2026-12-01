@@ -83,3 +83,6 @@
 .fl-reg-line { font-style: italic; }
 .fl-reg.is-gone { opacity: .62; }
 .fl-reg.is-gone .kt-photo { filter: grayscale(1); }
+
+/* ---------- a phone held sideways (html.sb-small): the manila folder takes the middle band, unzoomed ---------- */
+html.sb-small body.sb-framed .cu-back--staged .cu-stage > .cu-obj.cu-obj.cu-obj.cu--drawer { zoom: 1; width: calc(var(--u) * 1560); height: calc(var(--u) * 770); }

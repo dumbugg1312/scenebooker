@@ -156,3 +156,11 @@
 /* after the payout the hero is a sentence ("On this show you're up $86"), not a figure: set at a size that fits the
    sheet in two lines instead of four that run off its bottom */
 .nt-env .nt-hero--net .nt-hero-n { font-size: calc(var(--fs) * 32); line-height: 1.1; }
+
+/* ---------- phones held sideways (html.sb-small): small labels up to the floor ---------- */
+html.sb-small .nc-ts-k, html.sb-small .nc-ts-cap, html.sb-small .nc-sl-doors, html.sb-small .nc-sl-time, html.sb-small .nc-gens,
+html.sb-small .nc-drinkcard, html.sb-small .nc-pl-who, html.sb-small .nc-sign-sub { font-size: calc(var(--fs) * 13); }
+html.sb-small .nc-sl-heat { font-size: calc(var(--fs) * 12); }
+html.sb-small .nc-now { font-size: calc(var(--fs) * 15); }
+html.sb-small .nc-note-b, html.sb-small .nc-pay-door, html.sb-small .nc-pay-lines li { font-size: calc(var(--fs) * 15); }
+html.sb-small .nc-btn { min-height: 40px; }

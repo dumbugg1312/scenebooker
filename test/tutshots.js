@@ -3,16 +3,18 @@
 // test/tutshots.js — plays the guided first show in headless Chrome (test/tutorial-walk.js) and saves a picture of
 // every step to design/sample/tut-NN-STEP.png, 1280x800.
 //   node test/tutshots.js [http://127.0.0.1:8792]      the preview server (python3 -m http.server 8792 --bind 127.0.0.1)
+//   SB_SIZE=844x390 SB_MOBILE=1 SB_OUT=design/mobile/tut  a phone held sideways (touch, small-screen mode, dpr 2), saved there
 // No packages: Chrome is driven over its DevTools port with Node's own WebSocket and fetch (Node 22+).
 const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
-const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'design', 'sample');
+const ROOT = path.join(__dirname, '..'), OUT = path.resolve(ROOT, process.env.SB_OUT || path.join('design', 'sample'));
+const SZ = String(process.env.SB_SIZE || '1280x800').split('x').map(Number), VW = SZ[0] || 1280, VH = SZ[1] || 800, MOBILE = !!process.env.SB_MOBILE;
 const BASE = process.argv[2] || 'http://127.0.0.1:8792', PORT = 9478;
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 (async () => {
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-tutshots-'));
-  const ch = cp.spawn(CHROME, ['--headless=new', '--remote-debugging-port=' + PORT, '--user-data-dir=' + prof, '--window-size=1280,800', '--hide-scrollbars', '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+  const ch = cp.spawn(CHROME, ['--headless=new', '--remote-debugging-port=' + PORT, '--user-data-dir=' + prof, '--window-size=' + VW + ',' + VH, '--hide-scrollbars', '--no-first-run', 'about:blank'], { stdio: 'ignore' });
   let code = 1;
   try {
     let tgt = null;
@@ -28,11 +30,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception && r.result.exceptionDetails.exception.description) || JSON.stringify(r.result.exceptionDetails));
       return r.result.result.value;
     };
-    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await send('Emulation.setDeviceMetricsOverride', { width: VW, height: VH, deviceScaleFactor: MOBILE ? 2 : 1, mobile: MOBILE });
+    if (MOBILE) { await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); }
+    fs.mkdirSync(OUT, { recursive: true });
     await send('Network.enable'); await send('Network.setCacheDisabled', { cacheDisabled: true }); await send('Page.enable');
     let ok = false;
     for (let t = 0; t < 6 && !ok; t++) {                 // a busy preview server can drop a script: load again
-      await send('Page.navigate', { url: BASE + '/index.html?t=' + Date.now() });
+      await send('Page.navigate', { url: BASE + '/index.html?t=' + Date.now() + (MOBILE && Math.min(VW, VH) <= 520 ? '&small' : '') });
       for (let i = 0; i < 30 && !ok; i++) {
         await sleep(400);
         ok = await ev("document.readyState === 'complete' && !!(window.SB && SB.UI && SB.UI.go && SB.verify && !SB.verify(['engine','cities','art','ui']).length && (!SB.Boot || SB.Boot.done()) && SB.Game && SB.Cutscene && SB.Scenes)").catch(() => false);

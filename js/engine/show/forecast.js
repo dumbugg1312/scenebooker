@@ -319,7 +319,32 @@ SB.module('Forecast', function (SB) {
     return [r.demand.byGen[0] * k, r.demand.byGen[1] * k, r.demand.byGen[2] * k];
   }
 
+  /* SB.Forecast.reading(state, fn): runs fn() with the Call remembered. Inside it, callOf gives the same answer for the
+   * same show without running the model again (one drawing of a page asks for one show's Call four or five times: the
+   * card, the money, the break-even, the reminder strip). Only for code that changes nothing in the state; forget()
+   * drops what is remembered (SB.UI.act calls it after every change). Nested readings share the outer one. */
+  var memo = null;
+  function reading(state, fn) {
+    if (memo && memo.state === state) return fn();
+    var prev = memo;
+    memo = { state: state, calls: {} };
+    try { return SB.Model && SB.Model.batch ? SB.Model.batch(state, fn) : fn(); } finally { memo = prev; }
+  }
+  function forget() { if (memo) memo.calls = {}; if (SB.Model && SB.Model.forget) SB.Model.forget(); }
+
   function callOf(state, show) {
+    var key, hit;
+    if (memo && memo.state === state) {
+      try { key = JSON.stringify(show); } catch (e) { key = null; }
+      if (key !== null) {
+        hit = memo.calls[key];
+        if (!hit) hit = memo.calls[key] = callRun(state, show);
+        return copy(hit);
+      }
+    }
+    return callRun(state, show);
+  }
+  function callRun(state, show) {
     if (!ready(state, show)) return { lo: 0, hi: 0, mid: 0, byGen: [{ lo: 0, hi: 0 }, { lo: 0, hi: 0 }, { lo: 0, hi: 0 }], unknowns: [] };
     var s2 = withPromo(show, assumed(state, show, 'PLAN', null)), L = lens(state, 'CALL', null), est = (state.notebook && state.notebook.est) || {};
     var centre, c, cg, keys, i, e, k, fam, rh, rl, d, gh, gl, sum = 0, sg = [0, 0, 0], list = [], S, w, lo, hi, g, byGen = [], unknowns = [], cw, sw = 0, wanted, lim;
@@ -1099,5 +1124,6 @@ SB.module('Forecast', function (SB) {
 
   return { lens: lens, usual: usual, par: par, call: call, ablate: ablate, card: card, what: what, reachStrip: reachStrip, jobLoss: jobLoss,
            reference: reference, parOf: parOf, callOf: callOf, breakEven: breakEven, worstCase: worstCase, dealOptions: dealOptions, guaranteeFloor: guaranteeFloor, plannedCosts: plannedCosts,
-           promoEffects: promoEffects, flyerEfforts: flyerEfforts, nobodyCall: nobodyCall, guess: guess, owe: owe, shortNotice: shortNotice };
+           promoEffects: promoEffects, flyerEfforts: flyerEfforts, nobodyCall: nobodyCall, guess: guess, owe: owe, shortNotice: shortNotice,
+           reading: reading, forget: forget };
 });

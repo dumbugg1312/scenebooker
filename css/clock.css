@@ -26,7 +26,7 @@
    it is the important thing, and at the right it sat on the settings folder and the pocket player), with the one
    CALL IT A NIGHT. Close-ups shrink to leave it the foot of the stage (as they do for the guide's strip). */
 .nc { position: fixed; z-index: 35; width: max-content; max-width: calc(var(--u) * 560);
-  left: 50%; right: auto; transform: translateX(-50%); bottom: calc((100vh - var(--u) * 1000) / 2 + var(--u) * 14); }
+  left: 50%; right: auto; transform: translateX(-50%); bottom: calc((var(--vh) - var(--u) * 1000) / 2 + var(--u) * 14); }
 /* small until you want it (user 2026-11-22: "maybe it should be small and then you hover over it"): one row with the
    time, what's left and the one button; the ruler and the crunch words unfold ABOVE that row on hover, keyboard
    focus, or a tap on the strip (.is-open, js/ui/nightclock.js). The row never moves and the width never changes, so
@@ -49,11 +49,11 @@
 /* the phone fills the middle of the stage: the clock steps into the free column on its right, at any window size
    (user 2026-11-22: centred, it sat on the phone's messages). Tall narrow windows keep it under the stage (below). */
 @media (min-aspect-ratio: 3/4) {
-  body:has(.cu--phone) .nc { max-width: calc(var(--u) * 390); bottom: auto; left: auto; transform: none;
-    right: calc((100vw - var(--u) * 1600) / 2 + var(--u) * 28); top: calc((100vh - var(--u) * 1000) / 2 + var(--u) * 46); }
+  body.has-phone .nc { max-width: calc(var(--u) * 390); bottom: auto; left: auto; transform: none;
+    right: calc((100vw - var(--u) * 1600) / 2 + var(--u) * 28); top: calc((var(--vh) - var(--u) * 1000) / 2 + var(--u) * 46); }
   /* folded beside the phone the column is narrow: the button takes a second line rather than running off the edge */
-  body:has(.cu--phone) .nc .ck-top { flex-wrap: wrap; white-space: normal; }   /* beside the phone the column is narrow: the button may take a second line */
-  body:has(.cu--phone) .nc-say { bottom: auto; top: 100%; margin: calc(var(--u) * 14) 0 0; white-space: normal; }
+  body.has-phone .nc .ck-top { flex-wrap: wrap; white-space: normal; }   /* beside the phone the column is narrow: the button may take a second line */
+  body.has-phone .nc-say { bottom: auto; top: 100%; margin: calc(var(--u) * 14) 0 0; white-space: normal; }
 }
 .nc .ck-slip { transform: none;   /* straight (user 2026-11-28: 0 tilt) */ box-shadow: calc(var(--u) * 5) calc(var(--u) * 6) 0 var(--pitch); }
 .nc .ck-slip::before { content: ""; position: absolute; left: 38%; top: calc(var(--u) * -10); width: calc(var(--u) * 80); height: calc(var(--u) * 20);
@@ -104,7 +104,7 @@ body.nc-on .sy-strip { max-width: calc(var(--u) * 470); }   /* the guide's strip
 
 /* the overnight slip (js/ui/nightclock.js): what came back while you slept, stuck above tonight's clock */
 .on-slip { --paper: var(--pp-white); position: fixed; z-index: 36; width: calc(var(--u) * 420); padding: calc(var(--u) * 14) calc(var(--u) * 18) calc(var(--u) * 12);
-  left: calc(50% - var(--u) * 210); right: auto; top: auto; bottom: calc((100vh - var(--u) * 1000) / 2 + var(--u) * 160);   /* bottom centre, just above the night clock and the frame's bottom band (the craft mat's own corner rule is beaten below) */
+  left: calc(50% - var(--u) * 210); right: auto; top: auto; bottom: calc((var(--vh) - var(--u) * 1000) / 2 + var(--u) * 160);   /* bottom centre, just above the night clock and the frame's bottom band (the craft mat's own corner rule is beaten below) */
   color: var(--toner); transform: rotate(.8deg); box-shadow: calc(var(--u) * 5) calc(var(--u) * 6) 0 var(--pitch); }
 .on-head { margin: 0 0 calc(var(--u) * 6); font: 400 calc(var(--u) * 22)/1 var(--f-gothic); text-transform: uppercase; letter-spacing: .04em; }
 .on-list { margin: 0 0 calc(var(--u) * 8); padding: 0 0 0 calc(var(--u) * 18); font: 400 calc(var(--u) * 15)/1.3 var(--f-type); }
@@ -163,17 +163,17 @@ body.nc-on .sy-strip { max-width: calc(var(--u) * 470); }   /* the guide's strip
    below: the clock goes below it and the slip and the patch card above, each at a size you can read. */
 /* the phone's close-up keeps the clock in the column at its right (below): the slip rides under it, at any window size */
 @media (min-aspect-ratio: 3/4) {
-  body:has(.cu--phone) .on-slip { width: calc(var(--u) * 390); bottom: auto; left: auto;
-    right: calc((100vw - var(--u) * 1600) / 2 + var(--u) * 28); top: calc((100vh - var(--u) * 1000) / 2 + var(--u) * 330); }
+  body.has-phone .on-slip { width: calc(var(--u) * 390); bottom: auto; left: auto;
+    right: calc((100vw - var(--u) * 1600) / 2 + var(--u) * 28); top: calc((var(--vh) - var(--u) * 1000) / 2 + var(--u) * 330); }
 }
 @media (max-width: 1279px) and (min-aspect-ratio: 3/4), (max-height: 799px) and (min-aspect-ratio: 3/4) {
-  body:has(.cu--phone) .nc { max-width: calc(var(--u) * 390); bottom: auto; left: auto; transform: none;
-    right: calc((100vw - var(--u) * 1600) / 2 + var(--u) * 28); top: calc((100vh - var(--u) * 1000) / 2 + var(--u) * 46); }
-  body:has(.cu--phone) .nc-say { bottom: auto; top: 100%; margin: calc(var(--u) * 14) 0 0; white-space: normal; }
-  body:has(.cu--phone) .on-slip { width: calc(var(--u) * 390); bottom: auto;
-    right: calc((100vw - var(--u) * 1600) / 2 + var(--u) * 28); top: calc((100vh - var(--u) * 1000) / 2 + var(--u) * 330); }
-  body:has(.cu--phone) .sy-card.pz-paper, body:has(.cu--phone) .sy-card-leaving.pz-paper { width: calc(var(--u) * 500); transform: rotate(var(--tilt, 0deg));
-    left: calc((100vw - var(--u) * 1600) / 2 + var(--u) * 24); top: calc((100vh - var(--u) * 1000) / 2 + var(--u) * 530); }
+  body.has-phone .nc { max-width: calc(var(--u) * 390); bottom: auto; left: auto; transform: none;
+    right: calc((100vw - var(--u) * 1600) / 2 + var(--u) * 28); top: calc((var(--vh) - var(--u) * 1000) / 2 + var(--u) * 46); }
+  body.has-phone .nc-say { bottom: auto; top: 100%; margin: calc(var(--u) * 14) 0 0; white-space: normal; }
+  body.has-phone .on-slip { width: calc(var(--u) * 390); bottom: auto;
+    right: calc((100vw - var(--u) * 1600) / 2 + var(--u) * 28); top: calc((var(--vh) - var(--u) * 1000) / 2 + var(--u) * 330); }
+  body.has-phone .sy-card.pz-paper, body.has-phone .sy-card-leaving.pz-paper { width: calc(var(--u) * 500); transform: rotate(var(--tilt, 0deg));
+    left: calc((100vw - var(--u) * 1600) / 2 + var(--u) * 24); top: calc((var(--vh) - var(--u) * 1000) / 2 + var(--u) * 530); }
   .ph-hero-need { left: calc(var(--p) * -236); }
 }
 @media (max-aspect-ratio: 3/4) {
@@ -181,15 +181,15 @@ body.nc-on .sy-strip { max-width: calc(var(--u) * 470); }   /* the guide's strip
     max-width: calc(var(--u) * 420); left: 50%; right: auto; transform: translateX(-50%); bottom: 16px; }
   body .on-slip { --u: min(calc((100vw - 32px) / 420), 1px); --p: calc(var(--u) * 1.25); --fs: calc(var(--p) * var(--scale, 1));
     width: calc(var(--u) * 420); left: calc((100vw - var(--u) * 420) / 2); right: auto; bottom: auto; top: 16px; }
-  body:has(.sb-fd) .on-slip.on-slip { left: calc((100vw - var(--u) * 420) / 2); right: auto; bottom: auto; top: 16px; }
+  body.has-fd .on-slip.on-slip { left: calc((100vw - var(--u) * 420) / 2); right: auto; bottom: auto; top: 16px; }
   body .sy-card.pz-paper, body .sy-card-leaving.pz-paper { transform: translate(-50%, 0) rotate(var(--tilt, 0deg)); --u: min(calc((100vw - 32px) / 550), 1px); --p: calc(var(--u) * 1.25); --fs: calc(var(--p) * var(--scale, 1));
-    top: calc((100vh - 100vw * .625) / 4); }
+    top: calc((var(--vh) - 100vw * .625) / 4); }
 }
 
 /* the craft mat's close-up used to pin the slip over the mixtape in the top right corner (css/flyerdesk.css): in every close-up
    it sits above the night clock at the bottom centre, clear of the top band, the cash and the advice strip */
 @media (min-aspect-ratio: 3/4) {
-  body:has(.sb-fd) .on-slip.on-slip { top: auto; right: auto; left: calc(50% - var(--u) * 210); bottom: calc((100vh - var(--u) * 1000) / 2 + var(--u) * 160); }
+  body.has-fd .on-slip.on-slip { top: auto; right: auto; left: calc(50% - var(--u) * 210); bottom: calc((var(--vh) - var(--u) * 1000) / 2 + var(--u) * 160); }
 }
 
 /* the work schedule (js/ui/nightclock.js, user 2026-11-28): a SCHEDULE tab beside the weekday opens a small card over
@@ -221,3 +221,48 @@ body.nc-on .sy-strip { max-width: calc(var(--u) * 470); }   /* the guide's strip
 .nc-sched-note { margin: calc(var(--p) * 6) 0 0; font: 400 calc(var(--fs) * 11)/1.2 var(--f-type); text-transform: uppercase; }
 :root[data-motion="reduce"] .nc-sched { animation: none; }
 .nc-sched.is-below { bottom: auto; top: calc(100% + var(--u) * 16); }
+
+/* ---------- a phone held sideways (html.sb-small, user 2026-11-30: readable first) ----------
+   Type at the floor; the clock's top row may wrap; its buttons a thumb tall; the schedule card, the overnight slip and
+   the clock's one line keep inside the window, scrolling inside themselves when long. */
+/* the folded clock is one row a thumb tall: the weekday over the time and what's left (a small grid), SCHEDULE, the button */
+html.sb-small .nc .ck-top { display: grid; grid-template-columns: auto auto; grid-template-areas: "l l" "n r"; align-items: baseline; justify-content: start;
+  gap: 2px 6px; white-space: nowrap; }
+html.sb-small .nc .ck-top > .ck-line { grid-area: l; justify-self: start; }
+html.sb-small .nc .ck-top > .ck-now { grid-area: n; }
+html.sb-small .nc .ck-top > .ck-rest { grid-area: r; }
+/* folded it never wraps to a second row: the words give way (they wrap in their small grid), the buttons keep their size */
+html.sb-small .nc:not(:hover):not(:focus-within):not(.is-open) .ck-slip { flex-wrap: nowrap; }
+html.sb-small .nc .ck-slip > .ck-top { flex: 0 1 auto; min-width: 0; white-space: normal; }
+html.sb-small .nc .ck-slip > :not(.ck-top):not(.ck-ruler):not(.ck-crunch), html.sb-small .nc .ck-foot > :not(.ck-crunch) { flex-shrink: 0; }
+html.sb-small .nc .ck-call { white-space: nowrap; }
+html.sb-small .ck-slip { padding: 5px 8px 6px; gap: 4px 6px; font-size: calc(var(--fs) * 14.5); }
+html.sb-small .ck-line { font-size: calc(var(--fs) * 12.5); padding: 2px 5px 1px; }
+html.sb-small .ck-now { font-size: calc(var(--fs) * 22); }
+html.sb-small .ck-rest, html.sb-small .ck-skip-s { font-size: calc(var(--fs) * 12.5); }
+html.sb-small .ck-crunch { font-size: calc(var(--fs) * 12.5); }
+html.sb-small .ck-call { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 4px 12px; font-size: calc(var(--fs) * 17); }
+html.sb-small .ck-skip.ck-skip { display: flex; align-items: flex-start; }
+html.sb-small .ck-schedbtn { min-height: 40px; display: inline-flex; align-items: center; padding: 0 8px; border-width: 2px; font-size: calc(var(--fs) * 12.5); }
+html.sb-small .ck-asktext { font-size: calc(var(--fs) * 14.5); max-width: none; }
+html.sb-small .nc-sched { min-width: min(260px, calc(100vw - 16px)); max-width: min(360px, calc(100vw - 16px)); padding: 6px 10px 8px;
+  max-height: calc(var(--vh) - 100px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; font-size: calc(var(--fs) * 14.5); }
+html.sb-small .nc-sched-head { font-size: calc(var(--fs) * 12.5); }
+html.sb-small .nc-sched-x { min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+html.sb-small .nc-sched-tmr { font-size: calc(var(--fs) * 17); }
+html.sb-small .nc-sched-days li { font-size: calc(var(--fs) * 12.5); padding: 3px 4px; }
+html.sb-small .nc-sched-tag { font-size: calc(var(--fs) * 12); }
+html.sb-small .nc-sched-note { font-size: calc(var(--fs) * 12.5); }
+html.sb-small .nc-say { left: 0; max-width: min(300px, calc(100vw - 16px)); white-space: normal; padding: 4px 8px 3px; margin-bottom: 8px;
+  font-size: calc(var(--fs) * 14.5 * var(--scale, 1)); }
+/* the overnight slip: above the clock, centred, readable, and never past the window's top (the sheets scroll) */
+html.sb-small body .on-slip.on-slip { width: min(400px, calc(100vw - 16px)); left: 50%; right: auto; top: auto; transform: translateX(-50%) rotate(.8deg);
+  bottom: calc(var(--sm-b, 6px) + 96px); max-height: calc(var(--vh) - var(--sm-b, 6px) - 104px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px 12px 10px; box-sizing: border-box; }
+html.sb-small .on-head { font-size: calc(var(--fs) * 20); margin-bottom: 4px; }
+html.sb-small .on-list, html.sb-small .on-sheets, html.sb-small .on-more { font-size: calc(var(--fs) * 14.5); }
+html.sb-small .on-sheets { max-height: none; overflow: visible; }
+html.sb-small .on-stamp { font-size: calc(var(--fs) * 17); }
+html.sb-small .on-tally { font-size: calc(var(--fs) * 12.5); }
+html.sb-small .on-ok { min-height: 40px; min-width: 64px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; padding: 0 14px;
+  font-size: calc(var(--fs) * 15); }

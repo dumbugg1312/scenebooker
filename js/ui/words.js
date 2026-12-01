@@ -311,7 +311,7 @@
     if (noteFor && noteFor.classList) noteFor.classList.remove('is-open');
     noteFor = el; el.classList.add('is-open');
     /* under the word, kept inside the window; above it when there is no room below */
-    r = el.getBoundingClientRect(); W = window.innerWidth; H = window.innerHeight;
+    r = el.getBoundingClientRect(); W = SB.viewport.w(); H = SB.viewport.h();
     nr = note.getBoundingClientRect();
     place(el, r, nr, W, H);
     learn(k);
@@ -329,7 +329,7 @@
       el = els[i]; k = el.getAttribute('data-term');
       if (seen(k) || autoShown[k]) continue;
       r = el.getBoundingClientRect();
-      if (!(r.width > 0 && r.bottom > 0 && r.top < window.innerHeight && r.left < window.innerWidth)) continue;
+      if (!(r.width > 0 && r.bottom > 0 && r.top < SB.viewport.h() && r.left < SB.viewport.w())) continue;
       autoShown[k] = 1;
       open(el, true);
       return;

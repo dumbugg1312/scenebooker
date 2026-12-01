@@ -26,7 +26,7 @@ html.is-booting body { overflow: hidden; }
 #boot[aria-busy="false"] .bt-word::after { content: none; }
 
 /* the in-game loading moment: a short strip of tape at the top of the stage, its fill walking in held steps */
-.bt-hold { position: fixed; z-index: 7000; left: 50%; top: calc((100vh - var(--u) * 1000) / 2 + var(--u) * 24); transform: translateX(-50%) rotate(-1.5deg); pointer-events: none; }
+.bt-hold { position: fixed; z-index: 7000; left: 50%; top: calc((var(--vh) - var(--u) * 1000) / 2 + var(--u) * 24); transform: translateX(-50%) rotate(-1.5deg); pointer-events: none; }
 .bt-hold-tape { display: block; position: relative; overflow: hidden; width: calc(var(--u) * 180); height: calc(var(--u) * 26); border: calc(var(--u) * 2) dashed rgba(243, 240, 230, .45); }
 .bt-hold-fill { position: absolute; top: 0; bottom: 0; width: 34%; background: rgba(230, 220, 184, .9); animation: bt-walk 1s steps(3, end) infinite; }
 @keyframes bt-walk { from { left: -34%; } to { left: 100%; } }
@@ -94,3 +94,45 @@ html.is-booting body { overflow: hidden; }
   font: 400 calc(var(--fs) * 16)/1 var(--f-gothic); letter-spacing: .06em; text-transform: uppercase; clip-path: var(--edge-cut-2); transform: rotate(-1deg); }
 .sb-leave-b > button + button { background: none; color: var(--toner); box-shadow: inset 0 0 0 calc(var(--p) * 2) var(--toner); transform: rotate(.8deg); }
 .sb-leave-b > button:hover { transform: rotate(0) translateY(calc(var(--p) * -2)); }
+
+/* ---------- a phone held upright (index.html #turn): the game plays sideways ---------- */
+.sb-turn { display: none; }
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 700px) {
+  .sb-turn { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px;
+    padding: var(--sa-t) 24px var(--sa-b); background: var(--pitch); color: var(--pp-bond); text-align: center; }
+  .sb-turn .bt-title span { font-size: 64px; padding: 2px 14px 6px; }
+  .sb-turn .bt-title span + span { transform: translateX(28px) rotate(3deg); outline-width: 2px; outline-offset: -6px; }
+  .sb-turn-say { margin: 0; max-width: 260px; font: 400 18px/1.4 var(--f-type); letter-spacing: .04em; transform: rotate(-1deg); }
+  .sb-turn-say::before { content: ""; display: block; width: 34px; height: 56px; margin: 0 auto 18px; border: 3px solid currentColor; border-radius: 6px;
+    animation: sb-turn 2.4s steps(3, end) infinite; }
+  @keyframes sb-turn { 0%, 40% { transform: rotate(0); } 70%, 100% { transform: rotate(-90deg); } }
+  :root[data-motion="reduce"] .sb-turn-say::before { animation: none; transform: rotate(-90deg); }
+}
+
+/* ---------- touch screens: no double-tap zoom, no rubber-band pull on the page, no iOS text boost when turned sideways ---------- */
+html.pz { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html.pz, html.pz body { touch-action: manipulation; overscroll-behavior: none; }
+
+/* ---------- a phone held sideways (html.sb-small, user 2026-11-30: readable first, controls a thumb tall) ----------
+   PAUSE gets wider and its headline smaller, so the rows read at the floor; faders, ticks and choices are 40 tall. The
+   card scrolls inside itself between the frame's bands (css/frame.css). */
+html.sb-small .pm { width: min(520px, calc(100vw - 72px)); gap: 10px; }
+html.sb-small .pm-hero { font-size: calc(var(--fs) * 44); margin: 0 0 2px; padding: 0 10px; }
+html.sb-small .pm-resume { min-height: 44px; padding: 6px 18px 5px; font-size: calc(var(--fs) * 20); }
+html.sb-small .pm-rows { gap: 6px; padding: 8px 0; }
+html.sb-small .pm-row { grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; }
+html.sb-small .pm-label { font-size: calc(var(--fs) * 13); }
+html.sb-small .pm-fader { height: 40px; margin-right: 12px; }
+html.sb-small .pm-knob { top: calc(50% - 16px); width: 22px; height: 32px; left: calc(var(--v) * (100% - 22px)); outline-width: 2px; outline-offset: -6px; }
+html.sb-small .pm-fill { top: calc(50% - 4px); height: 8px; width: calc(var(--v) * (100% - 22px) + 11px); }
+html.sb-small .pm-tick { min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; }
+html.sb-small .pm-box { width: 24px; height: 24px; border-width: 2px; }
+html.sb-small .pm-choices { gap: 4px 6px; }
+html.sb-small .pm-choice { min-height: 40px; padding: 0 10px; font-size: calc(var(--fs) * 14.5); }
+html.sb-small .pm-quit { min-height: 40px; display: inline-flex; align-items: center; font-size: calc(var(--fs) * 14.5); }
+html.sb-small .pm-skipbox { font-size: calc(var(--fs) * 14.5); }
+html.sb-small .pm-skipbox button { min-height: 32px; display: inline-flex; align-items: center; }
+html.sb-small .pm-skipbox .sy-skip-yes { padding: 0 10px; }
+/* the leave card */
+html.sb-small .sb-leave { max-width: min(440px, calc(100vw - 72px)); gap: 10px; font-size: calc(var(--fs) * 15); }
+html.sb-small .sb-leave-b > button { min-height: 40px; padding: 4px 16px 3px; }

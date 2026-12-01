@@ -5,7 +5,7 @@
  * the cash envelope; the strip and the envelope are near mirror widths. The middle (the desk, every close-up) fits in
  * between: 82 to 852 of the stage's 1000. The top band is kept low (about 60 tall) so the desk gets the room. Every piece has the same hard drop shadow and a degree or so of tilt. */
 :root {
-  --fr-x: calc((100vw - var(--u) * 1600) / 2); --fr-y: calc((100vh - var(--u) * 1000) / 2);
+  --fr-x: calc((100vw - var(--u) * 1600) / 2); --fr-y: calc((var(--vh) - var(--u) * 1000) / 2);
   --fr-in: calc(var(--u) * 20); --fr-v: calc(var(--u) * 12); --fr-drop: calc(var(--u) * 5) calc(var(--u) * 6) 0 var(--pitch);
 }
 .fr { position: fixed; inset: 0; z-index: 46; pointer-events: none; }
@@ -35,7 +35,7 @@ body.sb-framed .mb.mb { top: calc(var(--fr-y) + var(--fr-v)); right: calc(var(--
   transform: scale(.66); transform-origin: top right; }
 
 /* bottom left: the advice strip, one width always, standing on the bottom line */
-body.sb-framed .sy-strip.sy-strip, body.sb-framed:has(.cu-back--column) .sy-strip.sy-strip {
+body.sb-framed .sy-strip.sy-strip, body.sb-framed.has-column .sy-strip.sy-strip {
   left: calc(var(--fr-x) + var(--fr-in)); bottom: calc(var(--fr-y) + var(--fr-v)); width: calc(var(--u) * 400); max-width: calc(var(--u) * 400); box-sizing: border-box;
   font-size: calc(var(--u) * 14.5 * var(--scale, 1)); line-height: 1.35; }
 /* small and low: who it is from on top, the words under it, so the strip stays a few lines tall */
@@ -44,7 +44,7 @@ body.sb-framed .sy-strip-from.sy-strip-from { font-size: calc(var(--u) * 13); pa
 body.sb-framed .sy-strip-x.sy-strip-x { width: calc(var(--u) * 38); }
 
 /* bottom centre: the night clock, on every screen (the phone included), on the same line */
-body.sb-framed .nc.nc, body.sb-framed:has(.cu--phone) .nc.nc {
+body.sb-framed .nc.nc, body.sb-framed.has-phone .nc.nc {
   left: 50%; right: auto; top: auto; transform: translateX(-50%); bottom: calc(var(--fr-y) + var(--fr-v)); max-width: calc(var(--u) * 560); }
 
 /* bottom right: the cash envelope as the desk draws it, on the same line, the strip's near mirror */
@@ -112,3 +112,53 @@ body.sb-framed .sy-strip-x.sy-strip-x:hover, body.sb-framed .sy-strip-x.sy-strip
    envelope or the meters: the scrim centres it in the gap from 82 to 852 of the stage, and no card runs taller than it */
 .sb-framed .sb-scrim { padding-top: calc(var(--bleed-y) + var(--u) * 90); padding-bottom: calc(var(--bleed-y) + var(--u) * 156); }
 .sb-framed .sb-card { max-height: calc(var(--u) * 754); }
+
+/* ---------- a phone held sideways (html.sb-small, js/ui/finish.js; user 2026-11-30: readable first) ----------
+   A phone is wider than the stage (about 110px of bleed each side at 844 x 390), so the corner pieces step out into the
+   bleed, clear of a notch (--sm-l / --sm-r), and are sized in type units with the floor, not stage units: stress and cred
+   stacked label over cells in the left bleed, the mixtape in the right bleed, the advice strip from the left edge to the
+   clock, the clock centred, the cash envelope against the right edge. The middle keeps its 82 to 852 of the stage. */
+html.sb-small {
+  --sm-l: max(8px, calc(var(--sa-l) + 8px)); --sm-r: max(8px, calc(var(--sa-r) + 8px));
+  --sm-t: max(6px, var(--sa-t)); --sm-b: max(6px, var(--sa-b));
+  --sm-clock: min(380px, 45vw);                 /* the clock's widest (one row: the time, SCHEDULE, the button); the strip runs up to it */
+}
+html.sb-small .fr-you { left: var(--sm-l); top: var(--sm-t); padding: 6px 9px 6px 8px; gap: 4px; }
+html.sb-small .fr-you::before { width: 28px; height: 10px; left: -7px; top: -4px; }
+html.sb-small .fr-meter { position: relative; grid-template-columns: max-content; row-gap: 3px; min-height: 34px; align-content: center;
+  font-size: calc(var(--fs) * 14.5); }
+html.sb-small .fr-bar { gap: 2px; }
+html.sb-small .fr-cell { width: 11px; height: 12px; border-width: 2px; }
+/* what moves it: tapped (focus) the one meter says it, in a buff slip to the card's right, wrapped */
+html.sb-small .fr-you:is(:hover, :focus-within) .fr-say { display: none; }
+html.sb-small .fr-meter:is(:hover, :focus) .fr-say.fr-say { display: block; position: absolute; left: calc(100% + 12px); top: -4px; z-index: 3;
+  width: max-content; max-width: min(300px, 50vw); margin: 0; padding: 6px 9px; border: 0; white-space: normal;
+  background: var(--pp-buff); box-shadow: var(--fr-drop); font-size: calc(var(--fs) * 14.5); line-height: 1.3; }
+
+/* the mixtape, top right in the bleed, at a size a thumb finds */
+html.sb-small body.sb-framed .mb.mb { top: var(--sm-t); right: var(--sm-r); transform: none; }
+html.sb-small body.sb-framed .mb .mb-tape { width: 70px; height: 45px; }
+
+/* the advice strip: from the left edge up to the clock, words at the floor; a long one scrolls inside its own paper */
+html.sb-small body.sb-framed .sy-strip.sy-strip, html.sb-small body.sb-framed.has-column .sy-strip.sy-strip {
+  left: var(--sm-l); bottom: var(--sm-b); width: calc(50vw - var(--sm-clock) / 2 - 8px - var(--sm-l)); max-width: none;
+  font-size: calc(var(--fs) * 14.5 * var(--scale, 1)); line-height: 1.3; }
+html.sb-small body.sb-framed .sy-strip-open.sy-strip-open { gap: 4px; padding: 6px 8px 6px 10px; max-height: 96px; overflow-y: auto; overscroll-behavior: contain; }
+html.sb-small body.sb-framed .sy-strip-from.sy-strip-from { font-size: calc(var(--fs) * 12.5); padding: 3px 6px 2px; }
+html.sb-small body.sb-framed .sy-strip-x.sy-strip-x { width: 40px; background-size: 14px 14px, 14px 14px; }
+/* "why?" rides on the name row: the row is as tall as the link's 32px */
+html.sb-small body.sb-framed .sy-strip .sy-why.sy-why { top: 2px; right: 42px; min-height: 32px; display: inline-flex; align-items: center; padding: 0 8px; }
+html.sb-small body.sb-framed .sy-strip:has(.sy-why) .sy-strip-from { margin: 6px 0 8px; }
+/* without "why?" the name tag sits in the first line and the words run round it, a line shorter */
+html.sb-small body.sb-framed .sy-strip:not(:has(.sy-why)) .sy-strip-open.sy-strip-open { display: block; }
+html.sb-small body.sb-framed .sy-strip:not(:has(.sy-why)) .sy-strip-from { float: left; margin: 1px 7px 0 0; padding: 2px 6px 1px; }
+
+/* the clock, centred on the bottom line, at its own width; it does not shrink when it unfolds */
+html.sb-small body.sb-framed .nc.nc, html.sb-small body.sb-framed.has-phone .nc.nc { bottom: var(--sm-b); max-width: var(--sm-clock); }
+html.sb-small body.sb-framed .nc.nc:is(:hover, :focus-within, .is-open) { transform: translateX(-50%); }
+
+/* the cash envelope against the right edge; what is due rides above it, wrapped, right-aligned */
+html.sb-small .fr-cash { right: var(--sm-r); bottom: var(--sm-b); width: 156px; height: 57px; }
+html.sb-small .fr-cash:is(:hover, :focus-visible) { transform: translateY(-3px); }
+html.sb-small .fr-cash-state { left: auto; right: 4px; top: auto; bottom: calc(100% - 4px); width: max-content; max-width: 170px; padding: 4px 7px;
+  font-size: calc(var(--fs) * 12.5); line-height: 1.2; white-space: normal; text-align: right; transform: rotate(1.5deg); }

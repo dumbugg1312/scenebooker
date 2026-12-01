@@ -180,7 +180,7 @@
   function place(force) {
     var r = '', k;
     try { r = SB.UI.route() || ''; } catch (e) { r = ''; }
-    k = r + '|' + W.innerWidth + 'x' + W.innerHeight + '|' + (D.body.className || '');
+    k = r + '|' + SB.viewport.w() + 'x' + SB.viewport.h() + '|' + (D.body.className || '');
     if (!force && k === placedFor) return;
     placedFor = k;
     corner();

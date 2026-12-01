@@ -219,3 +219,83 @@
 .st-exp-tick { flex: none; display: inline-block; width: calc(var(--p) * 18); height: calc(var(--p) * 18); border: calc(var(--p) * 2) solid var(--toner); background: var(--pp-bond); font: calc(var(--fs) * 15)/calc(var(--p) * 15) var(--f-gothic); text-align: center; }
 .st-exp-opt.is-on { font-weight: 700; }
 .st-post .st-exp-note { margin: calc(var(--p) * 4) 0 0; min-height: 2.6em; }
+
+/* ---------------------------------------------------------------- */
+/* a phone held sideways (html.sb-small, js/ui/finish.js): readable first. Text 12px up, controls 40px; the city and the */
+/* tune sheet use the side bleed; long panels scroll inside themselves.                                                   */
+/* ---------------------------------------------------------------- */
+html.sb-small .st-typed, html.sb-small .st-small-t, html.sb-small .st-guide, html.sb-small .st-guide-t, html.sb-small .st-help, html.sb-small .st-line .st-quiet,
+html.sb-small .st-opthelp, html.sb-small .st-tag, html.sb-small .st-tape-ago, html.sb-small .st-namefield-k, html.sb-small .st-lp-group, html.sb-small .st-import-ta,
+html.sb-small .st-err { font-size: max(12px, calc(var(--fs) * 14)); }
+html.sb-small .st-line-q, html.sb-small .st-tunesheet .st-line-q, html.sb-small .st-lp-name { font-size: max(12px, calc(var(--fs) * 13)); }
+html.sb-small .st-guide-tag, html.sb-small .st-guide-n, html.sb-small .kt-slip__tag { font-size: max(10.5px, calc(var(--fs) * 12)); }
+html.sb-small .st-sub > span { font-size: max(12px, calc(var(--fs) * 16)); }
+html.sb-small .st-exp-opt { font-size: max(12px, calc(var(--fs) * 15)); min-height: 40px; }
+html.sb-small .st-exp-tick { width: 20px; height: 20px; }
+html.sb-small .st-nonecard .st-none { font-size: max(12px, calc(var(--fs) * 15)); }
+/* inline "what does that mean" words: a 32px target without changing the line */
+html.sb-small .wd-term { padding-block: 9px; margin-block: -9px; }
+
+/* start: the how-to note gets more width and scrolls inside itself */
+html.sb-small .st-start .st-guide { max-width: calc(var(--p) * 640); margin-top: 4px; margin-bottom: 8px; }
+html.sb-small .st-sub { margin-bottom: 8px; }
+html.sb-small .st-start .st-left > .st-guide { min-height: 70px; }
+html.sb-small .st-small { margin-top: 8px; gap: 8px 12px; }
+html.sb-small .st-start .st-front, html.sb-small .st-front { padding-top: 14px; padding-bottom: 8px; }
+
+/* city: the three columns run out into the side bleed; the postcard has room, the rack is wider */
+html.sb-small .st-citygrid { inset: 0 calc(var(--bleed-x) * -1);
+  grid-template-columns: calc(var(--p) * 548) 168px minmax(0, 1fr); gap: 0 12px;
+  padding: 10px calc(max(8px, env(safe-area-inset-right, 0px)) + 4px) 8px calc(max(8px, env(safe-area-inset-left, 0px)) + 4px); }
+html.sb-small .st-rackcol { height: calc(100% - 2px); max-height: 372px; }
+html.sb-small .st-findcard { padding: 6px 10px 6px; }
+html.sb-small .st-findfield .kt-input { font-size: max(13px, calc(var(--fs) * 17)); }
+html.sb-small .st-rackbox { padding: 6px 12px 10px 4px; }
+html.sb-small .st-rack { gap: 6px; }
+html.sb-small .st-rackcard { min-height: 40px; font-size: max(12px, calc(var(--fs) * 15)); }
+html.sb-small .st-cardcol { padding-top: 44px; }
+html.sb-small .st-cardbox { margin: 0 0 0 4px; }
+html.sb-small .st-post { max-height: 334px; padding: 10px 14px 14px; transform: rotate(1.5deg); }
+html.sb-small .st-postphoto { margin-bottom: 6px; }
+html.sb-small .st-post .st-acts { gap: 8px 12px; margin-top: 6px; }
+html.sb-small .st-post-st { font-size: max(14px, calc(var(--fs) * 18)); }
+html.sb-small .st-mapcol .st-guide { margin: 0 0 6px; max-width: none; max-height: 168px; overflow-y: auto; overscroll-behavior: contain; }
+html.sb-small .st-city .st-guide { margin: 0 0 6px; }
+
+/* tune and the other sheets */
+html.sb-small .st-namegrid { padding: 8px 12px; gap: 0 20px; }
+html.sb-small .st-form { max-height: 374px; padding: 12px 16px 12px; }
+html.sb-small .st-form .st-head { margin-bottom: 6px; }
+html.sb-small .st-form .st-acts { margin-top: 8px; gap: 8px 14px; }
+html.sb-small .st-line { margin-bottom: 10px; }
+html.sb-small .st-line-opts, html.sb-small .st-tunesheet .st-line-opts { gap: 2px 18px; }
+html.sb-small .st-line-opts .kt-check { min-height: 40px; align-items: center; gap: 14px; padding: 2px 4px 2px 2px; }
+html.sb-small .st-line-opts .kt-check__t { padding-top: 0; font-size: max(12px, calc(var(--fs) * 15)); }
+html.sb-small .st-scrollbody { padding-right: 12px; }
+html.sb-small .st-tunepic .kt-photo { max-height: 100%; }
+html.sb-small .st-stamp { min-width: 40px; min-height: 40px; }
+html.sb-small .st-lp-opt { min-height: 40px; }
+html.sb-small .st-line-opts .kt-check__box, html.sb-small .st-line-opts .kt-check__box svg { width: 26px; height: 26px; }
+html.sb-small .st-line-opts .kt-check__in { width: 40px; height: 40px; top: 0; }
+html.sb-small .st .kt-btn__t { font-size: max(12px, calc(var(--fs) * 14)); }
+html.sb-small .st-title { zoom: .72; }
+html.sb-small .st-sub { margin-left: 12px; }
+html.sb-small .st-sub > span { padding: 3px 10px 3px; }
+html.sb-small .st-nonecard { max-width: none; padding: 6px 14px 6px; margin: 0 0 0 6px; }
+html.sb-small .st-tapebox { gap: 6px; }
+html.sb-small .st-start .st-guide { padding-top: 6px; padding-bottom: 6px; }
+/* tune: the sheet runs wide into the side bleed, the picture shrinks to a small print beside it */
+html.sb-small .st-tune .st-namegrid { inset: 0 calc(var(--bleed-x) * -1); grid-template-columns: minmax(0, 560px) 150px; justify-content: center; gap: 0 18px; padding: 8px max(8px, env(safe-area-inset-left, 0px)); }
+html.sb-small .st-tunepic .kt-photo { zoom: .5; }
+html.sb-small .st-line-opts .kt-check { min-height: 36px; }
+html.sb-small .sb-stage.st-tune, html.sb-small .sb-stage.st-city { overflow: visible; }
+html.sb-small .st-tune .st-form .st-head { max-width: 330px; }
+html.sb-small .st-tune .st-form .st-head svg, html.sb-small .st-tune .st-form .st-head canvas { max-width: 100%; height: auto; }
+/* tune: the buttons stand in a column at the right of the sheet so the questions get the height */
+html.sb-small .st-tunesheet { display: grid; grid-template-columns: minmax(0, 1fr) 150px; grid-template-rows: auto minmax(0, 1fr); gap: 0 14px; }
+html.sb-small .st-tunesheet > .st-head { grid-column: 1 / -1; }
+html.sb-small .st-tunesheet > .st-scrollbody { grid-column: 1; grid-row: 2; }
+html.sb-small .st-tunesheet > .st-acts { grid-column: 2; grid-row: 2; flex-direction: column; align-items: stretch; align-self: end; flex-wrap: nowrap; padding-left: 0; margin-top: 0; }
+html.sb-small .st-tunesheet > .st-acts .kt-btn { width: 100%; }
+html.sb-small .st-tunesheet > .st-acts .kt-btn--big { padding-inline: 6px; overflow: hidden; }
+html.sb-small .st-tunesheet > .st-acts .kt-btn--big svg { width: 100%; height: auto; max-height: 38px; }

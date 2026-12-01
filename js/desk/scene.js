@@ -127,7 +127,7 @@
       return list;
     }
     var host = null, stage = null, bgCv = null, bgArt = null, hits = null, memo = {}, built = {}, hitKey = '', lastV = null,
-        resizeOn = false, resizeT = null, gens = {};
+        resizeOn = false, resizeT = null, drawnAt = "", gens = {};
     var thumbs = {};
 
     function K() { return SB.DeskKit; }
@@ -295,10 +295,10 @@
        stage, the table and floor are drawn bigger by the bleed, in desk units past each side of the stage */
     function bleed() {
       var u, ex = 0, ey = 0;
-      if (typeof window !== 'undefined' && stage && stage.clientWidth) {
-        u = stage.clientWidth / W;
-        ex = Math.max(0, Math.ceil(((window.innerWidth || 0) / u - W) / 2) + 2);
-        ey = Math.max(0, Math.ceil(((window.innerHeight || 0) / u - H) / 2) + 2);
+      if (typeof window !== 'undefined' && stage && stageW()) {
+        u = stageW() / W;
+        ex = Math.max(0, Math.ceil(((SB.viewport.w() || 0) / u - W) / 2) + 2);
+        ey = Math.max(0, Math.ceil(((SB.viewport.h() || 0) / u - H) / 2) + 2);
       }
       return [-ex, -ey, W + 2 * ex, H + 2 * ey];
     }
@@ -770,22 +770,36 @@
       hits = h('div', { class: 'dk-hits', role: 'group', aria: { label: L('title') } });
       stage = h('div', { class: 'dk-stage' }, bgCv ? [bgArt, bgCv, hits] : [bgArt, hits]);
       host.appendChild(stage);
-      memo = {}; built = {}; hitKey = '';
+      memo = {}; built = {}; hitKey = ''; stageWv = 0;
+      drawnAt = stage.clientWidth + 'x' + stage.clientHeight + '@' + ((typeof window !== 'undefined' && window.devicePixelRatio) || 1);
       if (!resizeOn && typeof window !== 'undefined' && window.addEventListener) {
         resizeOn = true;
         window.addEventListener('resize', function () {
+          stageWv = 0;
           if (resizeT) clearTimeout(resizeT);
-          resizeT = setTimeout(function () { sizeUnit(); memo = {}; if (lastV && SB.UI.game()) render(SB.UI.game(), { closeup: !!(document.body && document.body.classList.contains('is-closeup')) }); }, 180);
+          resizeT = setTimeout(function () {
+            /* the strip's band and other layout changes send a resize too: the desk's art is drawn again only when the
+               stage's own size or the screen's pixel density changed (redrawing it all is the slowest thing on a phone) */
+            var sz = (stage ? stage.clientWidth + 'x' + stage.clientHeight : '') + '@' + ((typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+            sizeUnit();
+            if (sz === drawnAt) return;
+            drawnAt = sz; memo = {};
+            if (lastV && SB.UI.game()) render(SB.UI.game(), { closeup: !!(document.body && document.body.classList.contains('is-closeup')) });
+          }, 180);
         });
       }
     }
-    function sizeUnit() { if (stage && stage.style && stage.style.setProperty) stage.style.setProperty('--u', ((stage.clientWidth || W) / W) + 'px'); }
+    /* the stage's width, read once and kept until the window is resized (reading it while the page has changed makes the
+       browser lay everything out again: this ran on every press) */
+    var stageWv = 0;
+    function stageW() { if (!stageWv && stage) stageWv = stage.clientWidth || 0; return stageWv; }
+    function sizeUnit() { if (stage && stage.style && stage.style.setProperty) stage.style.setProperty('--u', ((stageW() || W) / W) + 'px'); }
 
     /* draw svg onto canvas cv at the stage's scale, run the copier and the lamp; vb is the drawing's place on the desk */
     function raster(key, cv, svg, vb, seed, done, disp, grey) {
       var gen, url, im, cw, ch, scale, wd, pxu;
       if (!cv || !stage || typeof Image === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) return;
-      wd = stage.clientWidth || 0;
+      wd = stageW() || 0;
       if (wd < 10) return;
       disp = disp || { x0: vb[0], y0: vb[1], scale: 1 };
       pxu = wd / W * Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);   // canvas px per desk unit
@@ -893,7 +907,9 @@
           svg = svgDoc(vb, layerHtml(o.id, v, s, o.box));
           p.art.innerHTML = svg;
           p.obj.classList.remove('is-copied');
-          raster(o.id, p.cv, svg, vb, v.seed + o.id, (function (obj) { return function () { obj.classList.add('is-copied'); }; })(p.obj), o.disp, !!o.locked);
+          /* once the copy is on its canvas the drawing it was made from leaves the page: hundreds of svg parts per thing
+             that the browser would otherwise keep in its page and look over on every change (slow on a phone) */
+          raster(o.id, p.cv, svg, vb, v.seed + o.id, (function (obj, art) { return function () { obj.classList.add('is-copied'); art.innerHTML = ''; }; })(p.obj, p.art), o.disp, !!o.locked);
         }
         if (o.id === 'phone') {
           vb = phoneScreen(o.box);
@@ -916,7 +932,7 @@
       sizeUnit();
       v = gather(s);
       tb = bleed();
-      k2 = layerKey('table', v) + '|' + (stage.clientWidth || 0) + '|' + tb.join(',');
+      k2 = layerKey('table', v) + '|' + (stageW() || 0) + '|' + tb.join(',');
       if (memo.table !== k2) {
         memo.table = k2;
         svg = svgDoc(tb, drawTable(v, tb));
@@ -925,7 +941,7 @@
           if (!e || !e.style) return;
           e.style.left = pct(tb[0], W); e.style.top = pct(tb[1], H); e.style.width = pct(tb[2], W); e.style.height = pct(tb[3], H);
         });
-        raster('table', bgCv, svg, tb, v.seed + 'table', function () { stage.classList.add('is-copied'); });
+        raster('table', bgCv, svg, tb, v.seed + 'table', function () { stage.classList.add('is-copied'); bgArt.innerHTML = ''; });
       }
       lastV = v;
       placeHits(objects(v), v, s);

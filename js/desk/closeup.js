@@ -125,7 +125,9 @@
       stage.appendChild(obj);
       back.appendChild(stage);
       main.appendChild(back);
-      draw(obj, artEl, kind);
+      /* with a ResizeObserver the body is first drawn when it reports the object's size, once the page is laid out with the
+         screen inside it: measuring it here, half built, laid the whole page out one extra time on every close-up */
+      if (typeof ResizeObserver !== 'function') draw(obj, artEl, kind);
       /* anything held that scrolls gets the drawn scrollbar, never the browser's (js/ui/finish.js) */
       if (SB.Finish && SB.Finish.scrollbar) { try { SB.Finish.scrollbar(inner); } catch (e) { /* fine */ } }
       if (typeof ResizeObserver === 'function') {

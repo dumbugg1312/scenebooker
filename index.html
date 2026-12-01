@@ -2,7 +2,17 @@
 <html lang="en" class="pz is-booting">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<!-- phones and tablets: a home-screen app with no browser bars (manifest.webmanifest), black around the stage -->
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Scene Booker">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <title>Scene Booker</title>
 <link rel="preload" href="assets/fonts/special-elite.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
@@ -58,6 +68,8 @@
 <div id="boot" role="progressbar" aria-busy="true" aria-label="Loading Scene Booker" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
   <div class="bt-stage"><h1 class="bt-title"><span>Scene</span><span>Booker</span></h1><div class="bt-tape"><span class="bt-fill"></span></div><p class="bt-word">the game</p></div>
 </div>
+<!-- a phone held upright: the game plays sideways (css/shell.css shows this only on a small touch screen, upright) -->
+<div id="turn" class="sb-turn" aria-live="polite"><div class="bt-title"><span>Scene</span><span>Booker</span></div><p class="sb-turn-say">Turn your phone sideways to play.</p></div>
 <div id="desk" class="dk-desk" hidden></div>
 <main id="main" class="sb-main" tabindex="-1"></main>
 <div id="overlay" class="sb-overlay"></div>

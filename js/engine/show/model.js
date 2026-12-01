@@ -682,6 +682,8 @@ SB.module('Model', function (SB) {
     shared = { state: state, envs: {} };
     try { return fn(); } finally { shared = prev; }
   }
+  /* forget(): the state changed inside a batch (SB.UI.act during a screen's drawing): the shared environments are stale */
+  function forget() { if (shared) shared.envs = {}; }
 
   /* ---------------- 7.7a luck ---------------- */
 
@@ -1071,5 +1073,5 @@ SB.module('Model', function (SB) {
   }
 
   return { affinity: affinity, bandGen: bandGen, reach: reach, demand: demand, night: night, resolve: resolve,
-           luck: luck, times: times, lead: lead, tierOf: tierOf, batch: batch, card: card };
+           luck: luck, times: times, lead: lead, tierOf: tierOf, batch: batch, forget: forget, card: card };
 });
