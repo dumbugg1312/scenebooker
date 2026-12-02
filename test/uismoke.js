@@ -507,10 +507,14 @@ function main() {
       }
       if (cut() || SB.Chapters.nextCutscene(state)) throw new Error('the cutscene queue did not empty: ' + JSON.stringify(state.story.cutscenes.map(c => c.key)));
       /* the first step is the clock lesson (spec 15 section 12): the tape is on the pinned night clock, GOT IT on the strip */
+      /* 2026-12-01 (user: "just the ui then the phone"): the desk's frame tour plays first; until it has, the clock lesson
+         waits out of sight with no tape (js/ui/story.js tourFirst) */
+      const tourFirst = !!(SB.UI.tour && !SB.UI.tour.off() && !SB.UI.tour.seen('desk'));
       const tape = fakeDocument.querySelector('#nightclock [data-taped], #nightclock[data-taped]');
-      if (!tape) throw new Error('no tape on the clock for the first step (taped: ' + fakeDocument.querySelectorAll('.sy-tape').map(t => t.getAttribute('data-for')).join(',') + ')');
+      if (tourFirst) { if (tape || fakeDocument.querySelector('.sy-tape')) throw new Error('the clock lesson pointed before the desk tour played'); }
+      else if (!tape) throw new Error('no tape on the clock for the first step (taped: ' + fakeDocument.querySelectorAll('.sy-tape').map(t => t.getAttribute('data-for')).join(',') + ')');
       if (!fakeDocument.querySelector('.sy-strip [data-fk="clock-ok"]')) throw new Error('the clock lesson has no GOT IT on the strip');
-      if (fakeDocument.querySelectorAll('.sy-tape').length !== 1) throw new Error('more than one tape on the page');
+      if (!tourFirst && fakeDocument.querySelectorAll('.sy-tape').length !== 1) throw new Error('more than one tape on the page');
       const stripText = (fakeDocument.querySelector('.sy-strip') || { textContent: '' }).textContent;
       if (!/\S/.test(stripText) || /\{|\}|  /.test(stripText)) throw new Error('the walkthrough strip is empty or has a hole in it: "' + stripText + '"');
       {   // spec 15 section 14.1: the desk has six things, and that is all

@@ -222,3 +222,8 @@ html.sb-small .cs-who { font-size: max(11px, calc(var(--fs) * 19)); }
 html.sb-small .cs-cap, html.sb-small .cs-cap span, html.sb-small .cs-cap-panel, html.sb-small .cs-cap-panel span { font-size: max(12px, calc(var(--fs) * 19)); }
 html.sb-small .cs-k-scene .cs-cap { font-size: max(13px, calc(var(--fs) * 24)); }
 html.sb-small .cs-box { overflow: visible; }
+
+/* a band's name in a typed caption is set in the gothic, a notch bigger (js/ui/cutscene.js capSpans; user 2026-12-01:
+   "band names should be bolded or in a different font or something"). In a balloon it is lettered in the heavier block
+   marker and underlined by hand (lettering(): .cs-l-band, .cs-l-under). */
+.cs-cap .cs-band { font-family: var(--f-gothic); font-size: 1.12em; letter-spacing: .02em; line-height: 1; }

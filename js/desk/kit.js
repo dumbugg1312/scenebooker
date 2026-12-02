@@ -426,13 +426,21 @@
       var r = SB.rng.make('tw:' + text + ':' + opt(o, 'seed', '') + ':' + f(x) + ':' + f(y)), adv = size * (0.6 + opt(o, 'track', 0)), w = text.length * adv,
           ax = o.anchor === 'middle' ? x - w / 2 : o.anchor === 'end' ? x - w : x, xs = [], ys = [], spans = '', i, c, op, ink = opt(o, 'fill', INK.toner);
       if (o.maxWidth && w > o.maxWidth) { adv *= o.maxWidth / w; w = o.maxWidth; ax = o.anchor === 'middle' ? x - w / 2 : o.anchor === 'end' ? x - w : x; }
+      /* a band's name in the typed words: the gothic, a hair bigger, and a line under it (user 2026-12-01: band names
+         "bolded or in a different font", "everywhere"; js/ui/words.js bandRanges finds them) */
+      var bands = !o.noBands && SB.UI && SB.UI.bandRanges ? SB.UI.bandRanges(text) : [], inBand = function (n) { for (var q = 0; q < bands.length; q++) if (n >= bands[q][0] && n < bands[q][1]) return true; return false; }, unders = '';
       for (i = 0; i < text.length; i++) {
         c = text.charAt(i);
         op = r.next() < 0.12 ? 0.55 : 1;
-        spans += '<tspan x="' + f(ax + i * adv + j(r, size * 0.03)) + '" y="' + f(y + j(r, size * 0.05) + (r.next() < 0.06 ? size * 0.09 : 0)) + '"' + (op < 1 ? ' fill-opacity="' + op + '"' : '') + '>' + esc(c) + '</tspan>';
+        spans += '<tspan x="' + f(ax + i * adv + j(r, size * 0.03)) + '" y="' + f(y + j(r, size * 0.05) + (r.next() < 0.06 ? size * 0.09 : 0)) + '"' + (op < 1 ? ' fill-opacity="' + op + '"' : '') +
+                 (bands.length && inBand(i) ? ' font-family="' + esc(FONT.ransom[0]) + '" font-size="' + f(size * 1.08) + '" font-weight="400"' : '') + '>' + esc(c) + '</tspan>';
       }
+      bands.forEach(function (b) {
+        unders += '<line x1="' + f(ax + b[0] * adv) + '" y1="' + f(y + size * 0.2) + '" x2="' + f(ax + b[1] * adv - adv * 0.25) + '" y2="' + f(y + size * 0.17) + '" stroke="' + ink + '" stroke-width="' + f(size * 0.08) + '" stroke-linecap="round"' +
+                  (o.rot ? ' transform="rotate(' + f(o.rot) + ' ' + f(x) + ' ' + f(y) + ')"' : '') + '/>';
+      });
       return '<text' + cls(o) + ' font-family="' + esc(FONT.type) + '" font-size="' + f(size) + '" font-weight="' + (o.bold ? 700 : 600) + '" fill="' + ink + '"' +
-             (o.rot ? ' transform="rotate(' + f(o.rot) + ' ' + f(x) + ' ' + f(y) + ')"' : '') + ' stroke="' + ink + '" stroke-width="' + f(size * 0.02) + '" stroke-opacity=".5">' + spans + '</text>';
+             (o.rot ? ' transform="rotate(' + f(o.rot) + ' ' + f(x) + ' ' + f(y) + ')"' : '') + ' stroke="' + ink + '" stroke-width="' + f(size * 0.02) + '" stroke-opacity=".5">' + spans + '</text>' + unders;
     }
     /** typeLines(lines, x, y, size, lh, o): typed lines down from y, lh apart. */
     function typeLines(lines, x, y, size, lh, o) { return (lines || []).map(function (t, i) { return type(t, x, y + i * lh, size, o); }).join(''); }

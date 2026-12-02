@@ -48,7 +48,7 @@ module.exports = function (t) {
       t.ok(d.name && typeof d.name === 'string', id + ' has a name');
       t.ok(d.where && typeof d.where === 'string', id + ' has a where line for HOW THINGS WORK');
       t.ok(d.when && typeof d.when === 'string', id + ' says when it plays');
-      t.ok(Array.isArray(d.steps) && d.steps.length >= 1 && d.steps.length <= MAX, id + ' has 1 to ' + MAX + ' steps (' + (d.steps || []).length + ')');
+      t.ok(Array.isArray(d.steps) && d.steps.length >= 1 && d.steps.length <= (d.max || MAX), id + ' has 1 to ' + (d.max || MAX) + ' steps (' + (d.steps || []).length + ')');
       t.ok(d.then === undefined, id + ' does not chain into another tour');
       if (d.after !== undefined) t.ok(Array.isArray(d.after) && d.after.length > 0 && d.after.every(x => typeof x === 'string' && x), id + ' after is a list of selectors');
       (d.steps || []).forEach((s, i) => {
@@ -68,7 +68,7 @@ module.exports = function (t) {
       });
     });
     ['next', 'back', 'skip', 'noMore', 'noMoreSay', 'cost', 'why', 'count', 'again', 'heading', 'play', 'switchLabel', 'switchOn', 'switchOff'].forEach(k => t.ok(TC.ui && TC.ui[k], 'ui.' + k + ' is there'));
-    t.eq(TC.ui.skip, 'SKIP THE TOUR', 'the skip button says SKIP THE TOUR');
+    t.eq(TC.ui.skip, 'SKIP', 'the skip button says SKIP (one button, user 2026-12-01)');
     t.eq(TC.ui.noMore, 'NO MORE TOURS', 'the second button says NO MORE TOURS');
     t.eq(TC.ui.noMoreSay, 'Turn every tour off. You can turn them back on in PAUSE.', 'and says what it does');
     ['door', 'pay', 'ratings'].forEach(id => t.ok(!L[id], id + ' has no tour of its own: nothing in front of the door, the settle or the ratings'));
@@ -76,7 +76,8 @@ module.exports = function (t) {
     t.ok(/dk-hit/.test([].concat(L.aftershow.steps[0].sel)[0]), 'it lights a thing on the desk, not a part of the night');
     ['turnOn', 'turnOff', 'turnOnSay', 'turnOffSay', 'stateOn', 'stateOff'].forEach(k => t.ok(TC.ui[k], 'ui.' + k + ' is there for the on/off button'));
     t.eq(TC.ui.turnOn, 'TURN TOURS BACK ON', 'the button that turns them back on says so');
-    t.eq(Object.keys(L).filter(id => (L[id].steps || []).length > MAX), [], 'grep: at most ' + MAX + ' steps under every tour id');
+    /* a tour may say its own most (max): the desk's frame has a card for each part of the screen (user 2026-12-01) */
+    t.eq(Object.keys(L).filter(id => (L[id].steps || []).length > (L[id].max || MAX)), [], 'grep: at most ' + MAX + ' steps under every tour id, or its own max');
     /* round 4: the screen under a card is live, so no card (and no hint on it) may say the screen is waiting on the card */
     const WAITS = /press(ing)? (next|got it)\b|\b(next|got it) to (go on|continue)\b|\bto continue\b|\bwhen you(’|')re ready\b|\bthe screen (waits|is waiting)\b/i;
     Object.keys(L).forEach(id => (L[id].steps || []).forEach((st, i) => [st.title, st.body, st.cost || '', st.why].forEach(x => t.ok(!WAITS.test(x), id + ' step ' + (i + 1) + ' does not say the screen is waiting: "' + x + '"'))));
@@ -113,7 +114,8 @@ module.exports = function (t) {
   H.section(t, 'the desk tour', () => {
     const L = TC.list;
     const frame = L.desk.steps.map(s => [].concat(s.sel).join(' '));
-    t.eq(L.desk.steps.length, 3, 'the frame has three cards');
+    t.eq(L.desk.steps.length, 7, 'the frame has a card for each of its parts');
+    ['fr-you', 'pause', 'mb', 'fr-cash'].forEach(k => t.ok(frame.some(s => s.indexOf(k) >= 0), 'it lights ' + k));
     t.ok(frame.some(s => /nightclock/.test(s)), 'it lights the night clock');
     t.ok(L.desk.steps.some(s => /call it a night/i.test(s.title)), 'it teaches CALL IT A NIGHT');
     t.ok(frame.some(s => /sy-strip/.test(s)), 'it lights the advice strip');
@@ -141,9 +143,9 @@ module.exports = function (t) {
     t.ok(TR.list().every(x => x.name && x.where && x.seen === false), 'each with its name, where, and not seen with no game');
     const U = TR.util;
     t.eq(U.chain('desk'), ['desk'], 'the desk carries on into nothing: no chain');
-    t.eq(U.steps('desk').length, 3, 'steps() gives its three cards');
-    t.eq(U.steps('desk').map(x => x.i), [0, 1, 2], 'each with its place in the tour');
-    SPEC.forEach(id => t.ok(U.steps(id).length <= 3, 'steps(' + id + ') is three at most'));
+    t.eq(U.steps('desk').length, 7, 'steps() gives all seven of the frame');
+    t.eq(U.steps('desk').map(x => x.i), [0, 1, 2, 3, 4, 5, 6], 'each with its place in the tour');
+    SPEC.forEach(id => t.ok(U.steps(id).length <= (TC.list[id].max || 3), 'steps(' + id + ') is three at most, or its own max'));
     t.eq(U.RULES.slice().sort(), SPEC.slice().sort(), 'every tour has a rule for when it is due, and no rule is for a tour that is not there');
 
     t.eq(U.seenIn({ story: { tours: { desk: 3 } } }, 'desk'), true, 'seen when state.story.tours has the day');
@@ -425,8 +427,10 @@ function child() {
     ok(card.getAttribute('role') === 'note' && card.getAttribute('aria-modal') === null, 'the card is a note, not a modal dialog', card.getAttribute('role') + ' / ' + card.getAttribute('aria-modal'));
     ok(q('.tr .tr-text') && q('.tr .tr-text').getAttribute('aria-live') === 'polite', 'its words are announced politely');
     ok(doc.activeElement === other, 'the keyboard is not pulled into the card when it comes up');
-    ok(card.getAttribute('data-side') === 'left' && /px$/.test(String(card.style.bottom || '')), 'it is docked bottom left, standing on its line', card.getAttribute('data-side') + ' ' + card.style.bottom);
-    ['tour-next', 'tour-back', 'tour-skip', 'tour-nomore'].forEach(n => ok(!!q('.tr [data-tut="' + n + '"][data-fk="' + n + '"]'), 'the card keeps ' + n));
+    /* 2026-12-01 (user): an overlay; the card stands beside its part, a corner dock only when there is no room beside it */
+    ok((card.getAttribute('data-side') === 'beside' && /px$/.test(String(card.style.top || ''))) || (card.getAttribute('data-side') === 'left' && /px$/.test(String(card.style.bottom || ''))), 'it stands beside its part (or docks bottom left when there is no room)', card.getAttribute('data-side') + ' ' + card.style.top + ' ' + card.style.bottom);
+    ['tour-next', 'tour-back', 'tour-skip'].forEach(n => ok(!!q('.tr [data-tut="' + n + '"][data-fk="' + n + '"]'), 'the card keeps ' + n));
+    ok(!q('.tr [data-tut="tour-nomore"]'), 'and one SKIP, no NO MORE TOURS (that is in PAUSE)');
     ok(/1 of 3/.test(q('.tr .tr-stamp').textContent) && !!q('.tr .tr-keys') && /\S/.test(q('.tr .tr-keys').textContent), 'and its count stamp and key hint');
     ok(q('.tr .tr-why') && !q('.tr .tr-why').hidden && q('.tr .tr-cost').hidden, 'WHY shows, and COST only when the card has one');
 
@@ -468,9 +472,9 @@ function child() {
     ok(!TR.active() && TR.seen('folder') === true && TR.off() === false, 'SKIP THE TOUR ends it, seen, and leaves the tours on');
     fresh();
     TR.run('folder');
-    q('.tr [data-tut="tour-nomore"]').click(); flush();
-    ok(!TR.active() && TR.seen('folder') === true && TR.off() === true && state.story.noTours === true, 'NO MORE TOURS ends it, seen, and turns every tour off');
-    delete state.story.tours.folder;
+    TR.setOff(true); TR.stop(); flush();
+    ok(!TR.active() && TR.off() === true && state.story.noTours === true, 'turning every tour off (PAUSE) works');
+    if (state.story.tours) delete state.story.tours.folder;
     ok(TR.run('folder') === false, 'with the tours off none starts by itself');
     ok(TR.run('folder', { force: true }) === true, 'PLAY IT still plays one');
     TR.stop();
@@ -606,8 +610,12 @@ function child() {
     fresh(); page();
     tabs.getBoundingClientRect = () => ({ x: 8, y: 700, left: 8, top: 700, right: 300, bottom: 790, width: 292, height: 90 });
     TR.run('folder');
-    ok(q('.tr .tr-card').getAttribute('data-side') === 'right', 'a part in the bottom left corner sends the card to the bottom right', q('.tr .tr-card').getAttribute('data-side'));
+    ok(['beside', 'right'].indexOf(q('.tr .tr-card').getAttribute('data-side')) >= 0, 'a part in the bottom left corner puts the card beside it or in the other corner', q('.tr .tr-card').getAttribute('data-side'));
     ok(String(q('.tr .tr-hole').style.left) !== '' && /px$/.test(String(q('.tr .tr-card').style.maxHeight || '')), 'the ring is drawn round the part and the card\'s height is capped');
+    if (q('.tr .tr-card').getAttribute('data-side') === 'beside') {
+      const cl = parseFloat(q('.tr .tr-card').style.left), ct = parseFloat(q('.tr .tr-card').style.top);
+      ok(isFinite(cl) && isFinite(ct) && !(cl < 300 && ct < 790 && ct + 50 > 700), 'and beside it, not on it', cl + ',' + ct);
+    }
     TR.stop();
     delete tabs.getBoundingClientRect;
 

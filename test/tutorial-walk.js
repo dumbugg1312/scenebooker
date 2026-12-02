@@ -112,7 +112,8 @@
       if (q('.tr-block')) fail('the ' + id + ' tour put a blocking layer over the page');
       if (!q('.tr .tr-hole')) fail('the ' + id + ' tour has no ring round its part');
       if (!q('.tr .tr-card') || q('.tr .tr-card').getAttribute('role') !== 'note' || q('.tr .tr-card').getAttribute('aria-modal') !== null) fail('the ' + id + ' tour\'s card is not a plain note (role ' + (q('.tr .tr-card') && q('.tr .tr-card').getAttribute('role')) + ')');
-      if (['left', 'right'].indexOf(q('.tr .tr-card').getAttribute('data-side')) < 0) fail('the ' + id + ' tour\'s card is not docked in a corner (' + q('.tr .tr-card').getAttribute('data-side') + ')');
+      /* 2026-12-01 (user): the tour is an overlay, its card beside the part; a corner dock only when there is no room beside it */
+      if (['beside', 'left', 'right'].indexOf(q('.tr .tr-card').getAttribute('data-side')) < 0) fail('the ' + id + ' tour\'s card is neither beside its part nor docked (' + q('.tr .tr-card').getAttribute('data-side') + ')');
       if (d.activeElement && d.activeElement.closest && d.activeElement.closest('.tr')) fail('the ' + id + ' tour took the keyboard');
       if (!title || !/\S/.test(title.textContent)) fail('a step of the ' + id + ' tour has no title');
       t = title.textContent;
@@ -361,6 +362,14 @@
       var n, ok;
       if (S().director.queue.length) fail('a week event is queued while the first show is walked through');
       deskSix();
+      /* 2026-12-01 (user: "just the ui then the phone"): the desk's frame tour plays first and its clock cards end the clock
+         lesson; the lesson's own two beats only show when the tours are off */
+      cuts();
+      if (cur().step !== 'TIME') {
+        if (!(SB.UI.tour && SB.UI.tour.seen('desk'))) fail('the clock lesson ended without the desk tour (' + cur().step + ')');
+        goesTo('REQUEST');
+        return;
+      }
       for (n = 1; n <= SB.Tutorial.TIME_BEATS; n++) {
         expect('TIME', 'B' + n);
         if (cur().target !== 'clock') fail('the clock lesson points at ' + cur().target);

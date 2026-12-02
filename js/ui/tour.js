@@ -41,8 +41,9 @@
  * why }. A tour starts when one of its steps has its part on screen, plays the steps whose parts are up, and then the WHOLE
  * tour is seen: a seen tour never comes by itself again (a step that was off screen is dropped, not kept back to start the
  * tour again later: that read as the same tour firing two and three times). A tour that is stopped before the player ends
- * it (a cutscene, the show night, a new game) is not seen; the cards the player had gone past stay read (round 4). Every card has SKIP THE TOUR and NO MORE TOURS (state.story.noTours = true: no tour plays by itself again; PLAY IT in HOW THINGS WORK still works,
- * and the PAUSE menu and HOW THINGS WORK both have a TURN TOURS BACK ON button).
+ * it (a cutscene, the show night, a new game) is not seen; the cards the player had gone past stay read (round 4). Every card has one SKIP (user 2026-12-01: "you dont need the skip the tour and no more tours buttons"). Turning every
+ * tour off (state.story.noTours = true: no tour plays by itself again; PLAY IT in HOW THINGS WORK still works) is in the PAUSE
+ * menu and HOW THINGS WORK, beside TURN TOURS BACK ON; noMore() stays for them.
  * Keys: Escape skips from anywhere. Enter and the arrows drive the tour only while the keyboard is inside the card;
  * otherwise they belong to the page. The card is a note, not a dialog: it does not take the keyboard when it comes up,
  * and its words are announced politely (aria-live).
@@ -129,7 +130,7 @@
   /* the steps of a tour in order, each with its place in the tour (i): at most maxCards of them */
   function steps(id) {
     var out = [];
-    chain(id).forEach(function (t) { (def(t).steps || []).slice(0, maxCards()).forEach(function (s, i) { out.push({ tour: t, step: s, i: i }); }); });
+    chain(id).forEach(function (t) { (def(t).steps || []).slice(0, capOf(t)).forEach(function (s, i) { out.push({ tour: t, step: s, i: i }); }); });
     return out;
   }
   function afters(id) { var d = def(id), a = d && d.after; return Array.isArray(a) ? a.filter(Boolean) : (a ? [a] : []); }
@@ -151,7 +152,9 @@
     if (Object.prototype.hasOwnProperty.call(t, id) && t[id] !== undefined && t[id] !== null) return t[id];
     return LEGACY[id] && t[LEGACY[id]] !== undefined && t[LEGACY[id]] !== null ? t[LEGACY[id]] : undefined;
   }
-  function nCards(id) { var d = def(id); return d && d.steps ? Math.min(d.steps.length, maxCards()) : 0; }
+  function nCards(id) { var d = def(id); return d && d.steps ? Math.min(d.steps.length, capOf(id)) : 0; }
+  /* a tour may say its own most (the desk's frame has a card for each of its parts) */
+  function capOf(id) { var d = def(id), n = d && d.max; return typeof n === 'number' && n >= 1 ? Math.floor(n) : maxCards(); }
   /* pending(value, id, onScreen) -> the indexes of the steps not seen yet whose part onScreen(step) says is up now */
   function pending(v, id, onScreen) {
     var n = nCards(id), f = stepFlags(v, n), d = def(id), out = [], i;
@@ -345,11 +348,20 @@
   function paused() { try { return !!D.querySelector('.sb-scrim:not(.is-leaving) .pm'); } catch (e) { return false; } }
   /* the part a step lights, when it is there and nothing is laid over it */
   function part(step, loose) { var el = find(step, loose); return el && !covered(el) ? el : null; }
-  function deskReady(s) {
-    var c;
-    if (!SB.Tutorial || !SB.Tutorial.current) return true;
-    try { c = SB.Tutorial.current(s); } catch (e) { return true; }
-    return !c || c.step !== 'TIME';
+  /* the desk's frame tour comes first, ahead of the walkthrough's clock lesson and the phone (user 2026-12-01: "it shouldnt
+   * show the phone first, just the ui then the phone"); its clock cards teach what the clock lesson did, so ending it ends
+   * that lesson too (deskDone) */
+  function deskReady() { return true; }
+  function deskDone(c) {
+    var s = game();
+    if (!c || c.id !== 'desk' || !s || !SB.Tutorial || !SB.Tutorial.current || !SB.UI.act) return;
+    try {
+      SB.UI.act(function (st) {
+        var cur = SB.Tutorial.current(st), n = 0;
+        while (cur && cur.step === 'TIME' && n++ < 4) { SB.Tutorial.notify(st, 'TIME', null); cur = SB.Tutorial.current(st); }
+        return { ok: true };
+      });
+    } catch (e) { if (SB.log) SB.log('warn', 'SB.UI.tour', String(e && e.message)); }
   }
   /* what is on screen; the walkthrough is only asked about on the desk */
   function env(s) {
@@ -392,10 +404,11 @@
      * keyboard (tabindex -1: it is not a stop on the page's Tab round; its buttons are), and then Enter and the arrows turn it */
     c.card = h('div', { class: 'tr-card', role: 'note', tabindex: '-1', data: { side: 'left' }, aria: { labelledby: 'tr-title' } }, [
       h('span', { class: 'tr-tape tr-tape--l', aria: { hidden: 'true' } }), h('span', { class: 'tr-tape tr-tape--r', aria: { hidden: 'true' } }),
+      SB.UI.ransom ? SB.UI.ransom('WALKTHROUGH') : null,
       h('div', { class: 'tr-top' }, [c.kick, c.count]),
       c.text,
-      h('div', { class: 'tr-btns' }, [c.back, c.next]),
-      h('div', { class: 'tr-foot' }, [c.skip, c.noMore, h('span', { class: 'tr-keys', text: U('keys') })])
+      h('div', { class: 'tr-btns' }, [c.back, c.next, c.skip]),          // SKIP on the same row (user 2026-12-01)
+      h('div', { class: 'tr-foot' }, [h('span', { class: 'tr-keys', text: U('keys') })])
     ]);
     c.root = h('div', { class: 'tr', role: 'region', data: { tour: '' } }, [c.hole, c.arrow, c.card]);
     return c;
@@ -568,6 +581,16 @@
     /* a part that is most of the window is not ringed: round that much of the page the highlighter and its ink band read as a
        spotlight with the rest dark (round 4 recheck R1). The card and the arrow still point at it. */
     ui.hole.classList.toggle('is-big', (t.r - t.l) * (t.b - t.t) > 0.3 * vw() * vh());
+    /* the overlay (user 2026-12-01: "the walkthrough should be an overlay that show you every ui element"): the screen goes
+       dark round the part (css .tr-hole) and the card stands right beside it, big; the corner docks only when there is no
+       room beside it anywhere */
+    if ((p = beside(t, u))) {
+      ui.card.style.left = p.x + 'px'; ui.card.style.top = p.y + 'px'; ui.card.style.bottom = 'auto';
+      try { ui.text.classList.toggle('is-scroll', ui.text.scrollHeight > ui.text.clientHeight + 2); } catch (e) { /* fine */ }
+      arrow(t, { l: p.x, t: p.y, r: p.x + p.w, b: p.y + p.h });
+      return;
+    }
+    ui.card.style.top = 'auto';
     a = area();
     a.avoid = controls(el, a);
     sr = sizeAt('right', a.rb - a.t); sl = sizeAt('left', a.b - a.t);
@@ -580,6 +603,36 @@
     /* the words take the wheel only when they are cut short and have to scroll; otherwise the card lets a press through */
     try { ui.text.classList.toggle('is-scroll', ui.text.scrollHeight > ui.text.clientHeight + 2); } catch (e) { /* fine */ }
     arrow(t, { l: p.x, t: p.y, r: p.x + p.w, b: p.y + p.h });
+  }
+
+  /* the card beside the part: right of it, else left, else under, else over, kept inside the window; null when it fits
+     nowhere without covering the part */
+  function beside(t, u) {
+    var card = cur.ui.card, W = vw(), H = vh(), gap = Math.max(14, 40 * u), pad = 10, w, h, room, x, y;
+    card.setAttribute('data-side', 'beside');
+    card.style.maxHeight = Math.round(H - pad * 2) + 'px';
+    w = card.offsetWidth || 520; h = card.offsetHeight || 300;
+    /* the middle of the screen (user 2026-12-01: "what if the walkthrough thing stayed center on screen"); only when that
+       would cover the part does it slide up or down, just clear of it, still centred across */
+    x = (W - w) / 2; y = (H - h) / 2;
+    if (x < t.r + gap && x + w > t.l - gap && y < t.b + gap && y + h > t.t - gap) {
+      room = { below: H - t.b, above: t.t };
+      if (room.above >= h + gap + pad + 34 * u && room.above >= room.below) y = t.t - gap - h;
+      else if (room.below >= h + gap + pad) y = t.b + gap;
+      else if (room.above >= h + gap + pad + 34 * u) y = t.t - gap - h;
+      else {
+        /* no room over or under it: beside it, whichever side has more */
+        room = { right: W - t.r, left: t.l };
+        if (room.right >= w + gap + pad && room.right >= room.left) x = t.r + gap;
+        else if (room.left >= w + gap + pad) x = t.l - gap - w;
+        /* not quite room anywhere: still the big card, in the half away from the part, over its edge if it must be (the
+           small corner dock read as "too small", user 2026-12-01) */
+        else { x = (t.l + t.r) / 2 < W / 2 ? W - w - pad : pad; y = (H - h) / 2; }
+      }
+    }
+    /* the ransom-note WALKTHROUGH sticks up above the card (css/coach.css .wt-ransom): keep it inside the window */
+    x = Math.round(Math.max(pad, Math.min(W - w - pad, x))); y = Math.round(Math.max(pad + 34 * u, Math.min(H - h - pad, y)));
+    return { x: x, y: y, w: w, h: h };
   }
 
   /* a hand-drawn arrow from the scrap's edge to the lit part's edge: a bowed marker stroke and an open head */
@@ -602,11 +655,40 @@
     ang = Math.atan2(b.y - my, b.x - mx); hl = Math.max(10, 16 * u);
     p1 = { x: b.x - hl * Math.cos(ang - 0.5), y: b.y - hl * Math.sin(ang - 0.5) };
     p2 = { x: b.x - hl * Math.cos(ang + 0.45), y: b.y - hl * Math.sin(ang + 0.45) };
-    path = 'M' + f(a.x) + ' ' + f(a.y) + ' Q' + f(mx) + ' ' + f(my) + ' ' + f(b.x) + ' ' + f(b.y);
-    head = 'M' + f(p1.x) + ' ' + f(p1.y) + ' L' + f(b.x) + ' ' + f(b.y) + ' L' + f(p2.x) + ' ' + f(p2.y);
+    /* drawn by hand, not by a ruler (user 2026-12-01: "the arrow pointing to elements looks too clean"): the line wobbles,
+       goes over twice and not quite on top of itself, the head's two strokes overshoot the tip, and a rough filter chews
+       the edges like a marker on cheap paper */
+    var rnd = seeded(cur.idx * 7919 + Math.round(len)), j = Math.max(1.2, 2.6 * u);
+    path = rough(a, { x: mx, y: my }, b, j, rnd, 0);
+    var path2 = rough({ x: a.x + 2 * u, y: a.y - 1.5 * u }, { x: mx + 3 * u, y: my + 2 * u }, { x: b.x - 1 * u, y: b.y + 1.5 * u }, j * 1.3, rnd, 0);
+    head = stroke(p1, { x: b.x + Math.cos(ang) * 3 * u, y: b.y + Math.sin(ang) * 3 * u }, j * .6, rnd) + ' ' +
+           stroke({ x: b.x + Math.cos(ang) * 2 * u, y: b.y + Math.sin(ang) * 2 * u }, { x: p2.x + (p2.x - b.x) * .15, y: p2.y + (p2.y - b.y) * .15 }, j * .6, rnd);
     cur.ui.arrow.innerHTML = '<svg width="' + w + '" height="' + hh + '" viewBox="0 0 ' + w + ' ' + hh + '">' +
-      '<path class="tr-ink" d="' + path + '"/><path class="tr-ink" d="' + head + '"/>' +
-      '<path class="tr-hl" d="' + path + '"/><path class="tr-hl" d="' + head + '"/></svg>';
+      '<defs><filter id="tr-rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" seed="' + (cur.idx + 3) + '"/>' +
+      '<feDisplacementMap in="SourceGraphic" scale="' + f(Math.max(3, 6 * u)) + '" xChannelSelector="R" yChannelSelector="G"/></filter></defs>' +
+      '<g filter="url(#tr-rough)"><path class="tr-ink" d="' + path + '"/><path class="tr-ink" d="' + head + '"/>' +
+      '<path class="tr-hl" d="' + path + '"/><path class="tr-hl tr-hl2" d="' + path2 + '"/><path class="tr-hl" d="' + head + '"/></g></svg>';
+  }
+  /* a little seeded noise, so the same card draws the same arrow every time it is laid out */
+  function seeded(n) { var x = (Math.abs(Math.floor(n)) % 2147483646) + 1; return function () { x = x * 16807 % 2147483647; return (x - 1) / 2147483646; }; }
+  /* the quadratic from a through m to b, walked in short steps, each pushed a little off the line */
+  function rough(a, m, b, jit, rnd) {
+    var n = Math.max(8, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 18)), out = [], i, t, x, y, dx, dy, l, o, drift = 0;
+    for (i = 0; i <= n; i++) {
+      t = i / n;
+      x = (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * m.x + t * t * b.x;
+      y = (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * m.y + t * t * b.y;
+      dx = 2 * (1 - t) * (m.x - a.x) + 2 * t * (b.x - m.x); dy = 2 * (1 - t) * (m.y - a.y) + 2 * t * (b.y - m.y); l = Math.hypot(dx, dy) || 1;
+      drift = drift * .6 + (rnd() - .5) * 2 * jit;                     // a hand drifts, it does not jump
+      o = i === 0 || i === n ? drift * .3 : drift;
+      out.push((i ? 'L' : 'M') + f(x - dy / l * o) + ' ' + f(y + dx / l * o));
+    }
+    return out.join(' ');
+  }
+  /* one straight stroke, a bit bent */
+  function stroke(p, q, jit, rnd) {
+    var mx = (p.x + q.x) / 2 + (rnd() - .5) * 2 * jit, my = (p.y + q.y) / 2 + (rnd() - .5) * 2 * jit;
+    return 'M' + f(p.x) + ' ' + f(p.y) + ' Q' + f(mx) + ' ' + f(my) + ' ' + f(q.x) + ' ' + f(q.y);
   }
   function f(n) { return String(Math.round(n * 10) / 10); }
 
@@ -707,6 +789,7 @@
     var c = teardown();
     if (!c) return;
     finish(c);
+    deskDone(c);
     if (typeof c.onEnd === 'function') { try { c.onEnd(!!skipped); } catch (e) { /* fine */ } }
     if (SB.UI.story && SB.UI.story.retape) { try { SB.UI.story.retape(); } catch (e) { /* fine */ } }
   }
@@ -715,6 +798,7 @@
     var c = teardown();
     if (!c) return;
     finish(c);
+    deskDone(c);
     setOff(true);
     if (typeof c.onEnd === 'function') { try { c.onEnd(true); } catch (e) { /* fine */ } }
     if (SB.UI.story && SB.UI.story.retape) { try { SB.UI.story.retape(); } catch (e) { /* fine */ } }

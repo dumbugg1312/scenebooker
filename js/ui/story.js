@@ -1133,6 +1133,7 @@
     untape();
     if (tapeEl && tapeEl.parentNode) tapeEl.parentNode.removeChild(tapeEl);
     tapeEl = null; tapeFor = null;
+    coachPlace();
   }
   function scroller(el) {
     var n = el && el.parentNode, cs;
@@ -1185,6 +1186,68 @@
     tapeEl.style.left = Math.round(x - tw / 2) + 'px';
     tapeEl.style.top = Math.round(y - th / 2) + 'px';
     if (tapeEl.style.setProperty) tapeEl.style.setProperty('--tr', rot + 'deg');
+    coachPlace();
+  }
+
+  /* THE COACH (user 2026-12-01: the walkthrough's words were a small strip in the corner; "create a new element that is
+   * over the screen", the way games teach): a walkthrough line is a big card over the screen, set beside the thing it is
+   * about, and the screen goes dark around that thing (a spotlight, the tape still pointing in). A line to read (GOT IT)
+   * holds the screen until GOT IT; a line to do leaves the spotlit thing and everything else pressable. The standing
+   * NEXT reminder stays the small strip in the frame's corner. */
+  var dimEl = null;
+  /* WALKTHROUGH as a ransom note: each letter cut from something different (css/coach.css .wt-ransom) */
+  function ransom(word) {
+    return h('div', { class: 'wt-ransom', aria: { hidden: 'true' } }, String(word).split('').map(function (ch, i) {
+      return h('span', { class: 'wt-l wt-l' + (i % 6), text: ch });
+    }));
+  }
+  SB.UI.ransom = ransom;
+  /* the clock lesson waits for the desk's frame tour, which teaches the clock and then ends the lesson (js/ui/tour.js
+   * deskDone; user 2026-12-01: "just the ui then the phone") */
+  function tourFirst() {
+    var s = SB.UI.game ? SB.UI.game() : null, T = SB.UI.tour;
+    if (!s || !T || !T.seen || (T.off && T.off()) || T.seen('desk')) return false;
+    return safe(function () { var c = SB.Tutorial.current(s); return !!c && c.step === 'TIME'; }, false);
+  }
+  function coachy(m, w) { return !!m && !m.fixed && !!w && w.kind !== 'next'; }
+  function coachPlace() {
+    var d = doc(), c = stripEl && stripEl.id === 'sy-coach' ? stripEl : null, t = c && tapedEl && tapedEl.isConnected !== false ? tapedEl : null,
+        read = !!(c && c.classList.contains('sy-coach--read')), W, H, u, r, cw, ch, gap, pad, x, y, room, hole, tw;
+    if (!d || !d.body) return;
+    /* a card, a cutscene or a tour is over the screen: the coach waits under it, out of sight, and comes back after */
+    if (c) c.classList.toggle('is-waiting', !clear_() || tourFirst());
+    if (c && c.classList.contains('is-waiting')) c = null;
+    if (!c || (!t && !read)) { if (dimEl && dimEl.parentNode) dimEl.parentNode.removeChild(dimEl); dimEl = null; }
+    if (!c) return;
+    W = SB.viewport.w() || 1280; H = SB.viewport.h() || 800; u = (SB.UI.unit && SB.UI.unit()) || 1;
+    /* a part of the night clock (its ruler, its button) lights the whole clock (user 2026-12-01); the tape still points at the part */
+    if (t && t.closest) t = safe(function () { return t.closest('#nightclock'); }, null) || t;
+    r = t ? safe(function () { return t.getBoundingClientRect(); }, null) : null;
+    if (r && !(r.width > 0 || r.height > 0)) r = null;
+    if (r || read) {
+      if (!dimEl || !dimEl.parentNode) { dimEl = h('div', { class: 'sy-dim', aria: { hidden: 'true' } }, [h('span', { class: 'sy-hole' })]); d.body.appendChild(dimEl); }
+      dimEl.classList.toggle('is-holding', read);
+      hole = dimEl.firstChild;
+      if (r) { pad = 8 * u; hole.style.display = ''; hole.style.left = Math.round(r.left - pad) + 'px'; hole.style.top = Math.round(r.top - pad) + 'px'; hole.style.width = Math.round(r.width + pad * 2) + 'px'; hole.style.height = Math.round(r.height + pad * 2) + 'px'; }
+      else { hole.style.display = 'block'; hole.style.left = '50%'; hole.style.top = '50%'; hole.style.width = '0px'; hole.style.height = '0px'; }
+    }
+    cw = c.offsetWidth || 500; ch = c.offsetHeight || 200; gap = 28 * u; pad = 14 * u; tw = TW * u * 1.25;
+    /* the middle of the screen (user 2026-12-01: "what if the walkthrough thing stayed center on screen"); only when that
+       would cover the thing does it slide up or down, clear of it and of the arrow on its corner, still centred across */
+    x = (W - cw) / 2; y = (H - ch) / 2;
+    if (r) {
+      var clr = gap + tw * 0.45, l = r.left - gap, rt = r.right + tw * 0.5 + gap, tp = r.top - clr, bt = r.bottom + clr;
+      if (x < rt && x + cw > l && y < bt && y + ch > tp) {
+        room = { below: H - bt, above: tp };
+        if (room.above >= ch + pad + 34 * u && room.above >= room.below) y = tp - ch;
+        else if (room.below >= ch + pad) y = bt;
+        else if (room.above >= ch + pad + 34 * u) y = tp - ch;
+        else x = r.left + r.width / 2 < W / 2 ? Math.max(rt, W - cw - pad) : Math.min(l - cw, pad);   // no room over or under: the far side
+      }
+    }
+    /* the ransom-note WALKTHROUGH sticks up above the card (css/coach.css .wt-ransom): keep it inside the window */
+    x = Math.max(pad, Math.min(W - cw - pad, x)); y = Math.max(pad + 34 * u, Math.min(H - ch - pad, y));
+    c.style.left = Math.round(x) + 'px'; c.style.top = Math.round(y) + 'px';
   }
 
   /* a card's dim that is peeling off (SB.Finish, .is-leaving) is already gone as far as the tape is concerned */
@@ -1198,7 +1261,7 @@
 
   /* point the tape at what spot() finds (or take it away) */
   function placeTape(cur, r) {
-    stick(cur && clear_() ? spot(cur, r) : null, cur ? cur.step : '', r);
+    stick(cur && clear_() && !tourFirst() ? spot(cur, r) : null, cur ? cur.step : '', r);
   }
   function stick(at, step, r) {
     var d = doc(), key, fresh;
@@ -1299,7 +1362,7 @@
     if (m && m.ok === 'DESKNEW') { mem.dismissed = null; hideStrip(); if (m.once && SB.UI.game()) SB.UI.act(function (st) { SB.Chapters.markSeen(st, m.once); return { ok: true }; }); return; }
     ackClock();
   }
-  function hideStrip() { if (stripEl && stripEl.parentNode) stripEl.parentNode.removeChild(stripEl); stripEl = null; band(false); }
+  function hideStrip() { if (stripEl && stripEl.parentNode) stripEl.parentNode.removeChild(stripEl); stripEl = null; cornerHide(); band(false); coachPlace(); }
 
   function putAway(s, m) {
     mem.dismissed = m.key + '|' + m.list.length;
@@ -1338,6 +1401,16 @@
   function band(on) {
     var d = doc(), b = d && d.body;
     if (!b) return;
+    if (on && stripEl && stripEl.id === 'sy-coach') {
+      coachPlace();
+      if (!cornerEl) {
+        if (bandRO && bandFor) { try { bandRO.unobserve(bandFor); } catch (e) { /* fine */ } }
+        bandFor = null;
+        bandSet(b, false, 0);
+        return;
+      }
+    }
+    var bandEl = stripEl && stripEl.id === 'sy-coach' ? cornerEl : stripEl;
     if (!on || !stripEl) {
       if (bandRO && bandFor) { try { bandRO.unobserve(bandFor); } catch (e) { /* fine */ } }
       bandFor = null;
@@ -1345,14 +1418,14 @@
       return;
     }
     if (typeof ResizeObserver === 'function') {
-      if (bandFor === stripEl) return;                       // already watched: the observer keeps the band right
+      if (bandFor === bandEl) return;                       // already watched: the observer keeps the band right
       if (!bandRO) bandRO = new ResizeObserver(function () { var el = bandFor, bd = doc() && doc().body; if (el && el.isConnected && bd) bandSet(bd, true, bandHeight(el)); });
       if (bandFor) { try { bandRO.unobserve(bandFor); } catch (e) { /* fine */ } }
-      bandFor = stripEl;
-      bandRO.observe(stripEl);                               // reports its size once the next layout is done, before it is painted
+      bandFor = bandEl;
+      bandRO.observe(bandEl);                               // reports its size once the next layout is done, before it is painted
       return;
     }
-    bandSet(b, true, bandHeight(stripEl));
+    bandSet(b, true, bandHeight(bandEl));
   }
   function bandSet(b, on, hgt) {
     if (b.classList.contains('sy-guiding') === !!on && b.getAttribute('data-sy-band') === String(hgt)) return;
@@ -1398,13 +1471,28 @@
     tip = go ? L('stripGoTip') : L('stripPhoneTip');
     if (onDesk) open.setAttribute('data-tip', tip);
     else open.setAttribute('data-no-tip', '');
-    stripEl = h('div', { class: 'sy-strip pz-paper sy-strip--' + w.kind + (onDesk ? ' sy-strip--desk' : ''), role: 'status', data: { sig: sig } }, x ? [open, x] : [open]);
+    stripEl = h('div', { class: 'sy-strip ' + (coachy(m, w) ? '' : 'pz-paper ') + 'sy-strip--' + w.kind + (onDesk ? ' sy-strip--desk' : '') + (coachy(m, w) ? ' sy-coach' + (m.ok ? ' sy-coach--read' : '') : ''), role: 'status', data: { sig: sig } }, x ? [open, x] : [open]);
+    if (coachy(m, w)) { stripEl.id = 'sy-coach'; stripEl.insertBefore(ransom('WALKTHROUGH'), stripEl.firstChild); cornerShow(s); }
     /* the "why?" sits between the line and its put-away; what it unfolds goes on its own row under them */
     wb = m.cur ? whyOn(stripEl, m, m.list[m.list.length - 1], function () { band(true); }) : null;
     if (wb && x) stripEl.insertBefore(wb, x);
     d.body.appendChild(stripEl);
+    if (stripEl.id !== 'sy-coach') cornerHide();
+    else if (cornerEl) d.body.appendChild(cornerEl);              // after the coach: the coach is the first .sy-strip
     band(true);
   }
+  /* while the coach is over the screen, the frame's corner keeps its own small strip: the standing NEXT reminder, read
+   * only (it is part of the screen like the clock and the envelope, and the desk's tour introduces it) */
+  var cornerEl = null;
+  function cornerShow(s) {
+    var n = safe(function () { return reminder(s); }, null), t = n && n.list && n.list[0] ? n.list[0].text : '';
+    cornerHide();
+    if (!t) return;
+    cornerEl = h('div', { class: 'sy-strip pz-paper sy-strip--next sy-corner', role: 'status' }, [
+      h('p', { class: 'sy-strip-open sy-strip-say', aria: { label: L('stripNextGo', { text: t }) }, data: { 'no-tip': '' } }, [
+        h('span', { class: 'sy-strip-from', text: String(n.from || L('nextFrom')).toUpperCase() }), h('span', { class: 'sy-strip-text', text: t })])]);
+  }
+  function cornerHide() { if (cornerEl && cornerEl.parentNode) cornerEl.parentNode.removeChild(cornerEl); cornerEl = null; }
 
   /* stopping the walkthrough lives in Settings and the Esc menu (user 2026-11-24: "this should be in settings / esc
    * button"), not on the strip. canSkip(): the guided show is still being walked through. skipWalk(): stop it; after it

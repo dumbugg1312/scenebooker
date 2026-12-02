@@ -73,25 +73,63 @@ SB.module('Cutscene', function (SB) {
   /* ---------------- lettering ---------------- */
 
   /* Sharpie capitals as an SVG (SB.Skeleton strokes), wrapped to maxChars a line. Returns { svg, w, h }. */
+  /* A band's name inside lettered words is set off (user 2026-12-01: "band names should be bolded or in a different font
+   * or something"): the slot is wrapped in MK0 ... MK1 (marked()), and lettering() draws it in the heavier block marker
+   * with a hand-drawn line under it; a typed caption sets it in the gothic (css .cs-band). */
+  var MK0 = '\u0001', MK1 = '\u0002';
+  function marked(slots) {
+    var o = {}, k;
+    for (k in slots) o[k] = slots[k];
+    NAMES.forEach(function (n) { if (typeof o[n] === 'string' && o[n]) o[n] = MK0 + o[n] + MK1; });
+    return o;
+  }
+  function plain(t) { return String(t == null ? '' : t).split(MK0).join('').split(MK1).join(''); }
+  /* a line cut into runs of plain words and band names; inBand carries a name that wraps onto the next line */
+  function runs(ln, st) {
+    var out = [], cur = '', i, ch;
+    for (i = 0; i < ln.length; i++) {
+      ch = ln.charAt(i);
+      if (ch === MK0 || ch === MK1) { if (cur) out.push({ t: cur, band: st.inBand }); cur = ''; st.inBand = ch === MK0; continue; }
+      cur += ch;
+    }
+    if (cur) out.push({ t: cur, band: st.inBand });
+    return out;
+  }
   function lettering(text, size, maxChars, seed) {
-    var lines = wrap(String(text).toUpperCase(), maxChars), lh = size * 1.5, sk = SB.Skeleton, w = 0, svg = document.createElementNS(NS, 'svg');
+    var lines = wrap(String(text).toUpperCase(), maxChars), lh = size * 1.5, sk = SB.Skeleton, w = 0, svg = document.createElementNS(NS, 'svg'), st = { inBand: false };
     var paths = lines.map(function (ln, i) {
       if (sk && sk.path) {
-        var p = sk.path(ln, size, 'marker', { rng: SB.rng.make('say:' + seed + ':' + i) });
-        w = Math.max(w, p.width);
-        return p;
+        var x = 0, segs = runs(ln, st).map(function (r, j) {
+          var p = sk.path(r.t, size, r.band ? 'block' : 'marker', { rng: SB.rng.make('say:' + seed + ':' + i + ':' + j) }), lead = r.t.length - r.t.replace(/^\s+/, '').length;
+          p.x = x; p.band = r.band; p.lead = lead ? (lead * size * 0.5) : 0; p.trail = /\s$/.test(r.t);
+          x += p.width;
+          return p;
+        });
+        w = Math.max(w, x);
+        return { segs: segs };
       }
-      w = Math.max(w, ln.length * size * 0.66);
-      return { text: ln };
+      w = Math.max(w, plain(ln).length * size * 0.66);
+      return { text: plain(ln) };
     });
     var h = lines.length * lh - (lh - size);
+    function stroke(d, sw, tx, ty) {
+      var path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', d); path.setAttribute('transform', 'translate(' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ')');
+      path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', sw.toFixed(2));
+      path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round');
+      svg.appendChild(path);
+      return path;
+    }
     paths.forEach(function (p, i) {
-      if (p.d) {
-        var path = document.createElementNS(NS, 'path');
-        path.setAttribute('d', p.d); path.setAttribute('transform', 'translate(0 ' + (i * lh) + ')');
-        path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', p.strokeWidth.toFixed(2));
-        path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round');
-        svg.appendChild(path);
+      if (p.segs) {
+        p.segs.forEach(function (sg) {
+          if (sg.d) stroke(sg.d, sg.strokeWidth, sg.x, i * lh).setAttribute('class', sg.band ? 'cs-l-band' : 'cs-l');
+          /* the band's name: underlined by hand, a little wavy, from its first letter to its last */
+          if (sg.band) {
+            var x0 = sg.lead, x1 = sg.width - (sg.trail ? size * 0.5 : 0), y = size + size * 0.22, mid = (x0 + x1) / 2;
+            if (x1 - x0 > size * 0.6) stroke('M' + x0.toFixed(1) + ' ' + y.toFixed(1) + ' Q' + mid.toFixed(1) + ' ' + (y + size * 0.12).toFixed(1) + ' ' + x1.toFixed(1) + ' ' + (y - size * 0.04).toFixed(1), size * 0.11, sg.x, i * lh).setAttribute('class', 'cs-l-under');
+          }
+        });
       } else {
         var t = document.createElementNS(NS, 'text');
         t.setAttribute('x', 0); t.setAttribute('y', i * lh + size); t.setAttribute('class', 'cs-letter-fallback'); t.textContent = p.text;
@@ -123,9 +161,9 @@ SB.module('Cutscene', function (SB) {
 
   /* One speech line: a tag with the speaker's name in typewriter and the words lettered in a balloon. */
   function speech(line, slots, art, seed, side, small) {
-    var who = line.who || '', say = fill(line.say, slots), name = whoName(who, slots, art);
+    var who = line.who || '', say = fill(line.say, marked(slots)), name = whoName(who, slots, art);
     var box = el('div', 'cs-say cs-say-' + (who === 'crowd' ? 'crowd' : who === 'you' ? 'you' : 'them'));
-    var sr = el('span', 'cs-sr', box, (name ? name + ': ' : '') + say);
+    var sr = el('span', 'cs-sr', box, (name ? name + ': ' : '') + plain(say));
     void sr;
     if (name) el('span', 'cs-who', box, name);
     /* the words are what tells the player what to do (user 2026-11-23: "small and in awkward places"): lettered big */
@@ -169,13 +207,18 @@ SB.module('Cutscene', function (SB) {
     return o;
   }
   function capFill(tpl, slots) {
-    var t = fill(tpl, captionSlots(slots));
-    return t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+    var t = fill(tpl, marked(captionSlots(slots))), k = t && t.charAt(0) === MK0 ? 1 : 0;
+    return t ? t.slice(0, k) + t.charAt(k).toUpperCase() + t.slice(k + 1) : t;
+  }
+  /* caption words with the band names in their own span (css .cs-band) */
+  function capSpans(p, text) {
+    var st = { inBand: false };
+    runs(String(text), st).forEach(function (r) { el('span', r.band ? 'cs-band' : null, p, r.t); });
   }
 
   function caption(text, cls) {
-    var p = el('p', 'cs-cap pz-paper' + (cls ? ' ' + cls : '')), m = showMap(text), here = [], first;
-    if (!m) { el('span', null, p, text); return p; }
+    var p = el('p', 'cs-cap pz-paper' + (cls ? ' ' + cls : '')), m = showMap(plain(text)), here = [], first;
+    if (!m) { var sp = el('span', null, p); capSpans(sp, text); return p; }
     /* the show map ("Where you are: the date > ROOM > bands > ..."): the steps as a strip of stamps, the step you're
        on (the one written in capitals) under the highlighter, the ones behind you faded (user 2026-11-22: "the
        critical information is not the star", "highlight this better than just capitalizing") */
@@ -337,7 +380,7 @@ SB.module('Cutscene', function (SB) {
 
     function announce(f) {
       var bits = [];
-      if (f.caption) bits.push(capFill(f.caption, slots));
+      if (f.caption) bits.push(plain(capFill(f.caption, slots)));
       (f.lines || []).forEach(function (ln) { var n = whoName(ln.who, slots, {}); bits.push((n ? n + ': ' : '') + fill(ln.say, slots)); });
       live.textContent = bits.join(' ');
     }

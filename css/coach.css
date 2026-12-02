@@ -1,0 +1,154 @@
+/* Scene Booker — css/coach.css: the walkthrough's look (user 2026-12-01: "an overlay that shows you every ui element",
+   "it should look different than anything else on the page to signify that it is a walkthrough thing", and "this
+   walkthrough doesnt look very punk rock").
+   Everything that belongs to the walkthrough is a BLACK XEROX (the fluorescent pink of the first try "hurts my eyes",
+   user 2026-12-01): a page copied too dark, toner specks in it, cut out with pinking shears, printed a hair off so a bone ghost sits behind it, and WALKTHROUGH across its top as a ransom note (.wt-ransom:
+   each letter cut from something different, js/ui/story.js ransom()). The words are bone on black. The screen goes dark
+   round the thing it is about and that thing is ringed in a bone dashed line on black. Nothing else in the game is a
+   black card or ransom-lettered (the desk is torn bone paper and masking tape; the highlighter yellow means
+   "needs you", and here it is only on the button to press).
+   Two hosts:
+   - the coach, #sy-coach (js/ui/story.js coachPlace): the walkthrough's line, beside the thing it is about. A line to read
+     (.sy-coach--read, GOT IT) holds the screen until it is pressed; a line to do lets every press through.
+   - the tours, .tr-card (js/ui/tour.js beside()): every part of the screen, one card each.
+   #sy-coach is an id so it beats every corner-strip rule (css/story.css, finish.css, frame.css, the phone floor). The
+   frame's own corner strip (.sy-strip, the NEXT reminder) keeps its own size and look. */
+
+:root {
+  --wt: #1d1c1a; --wt-text: var(--pp-bond); --wt-ink: var(--toner);
+  /* the copier's grit: pale toner specks, a lighter corner where the lid let light in, over the black */
+  --wt-grit: radial-gradient(circle at 1px 1px, rgb(243 240 230 / .07) 1px, transparent 1.6px) 0 0 / 5px 5px,
+             radial-gradient(circle at 3px 2px, rgb(243 240 230 / .05) .8px, transparent 1.4px) 0 0 / 11px 9px,
+             radial-gradient(90% 70% at 0% 0%, rgb(243 240 230 / .09), transparent 70%);
+  /* pinking shears along every edge */
+  --wt-cut: polygon(0 1.2%, 2% 0, 4% 1.2%, 6% 0, 8% 1.2%, 10% 0, 12% 1.2%, 14% 0, 16% 1.2%, 18% 0, 20% 1.2%, 22% 0, 24% 1.2%, 26% 0, 28% 1.2%, 30% 0, 32% 1.2%, 34% 0, 36% 1.2%, 38% 0, 40% 1.2%, 42% 0, 44% 1.2%, 46% 0, 48% 1.2%, 50% 0, 52% 1.2%, 54% 0, 56% 1.2%, 58% 0, 60% 1.2%, 62% 0, 64% 1.2%, 66% 0, 68% 1.2%, 70% 0, 72% 1.2%, 74% 0, 76% 1.2%, 78% 0, 80% 1.2%, 82% 0, 84% 1.2%, 86% 0, 88% 1.2%, 90% 0, 92% 1.2%, 94% 0, 96% 1.2%, 98% 0, 100% 1.2%,
+           99% 25%, 100% 50%, 99% 75%,
+           100% 98.8%, 98% 100%, 96% 98.8%, 94% 100%, 92% 98.8%, 90% 100%, 88% 98.8%, 86% 100%, 84% 98.8%, 82% 100%, 80% 98.8%, 78% 100%, 76% 98.8%, 74% 100%, 72% 98.8%, 70% 100%, 68% 98.8%, 66% 100%, 64% 98.8%, 62% 100%, 60% 98.8%, 58% 100%, 56% 98.8%, 54% 100%, 52% 98.8%, 50% 100%, 48% 98.8%, 46% 100%, 44% 98.8%, 42% 100%, 40% 98.8%, 38% 100%, 36% 98.8%, 34% 100%, 32% 98.8%, 30% 100%, 28% 98.8%, 26% 100%, 24% 98.8%, 22% 100%, 20% 98.8%, 18% 100%, 16% 98.8%, 14% 100%, 12% 98.8%, 10% 100%, 8% 98.8%, 6% 100%, 4% 98.8%, 2% 100%, 0 98.8%,
+           1% 75%, 0 50%, 1% 25%);
+}
+
+/* ---------- the dark, and the bone-and-black ring round the thing ---------- */
+.sy-dim { position: fixed; inset: 0; z-index: 8400; pointer-events: none; overflow: hidden; }
+.sy-dim.is-holding { pointer-events: auto; }
+.sy-hole { position: absolute; display: block; border-radius: 0;
+  box-shadow: 0 0 0 calc(var(--u) * 5) var(--wt-ink), 0 0 0 200vmax rgb(20 20 19 / .7);
+  outline: calc(var(--u) * 6) dashed var(--wt-text); outline-offset: calc(var(--u) * 5);
+  animation: wt-ring 1s steps(2, end) infinite; }
+.sy-dim.is-holding .sy-hole[style*="width: 0px"] { outline: 0; box-shadow: 0 0 0 200vmax rgb(20 20 19 / .7); animation: none; }
+@keyframes wt-ring { 0%, 100% { outline-offset: calc(var(--u) * 5); } 50% { outline-offset: calc(var(--u) * 11); } }
+/* the pointing arrow (.sy-tape) points in over the dark (it only shows when nothing is laid over the screen: js/ui/story.js clear_) */
+.sy-tape { z-index: 8450; }
+/* a tour holds the walkthrough's line back (the corner strip stays: the desk's tour introduces it) */
+body.tr-on #sy-coach, body.tr-on .sy-dim { display: none; }
+/* something else is over the screen (a card, a cutscene): the coach waits out of sight (js/ui/story.js coachPlace) */
+#sy-coach.is-waiting { display: none; }
+
+/* ---------- the ransom note: WALKTHROUGH, each letter cut from something else ---------- */
+.wt-ransom { position: relative; z-index: 3; display: flex; flex-wrap: nowrap; align-items: flex-end; gap: calc(var(--u) * 2);
+  margin: calc(var(--u) * -26) 0 0 calc(var(--u) * 14); pointer-events: none; }
+.wt-l { display: inline-block; padding: calc(var(--u) * 3) calc(var(--u) * 5) calc(var(--u) * 2); line-height: 1; text-transform: uppercase;
+  box-shadow: calc(var(--u) * 2) calc(var(--u) * 3) 0 rgb(20 20 19 / .85); font-size: max(calc(var(--u) * 30), 17px); }
+.wt-l0 { background: var(--wt-ink); color: var(--pp-white); font-family: var(--f-gothic); transform: rotate(-6deg); }
+.wt-l1 { background: var(--pp-white); color: var(--wt-ink); font-family: var(--f-type); font-weight: 700; transform: rotate(4deg) translateY(calc(var(--u) * 3)); }
+.wt-l2 { background: var(--hl-solid); color: var(--wt-ink); font-family: var(--f-gothic); transform: rotate(-2deg) translateY(calc(var(--u) * -2)); font-size: max(calc(var(--u) * 36), 20px); }
+.wt-l3 { background: var(--pp-news); color: var(--wt-ink); font-family: var(--f-mono); font-weight: 700; transform: rotate(7deg); }
+.wt-l4 { background: var(--pp-salmon); color: var(--wt-ink); font-family: var(--f-type); transform: rotate(-4deg) translateY(calc(var(--u) * 4)); font-size: max(calc(var(--u) * 26), 15px); }
+.wt-l5 { background: var(--pp-white); color: var(--late); font-family: var(--f-gothic); transform: rotate(3deg) translateY(calc(var(--u) * -3)); }
+
+/* ---------- no tape on the walkthrough (user 2026-12-01: "skip the tape") ---------- */
+#sy-coach.sy-strip::before, .tr-card .tr-tape { content: none; display: none; }
+
+/* ---------- the coach ---------- */
+#sy-coach.sy-strip { position: fixed; z-index: 8460; right: auto; bottom: auto; left: 0; top: 0; isolation: isolate;
+  width: min(calc(var(--u) * 600), calc(100vw - 32px)); max-width: none; box-sizing: border-box; overflow: visible;
+  flex-direction: column; align-items: stretch; transform: rotate(-1.2deg); animation: mv-slap 250ms steps(1, end) backwards;
+  font: 400 max(calc(var(--u) * 30 * var(--scale, 1)), 17px)/1.32 var(--f-type); color: var(--wt-text);
+  background: none; border: 0; border-radius: 0; box-shadow: none; clip-path: none;
+  filter: drop-shadow(calc(var(--u) * 7) calc(var(--u) * 7) 0 var(--wt-text)); }
+/* the black copy itself, cut with pinking shears, under everything on the card */
+#sy-coach.sy-strip::after { content: ""; position: absolute; inset: 0; z-index: -1; display: block; width: auto; height: auto; transform: none;
+  background: var(--wt-grit), var(--wt); clip-path: var(--wt-cut); }
+#sy-coach .sy-strip-open { flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 12); max-height: none; overflow: visible; background: none; color: inherit;
+  padding: calc(var(--u) * 16) calc(var(--u) * 28) calc(var(--u) * 20) calc(var(--u) * 28); }
+/* who says it: a bone label, lettered in black */
+#sy-coach .sy-strip-from { float: none; margin: 0; padding: calc(var(--u) * 6) calc(var(--u) * 14) calc(var(--u) * 5); background: var(--wt-text); color: var(--wt-ink);
+  clip-path: polygon(0 8%, 100% 0, 98% 100%, 2% 92%); transform: rotate(-2deg);
+  font: 400 max(calc(var(--u) * 22), 14px)/1 var(--f-gothic); letter-spacing: .14em; }
+#sy-coach .sy-strip-from::after { content: " SAYS"; }
+#sy-coach .sy-strip-text { font-size: inherit; text-decoration: none; }
+/* GOT IT: a yellow sticker, the one thing to press */
+#sy-coach .sy-strip-ok { width: auto; min-width: 0; margin: 0 calc(var(--u) * 26) calc(var(--u) * 26); padding: calc(var(--u) * 16) calc(var(--u) * 20);
+  font: 400 max(calc(var(--u) * 38), 20px)/1 var(--f-gothic); letter-spacing: .14em; color: var(--wt-ink);
+  background: var(--hl-solid); border: 0; transform: rotate(1.4deg);
+  box-shadow: calc(var(--u) * 5) calc(var(--u) * 5) 0 var(--wt-text); }
+#sy-coach .sy-strip-ok:hover, #sy-coach .sy-strip-ok:focus-visible { background: var(--wt-text); color: var(--wt-ink); box-shadow: calc(var(--u) * 5) calc(var(--u) * 5) 0 var(--hl-solid); }
+/* put-away cross: on the black, top right */
+#sy-coach .sy-strip-x { position: absolute; z-index: 5; top: calc(var(--u) * 20); right: calc(var(--u) * 12); width: max(calc(var(--u) * 40), 30px); height: max(calc(var(--u) * 40), 30px);
+  border: 0; color: var(--wt-text); background-color: transparent;
+  background-size: calc(var(--u) * 22) calc(var(--u) * 22), calc(var(--u) * 22) calc(var(--u) * 22); }
+#sy-coach .sy-strip-x:hover, #sy-coach .sy-strip-x:focus-visible { color: var(--wt-ink); background-color: var(--wt-text); }
+#sy-coach .sy-strip-open:not(.sy-strip-say):hover { background: rgb(243 240 230 / .08); color: inherit; }
+#sy-coach .sy-strip-open:not(.sy-strip-say):hover .sy-strip-from { background: var(--hl-solid); color: var(--wt-ink); }
+#sy-coach .sy-why { color: var(--wt-text); }
+#sy-coach .sy-why { position: absolute; z-index: 5; top: calc(var(--u) * 26); right: calc(var(--u) * 58); margin: 0;
+  font-size: max(calc(var(--u) * 18), 13px); }
+#sy-coach .sy-why-box { padding: calc(var(--u) * 4) calc(var(--u) * 28) calc(var(--u) * 20); font-size: .72em; border-top: calc(var(--u) * 3) dashed var(--wt-text); }
+
+/* ---------- the tours, the same black xerox ---------- */
+.tr-hole { border-radius: 0; outline: calc(var(--u) * 6) dashed var(--wt-text); outline-offset: calc(var(--u) * 5);
+  box-shadow: 0 0 0 calc(var(--u) * 5) var(--wt-ink), 0 0 0 200vmax rgb(20 20 19 / .7); }
+.tr-hole::after { display: none; }
+.tr-arrow .tr-ink { stroke-width: calc(var(--u) * 13); }
+.tr-arrow .tr-hl { stroke: var(--wt-text); stroke-width: calc(var(--u) * 7); }
+/* the second, looser pass of the marker (js/ui/tour.js arrow) */
+.tr-arrow .tr-hl2 { stroke-width: calc(var(--u) * 3.5); opacity: .75; }
+.tr-arrow path { stroke-linecap: square; }
+.tr-card { color: var(--wt-text); filter: drop-shadow(calc(var(--u) * 7) calc(var(--u) * 7) 0 var(--wt-text)); padding: 0; border: 0; background: none; box-shadow: none; overflow: visible; }
+.tr-card, .tr-card[data-side] { transform: rotate(-1deg); }
+.tr-card::before { content: ""; z-index: -1; background: var(--wt-grit), var(--wt); clip-path: var(--wt-cut); }
+.tr-card.is-in { animation: mv-slap 250ms steps(1, end) backwards; }
+.tr-card .wt-ransom { margin: calc(var(--u) * -24) 0 0 calc(var(--u) * 40); }
+/* the tour’s name on a bone label, the count rubber-stamped */
+.tr-top { margin: calc(var(--u) * 8) calc(var(--u) * 26) 0; padding: 0; background: none; align-items: center; }
+.tr-kick { padding: calc(var(--u) * 5) calc(var(--u) * 12) calc(var(--u) * 4); background: var(--wt-text); color: var(--wt-ink);
+  font-family: var(--f-gothic); letter-spacing: .14em; clip-path: polygon(0 8%, 100% 0, 98% 100%, 2% 92%); transform: rotate(-2deg); }
+.tr-stamp { color: var(--wt-text); border-color: var(--wt-text); border-width: calc(var(--u) * 3); transform: rotate(6deg); opacity: 1; }
+.tr-text { padding: calc(var(--u) * 12) calc(var(--u) * 26) 0; }
+.tr-btns { padding: 0 calc(var(--u) * 26); }
+.tr-foot { padding: 0 calc(var(--u) * 26) calc(var(--u) * 20); }
+.tr-btn { background: var(--wt-text); color: var(--wt-ink); border-color: var(--wt-text); box-shadow: none; }
+.tr-next { background: var(--hl-solid); border-color: var(--hl-solid); }
+.tr-next:hover:not([disabled]) { background: var(--wt-text); }
+.tr-skip, .tr-nomore { background: none; color: var(--wt-text); }
+/* SKIP sits on the row with BACK and NEXT, a plain word at its end (user 2026-12-01: "should not be its own line") */
+.tr-btns { align-items: center; }
+.tr-card .tr-btns .tr-skip.tr-skip { flex: none; min-height: 0; margin: 0; padding: calc(var(--u) * 4) calc(var(--u) * 2); border: 0; box-shadow: none; text-decoration: underline; font-size: max(calc(var(--u) * 21), 14px); }
+.tr-k { background: var(--wt-text); color: var(--wt-ink); }
+.tr-why .tr-k { background: var(--hl-solid); color: var(--wt-ink); }
+.tr-keys { color: var(--wt-text); opacity: .7; }
+
+/* beside the part, big (js/ui/tour.js beside()) */
+.tr-card[data-side="beside"] { left: 0; bottom: auto; width: min(calc(var(--u) * 580), calc(100vw - 20px)); max-height: none;
+  font-size: max(calc(var(--u) * 25 * var(--scale, 1)), 16px); line-height: 1.32; }
+.tr-card[data-side="beside"] .tr-kick { font-size: max(calc(var(--u) * 18), 12px); }
+.tr-card[data-side="beside"] .tr-stamp { font-size: max(calc(var(--u) * 18), 13px); padding: calc(var(--u) * 2) calc(var(--u) * 9); }
+.tr-card[data-side="beside"] .tr-title { font-size: max(calc(var(--u) * 46), 24px); margin-bottom: calc(var(--u) * 10); }
+.tr-card[data-side="beside"] .tr-body { margin-bottom: calc(var(--u) * 12); }
+.tr-card[data-side="beside"] .tr-line { margin-bottom: calc(var(--u) * 10); }
+.tr-card[data-side="beside"] .tr-k { font-size: max(calc(var(--u) * 16), 11px); padding: 0 calc(var(--u) * 6); }
+.tr-card[data-side="beside"] .tr-btns { margin-top: calc(var(--u) * 16); gap: calc(var(--u) * 14); }
+.tr-card[data-side="beside"] .tr-btn { min-height: max(calc(var(--u) * 54), 38px); padding: calc(var(--u) * 6) calc(var(--u) * 24);
+  font-size: max(calc(var(--u) * 26), 16px); border-width: calc(var(--u) * 3); }
+.tr-card[data-side="beside"] .tr-next { flex: 1 1 auto; }
+.tr-card[data-side="beside"] .tr-foot { margin-top: calc(var(--u) * 14); }
+.tr-card[data-side="beside"] .tr-skip, .tr-card[data-side="beside"] .tr-nomore { font-size: max(calc(var(--u) * 17), 13px); }
+.tr-card[data-side="beside"] .tr-keys { font-size: max(calc(var(--u) * 14), 11px); }
+
+:root[data-motion="reduce"] :is(.sy-hole, #sy-coach, .tr-card.is-in) { animation: none; }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion="full"]) :is(.sy-hole, #sy-coach, .tr-card.is-in) { animation: none; } }
+
+/* ---------- a band's name, anywhere on screen (js/ui/words.js markBands; user 2026-12-01: "band names should be bolded
+   or in a different font or something", "yes, everywhere"): the gothic, a notch bigger, underlined. The cutscene draws
+   its own (js/ui/cutscene.js: heavier marker and a hand-drawn line; captions .cs-band). ---------- */
+.sb-band { font-family: var(--f-gothic); font-weight: 400; font-style: normal; font-size: 1.08em; letter-spacing: .03em; line-height: 1;
+  text-decoration: underline; text-decoration-thickness: .08em; text-underline-offset: .16em; }

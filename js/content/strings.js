@@ -614,7 +614,7 @@ SB.Content.strings = {
     likely: { term: 'likely', short: 'How good the chance is that they say yes.',
               long: 'Likely means they probably will and a long shot means they probably will not. It goes up with trust, a fair offer and a bill that fits them.', example: '' },
     stress: { term: 'stress', short: 'How worn down you are.',
-              long: 'A packed week pushes it up and a quiet night pulls it down. Too much and you start dropping things, and at the top you burn out and lose days.', example: '' },
+              long: 'A packed week pushes it up and a quiet night pulls it down. Too much and you make mistakes, like the wrong date on a flyer or the wrong load-in time, and at the top you burn out and lose days.', example: '' },
     kids: { term: 'kids', short: 'People under 18, who are only in the room because the show is all ages.',
             long: 'They come early, they are loud, and they have to be home or picked up by a certain time. A bar show locks them out.', example: '' },
     middle: { term: 'the middle', short: 'People about 18 to 35, the biggest part of most crowds.',

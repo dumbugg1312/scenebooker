@@ -397,7 +397,7 @@ SB.Content.story = {
         { who: "band2", say: "{outgoing} is the reason we stop here every tour." } ] },
       { art: "CROWD_FRONT", caption: "Nobody cared about the rain by the time {band3} went on.", lines: [
         { who: "band3", say: "This is the last song {outgoing} ever has to work the door for." } ] },
-      { art: "KITCHEN_FLOOR", caption: "Your kitchen floor. The money's damp, so it dries in stacks: the room, {sound}, the bands.", lines: [
+      { art: "KITCHEN_FLOOR", caption: "Your kitchen floor. The money's damp, so it dries in stacks: the room, sound ({sound}), the bands.", lines: [
         { who: "outgoing", say: "I took a door job at a bar in {bigCity}. It pays every week, which this never did." } ] },
       { art: "HANDS_TIN", caption: "The cash tin, with a dent in the lid.", lines: [
         { who: "outgoing", say: "It's yours if you want it." },
@@ -407,7 +407,7 @@ SB.Content.story = {
     ] },
 
     DOOR: { kind: "SCENE", title: "It's yours if you want it", frames: [
-      { art: "DOOR_TABLE", caption: "{room}, a Saturday, {outgoing}'s last show in {town}. You're on the door so {outgoing} can watch it.", lines: [
+      { art: "DOOR_TABLE", caption: "{room}, a Saturday, {outgoing}'s last show in {town}. You're on the door so {outgoing} can watch.", lines: [
         { who: "outgoing", say: "Stamp a hand, click the clicker, and don't turn anybody away for money." } ] },
       { art: "STAGE_BAND", caption: "{band1} played too fast.", lines: [
         { who: "band1", say: "{outgoing} booked every show we've ever played. All three of them." } ] },
@@ -415,7 +415,7 @@ SB.Content.story = {
         { who: "band2", say: "Are you booking here now? We'll be writing you, then." } ] },
       { art: "CROWD_FRONT", caption: "{band3} went last, and the clicker passed what the carport holds.", lines: [
         { who: "band3", say: "{outgoing}, get up here." } ] },
-      { art: "KITCHEN_FLOOR", caption: "Your kitchen floor. The door, split in stacks: the room, {sound}, the bands.", lines: [
+      { art: "KITCHEN_FLOOR", caption: "Your kitchen floor. The door, split in stacks: the room, sound ({sound}), the bands.", lines: [
         { who: "outgoing", say: "My sister had a baby in {bigCity}. I'm going to be the free babysitter." } ] },
       { art: "HANDS_TIN", caption: "The cash tin, with a dent in the lid.", lines: [
         { who: "outgoing", say: "So, it's yours if you want it." },
@@ -435,7 +435,7 @@ SB.Content.story = {
       { art: "CROWD_FRONT", caption: "{band3} went last.", lines: [
         { who: "band3", say: "Everybody say bye to {outgoing}." },
         { who: "crowd", say: "BYE, {outgoing:upper}!" } ] },
-      { art: "KITCHEN_FLOOR", caption: "Your kitchen floor. The door, split in stacks: the room, {sound}, the bands.", lines: [
+      { art: "KITCHEN_FLOOR", caption: "Your kitchen floor. The door, split in stacks: the room, sound ({sound}), the bands.", lines: [
         { who: "outgoing", say: "I got into grad school in {bigCity}, so I'm going to be broke on purpose now." } ] },
       { art: "HANDS_TIN", caption: "The cash tin, with a dent in the lid.", lines: [
         { who: "outgoing", say: "It's yours if you want it. Sleep on it." },
@@ -452,7 +452,7 @@ SB.Content.story = {
         { who: "band2", say: "{outgoing} let us sleep on that mattress twice. Now it's moving to {bigCity}." } ] },
       { art: "CROWD_FRONT", caption: "{band3} played last, and long.", lines: [
         { who: "band3", say: "{host} says one more, so we're playing three more." } ] },
-      { art: "KITCHEN_FLOOR", caption: "Your kitchen floor at 1 a.m. The door in stacks: the room, {sound}, the bands.", lines: [
+      { art: "KITCHEN_FLOOR", caption: "Your kitchen floor at 1 a.m. The door in stacks: the room, sound ({sound}), the bands.", lines: [
         { who: "outgoing", say: "My lease was up and I didn't sign the new one. That's really the whole reason." } ] },
       { art: "HANDS_TIN", caption: "The cash tin, with a dent in the lid.", lines: [
         { who: "outgoing", say: "I'm not driving this to {bigCity}. It's yours if you want it." },
@@ -464,7 +464,7 @@ SB.Content.story = {
     COPS: { kind: "SCENE", title: "It's yours if you want it", frames: [
       { art: "CARPORT_NIGHT", caption: "{room}, a Saturday. {outgoing}'s last show in {town}, and the neighbors know it.", lines: [] },
       { art: "STAGE_BAND", caption: "{band1} opened. The singer's mom wore earplugs.", lines: [
-        { who: "band1", say: "This one's for {outgoing}, and for our mom, who drove us." } ] },
+        { who: "band1", say: "This one's for {outgoing}, and for our mom, who drove." } ] },
       { art: "STAGE_BAND", caption: "{band2} drove in from {band2Home}.", lines: [
         { who: "band2", say: "We'd drive a lot farther for {outgoing}. Who's booking here now?" } ] },
       { art: "POLICE_LIGHTS", caption: "Two songs into {band3}, a cop car pulled up.", lines: [
@@ -472,7 +472,7 @@ SB.Content.story = {
       { art: "CROWD_FRONT", caption: "{band3} finished quiet, the whole carport singing along.", lines: [
         { who: "band3", say: "That's the quietest we've ever played. Bye, {outgoing}." },
         { who: "crowd", say: "Shhh!" } ] },
-      { art: "KITCHEN_FLOOR", caption: "Your kitchen floor. The door, split in stacks: the room, {sound}, the bands.", lines: [
+      { art: "KITCHEN_FLOOR", caption: "Your kitchen floor. The door, split in stacks: the room, sound ({sound}), the bands.", lines: [
         { who: "outgoing", say: "My partner got a job in {bigCity} and I said I'd go. I'm going to miss this." } ] },
       { art: "HANDS_TIN", caption: "The cash tin, with a dent in the lid.", lines: [
         { who: "outgoing", say: "It's yours if you want it." },
@@ -491,7 +491,7 @@ SB.Content.story = {
         { who: "outgoing", say: "I know one song. I'm going to play it badly, and then I'm moving to {bigCity}." } ] },
       { art: "CROWD_FRONT", caption: "{band3} went last.", lines: [
         { who: "band3", say: "How are we supposed to follow that? This one's for {outgoing}." } ] },
-      { art: "KITCHEN_FLOOR", caption: "Your kitchen floor. The door, split in stacks: the room, {sound}, the bands.", lines: [
+      { art: "KITCHEN_FLOOR", caption: "Your kitchen floor. The door, split in stacks: the room, sound ({sound}), the bands.", lines: [
         { who: "outgoing", say: "I wasn't going to take the job up there, and then I did." } ] },
       { art: "HANDS_TIN", caption: "The cash tin, with a dent in the lid.", lines: [
         { who: "outgoing", say: "It's yours if you want it." },
@@ -508,7 +508,7 @@ SB.Content.story = {
         { who: "band2", say: "Whoever's booking here next, we're back through in the spring." } ] },
       { art: "CROWD_FRONT", caption: "{band3} went last, and the whole place sang the words back.", lines: [
         { who: "band3", say: "{outgoing}, get up here for this last one." } ] },
-      { art: "KITCHEN_FLOOR", caption: "Last night you split the door on {outgoing}'s kitchen floor: the room, {sound}, the bands.", lines: [
+      { art: "KITCHEN_FLOOR", caption: "Last night you split the door on {outgoing}'s kitchen floor: the room, sound ({sound}), the bands.", lines: [
         { who: "outgoing", say: "I start in {bigCity} tomorrow. It's a real job with dental, so don't make fun of me." } ] },
       { art: "HANDS_TIN", caption: "The cash tin, with a dent in the lid.", lines: [
         { who: "outgoing", say: "Here. It's yours if you want it." },
@@ -542,7 +542,7 @@ SB.Content.story = {
          flyer desk); how to play, the day job and your band are asked in GOING_AWAY_setup, below. Somebody who has
          booked before is asked all of it here: GOING_AWAY_name and the setup's asks go in before the last frame
          (SB.UI.story.openingAsk). */
-      { art: "KITCHEN_FLOOR", caption: "Your kitchen floor. The door money in stacks: the room, {sound}, the bands.", lines: [
+      { art: "KITCHEN_FLOOR", caption: "Your kitchen floor. The door money in stacks: the room, sound ({sound}), the bands.", lines: [
         { who: "outgoing", say: "Fair warning, this doesn't pay rent. I did it for six years anyway." } ] },
       { art: "HANDS_TIN", caption: "The cash tin. A dent in the lid, a stamp pad, a clicker, a pen.", lines: [
         { who: "outgoing", say: "It's yours if you want it." },
@@ -597,7 +597,7 @@ SB.Content.story = {
       { art: "CARPORT_EMPTY", caption: "11:40. Everybody's gone. {host} is hosing down the concrete.", lines: [
         { who: "host", say: "Same time next month?" } ] },
       { art: "HANDS_TIN", caption: "You count it a second time. It comes out the same.", lines: [] },
-      { art: "KITCHEN_FLOOR", caption: "The money on your kitchen floor in stacks: the room, {sound}, the band, the locals, you.", lines: [] },
+      { art: "KITCHEN_FLOOR", caption: "The money on your kitchen floor in stacks: the room, sound ({sound}), the band, the locals, you.", lines: [] },
       { art: "PHONE_SCREEN", caption: "12:15.", lines: [
         { who: "outgoing", say: "well?" },
         { who: "you", say: "[?none: Nobody came. | {paid} paid.] [?short: I couldn't pay everybody all of it tonight, and I owe a couple of people. | ?none: I still paid what I owed. | Everybody got paid.]" },

@@ -80,7 +80,7 @@
   var BOOKING = '.cu--clipboard,.cu--phone,.sy-dana';
 
   var SKIP = 'script,style,svg,canvas,button,a,input,textarea,select,option,label,[role="button"],[role="tab"],[role="menuitem"],' +
-             '[contenteditable="true"],[data-term],[data-no-terms],.wd-note,.sb-tip,.cs-root,[aria-hidden="true"]';
+             '[contenteditable="true"],[data-term],[data-no-terms],.wd-note,.sb-tip,.cs-root,[aria-hidden="true"],.sb-band';
   var RE = null, BY = {}, note = null, noteFor = null, busy = false, queued = false, autoShown = {};
 
   function doc() { return typeof document !== 'undefined' ? document : null; }
@@ -207,12 +207,73 @@
     return out;
   }
 
+  /* ---------------- band names ----------------
+   * A band's name in any words on screen is set off (user 2026-12-01: "band names should be bolded or in a different font or
+   * something", then "yes, everywhere"): wrapped in .sb-band (css/coach.css: the gothic, underlined). The names are the
+   * bands of this game (state.bands), matched whole and in their own case. A one-word name in small letters ("roaches")
+   * reads as an everyday word, so it only counts in quotes, the way the walkthrough writes it. Buttons and rows count
+   * (the phone's messages are buttons); fields, art and the cutscene (it letters its own names) do not. */
+  var BAND_SKIP = 'script,style,svg,canvas,input,textarea,select,option,[contenteditable="true"],[data-no-band],.sb-band,.cs-root,.wd-note';
+  var bandRE = null, bandSig = '', bandSet = {};
+  function bandRoots() {
+    var d = doc(), out = roots(), extra;
+    if (!d) return out;
+    extra = d.querySelectorAll('#desk, #sy-coach, .sy-strip, .tr-card, .sb-toasts, #nightclock');
+    Array.prototype.forEach.call(extra, function (e) { if (out.indexOf(e) < 0 && !out.some(function (r) { return r.contains(e); })) out.push(e); });
+    return out;
+  }
+  function bandBuild() {
+    var s = game(), list = [], sig, k, n;
+    if (!s || !s.bands) { bandRE = null; bandSig = ''; return; }
+    for (k in s.bands) { n = s.bands[k] && s.bands[k].name; if (typeof n === 'string' && n.length > 2) list.push(n); }
+    sig = list.length + ':' + list.join('|').length;
+    if (sig === bandSig) return;
+    bandSig = sig; bandSet = {};
+    list.forEach(function (x) { bandSet[x] = 1; });
+    list.sort(function (a, b) { return b.length - a.length; });
+    bandRE = list.length ? new RegExp('(^|[^A-Za-z0-9-])(' + list.map(function (a) { return a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')(?![A-Za-z0-9-])', 'g') : null;
+  }
+  var QUOTES = '\u201c\u201d"\'\u2018\u2019';
+  function bandFits(name, text, idx) {
+    if (/\s/.test(name) || name !== name.toLowerCase()) return true;
+    return QUOTES.indexOf(text.charAt(idx - 1)) >= 0 && QUOTES.indexOf(text.charAt(idx + name.length)) >= 0;
+  }
+  function markBands(root) {
+    var d = doc(), walker, n, nodes = [], i, m, t, idx, name, span, after;
+    if (!bandRE || !root || !d) return;
+    walker = d.createTreeWalker(root, 4, { acceptNode: function (x) {
+      var p = x.parentElement;
+      if (!x.nodeValue || x.nodeValue.length < 3 || !p || p.closest(BAND_SKIP)) return 2;
+      return 1;
+    } });
+    while ((n = walker.nextNode())) nodes.push(n);
+    for (i = 0; i < nodes.length; i++) {
+      t = nodes[i];
+      bandRE.lastIndex = 0;
+      while (t && t.nodeValue && (m = bandRE.exec(t.nodeValue))) {
+        idx = m.index + m[1].length; name = m[2];
+        if (!bandSet[name] || !bandFits(name, t.nodeValue, idx)) { bandRE.lastIndex = idx + name.length; continue; }
+        t = t.splitText(idx); after = t.splitText(name.length);
+        span = d.createElement('span');
+        span.className = 'sb-band';
+        span.textContent = name;
+        t.parentNode.replaceChild(span, t);
+        t = after; bandRE.lastIndex = 0;
+      }
+    }
+  }
+
   function scan() {
     queued = false;
     if (busy) return;
     if (!RE) build();
     busy = true;
-    try { roots().forEach(function (r) { scrub(r); mark(r); }); autoOpen(); }
+    try {
+      bandBuild();
+      bandRoots().forEach(function (r) { markBands(r); });
+      roots().forEach(function (r) { scrub(r); mark(r); });
+      autoOpen();
+    }
     catch (e) { SB.log('warn', 'SB.UI.words', String(e && e.message)); }
     busy = false;
   }
@@ -381,7 +442,21 @@
     soon();
   }
 
-  SB.UI.words = { scan: scan, close: close, ALIASES: ALIASES, meaning: meaning };
+  /* where this game's band names sit in a piece of text: [[start, end], ...] (the desk's drawn type uses it: js/desk/kit.js) */
+  function bandRanges(text) {
+    var out = [], t = String(text || ''), m, idx;
+    try { bandBuild(); } catch (e) { return out; }
+    if (!bandRE || t.length < 3) return out;
+    bandRE.lastIndex = 0;
+    while ((m = bandRE.exec(t))) {
+      idx = m.index + m[1].length;
+      if (bandSet[m[2]] && bandFits(m[2], t, idx)) out.push([idx, idx + m[2].length]);
+      bandRE.lastIndex = idx + m[2].length;
+    }
+    return out;
+  }
+  SB.UI.bandRanges = bandRanges;
+  SB.UI.words = { scan: scan, close: close, ALIASES: ALIASES, meaning: meaning, bandRanges: bandRanges };
   if (typeof document !== 'undefined' && typeof window !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
     else boot();

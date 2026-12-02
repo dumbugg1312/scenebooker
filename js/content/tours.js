@@ -24,7 +24,7 @@ SB.Content.tours = {
     next: 'NEXT',
     done: 'GOT IT',
     back: 'BACK',
-    skip: 'SKIP THE TOUR',
+    skip: 'SKIP',                                 // one button (user 2026-12-01); every tour off is in PAUSE
     noMore: 'NO MORE TOURS',
     noMoreSay: 'Turn every tour off. You can turn them back on in PAUSE.',
     nextSay: 'Next part',
@@ -64,11 +64,24 @@ SB.Content.tours = {
     /* ---------------- the desk: the frame ---------------- */
     desk: {
       name: 'The desk',
-      where: 'Tonight’s hours, calling it a night and the advice strip.',
+      where: 'Every part of the screen: stress and cred, pause, the mixtape, the strip, tonight’s hours, calling it a night and your money.',
       when: 'Go back to the desk and it plays.',
       go: { route: 'desk' },
+      max: 7,                                       // the whole frame, one card for each part (user 2026-12-01)
       steps: [
-        { sel: ['#nightclock .ck-ruler', '#nightclock'],
+        { sel: ['.fr-you'],
+          title: 'Stress and cred',
+          body: 'Stress is how worn down you are. A packed week pushes it up and a quiet night pulls it down. Cred is how much bands, rooms and regulars trust your shows.',
+          why: 'Stressed out, you make mistakes, like the wrong date on a flyer or a short answer to someone who didn’t deserve it. Cred is what gets better bands to say yes.' },
+        { sel: ['.dk-pause', '[data-fk="pause"]'],
+          title: 'Pause',
+          body: 'Stops the game. Saving, loading, the text size, sound and these tours are all in here.',
+          why: 'Step away whenever you need to. Nothing moves while it’s paused.' },
+        { sel: ['.mb'],
+          title: 'The mixtape',
+          body: 'Music while you work. Press it for the song, the tape deck’s keys and the volume.',
+          why: 'It plays on every screen. If you’d rather work quiet, turn it down here or in PAUSE.' },
+        { sel: ['#nightclock'],
           title: 'Tonight’s hours',
           body: 'This is tonight. After a work shift you get four hours, and on a day off you get ten. Every box is an hour, and every press that does something fills some.',
           cost: 'A text takes half an hour, each check on a band takes half an hour, and a flyer run takes an hour and a half.',
@@ -78,10 +91,14 @@ SB.Content.tours = {
           body: 'When the hours are gone or there’s nothing left to do tonight, press it. People answer your texts overnight, and the next evening starts with whatever came back.',
           cost: 'You can stay up one more hour, but tomorrow starts more tired.',
           why: 'Nobody answers while you stare at the phone. Calling it a night is how the days move toward the show.' },
-        { sel: ['.sy-strip'],
+        { sel: ['.sy-strip:not(.sy-coach)'],
           title: 'What to do next',
-          body: 'This strip always says the next thing to do. On your first show it walks you through one press at a time. After that it reminds you what’s waiting on you.',
-          why: 'Booking is a lot of small things due on different days. When you lose the thread, look here first.' }
+          body: 'This strip always says the next thing to do. On your first show the walkthrough cards show you each press, and this strip keeps the next thing in the corner.',
+          why: 'Booking is a lot of small things due on different days. When you lose the thread, look here first.' },
+        { sel: ['.fr-cash'],
+          title: 'Your money',
+          body: 'The cash you have. Press it to see where it went and what you still owe. Show money is kept apart from your own.',
+          why: 'Nobody gets paid until the end of the night, so know what you can cover before you promise it.' }
       ]
     },
 
