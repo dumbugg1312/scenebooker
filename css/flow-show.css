@@ -97,6 +97,7 @@
 .fs-stk:disabled { cursor: default; filter: none; transform: none; }
 .fs-stk:disabled::before { background: var(--pp-news); box-shadow: inset 0 0 0 calc(var(--p) * 1.5) var(--toner-soft); }
 .fs-stk-name { font: 400 calc(var(--fs) * 17)/1.05 var(--f-gothic); text-transform: uppercase; letter-spacing: .02em; overflow-wrap: anywhere; }
+.fs-stk .cb-stkart { width: min(100%, calc(var(--p) * 210)) !important; height: auto !important; margin: calc(var(--p) * -2) calc(var(--p) * -4) calc(var(--p) * 2); }
 .fs-stk-genre { font-size: calc(var(--fs) * 10.5); letter-spacing: .04em; color: var(--fs-pencil, var(--toner-mid)); }
 .fs-stk-facts { display: flex; flex-wrap: wrap; gap: calc(var(--p) * 2) calc(var(--p) * 10); font-size: calc(var(--fs) * 11.5); line-height: 1.25; }
 .fs-stk-pull { font-family: var(--f-mono); font-size: calc(var(--fs) * 11); }

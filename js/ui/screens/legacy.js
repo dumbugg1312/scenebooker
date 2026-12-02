@@ -622,7 +622,7 @@
         return h('ul', { class: 'p2-bandstrips' }, cards.map(function (c, i) {
           var hist = safe(function () { return SB.Legacy.bandHistory(s, c.id); }, null), recs = safe(function () { return SB.Legacy.binder(s, { bandId: c.id }); }, []);
           return h('li', { class: 'p2-bandstrip', style: { '--r': (i % 2 ? 0.6 : -0.5) + 'deg' } }, [
-            D().thing({ cls: 'p2-bandsticker', label: L('openBand', { band: c.name }), fk: 'band-' + c.id, svg: D().bandSticker(c, 190), w: 190, h: 80, strip: c.name.slice(0, 18), stripSize: 9,
+            D().thing({ cls: 'p2-bandsticker', label: L('openBand', { band: c.name }), fk: 'band-' + c.id, el: D().bandSticker(c, 190), strip: c.name.slice(0, 18), stripSize: 9,
                         onClick: function () { SB.UI.go('notebook', { page: 'BANDS', key: 'draw:' + c.id }); } }),
             h('div', { class: 'p2-filmstrip pz-paper', role: 'list', aria: { label: c.name } }, recs.map(function (r) {
               return h('div', { class: 'p2-filmcell', role: 'listitem', aria: { label: showName(r) } }, [flyerEl(r, 62), h('span', { class: 'p2-filmdate', text: SB.time.fmt(r.day, 'md') })]);

@@ -749,9 +749,10 @@
     function thing(o) {
       var kids = [];
       if (o.svg) kids.push(art(o.svg, o.w, o.h));
-      if (o.strip) kids.push(stripArt(o.strip, o.stripSize || (o.svg ? 11 : 13), o.stripOpts));
+      else if (o.el) kids.push(o.el);
+      if (o.strip) kids.push(stripArt(o.strip, o.stripSize || (o.svg || o.el ? 11 : 13), o.stripOpts));
       if (o.kids) kids = kids.concat(o.kids);
-      return h('button', { type: 'button', class: 'cb-thing pz-hl' + (o.svg && o.strip ? ' has-strip' : '') + (!o.svg && o.strip ? ' is-strip' : '') + (o.cls ? ' ' + o.cls : ''), title: o.title || null,
+      return h('button', { type: 'button', class: 'cb-thing pz-hl' + ((o.svg || o.el) && o.strip ? ' has-strip' : '') + (!o.svg && !o.el && o.strip ? ' is-strip' : '') + (o.cls ? ' ' + o.cls : ''), title: o.title || null,
         aria: { label: o.label, pressed: o.pressed === undefined ? null : String(!!o.pressed) },
         data: { fk: o.fk || null, drop: o.drop || null, tut: o.tut || null, 'tut-ref': o.tutRef || null }, disabled: !!o.disabled,
         on: o.on || (typeof o.onClick === 'function' ? { click: o.onClick } : null) }, kids);
@@ -1140,16 +1141,35 @@
       el.addEventListener('pointercancel', function () { st = null; finish(); });
       el.addEventListener('click', function (e) { if (swallow) { swallow = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
     }
-    /** bandSticker(card, w, o): a die-cut sticker made from the band's mark (markup, w by w*0.42); o.fill backing, o.peel lifts a corner */
-    function bandSticker(c, w, o) {
-      o = o || {};
-      var ht = Math.round(w * 0.42), mark = '', out = '', mh = Math.floor(Math.min(ht - 18, (w - 24) / 3));
-      try { mark = SB.Identity.bandMark({ id: c.id, name: c.name, genre: c.genre }, mh); } catch (e) { mark = ''; }
-      out += K().sticker({ rect: [6, 6, w - 14, ht - 14] }, '', { seed: 'bs' + c.id, edge: 4, fill: o.fill || PAPER });
-      if (mark) out += '<g style="color:' + TONER + '">' + place(mark, Math.max(9, (w - 4 - mh * 3) / 2), Math.max(8, (ht - 2 - mh) / 2)) + '</g>';
-      else out += type(String(c.name || '').toUpperCase(), w / 2, ht / 2 + 4, 11, { anchor: 'middle', bold: true, maxWidth: w - 24 });
-      if (o.peel) out += peel(w - 8, ht - 8, Math.min(20, ht * 0.4));
-      return out;
+    /** bandSticker(card, w): the band's own sticker (SB.Stickers: a photocopy, black vinyl, a HELLO tag, a bumper
+     *  sticker...), as an element w by w*0.42 stage units. Drawn once per band and size and kept as an image; when its
+     *  photo lands later, every copy of it on the page is swapped for the finished one. */
+    var STK = {}, STK_KEYS = [];
+    function stkUrl(c, w, key) {
+      if (STK[key]) return STK[key];
+      var done = false, url;
+      function draw() {
+        var cv = SB.Stickers.make({ id: c.id, name: c.name, genre: c.genre }, { w: w, scale: Math.max(2, Math.min(3, res())), onload: function () {
+          if (done) return;
+          done = true; delete STK[key];
+          var u2 = stkUrl(c, w, key), list = typeof document !== 'undefined' ? document.querySelectorAll('img[data-stk]') : [];
+          for (var i = 0; i < list.length; i++) if (list[i].getAttribute('data-stk') === key) list[i].src = u2;
+        } });
+        return cv.toDataURL('image/png');
+      }
+      try { url = draw(); } catch (e) { return null; }
+      STK[key] = url; STK_KEYS.push(key);
+      if (STK_KEYS.length > 300) delete STK[STK_KEYS.shift()];
+      return url;
+    }
+    function bandSticker(c, w) {
+      w = w || 200;
+      var ht = Math.round(w * 0.42), key = [c.id, c.name, c.genre, w].join('|'), url = null;
+      var el = h('span', { class: 'cb-stkart', aria: { hidden: 'true' }, style: { width: pu(w), height: pu(ht) } });
+      if (SB.Stickers && typeof document !== 'undefined' && document.createElement) url = stkUrl(c, w, key);
+      if (url) el.appendChild(h('img', { src: url, alt: '', draggable: 'false', data: { stk: key } }));
+      else el.textContent = String(c.name || '');
+      return el;
     }
 
     return { svg: svg, art: art, strip: strip, stripW: stripW, stripArt: stripArt, place: place, thing: thing, act: act, tabs: tabs, tickThing: tickThing, mark: mark,
@@ -2326,7 +2346,8 @@
                          aria: { label: [r.name, g, crowdSay(r), r.pull ? FS('pullsL', { n: r.pull.text }) : FS('pullsNoneL'), seenSay ? seenSay + '.' : '', FS('asksL', { pay: pay.long }),
                                          r.upfront > 0 ? FS('upfrontL', { n: money(r.upfront) }) : '', stage ? FS('withYou', { stage: stage }) : '', yesSay(yw)].concat(says).concat([on ? FS('onBillL') : FS('putL')]).filter(Boolean).join(' ').replace(/\.\s*\./g, '.') },
                          data: { fk: 'stk-' + r.id, tut: 'roster-band', 'tut-ref': r.id }, on: { click: function () { if (!on) { ui.freeFirst = false; pressOn(s, r.id); } } } }, [
-        h('span', { class: 'fs-stk-name', text: r.name }),
+        D.bandSticker({ id: r.id, name: r.name, genre: r.genre }, 200),
+        h('span', { class: 'fs-stk-name sb-vh', text: r.name }),
         h('span', { class: 'fs-stk-genre', text: String(g).toUpperCase() }),
         crowdBars(r),
         h('span', { class: 'fs-stk-facts' }, [
@@ -3050,7 +3071,7 @@
     }
     function bandTop(c) {
       return h('div', { class: 'cb-row' }, [
-        h('span', { class: 'cb-bandstk', role: 'img', aria: { label: c.name } }, D.art(D.bandSticker(c, 200), 200, 84)),
+        h('span', { class: 'cb-bandstk', role: 'img', aria: { label: c.name } }, D.bandSticker(c, 200)),
         D.listen({ band: c, text: T('bill', 'listen'), stopText: T('bill', 'listenStop'), label: T('bill', 'listenL', { name: c.name }), fk: 'hear-' + c.id }),
         /* what it sounds like in words, beside the play button (fix-list 3.8) */
         SB.text.has('strings.genreSound.' + c.genre) ? h('span', { class: 'cb-typed cb-small', text: SB.text.label('genreSound.' + c.genre) }) : null

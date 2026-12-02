@@ -180,6 +180,9 @@ body.cb-dragging { user-select: none; }
 .cb-bands .cb-pile { gap: calc(var(--p) * 20) calc(var(--p) * 22); padding-left: calc(var(--p) * 6); }
 .cb-stk { position: relative; }
 .cb-bandstk { display: block; }
+/* a band's sticker (SB.Stickers via cuDraw.bandSticker): its own drawing, kept as an image */
+.cb-stkart { display: block; flex: none; line-height: 0; max-width: 100%; aspect-ratio: 200 / 84; }
+.cb-stkart img { display: block; width: 100%; height: 100%; pointer-events: none; user-select: none; -webkit-user-drag: none; }
 
 /* the back of a sticker */
 .cb-band.is-flipping .cb-bandcols { animation: cb-flip 380ms steps(3, end); transform-origin: 50% 40%; }
