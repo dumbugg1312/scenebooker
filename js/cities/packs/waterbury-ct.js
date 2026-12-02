@@ -1,7 +1,7 @@
 SB.Cities.register('waterbury-ct', {
   v: 1,
   slug: 'waterbury-ct',
-  confidence: { geography: 'PARTLY', scene: 'UNVERIFIED', names: 'UNCHECKED' },
+  confidence: { geography: 'PARTLY', scene: 'PARTLY', names: 'UNCHECKED' },
   banned: ['yale', 'uconn', 'university of connecticut', 'western connecticut state', 'western ct state', 'vfw', 'american legion', 'knights of columbus',
            'metro-north', 'dunkin\'', 'dunkin', 'narragansett', 'patriots', 'republican-american', 'brass mill center', 'brass city',
            'the annealing room', 'annealing room', 'number nine mill', 'the grinder hall', 'grinder hall', 'pine hill social', 'hopeville annex',
@@ -30,9 +30,24 @@ SB.Cities.register('waterbury-ct', {
     { id: 'thomaston', kind: 'FEEDER', name: 'Thomaston', minutes: 20, bearing: 340, note: 'A small old mill town to the north.' },
     { id: 'cheshire', kind: 'FEEDER', name: 'Cheshire and Prospect', minutes: 20, bearing: 120, note: 'Richer suburbs to the southeast.' },
     { id: 'southbury', kind: 'FEEDER', name: 'Southbury, Oxford and Middlebury', minutes: 20, bearing: 230, note: 'Wealthier suburbs; some kids have cars.' },
-    { id: 'southington', kind: 'FEEDER', name: 'Southington and Bristol', minutes: 25, bearing: 70, note: 'A big suburban pool of punk and metal kids east on I-84.' },
+    { id: 'southington', kind: 'FEEDER', name: 'Southington and Bristol', minutes: 25, bearing: 70, note: 'A big suburban pool of punk and metal kids east on I-84.', scene: 60, bands: 1,
+      rooms: [
+      { id: 'legion-hall', kind: 'HALL', hood: 'southington-town', cap: 150, ages: ['ALL'], curfew: 1320, ac: true, owner: 'HALL_MANAGER', pressure: 40,
+        note: 'A legion post hall that rents out for Saturday evening band shows. The board says yes or no, and the bar stays theirs.' },
+      { id: 'tavern-stage', kind: 'BAR', hood: 'southington-town', cap: 100, ages: ['A21'], curfew: 1560, ac: true,
+        note: 'A tavern and an event hall out east that book local metal and rock bands. Twenty-one and over.' }
+      ] },
     { id: 'lower-valley', kind: 'FEEDER', name: 'Seymour, Ansonia and Derby', minutes: 25, bearing: 190, note: 'Small mill cities with their own band pools down the valley.' },
-    { id: 'torrington', kind: 'FEEDER', name: 'Torrington', minutes: 30, bearing: 335, note: 'An old mill city in the hills with a small scene and a friendly rivalry.' },
+    { id: 'torrington', kind: 'FEEDER', name: 'Torrington', minutes: 30, bearing: 335, note: 'An old mill city in the hills with a small scene and a friendly rivalry.', scene: 60, bands: 1,
+      rooms: [
+      { id: 'book-shop', kind: 'SHOP', hood: 'torrington-town', cap: 60, ages: ['ALL'], curfew: 1260, ac: true,
+        note: 'An independent bookstore that hosts ticketed shows and readings. Folk and indie more than loud, but it has a stage.' }
+      ] },
+    { id: 'hamden', kind: 'FEEDER', name: 'Hamden and New Haven', minutes: 45, bearing: 135, note: 'The all-ages touring club and the shore bars; the room a Waterbury kid takes the bus or a carpool to.', scene: 80, bands: 2,
+      rooms: [
+      { id: 'hamden-club', kind: 'CLUB', hood: 'hamden-town', cap: 500, ages: ['ALL'], curfew: 1380, ac: true, owner: 'TALENT_BUYER', following: .5, needs: ['FULL_BILL'],
+        note: 'The area\'s all-ages touring club. Hardcore, punk and metal with local openers, forty-five minutes down Route 8.' }
+      ] },
     { id: 'meriden', kind: 'FEEDER', name: 'Meriden', minutes: 30, bearing: 100, note: 'A small mill-minded city to the east.' },
     { id: 'danbury', kind: 'FEEDER', name: 'Danbury', minutes: 35, bearing: 245, pop: 85000, note: 'A bigger city west on I-84 with a hardcore circuit of its own.' },
     { id: 'new-haven', kind: 'PEER', name: 'New Haven', minutes: 45, bearing: 135, slug: 'new-haven-ct', note: 'The big Connecticut all-ages tradition; it takes Waterbury\'s best bands.' },
@@ -48,7 +63,28 @@ SB.Cities.register('waterbury-ct', {
     { id: 'town-plot', name: 'Town Plot and Overlook', route: 'campus', note: 'Older single-family hill streets on the west side. Basement shows with tolerant parents.' },
     { id: 'waterville', name: 'Waterville and Hopeville', route: 'work-side', note: 'Quiet working-class mill villages up and across the river. Garages, basements and church halls.' },
     { id: 'abrigador', name: 'Abrigador and Willow Street', route: 'old-side', note: 'An old family east side of social clubs and bakeries. Little for DIY, but the clubs rent halls.' },
-    { id: 'chase-strip', name: 'the Chase Parkway strip', route: 'campus', note: 'Highway retail and a fading mall. Where kids hang in the parking lots.' }
+    { id: 'southington-town', name: 'Southington and Bristol', route: 'town:southington', note: 'Legion halls and taverns east on I-84, where the local metal and rock bands play.' },
+    { id: 'torrington-town', name: 'Torrington', route: 'town:torrington', note: 'The hill city with an independent bookstore that has a stage.' },
+    { id: 'hamden-town', name: 'Hamden and New Haven', route: 'town:hamden', note: 'The all-ages touring club, forty-five minutes down Route 8.' }
+  ],
+
+  rooms: [
+    { id: 'bunker-cellar', kind: 'HOUSE', hood: 'bunker-hill', cap: 40, curfew: 1320, ac: false, pressure: 50, start: true,
+      note: 'A cellar under an upstairs landlord on the hill. The noise call from upstairs ends it, and the stairs are steep.' },
+    { id: 'plot-basement', kind: 'HOUSE', hood: 'town-plot', cap: 50, curfew: 1320, ac: false, pressure: 40,
+      note: 'A finished basement on an older hill street with tolerant parents. The threat is a neighbor\'s parking complaint.' },
+    { id: 'hopeville-garage', kind: 'HOUSE', hood: 'waterville', cap: 35, curfew: 1350, ac: false, outdoor: true, pressure: 35,
+      note: 'A garage and a yard in a mill village. Cold, wet in the wrong month, and a one-lane street.' },
+    { id: 'south-end-unit', kind: 'DIY', hood: 'south-end', cap: 80, curfew: 1380, ac: false, pressure: 55, needs: ['VOUCH'],
+      note: 'A leftover industrial unit by the river used as a rehearsal room. Loud and cheap, with one exit and a fire marshal.' },
+    { id: 'green-storefront', kind: 'DIY', hood: 'downtown', cap: 100, curfew: 1380, ac: false, pressure: 55, needs: ['VOUCH'],
+      note: 'A storefront under an empty upper floor, with a distant landlord. Redevelopment could sell the building any month.' },
+    { id: 'club-hall', kind: 'HALL', hood: 'abrigador', cap: 150, curfew: 1350, ac: true, owner: 'HALL_MANAGER', pressure: 45,
+      note: 'A social club that rents its hall, with its own bar and house rules. The board can say no.' },
+    { id: 'green-bar', kind: 'BAR', hood: 'downtown', cap: 120, ages: ['A21'], curfew: 1560, ac: true,
+      note: 'A bar with a small stage in an old downtown building. Mostly twenty-one and over, and eighteen only if the owner says so.' },
+    { id: 'brooklyn-club', kind: 'CLUB', hood: 'brooklyn', cap: 250, ages: ['A18'], curfew: 1440, ac: true, owner: 'TALENT_BUYER', pressure: 50,
+      note: 'A club-sized hall for metal nights on the dense east side. The liquor permit and the street outside are the worries.' }
   ],
 
   contacts: ['new-haven-ct', 'springfield-ma', 'poughkeepsie-ny', 'hartford', 'bridgeport-ct'],

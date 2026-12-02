@@ -1,7 +1,7 @@
 SB.Cities.register('norwich-ct', {
   v: 1,
   slug: 'norwich-ct',
-  confidence: { geography: 'PARTLY', scene: 'UNVERIFIED', names: 'UNCHECKED' },
+  confidence: { geography: 'PARTLY', scene: 'PARTLY', names: 'UNCHECKED' },
   banned: ['norwich free academy', 'nfa', 'backus hospital', 'william w. backus hospital', 'norwich public utilities', 'three rivers community college',
            'uconn', 'university of connecticut', 'eastern connecticut state', 'connecticut college', 'coast guard academy', 'naval submarine base', 'sub base',
            'mohegan sun', 'foxwoods', 'mashantucket pequot', 'mohegan tribal', 'norwich bulletin', 'the day of new london', 'seat bus', 'norwich transportation center',
@@ -31,12 +31,24 @@ SB.Cities.register('norwich-ct', {
 
   zones: [
     { id: 'city', kind: 'CITY', name: 'Norwich' },
-    { id: 'new-london', kind: 'FEEDER', name: 'New London', minutes: 20, bearing: 190, note: 'The harbor town just south: the arty sibling, where Norwich kids go for shows.' },
+    { id: 'new-london', kind: 'FEEDER', name: 'New London', minutes: 20, bearing: 190, note: 'The harbor town just south: the arty sibling, where Norwich kids go for shows.', scene: 60, bands: 1,
+      rooms: [
+      { id: 'nl-courtyard', kind: 'DIY', hood: 'new-london-town', cap: 150, ages: ['ALL'], curfew: 1350, pressure: 35,
+      note: 'An arts-park courtyard and a small music room run by volunteers. All-ages nights on one bill, ten dollars at the door.' },
+      { id: 'nl-bar', kind: 'BAR', hood: 'new-london-town', cap: 150, ages: ['A21'], curfew: 1560, ac: true,
+      note: 'A small bar and stage downtown that books punk, hardcore and metal, almost always 21 and over.' }
+      ] },
     { id: 'lisbon-sprague', kind: 'FEEDER', name: 'Lisbon and Sprague', minutes: 15, bearing: 30, note: 'Tiny mill villages up the Shetucket; kids come to Norwich for everything.' },
     { id: 'griswold', kind: 'FEEDER', name: 'Griswold and Jewett City', minutes: 20, bearing: 55, note: 'A small working-class mill borough up Route 12.' },
     { id: 'groton', kind: 'FEEDER', name: 'Groton', minutes: 25, bearing: 170, note: 'A submarine-base town with a transient young crowd.' },
     { id: 'colchester', kind: 'FEEDER', name: 'Colchester', minutes: 25, bearing: 280, note: 'An exurban commuter town with kids who have cars and basements.' },
-    { id: 'willimantic', kind: 'FEEDER', name: 'Willimantic', minutes: 30, bearing: 335, note: 'A mill and college town with a scene of its own; the closest neighbor in spirit.' },
+    { id: 'willimantic', kind: 'FEEDER', name: 'Willimantic', minutes: 30, bearing: 335, note: 'A mill and college town with a scene of its own; the closest neighbor in spirit.', scene: 60, bands: 1,
+      rooms: [
+      { id: 'willi-bar', kind: 'BAR', hood: 'willimantic-town', cap: 120, ages: ['A21'], curfew: 1560, ac: true,
+      note: 'A bar with a stage in the mill-and-college town. Regional metal and hardcore bills.' },
+      { id: 'willi-records', kind: 'SHOP', hood: 'willimantic-town', cap: 60, curfew: 1260, ac: true,
+      note: 'A used record shop that lets hardcore and grind bands play the alley beside it. Over by nine.' }
+      ] },
     { id: 'plainfield', kind: 'FEEDER', name: 'Plainfield and Canterbury', minutes: 30, bearing: 45, note: 'The quiet-corner farm and old-mill towns; kids drive in for shows.' },
     { id: 'mystic', kind: 'FEEDER', name: 'Stonington and Mystic', minutes: 35, bearing: 135, note: 'A tourist seaport and beach towns to the southeast.' },
     { id: 'storrs', kind: 'FEEDER', name: 'Storrs', minutes: 40, bearing: 340, note: 'The big state university: student bands and a taste for house shows.' },
@@ -52,7 +64,30 @@ SB.Cities.register('norwich-ct', {
     { id: 'greeneville', name: 'Greeneville', route: 'work-side', note: 'Dense triple-deckers and corner halls along the river; cheap, working-class and ignored.' },
     { id: 'thamesville', name: 'Thamesville and Laurel Hill', route: 'work-side', note: 'Riverside industrial land: warehouses, garages and practice rooms, with little pressure.' },
     { id: 'the-plains', name: 'East Great Plains and Yantic', route: 'campus', note: 'Quiet single-family edges with finished basements and yards; suburbanizing.' },
-    { id: 'occum', name: 'Occum and the northern villages', route: 'old-side', note: 'Semi-rural barns and backyards far up the Shetucket.' }
+    { id: 'occum', name: 'Occum and the northern villages', route: 'old-side', note: 'Semi-rural barns and backyards far up the Shetucket.' },
+    { id: 'new-london-town', name: 'New London', route: 'town:new-london', note: 'The harbor town twenty minutes south, with the nearest working all-ages nights and punk bars.' },
+    { id: 'willimantic-town', name: 'Willimantic', route: 'town:willimantic', note: 'A mill and college town with a record shop, a metal bar and a scene of its own.' }
+  ],
+
+  rooms: [
+    { id: 'green-basement', kind: 'HOUSE', hood: 'norwichtown', cap: 40, curfew: 1320, ac: false, outdoor: false, pressure: 50, start: true,
+      note: 'A finished basement in an old frame house by the green. Neighbors call, landlords evict, and it is out by ten.' },
+    { id: 'plains-yard', kind: 'HOUSE', hood: 'the-plains', cap: 60, curfew: 1350, ac: false, outdoor: true, pressure: 40,
+      note: 'A backyard and garage on a single-family edge. Good in warm months, a lot less in January.' },
+    { id: 'triple-decker', kind: 'HOUSE', hood: 'greeneville', cap: 30, curfew: 1290, ac: false, outdoor: false, pressure: 55,
+      note: 'The first floor of a triple-decker. Low ceiling, a tenant downstairs, and the noise call comes first.' },
+    { id: 'river-warehouse', kind: 'DIY', hood: 'thamesville', cap: 80, curfew: 1380, ac: false, pressure: 55, needs: ['VOUCH'],
+      note: 'A practice room in riverside industrial land. Loud and cheap, with a landlord and a fire marshal who may not know.' },
+    { id: 'mill-hall', kind: 'HALL', hood: 'taftville', cap: 150, curfew: 1350, ac: true, owner: 'HALL_MANAGER', pressure: 40,
+      note: 'A mill-village club hall. The realistic all-ages room, as long as the bar is closed for the night.' },
+    { id: 'parish-hall', kind: 'HALL', hood: 'norwichtown', cap: 120, curfew: 1320, ac: true, owner: 'CHURCH_CONTACT', pressure: 45,
+      note: 'A parish hall by the green. All ages and over by ten, with a church board that can say no.' },
+    { id: 'harbor-pub', kind: 'BAR', hood: 'chelsea', cap: 120, ages: ['A21'], curfew: 1560, ac: true,
+      note: 'A harbor-side pub with a live room. Metal, rock and punk bills, 21 and over only.' },
+    { id: 'arts-hall', kind: 'CLUB', hood: 'chelsea', cap: 200, ages: ['ALL'], curfew: 1350, ac: true, owner: 'TALENT_BUYER', needs: ['FULL_BILL'],
+      note: 'A small arts-center hall on the main downtown street. Mostly indie and folk, so it is a rental more than a scene room.' },
+    { id: 'north-barn', kind: 'OUTDOOR', hood: 'occum', cap: 70, rent: 10, curfew: 1260, pressure: 30,
+      note: 'A barn and a yard up the river. Summer only, and the road in is dark.' }
   ],
 
   contacts: ['worcester-ma', 'new-haven-ct', 'providence', 'hartford'],

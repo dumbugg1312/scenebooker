@@ -1,7 +1,7 @@
 SB.Cities.register('springfield-ma', {
   v: 1,
   slug: 'springfield-ma',
-  confidence: { geography: 'PARTLY', scene: 'UNVERIFIED', names: 'UNCHECKED' },
+  confidence: { geography: 'PARTLY', scene: 'PARTLY', names: 'UNCHECKED' },
   banned: ['baystate medical center', 'baystate', 'massmutual', 'massmutual center', 'smith & wesson', 'general dynamics', 'mercy medical center',
            'basketball hall of fame', 'hall of fame', 'bright nights', 'eastern states exposition', 'the big e', 'springfield college', 'amtrak',
            'bradley international', 'bradley airport', 'pioneer valley transit authority', 'pvta', 'five college', 'five colleges', 'five college consortium',
@@ -32,11 +32,28 @@ SB.Cities.register('springfield-ma', {
     { id: 'city', kind: 'CITY', name: 'Springfield' },
     { id: 'west-springfield', kind: 'FEEDER', name: 'West Springfield', minutes: 10, bearing: 275, note: 'Across the river: strip-mall suburb with cheap warehouse units. Kids come over for shows.' },
     { id: 'chicopee', kind: 'FEEDER', name: 'Chicopee', minutes: 15, bearing: 15, note: 'A Polish and Irish mill city with an air reserve base; real shows have happened here.' },
-    { id: 'holyoke', kind: 'FEEDER', name: 'Holyoke', minutes: 20, bearing: 335, note: 'A canal and paper-mill city, mostly Puerto Rican, with its own mill-space artists.' },
+    { id: 'holyoke', kind: 'FEEDER', name: 'Holyoke', minutes: 20, bearing: 335, note: 'A canal and paper-mill city, mostly Puerto Rican, with its own mill-space artists.', scene: 60, bands: 1,
+      rooms: [
+      { id: 'holyoke-back-room', kind: 'BAR', hood: 'holyoke-town', cap: 120, ages: ['ALL'], curfew: 1380, ac: true, following: .3,
+        note: 'A tavern with a back room that hosts local metal, hardcore and rock, all ages. A hardcore room downtown shares the same crowd.' },
+      { id: 'media-hall', kind: 'HALL', hood: 'holyoke-town', cap: 100, ages: ['ALL'], curfew: 1320, ac: true, owner: 'HALL_MANAGER',
+        note: 'A community media center that hosts triple bills of local bands for five dollars. Over by ten.' }
+      ] },
     { id: 'enfield', kind: 'FEEDER', name: 'Enfield', state: 'CT', minutes: 20, bearing: 180, note: 'A Connecticut border suburb tied to the Springfield crowd.' },
+    { id: 'easthampton', kind: 'FEEDER', name: 'Easthampton', minutes: 25, bearing: 335, note: 'A mill city turned arts town with a city-owned hall and a heavy-music co-op bar.', scene: 60, bands: 1,
+      rooms: [
+      { id: 'arts-hall', kind: 'HALL', hood: 'easthampton-town', cap: 250, ages: ['ALL'], curfew: 1350, ac: true, owner: 'HALL_MANAGER',
+        note: 'A city-owned arts hall. Volunteers run an all-ages punk festival here every September, and every dollar goes to the bands and the room.' },
+      { id: 'co-op-bar', kind: 'BAR', hood: 'easthampton-town', cap: 150, ages: ['A21'], curfew: 1560, ac: true, following: .3,
+        note: 'A heavy-music co-op bar that opened after the pandemic closures. Metal, hardcore and punk, twenty-one and over.' }
+      ] },
     { id: 'westfield', kind: 'FEEDER', name: 'Westfield', minutes: 25, bearing: 280, note: 'A state college town with a guard base and a small scene of its own.' },
     { id: 'palmer', kind: 'FEEDER', name: 'Palmer and Monson', minutes: 30, bearing: 95, note: 'Rail-junction mill towns on the rural edge; kids who drive in.' },
-    { id: 'northampton', kind: 'FEEDER', name: 'Northampton', minutes: 30, bearing: 350, note: 'A college and arts town with a strong scene of its own and the draw for kids who want a nicer night.' },
+    { id: 'northampton', kind: 'FEEDER', name: 'Northampton', minutes: 30, bearing: 350, note: 'A college and arts town with a strong scene of its own and the draw for kids who want a nicer night.', scene: 80, bands: 2,
+      rooms: [
+      { id: 'shopfront-room', kind: 'SHOP', hood: 'northampton-town', cap: 50, ages: ['ALL'], curfew: 1260, ac: true,
+        note: 'A small shop-front space with emo, punk, hardcore and post-punk bills and a mosh crowd. Over by nine.' }
+      ] },
     { id: 'amherst', kind: 'FEEDER', name: 'Amherst', minutes: 35, bearing: 25, note: 'A big state university and four more colleges; students and a real local scene.' },
     { id: 'greenfield', kind: 'FEEDER', name: 'Greenfield', minutes: 45, bearing: 0, note: 'The northern anchor of the valley: rural and countercultural.' },
     { id: 'worcester', kind: 'PEER', name: 'Worcester', minutes: 55, bearing: 85, slug: 'worcester-ma', note: 'The east-west pipeline for bands, with a bigger scene and more rooms.' },
@@ -53,7 +70,26 @@ SB.Cities.register('springfield-ma', {
     { id: 'forest-park', name: 'Forest Park and Sixteen Acres', route: 'campus', note: 'Quiet capes and subdivisions where the finished basements are, and parents who tolerate it.' },
     { id: 'indian-orchard', name: 'Indian Orchard', route: 'work-side', note: 'A self-contained mill village in the northeast corner with old mill rooms, church halls and yards.' },
     { id: 'liberty-heights', name: 'Liberty Heights and Six Corners', route: 'old-side', note: 'Big old houses with real basements, rented cheap to students and artists.' },
-    { id: 'boston-road', name: 'Boston Road and East Springfield', route: 'work-side', note: 'Chain stores, motels and industrial park units: dead-end commercial and cheap.' }
+    { id: 'holyoke-town', name: 'Holyoke', route: 'town:holyoke', note: 'The canal city twenty minutes north, with a tavern back room and a media-center hall.' },
+    { id: 'easthampton-town', name: 'Easthampton', route: 'town:easthampton', note: 'The arts-hall and heavy-music co-op town up I-91.' },
+    { id: 'northampton-town', name: 'Northampton', route: 'town:northampton', note: 'The college and arts town with a small shop-front room.' }
+  ],
+
+  rooms: [
+    { id: 'cape-basement', kind: 'HOUSE', hood: 'forest-park', cap: 60, curfew: 1320, ac: false, pressure: 50, start: true,
+      note: 'A finished basement under a quiet cape, with parents upstairs. Flyers leave the address off, and the noise rule ends the night at ten.' },
+    { id: 'stone-cellar', kind: 'HOUSE', hood: 'liberty-heights', cap: 50, curfew: 1320, ac: false, pressure: 55,
+      note: 'A stone basement in a rented old house. If the landlord finds out, it is over.' },
+    { id: 'orchard-mill', kind: 'DIY', hood: 'indian-orchard', cap: 120, curfew: 1350, ac: false, pressure: 55, needs: ['VOUCH'],
+      note: 'A raw mill room used as a practice space that doubles as a stage after hours. A fire inspection or a sold building could end it.' },
+    { id: 'club-hall', kind: 'HALL', hood: 'south-end', cap: 200, curfew: 1320, ac: true, owner: 'HALL_MANAGER', pressure: 40,
+      note: 'An Italian social club hall for a flat fee, with folding chairs and a locked bar. The committee can say no.' },
+    { id: 'north-end-hall', kind: 'HALL', hood: 'brightwood', cap: 100, curfew: 1350, ac: true, owner: 'HALL_MANAGER', pressure: 50,
+      note: 'A social-club hall on dense blocks. The neighbors on the shared walls hear everything.' },
+    { id: 'strip-bar', kind: 'BAR', hood: 'metro-center', cap: 150, ages: ['A21'], curfew: 1560, ac: true, following: .3,
+      note: 'A bar stage on the downtown club strip. Heavy bills are a small part of its calendar.' },
+    { id: 'live-room', kind: 'CLUB', hood: 'metro-center', cap: 300, houseCosts: 120, split: .8, ages: ['A18'], curfew: 1410, ac: true, following: .5, owner: 'TALENT_BUYER', needs: ['FULL_BILL'],
+      note: 'The one commercial club that mixes ages. It books by promoter and charges a rental.' }
   ],
 
   contacts: ['worcester-ma', 'new-haven-ct', 'hartford', 'albany-ny', 'providence'],

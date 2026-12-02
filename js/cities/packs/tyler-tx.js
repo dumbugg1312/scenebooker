@@ -1,7 +1,7 @@
 SB.Cities.register('tyler-tx', {
   v: 1,
   slug: 'tyler-tx',
-  confidence: { geography: 'PARTLY', scene: 'UNVERIFIED', names: 'UNCHECKED' },
+  confidence: { geography: 'PARTLY', scene: 'PARTLY', names: 'UNCHECKED' },
   banned: ['tyler morning telegraph', 'rose queen', 'rose parade', 'rose garden', 'tyler municipal rose garden', 'state fair of east texas', 'red dirt bbq festival',
            'brick street revival', 'tyler paper', 'cbs19', 'ketk', 'knue', 'visit tyler', 'bandsintown', 'jambase', 'tjc', 'cascades of texas', 'texas standard',
            'texas public radio', 'dallas observer', 'fort worth weekly', 'tyler area chamber of commerce', 'texas rose festival', 'rose festival', 'rose capital of america', 'azalea trail', 'east texas state fair',
@@ -9,7 +9,8 @@ SB.Cities.register('tyler-tx', {
            'american legion', 'canton trade days', 'first monday trade days', 'dallas cowboys', 'texas longhorns', 'texas a&m',
            'tyler junior college', 'ut tyler', 'university of texas at tyler', 'texas college', 'stephen f. austin', 'lamar university',
            'east texas baptist university', 'ice storm of 2021', 'winter storm uri', 'the pine shed', 'loop annex', 'rosebud hall', 'back forty',
-           'cotton yard', 'the fellowship room', 'tin roof tyler', 'gentry street garage', 'second pew', 'smith road barn'],
+           'cotton yard', 'the fellowship room', 'tin roof tyler', 'gentry street garage', 'second pew', 'smith road barn',
+           'livability', 'tru vine', 'bricks bar', 'songkick', 'concertarchives', 'underside records', 'eventbrite', 'allevents', 'dallas news'],
   /* The dossier's invented venue names are in banned: research, not content, unchecked. */
   blocklist: ['tyler morning telegraph*', 'rose festival*', 'whataburger*', 'waffle house*', 'dairy queen*', 'warped tour*'],
 
@@ -28,9 +29,21 @@ SB.Cities.register('tyler-tx', {
   zones: [
     { id: 'city', kind: 'CITY', name: 'Tyler' },
     { id: 'whitehouse', kind: 'FEEDER', name: 'Whitehouse', minutes: 10, bearing: 150, note: 'The bedroom suburb to the southeast; kids carpool in.' },
-    { id: 'bullard', kind: 'FEEDER', name: 'Bullard', minutes: 15, bearing: 190, note: 'A wealthy suburb to the south with big lots, barns and high school kids.' },
-    { id: 'lindale', kind: 'FEEDER', name: 'Lindale', minutes: 15, bearing: 10, note: 'A small town to the north at the interstate corner.' },
-    { id: 'chandler', kind: 'FEEDER', name: 'Chandler and Brownsboro', minutes: 25, bearing: 265, note: 'Small farm and lake towns to the west.' },
+    { id: 'bullard', kind: 'FEEDER', name: 'Bullard', minutes: 15, bearing: 190, scene: 60, note: 'A wealthy suburb to the south with big lots, barns and high school kids.',
+      rooms: [
+        { id: 'bullard-barn', kind: 'HOUSE', hood: 'bullard-hood', zone: 'bullard', cap: 60, curfew: 1350, ac: false, outdoor: true, pressure: 40,
+          note: 'A pole barn on family land in the wealthy suburb to the south. The parents and the sheriff are the risk, not the city police.' }
+      ] },
+    { id: 'lindale', kind: 'FEEDER', name: 'Lindale', minutes: 15, bearing: 10, scene: 60, note: 'A small town to the north at the interstate corner.',
+      rooms: [
+        { id: 'lindale-shed', kind: 'HOUSE', hood: 'lindale-hood', zone: 'lindale', cap: 50, curfew: 1350, ac: false, pressure: 45,
+          note: 'A garage or a shed on a small-town lot at the interstate corner. Nothing louder than country has ever been heard here.' }
+      ] },
+    { id: 'chandler', kind: 'FEEDER', name: 'Chandler and Brownsboro', minutes: 25, bearing: 265, scene: 60, note: 'Small farm and lake towns to the west.',
+      rooms: [
+        { id: 'lake-pines', kind: 'OUTDOOR', hood: 'lake-hood', zone: 'chandler', cap: 80, curfew: 1380, rent: 15, pressure: 30,
+          note: 'A clearing in the pines by the lake, with a generator and no neighbors. Warm weather only, and a long way out.' }
+      ] },
     { id: 'jacksonville', kind: 'FEEDER', name: 'Jacksonville', minutes: 30, bearing: 185, note: 'A small town down US 69 with its own college and high school kids.' },
     { id: 'kilgore', kind: 'FEEDER', name: 'Kilgore', minutes: 35, bearing: 80, note: 'An oil town and college town that shares kids with Longview.' },
     { id: 'henderson', kind: 'FEEDER', name: 'Henderson', minutes: 40, bearing: 115, note: 'A small county seat to the east.' },
@@ -51,7 +64,29 @@ SB.Cities.register('tyler-tx', {
     { id: 'loop-belt', name: 'South Broadway and the Loop', route: 'campus', note: 'Strip malls, chains and empty retail units with huge parking lots. The likeliest modern show spaces, with landlords who hate amps.' },
     { id: 'midtown', name: 'the old tree-lined districts', route: 'old-side', note: 'Big old houses and preservation money. Not a show neighborhood: a noise complaint comes at once.' },
     { id: 'medical', name: 'the medical district', route: 'work-side', note: 'Hospitals, clinics and parking garages. The day jobs that pay for the scene, not rooms.' },
-    { id: 'south-side', name: 'the south side and the college edge', route: 'campus', note: 'Student apartments and rentals near the colleges, a source of audience and bands.' }
+    { id: 'south-side', name: 'the south side and the college edge', route: 'campus', note: 'Student apartments and rentals near the colleges, a source of audience and bands.' },
+    { id: 'bullard-hood', name: 'Bullard', route: 'town:bullard', note: 'Big lots, barns and sheds south of the city. Family land and no city police.' },
+    { id: 'lindale-hood', name: 'Lindale', route: 'town:lindale', note: 'A small town up the interstate; garages and sheds, and not much heard louder than country.' },
+    { id: 'lake-hood', name: 'the lake and pine land', route: 'town:chandler', note: 'Lake shores and pine woods to the west. Generator shows, if the weather holds.' }
+  ],
+
+  rooms: [
+    { id: 'north-carport', kind: 'HOUSE', hood: 'north-side', zone: 'city', cap: 40, curfew: 1320, ac: false, pressure: 60, start: true,
+      note: 'A carport and a backyard on a cheap rental on the north side. The generator is loud, and the neighbors and the police are the threat.' },
+    { id: 'rail-warehouse', kind: 'DIY', hood: 'rail-side', zone: 'city', cap: 100, curfew: 1380, ac: false, pressure: 55,
+      note: 'A warehouse bay near the old depot. The only cheap industrial space in town, until a landlord or a fire inspector shuts it.' },
+    { id: 'loop-unit', kind: 'DIY', hood: 'loop-belt', zone: 'city', cap: 120, curfew: 1350, ac: true, pressure: 60,
+      note: 'An empty strip-mall unit on the retail belt. Plenty of parking, and a permit and a fire code that end it within months.' },
+    { id: 'south-hall', kind: 'HALL', hood: 'south-side', zone: 'city', cap: 150, curfew: 1320, ac: true,
+      note: 'A rentable church or civic hall near the colleges. All ages, no beer, and out by ten.' },
+    { id: 'south-music-hall', kind: 'CLUB', hood: 'south-side', zone: 'city', cap: 400, ages: ['A18'], curfew: 1470, ac: true, following: .5, owner: 'TALENT_BUYER',
+      note: 'A standalone music hall on a commercial road on the south side. It once hosted heavy touring bills, and nobody is sure it is still booking.' },
+    { id: 'loop-rock-bar', kind: 'BAR', hood: 'loop-belt', zone: 'city', cap: 300, ages: ['A18'], curfew: 1500, ac: true, following: .4,
+      note: 'A rock bar with a real stage that books national and regional metal. The one bar in town that might say yes to a heavy bill.' },
+    { id: 'square-bar', kind: 'BAR', hood: 'downtown', zone: 'city', cap: 120, ages: ['A21'], curfew: 1500, ac: true, following: .3,
+      note: 'A bar and brewery on the square. Indie, country and Americana most nights, and a back room that has hosted a local rock act.' },
+    { id: 'theater-hall', kind: 'CLUB', hood: 'downtown', zone: 'city', cap: 300, ages: ['A18'], curfew: 1470, ac: true, following: .4, owner: 'TALENT_BUYER',
+      note: 'A theater-style hall downtown with comedy, film and concerts. It was closed for repairs, and the comedy nights are crowding out the bands.' }
   ],
 
   contacts: ['longview-tx', 'shreveport-la', 'dallas', 'waco-tx'],
@@ -60,6 +95,7 @@ SB.Cities.register('tyler-tx', {
     { id: 'flower-fest', label: 'the autumn flower festival', tag: 'festival', month: 10, week: 3, dows: [3, 4, 5, 6], can: [.88, .85, .85], hoods: ['downtown', 'midtown'], elsewhere: [.97, .95, .95] },
     { id: 'state-fair', label: 'the state fair and rodeo', tag: 'fair', month: 9, week: 4, dows: [4, 5], can: [.90, .88, .88], hoods: ['loop-belt'], elsewhere: [.95, .93, .93] },
     { id: 'bbq-fest', label: 'the barbecue festival', tag: 'festival', month: 5, week: 2, dows: [4, 5, 6], can: [.92, .90, .90], hoods: ['downtown'], elsewhere: [1, .97, .97] },
+    { id: 'songwriter-fest', label: 'the singer-songwriter festival', tag: 'festival', month: 7, week: 3, dows: [4, 5, 6], can: [.92, .90, .90], hoods: ['downtown'], elsewhere: [1, .97, .97] },
     { id: 'football-sep', label: 'high school football', tag: 'game', month: 9, weeks: [1, 5], dows: [4], can: [.85, 1, .97] },
     { id: 'football-oct', label: 'high school football', tag: 'game', month: 10, weeks: [1, 5], dows: [4], can: [.85, 1, .97] },
     { id: 'football-nov', label: 'high school football', tag: 'game', month: 11, weeks: [1, 2], dows: [4], can: [.85, 1, .97] },
@@ -118,6 +154,40 @@ SB.Cities.register('tyler-tx', {
         { id: 'MOVE', label: 'Move the rest of the bill a day', likely: 'Breaks the date. Costs trust with the bands.',
           effects: [{ op: 'MOVE_SHOW', dayShift: 1, respect: false }],
           result: 'You moved it a day, and the ones who could come, came.' }
+      ] },
+
+    { id: 'TYLER_TX_HALL_CLOSED', when: 'WEEK', tier: 'HARD', weight: 2, cooldown: 50, bind: ['show'],
+      if: { daysOut: [0, 4], months: [8, 9, 10, 11, 12, 1, 2] },
+      telegraph: 'The big events hall near the fairgrounds is closed for good, and nobody knows where the big shows will go.',
+      title: 'The big room is gone',
+      body: 'The thousand-person hall is shut, so a promoter is holding a one-off in a feed barn out past the fairgrounds. You have a slot, and the sheriff is counting heads at the gate.',
+      options: [
+        { id: 'BARN', label: 'Take the slot in the barn', likely: 'It is a real crowd, and a lot of eyes.',
+          effects: [{ op: 'SHOW_MOD', key: 'headsMul', v: 1.1 }, { op: 'MONEY', amount: -20 }],
+          result: 'The barn was packed and hot, and the deputy at the gate counted every head twice.' },
+        { id: 'SKIP', label: 'Keep your own show and ignore it', likely: 'Half the kids go to the barn.',
+          effects: [{ op: 'SHOW_MOD', key: 'headsMul', v: .8 }],
+          result: 'The barn took the crowd and you ran a small night for the people who stayed.' },
+        { id: 'MOVE', label: 'Move your show a day', likely: 'It breaks the date and costs you some trust.',
+          effects: [{ op: 'MOVE_SHOW', dayShift: 1, respect: false }],
+          result: 'You moved it a day, and the people who could come, came.' }
+      ] },
+
+    { id: 'TYLER_TX_LONGVIEW_BILL', when: 'WEEK', tier: 'REAL', weight: 2, cooldown: 45, bind: ['show'],
+      if: { daysOut: [0, 3] },
+      telegraph: 'The better hardcore bill is at the skatepark in Longview this weekend, forty-five minutes east.',
+      title: 'Half your crowd drives east',
+      body: 'A skatepark show in Longview has a better bill than yours, and the people who might have come are loading into cars and heading down the interstate.',
+      options: [
+        { id: 'LATE', label: 'Push your start back so they can do both', likely: 'A few come in after the drive back.',
+          effects: [{ op: 'SHOW_MOD', key: 'lateMin', v: 60 }, { op: 'SHOW_MOD', key: 'headsMul', v: .9 }],
+          result: 'You pushed doors back an hour and a few carloads rolled in tired and loud.' },
+        { id: 'ACCEPT', label: 'Run it as planned', likely: 'It is a thin night.',
+          effects: [{ op: 'SHOW_MOD', key: 'headsMul', v: .75 }],
+          result: 'The regulars came, and the rest of the town was on the road east.' },
+        { id: 'MOVE', label: 'Move your show a day', likely: 'It breaks the date and costs you some trust.',
+          effects: [{ op: 'MOVE_SHOW', dayShift: 1, respect: false }],
+          result: 'You moved it a day, and the people who had made the drive back came.' }
       ] }
   ]
 });

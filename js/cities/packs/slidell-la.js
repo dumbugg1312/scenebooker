@@ -1,7 +1,7 @@
 SB.Cities.register('slidell-la', {
   v: 1,
   slug: 'slidell-la',
-  confidence: { geography: 'PARTLY', scene: 'UNVERIFIED', names: 'UNCHECKED' },
+  confidence: { geography: 'PARTLY', scene: 'PARTLY', names: 'UNCHECKED' },
   banned: ['southeastern louisiana university', 'slu', 'keesler', 'stennis space center', 'stennis', 'michoud', 'nasa', 'textron', 'amtrak',
            'crescent', 'katrina', 'hurricane katrina', 'waffle house', 'raising cane\'s', 'raising canes', 'new orleans saints', 'lsu', 'jazz fest',
            'french quarter fest', 'essence festival', 'wwoz', 'wtul', 'nola.com', 'slidell sentry-news', 'sentry-news', 'community coffee',
@@ -10,7 +10,9 @@ SB.Cities.register('slidell-la', {
            'cross street carport', 'gause bay 6', 'salt marsh pavilion', 'pontchartrain pallet co.', 'pontchartrain pallet', 'bayou boat shed',
            'olde towne metal fest', 'slidell heritage festival', 'slidell heritage', 'krewe de paws', 'krewe of kidz', 'kidz wagon parade', 'slidell christmas parade',
            'fritchie park', 'connectfest', 'music food and art festival', 'rockin\' the rails', 'visit the northshore', 'st tammany sheriff', 'slidell police',
-           'wwltv', 'wwl', 'bandsintown', 'gigsalad', 'eventbrite', 'louisiana state police'],
+           'wwltv', 'wwl', 'bandsintown', 'gigsalad', 'eventbrite', 'louisiana state police',
+           'olde towne slidell', 'heritage park', 'arts evening', 'crawfish cook-off', 'st. tammany', 'st. tammany parish', 'noladiy', 'the lion\'s roar',
+           'northshore trailhead', 'creepy fest', 'hypebot', 'consequence of sound', 'hammond downtown development district'],
   /* The dossier's invented venue names are in banned: research, not content, unchecked. The storm is written only as 'the storm' in game text. */
   blocklist: ['sentry-news*', 'waffle house*', 'raising cane*', 'keesler*', 'wwoz*', 'wtul*', 'rail spur*', 'honey island barn*'],
 
@@ -31,12 +33,22 @@ SB.Cities.register('slidell-la', {
     { id: 'pearl-river', kind: 'FEEDER', name: 'Pearl River', minutes: 15, bearing: 20, note: 'A small swamp-edge town of high school kids with no scene of its own.' },
     { id: 'lacombe', kind: 'FEEDER', name: 'Lacombe', minutes: 15, bearing: 265, note: 'Rural, bayou and fishing-camp country west on US 190.' },
     { id: 'picayune', kind: 'FEEDER', name: 'Picayune', state: 'MS', minutes: 25, bearing: 35, note: 'A small Mississippi town up I-59; kids come south for shows.' },
-    { id: 'covington', kind: 'FEEDER', name: 'Covington', minutes: 25, bearing: 295, note: 'Affluent and antique-minded, with a small bar-music scene.' },
-    { id: 'mandeville', kind: 'FEEDER', name: 'Mandeville', minutes: 25, bearing: 255, note: 'A wealthy lakefront suburb; kids with money and cars.' },
+    { id: 'covington', kind: 'FEEDER', name: 'Covington', minutes: 25, bearing: 295, note: 'Affluent and antique-minded, with a small bar-music scene.', scene: 80, rooms: [
+      { id: 'covington-bar', kind: 'BAR', hood: 'covington-hood', cap: 150, soundFee: 50, pa: .6, ages: ['A21'], curfew: 1440, ac: true, following: .3, sketch: 10,
+          standing: [45, 65, 70], note: 'A tavern on the Northshore with live rock. The crowd came for covers and has to be won over.' }
+    ] },
+    { id: 'mandeville', kind: 'FEEDER', name: 'Mandeville', minutes: 25, bearing: 255, note: 'A wealthy lakefront suburb; kids with money and cars.', scene: 100, rooms: [
+      { id: 'lake-stage', kind: 'OUTDOOR', hood: 'mandeville-hood', cap: 250, rent: 60, pa: .6, curfew: 1260, sketch: 5, standing: [55, 55, 55],
+          pressure: 45, note: 'A parish stage on the trail across the lake. A daytime all-ages bill, and a permit and the afternoon storm decide it.' }
+    ] },
     { id: 'bay-st-louis', kind: 'FEEDER', name: 'Bay St. Louis and Waveland', state: 'MS', minutes: 30, bearing: 85, note: 'Arty beach towns still rebuilding from the storm, with a little scene of their own.', bands: 1 },
     { id: 'abita-springs', kind: 'FEEDER', name: 'Abita Springs', minutes: 30, bearing: 290, note: 'A tiny town west on the Northshore.' },
     { id: 'poplarville', kind: 'FEEDER', name: 'Poplarville', state: 'MS', minutes: 40, bearing: 25, note: 'A farm and small-college town.' },
     { id: 'ponchatoula', kind: 'FEEDER', name: 'Ponchatoula and Folsom', minutes: 40, bearing: 300, note: 'Strawberry and horse country; small.' },
+    { id: 'chalmette', kind: 'FEEDER', name: 'Chalmette', minutes: 40, bearing: 250, note: 'A parish across the lake on the New Orleans side, with a garage that has hosted all-ages bills.', scene: 120, rooms: [
+      { id: 'chalmette-garage', kind: 'HOUSE', hood: 'chalmette-hood', cap: 40, hostCut: 0, pa: .4, curfew: 1320, ac: false, outdoor: false, sketch: 25, standing: [65, 60, 50],
+          pressure: 50, note: 'A garage over the parish line that does early all-ages shows. It pulls kids from the whole east side of the lake, if the listing is still true.' }
+    ] },
     { id: 'hammond', kind: 'PEER', name: 'Hammond', minutes: 45, bearing: 290, scene: 900, note: 'The college town up I-12 that sees Slidell as the suburbs; the real nearby scene.' },
     { id: 'gulfport', kind: 'PEER', name: 'Gulfport and Biloxi', state: 'MS', minutes: 55, bearing: 90, slug: 'gulfport-ms', note: 'The coast cities an hour east on I-10, with casinos and a bigger scene.' },
     { id: 'houma', kind: 'PEER', name: 'Houma', minutes: 90, bearing: 235, scene: 700, note: 'A bayou city of similar size to the southwest.' },
@@ -50,7 +62,27 @@ SB.Cities.register('slidell-la', {
     { id: 'lakeside', name: 'Eden Isles and Oak Harbor', route: 'old-side', note: 'Canal subdivisions and raised houses by the lake; older, richer and flood-prone.' },
     { id: 'salmen', name: 'Salmen and Brownswitch', route: 'campus', note: 'Postwar and 1990s subdivisions where the bands live: garages, carports and backyards on slabs.' },
     { id: 'pearl-side', name: 'the Pearl River side', route: 'work-side', note: 'Wooded lots and trailers out toward the swamp; big yards and bonfire shows far from neighbors.' },
-    { id: 'bayou-liberty', name: 'Bayou Liberty and Bayou Bonfouca', route: 'old-side', note: 'Bayou-side houses and acreage west of town; quiet, scattered backyard and boat-shed shows.' }
+    { id: 'bayou-liberty', name: 'Bayou Liberty and Bayou Bonfouca', route: 'old-side', note: 'Bayou-side houses and acreage west of town; quiet, scattered backyard and boat-shed shows.' },
+    { id: 'chalmette-hood', name: 'Chalmette', route: 'town:chalmette', note: 'Over the parish line on the New Orleans side: garages and early start times, and kids from the whole east side of the lake.' },
+    { id: 'covington-hood', name: 'Covington', route: 'town:covington', note: 'The Northshore bar town: taverns that book rock and a crowd that wants covers.' },
+    { id: 'mandeville-hood', name: 'Mandeville', route: 'town:mandeville', note: 'The wealthy lakefront suburb across the lake: kids with money and cars, and a parish-run stage on the trail.' }
+  ],
+
+  rooms: [
+    { id: 'salmen-carport', kind: 'HOUSE', hood: 'salmen', cap: 40, hostCut: 0, pa: .4, curfew: 1320, ac: false, outdoor: false, sketch: 25, standing: [65, 60, 50],
+      pressure: 50, start: true, note: 'A carport in a slab-on-grade subdivision. No basements here, so it is a door up and a neighbor listening for the thunder.' },
+    { id: 'pearl-yard', kind: 'HOUSE', hood: 'pearl-side', cap: 60, hostCut: 0, pa: .4, curfew: 1380, ac: false, outdoor: true, sketch: 30, standing: [65, 60, 45],
+      pressure: 40, note: 'A big backyard on wooded acreage with a generator and a bonfire. Far from neighbors, close to mud and mosquitoes.' },
+    { id: 'olde-cafe', kind: 'SHOP', hood: 'olde-towne', cap: 50, pa: .4, curfew: 1260, ac: true, sketch: 5, standing: [65, 65, 70], following: .2,
+      note: 'An all-ages cafe with a corner for a small bill. Saturday afternoon, over by nine, and the owner sets the hours.' },
+    { id: 'skate-lot', kind: 'OUTDOOR', hood: 'gause', cap: 100, rent: 10, pa: .4, curfew: 1140, sketch: 20, standing: [60, 55, 45],
+      note: 'The skate park. A daytime bill with the skaters, and the weather, the permit and the quiet hour all get a vote.' },
+    { id: 'gause-bay', kind: 'DIY', hood: 'gause', cap: 80, rent: 70, deposit: 0, pa: .5, curfew: 1320, ac: false, sketch: 40, standing: [55, 60, 45],
+      pressure: 55, needs: ['VOUCH'], note: 'A rented unit in a half-empty strip on the main road. Cheap and loud, with a short lease and a fire marshal.' },
+    { id: 'salmen-hall', kind: 'HALL', hood: 'salmen', cap: 120, rent: 120, deposit: 50, pa: .5, curfew: 1320, ac: true, sketch: 10, standing: [60, 60, 60],
+      owner: 'HALL_MANAGER', note: 'A parish or lodge hall, one night at a time. The deposit is real and the board is nervous.' },
+    { id: 'olde-bar', kind: 'BAR', hood: 'olde-towne', cap: 150, soundFee: 50, pa: .7, ages: ['A21', 'A18'], curfew: 1440, ac: true, following: .3, sketch: 15,
+      standing: [50, 65, 70], pressure: 50, note: 'A bar and brewery room with a stage near the railroad. It has hosted a heavy bill before, and the license and the neighbors are watching.' }
   ],
 
   contacts: ['gulfport-ms', 'new-orleans-la', 'baton-rouge-la', 'mobile-al', 'lafayette-la'],

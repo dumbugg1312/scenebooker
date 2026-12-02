@@ -1,7 +1,7 @@
 SB.Cities.register('kingsport-tn', {
   v: 1,
   slug: 'kingsport-tn',
-  confidence: { geography: 'PARTLY', scene: 'UNVERIFIED', names: 'UNCHECKED' },
+  confidence: { geography: 'PARTLY', scene: 'PARTLY', names: 'UNCHECKED' },
   banned: ['eastman chemical', 'eastman', 'holston army ammunition plant', 'holston army', 'bae systems', 'lincoln memorial university', 'northeast state',
            'east tennessee state university', 'etsu', 'milligan', 'tusculum', 'university of virginia\'s college at wise', 'college at wise',
            'pal\'s sudden service', 'pal\'s', 'waffle house', 'hardee\'s', 'mountain dew', 'fun fest', 'santa train', 'rhythm and roots', 'bristol motor speedway',
@@ -11,7 +11,10 @@ SB.Cities.register('kingsport-tn', {
            'cliffside upstairs', 'the derby lanes', 'derby lanes',
            'santa\'s depot', 'bristol rhythm and roots', 'rhythm & roots', 'bristol dragway', 'bristol herald courier', 'kingsport times news', 'visit kingsport',
            'jettie baker center', 'niswonger performing arts center', 'meadowview', 'wuot', 'sunset concert series', 'j. fred johnson stadium', 'drkmttr',
-           'nameless fest', 'bandsintown', 'eventbrite'],
+           'nameless fest', 'bandsintown', 'eventbrite',
+           'funfest', 'kingsport fun fest', 'csx', 'bristol rhythm and roots', 'rhythm & roots', 'bristol dragway', 'johnson city press', 'tri-cities',
+           'nameless fest', 'rays golden lion', 'ray\'s golden lion', 'willow tree coffeehouse', 'the down home', 'axe & ale house', 'axe and ale house',
+           'model city taphouse', 'alpine motel', 'mad co brewing', 'believe in bristol', 'the sports mill', 'tusculum university', 'visit johnson city'],
   /* The dossier's invented venue names are in banned: research, not content, unchecked. The chemical plant is written only as 'the plant'. */
   blocklist: ['waffle house*', 'hardee*', 'dobyns*', 'fun fest*', 'santa train*', 'east tennessee state*'],
 
@@ -32,8 +35,22 @@ SB.Cities.register('kingsport-tn', {
     { id: 'mount-carmel', kind: 'FEEDER', name: 'Mount Carmel', minutes: 10, bearing: 270, note: 'A small town bordering Kingsport on the west; different police, same crowd.' },
     { id: 'church-hill', kind: 'FEEDER', name: 'Church Hill', minutes: 15, bearing: 265, note: 'A bedroom town up US 11W.' },
     { id: 'gate-city', kind: 'FEEDER', name: 'Gate City', state: 'VA', minutes: 15, bearing: 350, note: 'A tiny Virginia county seat across the line with a hollowed-out downtown.' },
-    { id: 'bristol', kind: 'FEEDER', name: 'Bristol', minutes: 25, bearing: 80, note: 'A town split by the state line; kids cross both ways.' },
-    { id: 'johnson-city', kind: 'FEEDER', name: 'Johnson City', minutes: 25, bearing: 150, slug: 'johnson-city-tn', note: 'The nearest college town, where the bigger scene is and where touring bands stop first.' },
+    { id: 'bristol', kind: 'FEEDER', name: 'Bristol', minutes: 25, bearing: 80, note: 'A town split by the state line; kids cross both ways.', scene: 60,
+      rooms: [
+      { id: 'bristol-living-room', kind: 'HOUSE', hood: 'bristol-town', zone: 'bristol', cap: 40, ages: ['ALL'], curfew: 1350, ac: false, needs: ['VOUCH'],
+      note: 'Living-room and backyard bills across the state line. You have to know the host to get the address.' },
+      { id: 'bristol-alehouse', kind: 'BAR', hood: 'bristol-town', zone: 'bristol', cap: 120, ages: ['ALL', 'A21'], curfew: 1380, ac: true,
+      note: 'A bar that opens its doors to kids on special nights. The owner\'s mood is the schedule.' }
+      ] },
+    { id: 'johnson-city', kind: 'FEEDER', name: 'Johnson City', minutes: 25, bearing: 150, slug: 'johnson-city-tn', note: 'The nearest college town, where the bigger scene is and where touring bands stop first.', scene: 120,
+      rooms: [
+      { id: 'jc-punk-bar', kind: 'BAR', hood: 'jc-town', zone: 'johnson-city', cap: 200, ages: ['A18', 'A21'], curfew: 1560, ac: true,
+      note: 'A grungy downtown punk bar with weekend bills at 18-plus. This is where Kingsport kids go.' },
+      { id: 'jc-bar-two', kind: 'BAR', hood: 'jc-town', zone: 'johnson-city', cap: 150, ages: ['A18', 'A21'], curfew: 1440, ac: true,
+      note: 'The bar next door books punk and metal with early doors. The same bands play both rooms.' },
+      { id: 'all-ages-night', kind: 'CLUB', hood: 'jc-town', zone: 'johnson-city', cap: 150, ages: ['ALL'], curfew: 1380, ac: true,
+      note: 'The one bar that said yes to under-21s after months of asking. A bad night can end it.' }
+      ] },
     { id: 'rogersville', kind: 'FEEDER', name: 'Rogersville', minutes: 40, bearing: 250, note: 'An old county seat, farm and small-town.' },
     { id: 'elizabethton', kind: 'FEEDER', name: 'Elizabethton', minutes: 35, bearing: 115, note: 'A former mill town with a few devoted kids.' },
     { id: 'abingdon', kind: 'FEEDER', name: 'Abingdon', state: 'VA', minutes: 40, bearing: 65, note: 'An arts and tourist town more than a punk one.' },
@@ -50,10 +67,29 @@ SB.Cities.register('kingsport-tn', {
     { id: 'colonial-heights', name: 'Colonial Heights', route: 'campus', note: 'Suburban sprawl by the interstate: motels, chain stops, garages and older basements.' },
     { id: 'stone-drive', name: 'the Stone Drive strip', route: 'work-side', note: 'Dying retail strips where vacant units could be cheap practice or show space.' },
     { id: 'orebank', name: 'Orebank and Fairacres', route: 'old-side', note: 'Ordinary mixed-age streets with carports and close neighbors.' },
-    { id: 'bloomingdale', name: 'Bloomingdale and the county edge', route: 'campus', note: 'Rural-suburban land, barns and yards with no neighbors in earshot.' }
+    { id: 'bloomingdale', name: 'Bloomingdale and the county edge', route: 'campus', note: 'Rural-suburban land, barns and yards with no neighbors in earshot.' },
+    { id: 'bristol-town', name: 'Bristol', route: 'town:bristol', note: 'The town split by the state line, twenty-five minutes east. A living room scene and one bar that opens its doors to kids.' },
+    { id: 'jc-town', name: 'Johnson City', route: 'town:johnson-city', note: 'The college town down the road, where the punk bars are and where Kingsport kids go for the bigger nights.' }
   ],
 
   contacts: ['johnson-city-tn', 'asheville-nc', 'roanoke-va', 'knoxville-tn'],
+
+  rooms: [
+    { id: 'lynn-carport', kind: 'HOUSE', hood: 'lynn-garden', cap: 40, ages: ['ALL'], curfew: 1320, ac: false, pressure: 55, start: true,
+      note: 'A small old house with a carport for the stage. A close-set neighbor with a phone is the whole threat.' },
+    { id: 'colonial-basement', kind: 'HOUSE', hood: 'colonial-heights', cap: 60, ages: ['ALL'], curfew: 1350, ac: false, pressure: 50,
+      note: 'An older suburban house with a real basement. The best sound in town, until a landlord or an insurer hears about it.' },
+    { id: 'bloomingdale-barn', kind: 'OUTDOOR', hood: 'bloomingdale', cap: 80, ages: ['ALL'], curfew: 1380,
+      note: 'A barn and a yard with no neighbors in earshot. Rain is the problem, and the county sheriff answers out here, not city police.' },
+    { id: 'fellowship-hall', kind: 'HALL', hood: 'colonial-heights', cap: 120, ages: ['ALL'], curfew: 1320, ac: true,
+      note: 'A church fellowship hall, all ages and dry. The pastor can pull the booking if somebody reports the lyrics.' },
+    { id: 'stone-drive-unit', kind: 'DIY', hood: 'stone-drive', cap: 70, ages: ['ALL'], curfew: 1380, pressure: 55,
+      note: 'A vacant retail unit on a dying strip. The fire marshal is how it closes.' },
+    { id: 'riverfront-unit', kind: 'DIY', hood: 'riverfront', cap: 100, ages: ['ALL'], curfew: 1380, pressure: 55,
+      note: 'A light-industrial unit near the river. Cheap space, but nobody runs shows here yet.' },
+    { id: 'taphouse', kind: 'BAR', hood: 'downtown', cap: 150, ages: ['A21'], curfew: 1440, ac: true,
+      note: 'A downtown taphouse stage that leans cover band and acoustic. Punk is a rare Saturday.' }
+  ],
 
   calendar: [
     { id: 'july-fest', label: 'the July street festival', tag: 'festival', month: 7, weeks: [3, 4], dows: [4, 5], can: [.85, .85, .80], hoods: ['downtown', 'riverfront'], elsewhere: [1, .95, .95] },

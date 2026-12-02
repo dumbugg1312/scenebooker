@@ -1,7 +1,7 @@
 SB.Cities.register('naples-fl', {
   v: 1,
   slug: 'naples-fl',
-  confidence: { geography: 'PARTLY', scene: 'UNVERIFIED', names: 'UNCHECKED' },
+  confidence: { geography: 'PARTLY', scene: 'PARTLY', names: 'UNCHECKED' },
   banned: ['florida gulf coast university', 'fgcu', 'dunk city', 'ave maria university', 'florida southwestern state college', 'hodges university', 'keiser university',
            'naples daily news', 'wgcu', 'beasley', 'beasley broadcast group', 'publix', 'pub sub', 'pub subs', 'waffle house', 'hurricane ian', 'hurricane irma', 'hurricane donna',
            'swamp buggy', 'swamp buggy races', 'lpga', 'naples half marathon', 'pickleball championship', 'swamp cabbage festival', 'collier area transit',
@@ -12,7 +12,7 @@ SB.Cities.register('naples-fl', {
            'johnny nocera', 'wheels skate and bmx park', 'golden gate community center', 'late night skate', 'retro skate naples', 'dimension event center',
            'seminole casino hotel', 'naples press', 'gulfshore life', 'fox 4', 'wink news', 'collier county sheriff', 'collier sheriff',
            'collier county code enforcement', 'mercato', 'mercato nights', 'fleischmann park', 'visit florida', 'cape coral yacht club', 'ave maria town center',
-           '305 fest', 'sound and fury'],
+           '305 fest', 'sound and fury', 'collier county sheriff\'s office', 'ranch concert hall', 'nice guys pizza', 'sound garden kava bar', 'kava culture', 'stet\'s bar', 'ollie\'s pub', 'beach records', '239 fest', 'babefest', 'love your rebellion', 'old soul brewing', 'crashland presents', 'voodoo brewing', 'fort myers brewing company', 'howl tattoo', 'hoople house', 'school of rock', 'news-press', 'bandsintown', 'eventbrite', 'gigsalad', 'substack'],
   /* The dossier's invented venue names are in banned: research, not content, unchecked. Storms are written only as 'the storm' in game text. */
   blocklist: ['naples daily news*', 'fgcu*', 'florida gulf coast*', 'publix*', 'waffle house*', 'estates annex*', 'cypress knee hall*', 'sawgrass room*'],
 
@@ -31,12 +31,29 @@ SB.Cities.register('naples-fl', {
   zones: [
     { id: 'city', kind: 'CITY', name: 'Naples' },
     { id: 'golden-gate', kind: 'FEEDER', name: 'Golden Gate and the Estates', minutes: 20, bearing: 55, pop: 25300, note: 'A young, working-class grid and a huge rural subdivision of acre lots and dirt roads: where the backyard show actually lives.' },
-    { id: 'bonita-estero', kind: 'FEEDER', name: 'Bonita Springs and Estero', minutes: 30, bearing: 350, note: 'Retiree and suburb belts with a university at the edge. Not cheap.' },
+    { id: 'bonita-estero', kind: 'FEEDER', name: 'Bonita Springs and Estero', minutes: 30, bearing: 350, scene: 80, note: 'Retiree and suburb belts with a university at the edge. Not cheap.',
+      rooms: [
+        { id: 'bonita-bar', kind: 'BAR', hood: 'bonita-town', cap: 150, curfew: 1500, ages: ['A21'], ac: true,
+          note: 'A restaurant-bar that lists punk and hardcore bills, one of them an early start. The age is not posted, so the door decides.' }
+
+      ] },
     { id: 'marco', kind: 'FEEDER', name: 'Marco Island', minutes: 35, bearing: 170, pop: 15800, note: 'An older island town behind two bridges. A few kids and almost no scene.' },
     { id: 'ave-maria', kind: 'FEEDER', name: 'Ave Maria', minutes: 45, bearing: 40, pop: 6200, note: 'A planned, quiet new town with a small university. A handful of students drive in.' },
-    { id: 'immokalee', kind: 'FEEDER', name: 'Immokalee', minutes: 55, bearing: 25, pop: 24600, note: 'A young farmworker town far inland with its own music and youth culture, and a long drive from anywhere.' },
+    { id: 'immokalee', kind: 'FEEDER', name: 'Immokalee', minutes: 55, bearing: 25, pop: 24600, scene: 90, note: 'A young farmworker town far inland with its own music and youth culture, and a long drive from anywhere.',
+      rooms: [
+        { id: 'immokalee-hall', kind: 'HALL', hood: 'immokalee-hood', cap: 150, curfew: 1320, ages: ['ALL'], ac: true,
+          note: 'A church hall or community room. One loud set and the pastor or the board can say no.' },
+        { id: 'casino-hall', kind: 'BIG', hood: 'immokalee-hood', cap: 1800, curfew: 1380, ages: ['A21'], ac: true,
+          note: 'A casino-hotel hall that books tribute and classic-rock acts. Not a punk room, a fantasy bill at best.' }
+
+      ] },
     { id: 'everglades-city', kind: 'FEEDER', name: 'Everglades City', minutes: 55, bearing: 130, pop: 350, note: 'A fishing village at the end of the road. A few kids come up for a show.' },
-    { id: 'lehigh-acres', kind: 'FEEDER', name: 'Lehigh Acres', minutes: 60, bearing: 15, pop: 114300, note: 'A huge young exurb of cheap lots and vacant land. Backyard shows and a lot of kids.' },
+    { id: 'lehigh-acres', kind: 'FEEDER', name: 'Lehigh Acres', minutes: 60, bearing: 15, pop: 114300, scene: 80, note: 'A huge young exurb of cheap lots and vacant land. Backyard shows and a lot of kids.',
+      rooms: [
+        { id: 'lehigh-yard', kind: 'HOUSE', hood: 'lehigh-town', cap: 60, curfew: 1380, pressure: 30,
+          note: 'A backyard on a cheap lot with vacant land all around. It is an hour\'s drive from Naples, so the kids come in cars or not at all.' }
+
+      ] },
     { id: 'fort-myers', kind: 'PEER', name: 'Fort Myers and Cape Coral', state: 'FL', minutes: 45, bearing: 345, slug: 'cape-coral-fl', note: 'Bigger and scruffier with more rooms. Crowds go both ways, mostly south to north.' },
     { id: 'sarasota', kind: 'PEER', name: 'Sarasota', slug: 'sarasota-fl', state: 'FL', minutes: 135, bearing: 345, scene: 400, note: 'A pricier arts town up the coast with a small, separate scene.' }
   ],
@@ -49,7 +66,22 @@ SB.Cities.register('naples-fl', {
     { id: 'naples-park', name: 'Naples Park and North Naples', route: 'old-side', note: 'Small 1950s ranches with carports, being torn down one by one for big new houses. The likeliest carport show.' },
     { id: 'industrial', name: 'the Airport Road industrial strip', route: 'work-side', note: 'Light-industrial bays rented for a few hundred a month. Practice rooms and the odd Friday show, until an inspector comes.' },
     { id: 'pine-ridge', name: 'Pine Ridge and the gated suburbs', route: 'campus', note: 'Golf and gated money. Suburban kids with a garage and a parent who tolerates it, and the HOA that does not.' },
-    { id: 'immokalee-hood', name: 'Immokalee', route: 'old-side', note: 'A young farm town with church halls, backyards and community rooms.' }
+    { id: 'immokalee-hood', name: 'Immokalee', route: 'town:immokalee', note: 'A young farm town with church halls, backyards and community rooms.' },
+    { id: 'bonita-town', name: 'Bonita Springs and Estero', route: 'town:bonita-estero', note: 'The suburb belt up the coast, with a restaurant-bar that lists punk and hardcore bills.' },
+    { id: 'lehigh-town', name: 'Lehigh Acres', route: 'town:lehigh-acres', note: 'A huge exurb of cheap lots and vacant land, an hour out. Backyard shows and a lot of kids.' }
+  ],
+
+  rooms: [
+    { id: 'golden-gate-garage', kind: 'HOUSE', hood: 'golden-gate-hood', cap: 40, curfew: 1320, pressure: 55, start: true,
+      note: 'A garage in the young grid of small block houses, with the door rolled up for the stage. A neighbor calling the sheriff and the summer heat are the threats.' },
+    { id: 'estates-yard', kind: 'HOUSE', hood: 'estates', cap: 80, curfew: 1440, pressure: 30,
+      note: 'An acre lot with a shed and long cords, where distance is the shield. Deputies still come, the dirt roads wash out, and a storm kills the cord run.' },
+    { id: 'park-carport', kind: 'HOUSE', hood: 'naples-park', cap: 30, curfew: 1320, pressure: 65,
+      note: 'A 1950s ranch with a carport, one of the few not yet torn down. The retirees next door are home all day.' },
+    { id: 'skate-night', kind: 'OUTDOOR', hood: 'golden-gate-hood', cap: 150, curfew: 1320, ages: ['ALL'],
+      note: 'The county skatepark runs all-ages evenings on a few autumn Saturdays, with music and food. Helmets are required, and the bands have to fit a family frame.' },
+    { id: 'airport-bay', kind: 'DIY', hood: 'industrial', cap: 100, curfew: 1380, needs: ['VOUCH'], pressure: 55,
+      note: 'A light-industrial bay rented for a few hundred a month. The landlord, an inspector and the fire marshal are the threats.' }
   ],
 
   contacts: ['cape-coral-fl', 'sarasota-fl', 'miami', 'tampa'],
@@ -60,6 +92,7 @@ SB.Cities.register('naples-fl', {
     { id: 'mud-truck-fall', label: 'the mud-truck race weekend', tag: 'race', month: 11, week: 1, dows: [5, 6], can: [.95, .90, .90] },
     { id: 'half-marathon', label: 'the half marathon', tag: 'race', month: 1, weeks: [1, 2], dows: [6], can: [.95, .92, .90], hoods: ['old-naples'], elsewhere: [1, 1, 1] },
     { id: 'golf-finale', label: 'the golf finale and big pickleball week', tag: 'race', month: 11, weeks: [2, 4], dows: [3, 4, 5, 6], can: [.92, .90, .88], hoods: ['industrial', 'east-naples'], elsewhere: [1, .97, .97] },
+    { id: 'skate-night-cal', label: 'the evening skate session', tag: 'festival', month: 11, week: 3, dows: [6], can: [.92, .90, .92], hoods: ['golden-gate-hood'], elsewhere: [1, 1, 1] },
     { id: 'football-fall', label: 'home football', tag: 'game', month: 10, weeks: [1, 4], dows: [4], can: [.85, .95, .95] },
     { id: 'halloween', label: 'Halloween weekend', tag: 'holiday', month: 10, weeks: [4, 5], dows: [4, 5], can: [1.08, 1.05, 1] },
     { id: 'thanksgiving-eve', label: 'the night before Thanksgiving', tag: 'holiday', month: 11, week: 4, dows: [2], can: [1.05, 1.15, 1.10] }
@@ -128,6 +161,23 @@ SB.Cities.register('naples-fl', {
         { id: 'ACCEPT', label: 'Run it and take what you get', likely: 'The midway wins the night.',
           effects: [{ op: 'SHOW_MOD', key: 'headsMul', v: .7 }],
           result: 'Most of the list was on the Ferris wheel, and the people who came got the floor to themselves.' }
+      ] },
+
+    { id: 'NAPLES_FL_SKATE_NIGHT', when: 'WEEK', tier: 'REAL', weight: 1, cooldown: 40, bind: ['show'],
+      if: { daysOut: [0, 4], months: [9, 10, 11, 12] },
+      telegraph: 'The rec center put out its evening skate dates, and a staffer says bands are welcome.',
+      title: 'Helmets at the skate night',
+      body: 'A rec-center staffer says bands may play the quarter-pipe stage if the set ends by half past nine and the helmet rule holds. The singer will not wear one.',
+      options: [
+        { id: 'RULES', label: 'Take the deal and wear the helmets', likely: 'It is a family crowd, and a short set.',
+          effects: [{ op: 'SHOW_MOD', key: 'headsMul', v: .9 }],
+          result: 'The singer wore a helmet two sizes small, and the set ended at nine twenty-five to cheers.' },
+        { id: 'YARD', label: 'Move the bill to a yard in the Estates', likely: 'It is louder and freer, and the kids have to find it.',
+          effects: [{ op: 'MOVE_SHOW', dayShift: 0, toKind: 'HOUSE', respect: false }, { op: 'SHOW_MOD', key: 'headsMul', v: .8 }],
+          result: 'A yard in the Estates took the bill, and the singer went helmetless under the stars.' },
+        { id: 'ACCEPT', label: 'Run it as planned', likely: 'The staffer keeps an eye on the singer.',
+          effects: [{ op: 'SHOW_MOD', key: 'headsMul', v: .85 }],
+          result: 'The staffer watched the singer all night, and the crowd got a short, tight set.' }
       ] }
   ]
 });

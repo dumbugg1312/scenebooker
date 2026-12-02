@@ -1,7 +1,7 @@
 SB.Cities.register('myrtle-beach-sc', {
   v: 1,
   slug: 'myrtle-beach-sc',
-  confidence: { geography: 'PARTLY', scene: 'UNVERIFIED', names: 'UNCHECKED' },
+  confidence: { geography: 'PARTLY', scene: 'PARTLY', names: 'UNCHECKED' },
   banned: ['bike week', 'black bike week', 'can-am days', 'can-am', 'coastal uncorked', 'sun fun festival', 'sun fun', 'senior week',
            'carolina country music fest', 'coastal carolina university', 'coastal carolina', 'sun news', 'waffle house', 'hurricane matthew',
            'hurricane florence', 'hurricane ian', 'myrtle beach air force base', 'pavilion amusement park', 'american legion', 'vfw', 'low tide hall',
@@ -10,7 +10,7 @@ SB.Cities.register('myrtle-beach-sc', {
            'atlantic beach bikefest', 'atlantic beach', 'bikefest', 'black pearl', 'spring bike week', 'harley bike week', 'run to the sun', 'myrtle beach mini marathon',
            'mini marathon', 'myrtle beach classic', 'myrtle beach international film festival', 'mbiff', 'dickens christmas show', 'myrtle beach convention center',
            'plyler park', 'grand strand magazine', 'visit myrtle beach', 'myrtle beach sun news', 'myrtle beach police department', 'quality of life court',
-           'horry county', 'beach n chili fest', 'myrtle beach food truck festival'],
+           'horry county', 'beach n chili fest', 'myrtle beach food truck festival', 'chanticleer', 'jambase', 'bandsintown', 'gigsalad'],
   /* The dossier's invented venue names are in banned: research, not content, unchecked. Storms are written only as 'the storm' in game text. */
   blocklist: ['sun news*', 'coastal carolina*', 'bike week*', 'can-am*', 'waffle house*', 'low tide hall*', 'hushpuppy hall*', 'senior week*'],
 
@@ -29,7 +29,12 @@ SB.Cities.register('myrtle-beach-sc', {
   zones: [
     { id: 'city', kind: 'CITY', name: 'Myrtle Beach' },
     { id: 'surfside', kind: 'FEEDER', name: 'Surfside Beach', minutes: 15, bearing: 220, note: 'A family beach town of retirees. Occasional backyard shows.' },
-    { id: 'conway', kind: 'FEEDER', name: 'Conway', minutes: 25, bearing: 280, note: 'The college and riverfront town inland: the likeliest second scene, full from fall to spring and drained in summer.' },
+    { id: 'conway', kind: 'FEEDER', name: 'Conway', minutes: 25, bearing: 280, note: 'The college and riverfront town inland: the likeliest second scene, full from fall to spring and drained in summer.', scene: 100, rooms: [
+      { id: 'conway-porch', kind: 'HOUSE', hood: 'conway-hood', cap: 50, hostCut: 0, pa: .4, curfew: 1380, ac: false, outdoor: true, sketch: 25, standing: [70, 55, 40],
+          pressure: 50, note: 'A porch and yard show near the college. Full in fall and spring and empty all summer.' },
+      { id: 'conway-hall', kind: 'HALL', hood: 'conway-hood', cap: 150, rent: 120, deposit: 50, pa: .5, curfew: 1350, ac: true, sketch: 5, standing: [60, 60, 60],
+          owner: 'HALL_MANAGER', note: 'A veterans\' or civic hall. Hall rent against a night with no bar, and a board that dislikes the noise.' }
+    ] },
     { id: 'murrells-inlet', kind: 'FEEDER', name: 'Murrells Inlet and Pawleys Island', minutes: 30, bearing: 225, note: 'Seafood and marsh towns down US 17.' },
     { id: 'north-myrtle', kind: 'FEEDER', name: 'North Myrtle Beach', minutes: 30, bearing: 40, note: 'A separate resort city of beach music and bars, with a different crowd and its own rivalries.' },
     { id: 'little-river', kind: 'FEEDER', name: 'Little River', minutes: 35, bearing: 45, note: 'A fishing village at the North Carolina line.' },
@@ -50,7 +55,27 @@ SB.Cities.register('myrtle-beach-sc', {
     { id: 'socastee', name: 'Socastee and the Intracoastal side', route: 'work-side', note: 'Working-class strip malls, boat storage and subdivisions across the waterway. Garages and yards: the likeliest house shows.' },
     { id: 'carolina-forest', name: 'Carolina Forest', route: 'campus', note: 'Big inland subdivisions full of teenagers whose parents drive them. Garage bands and no venues.' },
     { id: 'south-strand', name: 'Garden City and the south strand', route: 'old-side', note: 'Quiet beach and fishing-village towns down US 17. Retirees, seafood and the odd backyard show.' },
-    { id: 'north-myrtle-hood', name: 'North Myrtle Beach', route: 'old-side', note: 'A separate resort city up the road, with its own bars and crowd.' }
+    { id: 'north-myrtle-hood', name: 'North Myrtle Beach', route: 'old-side', note: 'A separate resort city up the road, with its own bars and crowd.' },
+    { id: 'conway-hood', name: 'Conway', route: 'town:conway', note: 'The college and riverfront town inland: porches and halls, full from fall to spring and drained in summer.' }
+  ],
+
+  rooms: [
+    { id: 'socastee-carport', kind: 'HOUSE', hood: 'socastee', cap: 40, hostCut: 0, pa: .4, curfew: 1320, ac: false, outdoor: true, sketch: 25, standing: [65, 60, 50],
+      pressure: 50, start: true, note: 'A carport across the waterway. No basements on this flat coast, so the garage door goes up and somebody calls after dark.' },
+    { id: 'forest-garage', kind: 'HOUSE', hood: 'carolina-forest', cap: 30, hostCut: 0, pa: .4, curfew: 1320, ac: false, outdoor: false, sketch: 15, standing: [70, 55, 40],
+      pressure: 55, note: 'A garage-band show in a big subdivision, with a parent in the kitchen. The neighborhood rules are stricter than the cops.' },
+    { id: 'industrial-row', kind: 'DIY', hood: 'socastee', cap: 100, rent: 70, deposit: 0, pa: .5, curfew: 1380, ac: false, sketch: 45, standing: [55, 60, 45],
+      pressure: 60, needs: ['VOUCH'], note: 'A ramshackle unit in an unmarked industrial building. Five hardcore bands on a Sunday and rules nobody says out loud. The booker hears about it first.' },
+    { id: 'swash-storefront', kind: 'DIY', hood: 'old-town', cap: 80, rent: 60, deposit: 0, pa: .5, curfew: 1380, ac: false, sketch: 35, standing: [55, 60, 45],
+      pressure: 55, needs: ['VOUCH'], note: 'A storefront or motel ballroom in the old downtown. Cheap off-season, and the shortest-lived room around, since condos are coming.' },
+    { id: 'garden-bay', kind: 'DIY', hood: 'south-strand', cap: 60, rent: 60, deposit: 0, pa: .5, curfew: 1350, ac: false, sketch: 30, standing: [55, 60, 50],
+      pressure: 50, note: 'A rented bay in a strip of light-industrial units on the highway. Practice-room vibes, a lease that can flip, and hurricane damage.' },
+    { id: 'beach-skatepark', kind: 'OUTDOOR', hood: 'old-town', cap: 100, rent: 10, pa: .4, curfew: 1080, sketch: 15, standing: [60, 55, 50],
+      note: 'The concrete skatepark the city rebuilt. A daytime skate-and-band afternoon that ends at dusk, under a city permit.' },
+    { id: 'north-lounge', kind: 'BAR', hood: 'north-myrtle-hood', cap: 200, soundFee: 60, pa: .7, ages: ['A21'], curfew: 1500, ac: true, following: .3, sketch: 15,
+      standing: [50, 65, 70], pressure: 45, note: 'A two-stage lounge where local and regional bands share bills in the off-season. The beach-music crowd and the season both push back.' },
+    { id: 'strand-bar', kind: 'BAR', hood: 'south-strand', cap: 120, soundFee: 40, pa: .6, ages: ['A21'], curfew: 1500, ac: true, following: .3, sketch: 10,
+      standing: [45, 65, 70], pressure: 50, note: 'A locals\' bar with a small stage. Original music gets pushed to the side in a tourist town, and the building could sell.' }
   ],
 
   contacts: ['wilmington-nc', 'charleston-sc', 'columbia-sc', 'fayetteville-nc'],
@@ -84,5 +109,55 @@ SB.Cities.register('myrtle-beach-sc', {
     hood: ['Withers Swash', 'Socastee', 'Carolina Forest', 'Market Common', 'Garden City', 'Surfside', 'Arcadian Shores', 'Ocean Forest', 'Springmaid', 'Carver'],
     thing: ['mini golf', 'saltwater taffy', 'hushpuppies', 'boiled peanuts', 'carport', 'seafood buffet', 'shirt shop', 'neon sign', 'motel', 'off-season motel', 'cover band', 'bug spray', 'beach traffic'],
     weather: ['humidity', 'storm watch', 'sea breeze']
-  }
+  },
+
+  events: [
+    { id: 'MYRTLE_BEACH_SC_BIKE_RALLY', when: 'WEEK', tier: 'REAL', weight: 2, cooldown: 45, bind: ['show'],
+      if: { daysOut: [0, 4], months: [5] },
+      telegraph: 'The bike rally is in town and Kings Highway is a motorcycle chute.',
+      title: 'The street is a chute',
+      body: 'Riders have the roads and the bars, and nobody can get through to your room. The band has been stuck on Kings Highway for two hours.',
+      options: [
+        { id: 'LATE', label: 'Hold doors until the band gets in', likely: 'A late start, and the crowd is thin.',
+          effects: [{ op: 'SHOW_MOD', key: 'lateMin', v: 90 }, { op: 'SHOW_MOD', key: 'headsMul', v: .8 }],
+          result: 'The van pulled in at ten, and the ones who waited were glad.' },
+        { id: 'MOVE', label: 'Move it a day', likely: 'Breaks the date. Costs trust with everyone.',
+          effects: [{ op: 'MOVE_SHOW', dayShift: 1, respect: false }],
+          result: 'You moved it a day, and the people who could make it came.' },
+        { id: 'ACCEPT', label: 'Run it and take what you get', likely: 'Most of the list is stuck in traffic.',
+          effects: [{ op: 'SHOW_MOD', key: 'headsMul', v: .6 }],
+          result: 'Half the list never made it through, and the room was mostly the bands.' }
+      ] },
+
+    { id: 'MYRTLE_BEACH_SC_GRADUATES', when: 'WEEK', tier: 'REAL', weight: 2, cooldown: 40, bind: ['show'],
+      if: { daysOut: [0, 4], calendar: 'graduation' },
+      telegraph: 'The graduates are in town for the beach week, and the downtown curfew is on.',
+      title: 'Home by nine',
+      body: 'The strip is full of teenagers who all want to come, and the downtown curfew sends them home at nine, before the second band.',
+      options: [
+        { id: 'EARLY', label: 'Start at six and finish by nine', likely: 'It is a short bill, and the kids see all of it.',
+          effects: [{ op: 'SHOW_MOD', key: 'lateMin', v: -120 }, { op: 'SHOW_MOD', key: 'headsMul', v: 1.1 }],
+          result: 'You started in the afternoon, and the kids packed the floor and made curfew.' },
+        { id: 'ACCEPT', label: 'Run it as planned', likely: 'The kids leave right on time.',
+          effects: [{ op: 'SHOW_MOD', key: 'headsMul', v: .8 }],
+          result: 'The kids drifted out at nine, and the headliner played to a smaller room.' }
+      ] },
+
+    { id: 'MYRTLE_BEACH_SC_EVACUATION', when: 'WEEK', tier: 'HARD', weight: 2, cooldown: 45, bind: ['show'],
+      if: { daysOut: [0, 3], months: [8, 9, 10] },
+      telegraph: 'There is a storm in the Atlantic and the county is talking about an evacuation.',
+      title: 'The order came this morning',
+      body: 'An evacuation order came the day of the show, and the bands are in the car heading inland. Someone in Conway says they have a room, if you can get the word out.',
+      options: [
+        { id: 'INLAND', label: 'Move the whole bill inland', likely: 'Smaller, scrambled, and the people who evacuated come.',
+          effects: [{ op: 'MOVE_SHOW', dayShift: 0, toKind: 'HOUSE', respect: false }, { op: 'SHOW_MOD', key: 'capMul', v: .6 }],
+          result: 'A porch in Conway took the bill, and everyone who had left town showed up.' },
+        { id: 'MOVE', label: 'Move it a day', likely: 'Breaks the date. Costs trust with everyone.',
+          effects: [{ op: 'MOVE_SHOW', dayShift: 1, respect: false }],
+          result: 'You moved it a day, and the people who stayed came.' },
+        { id: 'ACCEPT', label: 'Run it and take what you get', likely: 'Nobody is in town.',
+          effects: [{ op: 'SHOW_MOD', key: 'headsMul', v: .4 }],
+          result: 'The town was boarded up, and you played to a handful.' }
+      ] }
+  ]
 });
