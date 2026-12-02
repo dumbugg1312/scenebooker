@@ -142,11 +142,12 @@
       var s = SB.UI.game(), tabs = s ? ['game', 'how', 'look', 'saves', 'credits'] : ['look', 'saves', 'credits'], a = (typeof document !== 'undefined') ? document.activeElement : null,
           fk = a && a.getAttribute ? a.getAttribute('data-fk') : null, body;
       if (!TAB || tabs.indexOf(TAB) < 0) TAB = tabs[0];
+      var keep = holdScroll();   // a tick or a pick rebuilds the folder; it stays where it was scrolled to
       SB.UI.clear(root);
       body = TAB === 'game' ? gameSec(s) : (TAB === 'how' ? howSec() : (TAB === 'look' ? displaySec() : (TAB === 'credits' ? creditsSec() : saveSec(s))));
       var loose = !s, folder;
       /* without a game (from the start screen) the folder is a full screen: it sits on the stage and nothing scrolls the window */
-      folder = h('div', { class: 'sf' + (loose ? ' is-loose' : '') }, [
+      folder = h('div', { class: 'sf' + (loose ? ' is-loose' : ''), 'data-tab': TAB }, [
         h('h1', { class: 'kt-sr', text: L('title') }),
         Kt().tabs({ list: tabs.map(function (t) { return { id: t, label: L('tabs.' + t) }; }), value: TAB, label: L('title'), idPrefix: 'sf-tab-', panel: 'sf-panel', cls: 'sf-tabs',
                     on: function (t) { TAB = t; render(); } }),
@@ -159,8 +160,21 @@
       root.appendChild(loose ? h('div', { class: 'sb-stage' }, folder) : folder);
       if (loose && SB.Finish && SB.Finish.scrollbar) safe(function () { SB.Finish.scrollbar(folder); });
       if (fk) focusFk(fk);
+      keep(root.querySelector('.sf'));
     }
-    function focusFk(k) { var el = safe(function () { return root.querySelector('[data-fk="' + k + '"]'); }, null); if (el && el.focus) safe(function () { el.focus(); }); }
+    function focusFk(k) { var el = safe(function () { return root.querySelector('[data-fk="' + k + '"]'); }, null); if (el && el.focus) safe(function () { el.focus({ preventScroll: true }); }); }
+    /* note how far the folder and everything around it is scrolled; the returned call puts it all back after the rebuild */
+    function holdScroll() {
+      if (typeof document === 'undefined') return function () {};
+      var old = root.querySelector ? root.querySelector('.sf') : null, top = old && old.getAttribute('data-tab') === TAB ? old.scrollTop : 0, outer = [], el = root.parentElement;
+      for (; el; el = el.parentElement) if (el.scrollTop) outer.push([el, el.scrollTop]);
+      var wy = typeof window !== 'undefined' ? window.pageYOffset : 0;
+      return function (folder) {
+        if (folder && top) folder.scrollTop = top;
+        outer.forEach(function (x) { x[0].scrollTop = x[1]; });
+        if (wy && typeof window !== 'undefined' && window.pageYOffset !== wy) window.scrollTo(window.pageXOffset, wy);
+      };
+    }
 
     /* inside the front cover: the folder's tape label, a photo through the copier, whose folder it is */
     function cover(s) {
