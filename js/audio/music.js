@@ -124,14 +124,39 @@
   function held() { return isPaused() || pref('music', 'on') === 'off' || level() === 0 || ducked(); }
   function target() { var v = musicVol(); return v <= 0 ? 0 : db(wantTitle ? TITLE_DB : DESK_DB) * level() * v; }
 
-  /* the next song off the tape: a shuffled bag, refilled when it runs out, never the same song twice running */
+  /* the next song off the tape: a shuffled bag, refilled when it runs out. The bag is kept across visits (pref
+     'tapeBag': the files still to come and the last few heard), so every song on the tape plays before any comes
+     round again, and a new bag starts with none of the songs just heard (user 2026-12-01: "i hear the same few
+     songs on the mixtape over and over") */
+  var RECENT = 12, bagRead = false, recent = [];
+  function readBag(l) {
+    var s, at = {}, i;
+    bagRead = true;
+    try { s = SB.UI && SB.UI.prefs ? SB.UI.prefs.get('tapeBag') : null; } catch (e) { s = null; }
+    if (!s || typeof s !== 'object') return;
+    for (i = 0; i < l.length; i++) at[l[i].file] = i;
+    if (Array.isArray(s.left)) bag = s.left.filter(function (f) { return f in at; }).map(function (f) { return at[f]; });
+    if (Array.isArray(s.last)) recent = s.last.filter(function (f) { return f in at; }).slice(-RECENT);
+    if (recent.length) lastFile = recent[recent.length - 1];
+  }
+  function saveBag(l) {
+    try {
+      if (SB.UI && SB.UI.prefs) SB.UI.prefs.set('tapeBag', { left: bag.map(function (n) { return l[n].file; }), last: recent.slice(-RECENT) });
+    } catch (e) { /* lasts this visit */ }
+  }
   function fillBag(l) {
-    var i, j, x;
+    var i, j, x, fresh, stale;
+    if (!bagRead) readBag(l);
     bag = bag.filter(function (n) { return n < l.length; });
     if (!bag.length) {
       for (i = 0; i < l.length; i++) bag.push(i);
       for (i = bag.length - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); x = bag[i]; bag[i] = bag[j]; bag[j] = x; }
-      if (bag.length > 1 && l[bag[0]].file === lastFile) { x = bag[0]; bag[0] = bag[bag.length - 1]; bag[bag.length - 1] = x; }
+      /* the songs heard last go to the back of the new bag, so the turn of the tape never brings them straight back */
+      if (bag.length > RECENT * 2) {
+        fresh = bag.filter(function (n) { return recent.indexOf(l[n].file) < 0; });
+        stale = bag.filter(function (n) { return recent.indexOf(l[n].file) >= 0; });
+        bag = fresh.concat(stale);
+      } else if (bag.length > 1 && l[bag[0]].file === lastFile) { x = bag[0]; bag[0] = bag[bag.length - 1]; bag[bag.length - 1] = x; }
     }
   }
   function nextTrack() {
@@ -140,6 +165,9 @@
     fillBag(l);
     x = l[bag.shift()];
     lastFile = x.file;
+    recent.push(x.file);
+    if (recent.length > RECENT) recent.splice(0, recent.length - RECENT);
+    saveBag(l);
     return x;
   }
   /* the song that plays next, without taking it off the tape: the mixtape names it before anything has played

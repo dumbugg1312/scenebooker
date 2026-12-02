@@ -7,7 +7,7 @@ const H = require('../helpers.js');
 
 const FILES = ['js/content/mixtape.js', 'js/ui/dom.js', 'js/audio/music.js'];
 const FIELDS = ['file', 'artist', 'title', 'license', 'licenseUrl', 'url'];
-const OK_LICENSE = /^(CC0|CC[ -]BY(-SA)?\b|Public Domain)/i, NOT_LICENSE = /\b(NC|ND)\b/;
+const OK_LICENSE = /^(CC0|CC[ -]BY(-SA)?\b|(CC )?Public Domain)/i, NOT_LICENSE = /\b(NC|ND)\b/;
 
 module.exports = function (t) {
   const sb = H.fresh({ packs: ['pensacola'], text: false });
@@ -15,6 +15,16 @@ module.exports = function (t) {
   if (missing.length) { t.fail('missing: ' + missing.join(', ')); return; }
   FILES.forEach(f => { if (f !== 'js/ui/dom.js' || !(sb.UI && sb.UI.prefs)) vm.runInThisContext(fs.readFileSync(path.join(H.ROOT, f), 'utf8'), { filename: f }); });
   const X = sb.Content.mixtape, M = sb.Music;
+
+  /* first, before anything has asked the player for a song: the shuffle carries over from the last visit */
+  H.section(t, 'the tape picks up where it left off', () => {
+    if (X.tracks.length < 3) { t.note('too few songs to check'); return; }
+    const a = X.tracks[X.tracks.length - 1].file, b = X.tracks[1].file;
+    sb.UI.prefs.set('tapeBag', { left: [a, 'gone.mp3', b], last: [X.tracks[0].file] });
+    const up = M.now().next;
+    t.ok(up && up.file === a, 'the next song is the one the last visit had next (' + (up && up.file) + ')');
+    t.eq(typeof sb.UI.prefs.get('tapeBag'), 'object', 'the bag is kept in the preferences');
+  });
 
   H.section(t, 'the list', () => {
     t.ok(X && typeof X === 'object', 'SB.Content.mixtape is there');
@@ -24,7 +34,7 @@ module.exports = function (t) {
     t.ok(X.title === null || (typeof X.title === 'object' && !!X.title.file), 'title is a song or null');
     if (!X.tracks.length) t.note('no mixtape built yet: the pocket player stays hidden');
     if (!X.title) t.note('no title song built yet: the menu is silent');
-    t.ok(X.tracks.length === 0 || (X.tracks.length >= 12 && X.tracks.length <= 18), 'twelve to eighteen songs on the tape (' + X.tracks.length + ')');
+    t.ok(X.tracks.length === 0 || X.tracks.length >= 60, 'a long tape, so the same few songs do not come round (' + X.tracks.length + ')');
     const seen = {};
     const song = (x, where) => {
       FIELDS.forEach(k => t.ok(typeof x[k] === 'string' && x[k].length > 0, where + ' has ' + k));
