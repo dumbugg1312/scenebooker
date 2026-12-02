@@ -991,11 +991,13 @@
           box.appendChild(h('button', { type: 'button', role: 'radio', class: 'st-exp-opt pz-hl' + (on ? ' is-on' : ''), aria: { checked: on ? 'true' : 'false' }, data: { fk: 'exp-' + o[0].toLowerCase() },
                                         on: { click: function () { if (draft.exp === o[0]) return; draft.exp = o[0]; draw(); var b = box.querySelector('.is-on'); if (b) try { b.focus(); } catch (e) { /* fine */ } } } },
                             [h('span', { class: 'st-exp-tick', aria: { hidden: 'true' }, text: on ? 'X' : '' }), h('span', { text: L('city', o[1]) })]));
+          /* the note goes right under the ticked choice, so it reads as that choice's line (user 2026-12-02) */
+          if (on) box.appendChild(note);
         });
         note.textContent = L('city', booked ? 'expBookedNote' : 'expFirstNote');
       }
       draw();
-      return h('div', { class: 'st-expbox' }, [box, note]);
+      return h('div', { class: 'st-expbox' }, [box]);
     }
     function pick() {
       var slug = sel;

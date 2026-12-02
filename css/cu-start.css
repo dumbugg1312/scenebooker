@@ -246,7 +246,7 @@
 .st-exp-opt { display: inline-flex; align-items: center; gap: calc(var(--p) * 7); padding: calc(var(--p) * 5) calc(var(--p) * 8) calc(var(--p) * 5) calc(var(--p) * 5); background: none; border: 0; color: var(--toner); font: calc(var(--fs) * 15)/1.2 var(--f-type); text-align: left; cursor: pointer; }
 .st-exp-tick { flex: none; display: inline-block; width: calc(var(--p) * 18); height: calc(var(--p) * 18); border: calc(var(--p) * 2) solid var(--toner); background: var(--pp-bond); font: calc(var(--fs) * 15)/calc(var(--p) * 15) var(--f-gothic); text-align: center; }
 .st-exp-opt.is-on { font-weight: 700; }
-.st-post .st-exp-note { margin: calc(var(--p) * 4) 0 0; min-height: 2.6em; }
+.st-post .st-exp-note { flex: 0 0 100%; margin: calc(var(--p) * -4) 0 calc(var(--p) * 2); padding-left: calc(var(--p) * 30); min-height: 2.6em; }
 
 /* ---------------------------------------------------------------- */
 /* a phone held sideways (html.sb-small, js/ui/finish.js): readable first. Text 12px up, controls 40px; the city and the */
