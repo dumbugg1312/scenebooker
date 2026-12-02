@@ -102,7 +102,7 @@ SB.Cities.register('salem-or', {
     street: ['Commercial Street', 'Lancaster Drive', 'River Road', 'Highway 99E', 'Highway 22'],
     water: ['the Willamette', 'the river'],
     hood: ['West Salem', 'Highland', 'Northgate', 'Sunnyslope', 'Hayesville', 'Four Corners', 'Keizer', 'Grant'],
-    thing: ['taco truck', 'grange hall', 'filbert orchard', 'hop field', 'cannery', 'teriyaki shop', 'garage canopy', 'marionberry stand', 'church hall', 'canopy'],
+    thing: ['taco truck', 'grange hall', 'filbert orchard', 'hop field', 'teriyaki shop', 'garage canopy', 'marionberry stand', 'church hall', 'canopy'],
     weather: ['week of rain', 'wildfire smoke', 'ice storm']
   },
 

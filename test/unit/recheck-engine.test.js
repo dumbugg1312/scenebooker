@@ -97,7 +97,7 @@ module.exports = function (t) {
   H.section(t, 'A3: town texts come about every one to two weeks in a bot game', () => {
     const R = require('../bots/run.js');
     let texts = 0, weeks = 0;
-    ['rc-a3-1', 'rc-a3-2', 'rc-a3-3'].forEach(seed => {
+    ['rc-a3-1', 'rc-a3-2', 'rc-a3-3', 'rc-a3-4', 'rc-a3-5', 'rc-a3-6'].forEach(seed => {   /* six seeds: three swing with the town list */
       const r = R.runGame({ seed: seed, bot: 'learner', weeks: 12, city: 'pensacola' });
       const deals = (r.state.town && r.state.town.deals) || [];
       texts += deals.length; weeks += 12;

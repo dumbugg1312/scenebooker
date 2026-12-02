@@ -95,7 +95,7 @@ SB.Cities.register('stockton-ca', {
     street: ['Pacific Avenue', 'El Dorado Street', 'Hammer Lane', 'March Lane', 'Charter Way', 'Eight Mile Road', 'Weber Avenue'],
     water: ['the San Joaquin River', 'the Delta', 'the Calaveras River', 'the Stockton Channel'],
     hood: ['Little Manila', 'Miracle Mile', 'Brookside', 'Weston Ranch', 'Lincoln Village', 'Spanos Park', 'Quail Lakes', 'Boggs Tract'],
-    thing: ['tule fog', 'swamp cooler', 'levee', 'cannery', 'lumpia', 'almond orchard', 'tract house', 'delta breeze', 'rule sheet', 'group chat', 'backyard', 'hall rental'],
+    thing: ['tule fog', 'swamp cooler', 'levee', 'lumpia', 'almond orchard', 'tract house', 'delta breeze', 'rule sheet', 'group chat', 'backyard', 'hall rental'],
     weather: ['tule fog', 'triple digits', 'smoke season']
   },
 
